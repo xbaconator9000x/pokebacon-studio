@@ -1,4 +1,5 @@
 import{legacyGateTile,scriptTileReferences,shatteredGateRepair}from'./script-tile-bindings.js';
+import{packColourSets}from'./palette-packing.js';
 import{createMovementQuery,sourceWord}from'./world-model.js';
 import{disassembleScript}from'./script-engine.js';
 const rgb=c=>[c&31,c>>5&31,c>>10&31],distance=(a,b)=>{const x=rgb(a),y=rgb(b);return x.reduce((n,v,i)=>n+(v-y[i])**2,0);};
@@ -21,6 +22,7 @@ export function paletteMergeCandidates(bins,limit=80){
 }
 function paletteConstraint(message){const error=Error(message);error.paletteConstraint=true;return error;}
 function palettesFor(sets,freq,allow,limit=13){if(!Number.isInteger(limit)||limit<1||limit>13)throw Error('Invalid native palette budget.');let bins=[];for(const s of [...sets.values()].sort((a,b)=>b.size-a.size||(()=>{const x=[...a].sort((a,b)=>a-b),y=[...b].sort((a,b)=>a-b);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return x[i]-y[i];return 0;})())){if(!s.size)continue;if(s.size>15&&!allow)throw paletteConstraint('A subtile needs more than 15 opaque colours. Enable reviewed palette conversion.');let best=-1,delta=Infinity;for(let i=0;i<bins.length;i++){const n=union(bins[i],s).size;if(n<=15&&(n-bins[i].size<delta||n-bins[i].size===delta&&best>=0&&bins[i].size>bins[best].size)){best=i;delta=n-bins[i].size;}}if(best>=0)bins[best]=union(bins[best],s);else bins.push(s);}
+ if(bins.length>limit&&![...sets.values()].some(x=>x.size>15)){const better=packColourSets([...sets.values()],{limit});if(better.length<bins.length)bins=better;}
  const initial=bins.length;
  const reduce=s=>{const weights=new Map([...s].map(c=>[c,freq.get(c)||1]));while(weights.size>15){let best=null;for(const a of [...weights.keys()].sort((a,b)=>a-b))for(const b of [...weights.keys()].sort((a,b)=>a-b))if(a!==b){const cost=distance(a,b)*weights.get(a);if(!best||cost<best.cost)best={a,b,cost};}weights.set(best.b,weights.get(best.b)+weights.get(best.a));weights.delete(best.a);}return new Set(weights.keys());};
  if(!allow&&(bins.length>limit||bins.some(b=>b.size>15)))throw paletteConstraint('Artwork needs '+bins.length+' palettes; this export has '+limit+'. Enable reviewed palette conversion or reduce artwork colours.');
