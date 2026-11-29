@@ -7,3 +7,13 @@ Status: implemented and unit tested; not released. Not yet exercised on a real p
 
 Limits: colour conversion on a real overflow still loses colours because the GBA allows 13 background palettes of 15 colours; the review preview shows the result. A live palette meter while painting would prevent overflow earlier and is the next step.
 Files: dist/export-escalation.js, dist/native-exit-review.js (`keepNativeExitsActive`), dist/app.js, tests/export-never-blocks.test.js.
+
+## ROM refresh never asks (overlap and moved exits)
+
+`refreshProjectFromROM` takes `autoResolveEventCollisions` (default true).
+
+- A new native NPC, sign or trigger that lands on a project-authored event is resolved as keep-json: the native duplicate is archived in `map.refreshArchivedEvents` (recoverable) and its activation suppressed on export. A native warp on an authored gate is kept alongside it (`keep-both`), because exits are never disabled without review.
+- A saved exit whose native warp record moved binds automatically when the map has exactly one native warp; otherwise the native link is dropped and the authored endpoints stay. Both are non-blocking `removed-portal-auto` notices.
+- Explicit `eventCollisionBindings` still win, and `autoResolveEventCollisions:false` restores the old blocking review.
+
+Verified headlessly against the Shattered project and the experimental Shattered ROM: 41 blocking conflicts before, 0 after (107 notices). There is no unit harness for refresh yet, so this is covered by that manual run only.

@@ -1804,7 +1804,7 @@
     "dist/rom-npc-profile.js": "783bed1dc9d920c7803706a5bb8dc8feb553818289b19ca1a6c834e03732b190",
     "dist/rom-objects.js": "fdf8aa2eae9618a05a3c4f60627fce8f5269decb793c0e2d3778bea106755baf",
     "dist/rom-project.js": "b8a28489ac5e37af2bc50e0f50eac0cefd1a56b22f1aac1c70c9c28dff1a3b28",
-    "dist/rom-refresh.js": "09f3e885840ba22eb548dbf76f0177f32f4302833601417eed7bc13d5c10f50c",
+    "dist/rom-refresh.js": "b5b0a6bb612e90b7e7020724d9bd2ec643cb05befb977ea9a7c2565bf2b480d3",
     "dist/rom-render-snapshot.js": "e505fb374e4f64bc0e73f7c25d7ccf8aa7aeba903ce83842286ebee4696a1b42",
     "dist/rom-source-identity.js": "ba9b7e8941f8e7d8c78d4515497e86b76b8db975a150ba444ebdc340ea248da2",
     "dist/rom-terrain.js": "cbb0b0d7bb1b5ed44b2b61f8dfd87835b76ec35590d234de96fbb5bf0e27f48c",
