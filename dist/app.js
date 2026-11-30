@@ -93,6 +93,7 @@ import{makeROMArchive}from'./rom-archive.js';
 import {makeZip} from './zip.js';
 import {makePortableProject,blobBytes,canvasBlob} from './export-files.js';
 import {GbaMaps} from './rom.js';
+import {measurePalettes,meterLabel,meterAdvice} from './palette-meter.js';
 import {importRomMaps,hydrateNativeEvents} from './rom-import.js';
 
 const $ = (s, root = document) => root.querySelector(s);
@@ -134,6 +135,8 @@ const toolInfo = {
 };
 const m = () => project.maps.find(x => x.id === project.activeMapId) || project.maps[0];
 const asset = id => {if(!assetIndex)assetIndex=new Map([...catalog,...(library?.value.assets||[]),...(project?.assets||[])].map(a=>[a.id,a]));return assetIndex.get(id);};
+let meterKey='',meterTimer=0;
+function scheduleMeter(){clearTimeout(meterTimer);meterTimer=setTimeout(()=>{const el=document.getElementById('paletteMeter');if(!el||!project||disposed)return;const map=m();if(map.width*map.height>6400){el.textContent='Palettes —';el.title='Map too large for the live palette check.';el.dataset.state='';return;}try{const c=document.createElement('canvas');c.width=map.width*TILE;c.height=map.height*TILE;const g=c.getContext('2d',{willReadFrequently:true});drawMapContent(g,map);const r=measurePalettes(g.getImageData(0,0,c.width,c.height).data,c.width,c.height);el.textContent=meterLabel(r);el.title=meterAdvice(r);el.dataset.state=r.state;}catch{el.textContent='Palettes —';el.dataset.state='';}},700);}
 function invalidateArt(){artEpoch++;tileChunks.clear();mapPreviews.clear();assetIndex=null;}
 function invalidateMapArt(mapId,layer=null,area=null){mapPreviews.delete(mapId);for(const [key,c]of tileChunks)if(c.mapId===mapId&&(!layer||c.layer===layer)&&(!area||c.cx*16<=area.x1&&(c.cx+1)*16>area.x0&&c.cy*16<=area.y1&&(c.cy+1)*16>area.y0))tileChunks.delete(key);}
 function imageLoaded(id){for(const [key,c]of tileChunks)if(c.missing?.has(id))tileChunks.delete(key);for(const [key,p]of mapPreviews)if(p.missing.has(id))mapPreviews.delete(key);requestDraw();}
@@ -253,6 +256,7 @@ function requestDraw(){if(disposed||renderQueued)return;renderQueued=true;render
 function syncCanvas() {const dpr=Math.min(window.devicePixelRatio||1,3),w=viewport.clientWidth,h=viewport.clientHeight;if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);return{w,h};}
 function draw() {
   if(!project)return;
+  if(view!=='world'){const key=m().id+':'+artEpoch;if(key!==meterKey){meterKey=key;scheduleMeter();}}
   const {w,h}=syncCanvas();ctx.clearRect(0,0,w,h);ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(cam.scale,cam.scale);
   if(view==='world')drawWorld(ctx);
   else {
