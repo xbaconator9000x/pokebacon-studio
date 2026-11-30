@@ -1747,7 +1747,7 @@
     "dist/object-cutouts.js": "aef7fa06fda69ec1795e0bd9ada1248e719155d0d9e8a4b2ef49b632bc3e6af3",
     "dist/object-recovery.js": "ca225f0a8b4478fb34f46b95e3f20e2a4c55116f959ac742ce5f80ea1f99fe74",
     "dist/owned-free-space.js": "a8c3c618c7be114d547fcd753e0a73a4f404469b1fd383de140b2c5b5ee613fc",
-    "dist/palette-packing.js": "af849f79702c924e4ddbd0865f04e37d17b4edff26df0d953f9d403df36b7bf3",
+    "dist/palette-packing.js": "54dc47adcb997d9fbcd1d661490ed7f4fcf31d789243f5d2ff3aa9fd8e5b4d84",
     "dist/pcm-sample.js": "c6b3e2c84659721f55ae8fdc0535cd8cba4cabcd56ab682ef0f9f6f70345e9c7",
     "dist/pixel-mask-editor.js": "540c16876aabd7d14196b5ccbde9a93a3143ab68ac568a0fa0990221d2706769",
     "dist/platform-adapters.js": "077339f67e1c3d4053b3d9356f95166fec1c3d4270012bd11247ed116f75ca25",

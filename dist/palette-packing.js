@@ -43,13 +43,15 @@ function mergePass(bins) {
 }
 
 // Returns bins (Sets of colours). Stops early once bins.length <= limit.
-export function packColourSets(sets, { limit = Infinity, tries = 400, seed = 7 } = {}) {
+export function packColourSets(sets, { limit = Infinity, tries = 400, seed = 7, budgetMs = 1500 } = {}) {
   const maximal = maximalSets(sets);
   if (maximal.some(s => s.size > MAX)) throw Error('A tile needs more than 15 colours.');
   let best = mergePass(pack(maximal));
   if (best.length <= limit) return best;
-  const rand = rng(seed);
-  for (let t = 0; t < tries && best.length > limit; t++) {
+  // Hopeless inputs (far over budget) and slow ones stop early so the export never freezes.
+  if (best.length > limit * 3) return best;
+  const rand = rng(seed), t0 = Date.now();
+  for (let t = 0; t < tries && best.length > limit && Date.now() - t0 < budgetMs; t++) {
     const order = maximal.map(s => ({ s, k: s.size + rand() * (t < tries / 2 ? 2 : 6) })).sort((a, b) => b.k - a.k).map(o => o.s);
     const cand = mergePass(pack(order, rand));
     if (cand.length < best.length) best = cand;
