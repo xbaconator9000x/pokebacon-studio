@@ -17,3 +17,9 @@ Files: dist/export-escalation.js, dist/native-exit-review.js (`keepNativeExitsAc
 - Explicit `eventCollisionBindings` still win, and `autoResolveEventCollisions:false` restores the old blocking review.
 
 Verified headlessly against the Shattered project and the experimental Shattered ROM: 41 blocking conflicts before, 0 after (107 notices). There is no unit harness for refresh yet, so this is covered by that manual run only.
+
+## Layer overlaps never block export
+
+- A saved "keep visual masks" layer decision no longer expires when the tile is edited (`auditProjectLayers` ignores the stored state for `visual` choices).
+- At export, any still-undecided layer overlap is resolved as `visual` (artwork stays exactly as drawn, movement untouched), recorded in `layerDecisionHistory`, and announced with a toast. Walk-behind and split-ground remain explicit choices in the Layers review.
+- Tests: `tests/layer-decisions-stick.test.js`.
