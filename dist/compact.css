@@ -48,3 +48,9 @@ dialog .smart-actions button,dialog .smart-panel-actions button{min-height:38px;
 .palette-meter:empty{display:none}
 .palette-meter[data-state=tight]{background:#6b5a1a}.palette-meter[data-state=over],.palette-meter[data-state=over-colours]{background:#7a2a2a}
 @media(max-width:700px){.palette-meter{font-size:10px;padding:1px 5px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}}
+
+.dex-list{list-style:none;margin:6px 0;padding:0;display:grid;gap:3px}
+.dex-list li{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:3px 6px;border-radius:8px;background:rgba(127,127,127,.12);font-size:13px}
+.dex-list small,.dex-pick small{opacity:.7;font-size:11px}
+.dex-btns{display:flex;gap:3px}.dex-btns button{min-height:28px!important;min-width:30px;padding:0 6px!important}
+.dex-pick{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0}.dex-pick button{min-height:34px!important;text-align:left;font-size:12px!important;padding:3px 8px!important}
