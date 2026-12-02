@@ -541,11 +541,6 @@ function applyRseSpecies(source, output, p, id, patch, report) {
       throw Error("This ROM's " + k + " data is not editable yet.");
   if (!L.types && patch.types && JSON.stringify(patch.types) !== JSON.stringify(now.types))
     throw Error("This ROM's types data is not editable yet.");
-  if (patch.name !== void 0) {
-    const n = record(source, L.nameBase + id * L.nameStride, L.nameLen);
-    writeName(n, 0, L.nameLen, patch.name);
-    output.write(L.nameBase + id * L.nameStride, n);
-  }
   if (patch.abilities && L.abilities !== void 0) {
     if (patch.abilities.length !== 2)
       throw Error("Two abilities are required.");
@@ -563,6 +558,11 @@ function applyRseSpecies(source, output, p, id, patch, report) {
   }
   patchFields(b, patch, [["catchRate", 8, 1, 0, 255], ...["genderRatio", "eggCycles", "friendship"].filter((k) => L[k]).map((k) => [k, L[k], 1, k === "eggCycles" ? 1 : 0, 255])]);
   output.write(at, b);
+  if (patch.name !== void 0) {
+    const n = record(source, L.nameBase + id * L.nameStride, L.nameLen);
+    writeName(n, 0, L.nameLen, patch.name);
+    output.write(L.nameBase + id * L.nameStride, n);
+  }
   if (patch.learnset && JSON.stringify(patch.learnset) !== JSON.stringify(readSpecies(source, p, id).learnset))
     writeLearnset(output, p, id, patch.learnset);
   if (patch.evolutions && p.evolutionStride && JSON.stringify(patch.evolutions) !== JSON.stringify(readEvolutions(source, p, id)))
