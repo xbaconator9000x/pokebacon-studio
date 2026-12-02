@@ -29,6 +29,37 @@ Do not wait for every parity item before delivering REL → EVT plus NPC/ART. MA
 
 CUBHMA follow-through is assigned to these existing batches, without a second writer or duplicate issues: ART09/ART10 shared sprite and outfit bindings, ART11 native animation commands, NPC06 expanded party schemas, AUD06 per-song voicegroups, UI07 intro/spawn, UX07 revision-aware galleries, and REL09/REL10 guarded engine migration/recompression. REL09 is P2 and must not delay the single-version Shattered milestone. Their upstream implementations are evidence for requirements and reuse evaluation, not proof that PokéBacon already supports them.
 
+## Status update 2026-12-02: export friction and the all-in-one direction
+
+**Headline goal remains 100% HMA parity** ([101-item checklist](HMA_PARITY.md); all 101 are still `not_verified`). First pass on the 16 Pokémon/trainer/move/encounter items: [HMA_MON_AUDIT_2026-12-02.md](HMA_MON_AUDIT_2026-12-02.md) (5 have code, 7 partial, 4 missing; none verified). Everything below is extra to that goal.
+
+Direction: PokéBacon is the one program that builds a whole game. Project-specific content (for example an Australian dex) is imported, never built in.
+
+### Done
+- [x] Exports never stop to ask: event overlaps, moved exits, layer overlaps and palette overflow resolve automatically, with recoverable records and notices (EXPORT_NEVER_BLOCKS_DEV.md). Verified headlessly on the Shattered project and experimental ROM; not yet played in an emulator.
+- [x] Better palette packing, plus a live palette meter in the map bar (PALETTE_PACKING_DEV.md).
+- [x] Compact phone-first UI and accessibility pass.
+- [x] Visible Generate region button on the Maps screen.
+- [ ] Regional dex builder, spawn planner and CSV import (PR #58, REGIONAL_DEX_DEV.md): built and tested with stub data and the Opal dex sheet; needs a ROM with a verified species table. Merge pending.
+- [ ] Export Doctor boot test (PR #53), exit-decision persistence (PR #54): merge pending.
+
+### Next: Game hub (one project home screen)
+- [ ] Progress checklist per project: dex size, dex entries with no wild spawn, maps with no encounters, species with no sprite, unresolved notices. Each item opens the tool that fixes it.
+- [ ] One-tap Build and run: apply dex and spawns, export, launch the Playtest.
+- [ ] Fill spawn gaps from dex habitats as a reviewed proposal, then save.
+- [ ] Write the regional dex order into the in-game Pokédex (needs a verified adapter).
+- [ ] Bundled species list so the dex builder can plan on any ROM without a readable species table.
+- [ ] Legendary and unlock rules: spawn conditions and story flags (for example three guardians unlocking a fourth encounter).
+
+### Still open from earlier work
+- [ ] HMA parity verification pass: needs a real FireRed/Emerald base ROM with a verified species table; order proposed in the MON audit.
+- [ ] Play an exported ROM end to end (Shattered and a base game) and check overlaps and exits behave in game.
+- [ ] Palette overflow path exercised on a real project with prepared artwork packs.
+- [ ] Monomyth unknowns: about 180 opaque script commands.
+- [ ] REL reconcile: finish the refresh-reconcile roadmap item.
+- [ ] Accessibility audit of the remaining workspaces.
+- [ ] Unit test harness for `refreshProjectFromROM` (the overlap fix was checked manually only).
+
 ## Highest-priority findings
 
 4.72.7 closes a bounded EVT06/EVT02 slice: existing-state names and guided native
