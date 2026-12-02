@@ -11,3 +11,11 @@ Files: `dist/regional-dex.js` (pure logic), `dist/regional-dex-ui.js` (Game data
 Verified: unit tests; UI driven headlessly with stub data (suggest, preview). Not verified against a real ROM: the experimental Shattered ROM has no verified Pokémon table in this app, so the tab shows an explanatory message there. Needs a FireRed or Emerald ROM with a verified table.
 
 Also: Maps screen now has a "Generate region" button that opens the existing Region builder (it was only in Projects).
+
+## Import from a spreadsheet
+
+Game data > Regional dex > Import from a spreadsheet reads a CSV with a `name` column (optional `regional_no` for order, `habitat` for the planner). Rows are matched to the ROM's species by name, because species ids differ between engines. Names not in the ROM (for example regional forms) are listed, not guessed.
+
+Habitat labels map to planner biomes (`HABITAT_BIOMES`), so imported dexes steer the spawn planner on land: a Pokémon whose habitat is "Outback & savanna" is only proposed for outback maps. Habitats are stored in `project.regionalDex.habitats`.
+
+Checked against Pokemon-Opal `data/dex/Australian_Regional_Dex_343.csv` with its master species sheet standing in for a ROM: 337 of 343 entries matched; the 6 misses are regional forms ("Hisuian Growlithe" and so on).

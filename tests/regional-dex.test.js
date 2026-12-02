@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BIOMES, evolutionDepth, affinity, suggestDex, planEncounter, coverage, sortDex } from '../dist/regional-dex.js';
+import { BIOMES, evolutionDepth, affinity, suggestDex, planEncounter, coverage, sortDex, parseCSV, importDex, habitatBiome } from '../dist/regional-dex.js';
 
 const mk = (id, name, types, bst, evolves = []) => ({ id, name, types, stats: [bst, 0, 0, 0, 0, 0], evolutions: evolves.map(species => ({ species })) });
 const species = [
@@ -51,4 +51,26 @@ test('sortDex orders by name', () => {
 });
 test('every biome has all three tables', () => {
   for (const b of Object.values(BIOMES)) assert.ok(b.land && b.water && b.rock);
+});
+
+const CSV = '\uFEFFregional_no,national_no,name,habitat,note\r\n2,3,Koala,"Rainforest & woodland","has, comma"\r\n1,1,Roo,Bushland & grassland,\r\n3,99,Mystery,Alpine & highlands,\r\n';
+test('csv parser handles BOM, quotes and CRLF', () => {
+  const r = parseCSV(CSV); assert.equal(r.length, 3); assert.equal(r[0].note, 'has, comma'); assert.equal(r[0].name, 'Koala');
+});
+test('importDex matches by name, keeps sheet order, reports misses and habitats', () => {
+  const r = importDex(CSV, species);
+  assert.deepEqual(r.ids, [1, 3]); assert.deepEqual(r.missing, ['Mystery']);
+  assert.equal(r.habitats[3], 'rainforest'); assert.equal(r.habitats[1], 'bushland');
+});
+test('importDex refuses a sheet with no name column', () => {
+  assert.throws(() => importDex('a,b\n1,2\n', species), /name/);
+});
+test('habitat labels map to planner biomes', () => {
+  assert.equal(habitatBiome('Great Barrier Reef & ocean'), 'reef'); assert.equal(habitatBiome('nope'), null);
+});
+test('habitats steer the planner', () => {
+  const dexIds = [1, 3, 4, 7, 11, 12], habitats = { 1: 'bushland', 3: 'rainforest', 4: 'outback', 7: 'outback', 11: 'bushland', 12: 'rainforest' };
+  const t = planEncounter({ species, dexIds, biome: 'outback', kind: land, progress: 0.2, habitats });
+  const set = new Set(t.slots.map(s => s.species));
+  assert.ok(set.has(4) || set.has(7)); assert.ok(!set.has(3));
 });

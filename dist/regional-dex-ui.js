@@ -1,6 +1,6 @@
 import { ENCOUNTER_KINDS, TYPE_NAMES, applyGameDataEdits } from './game-data.js';
 import { editsFor } from './game-edits.js';
-import { biomeChoices, suggestDex, planEncounter, coverage, sortDex } from './regional-dex.js';
+import { biomeChoices, suggestDex, planEncounter, coverage, sortDex, importDex } from './regional-dex.js';
 
 // "Regional dex" tab of the Game workshop: choose your region's Pokémon, then plan where they spawn.
 export function regionalDexTab(api, target) {
@@ -23,6 +23,7 @@ export function regionalDexTab(api, target) {
 <div class="smart-actions"><b>${d.ids.length} in dex</b>
 <select id="dexSort" aria-label="Sort dex"><option value="">Sort…</option><option value="name">By name</option><option value="type">By type</option><option value="strength">By strength</option></select>
 <button id="dexClear" type="button">Clear</button></div>
+<details open><summary>Import from a spreadsheet</summary><p class="hint-line">A CSV with a <b>name</b> column (and optionally <b>regional_no</b> and <b>habitat</b>). Matched by name, so it works on any engine. Habitats guide the spawn planner.</p><input id="dexCsv" type="file" accept=".csv,text/csv" aria-label="Import dex CSV"><div id="dexImportOut"></div></details>
 <details open><summary>Fill by biome</summary><div class="field-row"><label>Biome<select id="dexBiome">${biomeChoices().map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label><label>How many<input id="dexCount" type="number" min="5" max="200" value="40"></label></div><button id="dexSuggest" type="button">Add best fits</button></details>
 <details open><summary>Your dex (${d.ids.length})</summary><ol class="dex-list">${d.ids.map((id, i) => `<li><span>${i + 1}. ${byId.get(id) ? label(byId.get(id)) : '#' + id}</span><span class="dex-btns"><button type="button" data-up="${i}" aria-label="Move up">↑</button><button type="button" data-down="${i}" aria-label="Move down">↓</button><button type="button" data-rm="${i}" aria-label="Remove">×</button></span></li>`).join('') || '<li><small>Empty. Add some below.</small></li>'}</ol></details>
 <details><summary>Add Pokémon</summary><input id="dexSearch" type="search" placeholder="Search by name or number" value="${esc(state.query)}" aria-label="Search Pokémon"><div class="dex-pick">${matches.map(s => `<button type="button" data-add="${s.id}" ${chosen.has(s.id) ? 'disabled' : ''}>${chosen.has(s.id) ? '✓ ' : '+ '}${label(s)}</button>`).join('')}</div>${species.length > state.limit ? '<button id="dexMore" type="button">Show more</button>' : ''}</details>
@@ -33,7 +34,16 @@ export function regionalDexTab(api, target) {
 
   function wire() {
     $('#dexName').onchange = e => save(x => { x.name = e.target.value.trim() || 'My regional dex'; });
-    $('#dexClear').onclick = () => { save(x => { x.ids = []; }); draw(); };
+    $('#dexCsv').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        const r = importDex(await f.text(), species);
+        save(x => { x.ids = r.ids; x.habitats = r.habitats; x.name = f.name.replace(/\.csv$/i, '').replace(/_/g, ' '); });
+        draw(); const out = $('#dexImportOut'); out.innerHTML = `<p class="callout"><b>${r.ids.length}</b> of ${r.total} matched this ROM.${r.missing.length ? ` Not in this ROM: ${r.missing.slice(0, 40).map(esc).join(', ')}${r.missing.length > 40 ? '…' : ''}` : ''}</p>`;
+        out.closest('details').open = true;
+      } catch (err) { api.error(err); }
+    };
+    $('#dexClear').onclick = () => { save(x => { x.ids = []; x.habitats = {}; }); draw(); };
     $('#dexSort').onchange = e => { if (e.target.value) { save(x => { x.ids = sortDex(x.ids, species, e.target.value); }); draw(); } };
     $('#dexSuggest').onclick = () => { const have = dex().ids, add = suggestDex({ species, biome: $('#dexBiome').value, size: +$('#dexCount').value || 40, exclude: have }); save(x => { x.ids = [...x.ids, ...add]; }); api.toast(add.length + ' Pokémon added.'); draw(); };
     target.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { save(x => { x.ids.push(+b.dataset.add); }); draw(); });
@@ -54,7 +64,7 @@ export function regionalDexTab(api, target) {
       const kinds = [...target.querySelectorAll('[data-kind]:checked')].map(c => ENCOUNTER_KINDS.find(k => k.id === c.dataset.kind));
       if (!kinds.length) throw Error('Tick at least one encounter type.');
       const biome = $('#planBiome').value, progress = +$('#planProgress').value / 100, key = $('#planMap').value;
-      const tables = kinds.map(kind => ({ kind, ...planEncounter({ species, dexIds: dex().ids, biome, kind, progress, seed: state.seed }) }));
+      const tables = kinds.map(kind => ({ kind, ...planEncounter({ species, dexIds: dex().ids, biome, kind, progress, seed: state.seed, habitats: dex().habitats || {} }) }));
       state.plan = { key, tables };
       $('#planOut').innerHTML = tables.map(t => `<h4>${esc(t.kind.name)} · ${t.rate}% frequency</h4>${t.notes.map(n => `<p class="callout">${esc(n)}</p>`).join('')}<ol class="dex-list">${t.slots.map((s, i) => `<li><span>${esc(byId.get(s.species)?.name || '#' + s.species)} <small>Lv ${s.minLevel}-${s.maxLevel} · ${t.kind.weights[i]}%</small></span></li>`).join('')}</ol>`).join('') + `<button id="planApply" type="button" ${canWrite ? '' : 'disabled'}>Apply to this map</button>`;
       const apply = $('#planApply'); if (apply) apply.onclick = applyPlan;
