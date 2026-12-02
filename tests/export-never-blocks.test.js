@@ -17,3 +17,10 @@ test('undecided zero-behaviour exit tiles keep the source exit, other settings a
  assert.equal(p.nativeExitDecisions['s:a:1,1'].choice,'native');assert.equal(p.nativeExitHistory[0].auto,true);assert.equal(p.nativeArtworkPacks,undefined);
  const q={maps:p.maps,nativeArtworkPacks:[2]};assert.equal(keepNativeExitsActive(q,[]),0);assert.deepEqual(q.nativeArtworkPacks,[2]);
 });
+import {auditNativeExits} from '../dist/native-exit-review.js';
+test('an earlier decision on a tile keeps applying after that tile is edited again',()=>{
+ const reader={byKey:()=>({layout:{width:2,height:1}}),atlas:()=>({attrs:{0:0x62}}),blocks:()=>[0,0],engine:'rse',events:()=>({warps:[{index:0,x:0,y:0}]})};
+ const mk=d=>({maps:[{id:'a',width:2,height:1,rom:{sourceId:'s',key:'0.0'},markers:[],movement:[{mode:'original',behavior:0,collision:0,height:1}]}],nativeExitDecisions:d});
+ assert.equal(auditNativeExits(mk({}),reader,'s').length,1);
+ assert.equal(auditNativeExits(mk({'s:a:0,0':{choice:'json',state:'older edit'}}),reader,'s').length,0);
+});
