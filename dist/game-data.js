@@ -1,7 +1,7 @@
 import {ENGINE_SAVE_PROFILES,identifyEngineProfile} from './engine-profiles.js';
 import{patchNativeItems}from'./rom-items.js';
 import{encodeTrainerParty}from'./native-trainer-party.js';
-import{discoverRseGameData,discoverAnchoredSpecies,discoverWildTable,discoverTrainerTable,readRseSpecies,readRseItem,readLayoutMove,getField,setField,readRseTrainer,encodeRseParty,readRseTrainerClass,readLayoutTrainer,encodeLayoutParty}from'./rse-game-data.js';
+import{discoverRseGameData,discoverAnchoredSpecies,discoverWildTable,discoverTodWildTable,TOD_WILD,discoverTrainerTable,readRseSpecies,readRseItem,readLayoutMove,getField,setField,readRseTrainer,encodeRseParty,readRseTrainerClass,readLayoutTrainer,encodeLayoutParty}from'./rse-game-data.js';
 var __async = (__this, __arguments, generator) => {
   return new Promise((resolve, reject) => {
     var fulfilled = (value) => {
@@ -396,7 +396,7 @@ async function discoverGameData(reader, { sourceSha256, progress = () => {
   const prepared=identifyEngineProfile(b,sha)?.game;if(prepared){const p={...prepared,capabilities:{...prepared.capabilities},sourceSha256:sha};p.wild=get(b).ptr(0x82990);p.wildCount=0;if(p.wild>=0){while(p.wildCount<512){const at=p.wild+p.wildCount*20;if(at+20>b.length)break;if(b[at]===255&&b[at+1]===255)break;p.wildCount++;}p.wildRefs=refsTo(b,p.wild);if(p.wildCount<512&&p.wildRefs.length){p.capabilities.encounters=true;try{readEncounters(b,p);}catch{p.capabilities.encounters=false;}}}trustedGameProfiles.set(p,b);return p;}
   const c = await discoverProfile(b, reader, progress),{ptr}=get(b);
   const caps={species:!!c.VERIFIED_TOOLS.monsters,moves:!!c.VERIFIED_TOOLS.monsters,items:!!c.VERIFIED_TOOLS.items,trainers:!!c.VERIFIED_TOOLS.trainers,encounters:!!c.VERIFIED_TOOLS.encounters};
-  if(!Object.values(caps).some(Boolean)){const rse=discoverRseGameData(b,sha);if(rse){const w=rse.capabilities.species?discoverWildTable(b,rse.speciesCount,t=>refsTo(b,t).length>0):null;if(w){const refs=refsTo(b,w.table);if(refs.length){rse.wild=w.table;rse.wildCount=w.count;rse.wildRefs=refs;rse.capabilities.encounters=true;}}trustedGameProfiles.set(rse,b);return rse;}const anchored=discoverAnchoredSpecies(b,sha);if(anchored){trustedGameProfiles.set(anchored,b);return anchored;}return null;}
+  if(!Object.values(caps).some(Boolean)){const rse=discoverRseGameData(b,sha);if(rse){const w=rse.capabilities.species?discoverWildTable(b,rse.speciesCount,t=>refsTo(b,t).length>0):null;if(w){const refs=refsTo(b,w.table);if(refs.length){rse.wild=w.table;rse.wildCount=w.count;rse.wildRefs=refs;rse.capabilities.encounters=true;}}trustedGameProfiles.set(rse,b);return rse;}const anchored=discoverAnchoredSpecies(b,sha);if(anchored){if(anchored.capabilities.species){const w=discoverWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),tw=w?null:discoverTodWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),hit=w?{...w,stride:20}:tw?{table:tw.table,count:tw.count,stride:TOD_WILD.stride,tod:true}:null;if(hit){const refs=refsTo(b,hit.table);if(refs.length){anchored.wild=hit.table;anchored.wildCount=hit.count;anchored.wildRefs=refs;anchored.wildStride=hit.stride;anchored.wildTod=!!hit.tod;anchored.capabilities.encounters=true;}}}trustedGameProfiles.set(anchored,b);return anchored;}return null;}
   const p={version:2,sourceSha256:sha,capabilities:caps,speciesCount:c.MONSTER_COUNT||0,moveCount:c.MOVE_COUNT||0,itemCount:c.ITEM_COUNT||0,abilityCount:c.ABILITY_COUNT||0,trainerCount:c.TRAINER_COUNT||0,trainerClassCount:c.TRAINER_CLASS_COUNT||0,speciesNames:ptr(324),moveNames:ptr(328),baseStats:ptr(444),abilityNames:ptr(448),items:ptr(456),moves:ptr(460),trainers:c.TRAINER_DATA_ADDRESS,trainerClasses:c.TRAINER_CLASS_NAMES_DIRECT,wild:c.MAP_ENCOUNTER_TABLE_DIRECT,itemIcons:c.ITEM_BITMAPS_ADDRESS,learnsets:null,evolutions:null,wildCount:0};
   if(caps.species){try{p.learnsets=discoverLearnsets(b,p.speciesCount,p.moveCount);}catch{}try{p.evolutions=discoverEvolutions(b,p.speciesCount);}catch{}for(let id=0;id<p.speciesCount;id++)fixedName(b,p.speciesNames+id*11,11);for(let id=0;id<p.abilityCount;id++)fixedName(b,p.abilityNames+id*13,13);}
   if(caps.moves)for(let id=0;id<p.moveCount;id++){const at=p.moves+id*12;if(at<0||at+12>b.length||b[at+2]>17||b[at+3]>100||b[at+5]>100){caps.moves=false;break;}fixedName(b,p.moveNames+id*13,13);}
@@ -450,18 +450,24 @@ function readTrainer(bytes, p, id) {
 }
 function readEncounters(bytes, p) {
   const { b, v, ptr } = get(bytes), rows = [];
+  const stride = p.wildStride || 20, blocks = p.wildTod ? TOD_WILD.blocks : 1, per = p.wildTod ? TOD_WILD.kinds : 4, names = ["morning", "day", "evening", "night"];
   for (let i = 0; i < p.wildCount; i++) {
-    const a = p.wild + i * 20, groups = {};
-    for (let j = 0; j < 4; j++) {
-      const kind = ENCOUNTER_KINDS[j], info = ptr(a + 4 + j * 4);
-      if (info < 0)
+    const a = p.wild + i * stride;
+    for (let t = 0; t < blocks; t++) {
+      const groups = {};
+      for (let j = 0; j < 4; j++) {
+        const kind = ENCOUNTER_KINDS[j], info = ptr(a + 4 + (t * per + j) * 4);
+        if (info < 0)
+          continue;
+        if (b[info + 1] !== 0)
+          throw Error("Unrecognised encounter table layout.");
+        const start = ptr(info + 4);
+        groups[kind.id] = { rate: b[info], slots: Array.from({ length: kind.count }, (_, n) => ({ minLevel: b[start + n * 4], maxLevel: b[start + n * 4 + 1], species: v.getUint16(start + n * 4 + 2, true) })) };
+      }
+      if (p.wildTod && !Object.keys(groups).length)
         continue;
-      if (b[info + 1] !== 0)
-        throw Error("Time-of-day encounter tables need a separate adapter.");
-      const start = ptr(info + 4);
-      groups[kind.id] = { rate: b[info], slots: Array.from({ length: kind.count }, (_, n) => ({ minLevel: b[start + n * 4], maxLevel: b[start + n * 4 + 1], species: v.getUint16(start + n * 4 + 2, true) })) };
+      rows.push({ key: b[a] + "." + b[a + 1] + (p.wildTod ? "@" + t : ""), bank: b[a], map: b[a + 1], ...(p.wildTod ? { time: names[t] } : {}), groups });
     }
-    rows.push({ key: b[a] + "." + b[a + 1], bank: b[a], map: b[a + 1], groups });
   }
   return rows;
 }
@@ -791,16 +797,16 @@ function applyGameDataEdits(source, p, edits, output) {
     report.push("Trainer " + id);
   }
   if (Object.keys(edits.encounters || {}).length) {
-    const rows = Array.from({ length: p.wildCount }, (_, i) => record(source, p.wild + i * 20, 20));
+    const stride = p.wildStride || 20, per = p.wildTod ? TOD_WILD.kinds : 4, rows = Array.from({ length: p.wildCount }, (_, i) => record(source, p.wild + i * stride, stride));
     for (const [key, patch] of Object.entries(edits.encounters)) {
-      const parts = key.split(".").map(Number);
-      if (parts.length !== 2)
+      const [mapKey, todKey] = key.split("@"), tod = todKey === undefined ? 0 : Number(todKey), parts = mapKey.split(".").map(Number);
+      if (parts.length !== 2 || !Number.isInteger(tod) || tod < 0 || tod >= (p.wildTod ? TOD_WILD.blocks : 1) || (!p.wildTod && todKey !== undefined))
         throw Error("Invalid encounter map key.");
       parts.forEach((n) => integer(n, 0, 127, "Encounter map"));
       let index = rows.findIndex((b) => b[0] === parts[0] && b[1] === parts[1]);
       if (index < 0) {
         index = rows.length;
-        rows.push(new Uint8Array(20));
+        rows.push(new Uint8Array(stride));
         rows[index][0] = parts[0];
         rows[index][1] = parts[1];
       }
@@ -811,7 +817,7 @@ function applyGameDataEdits(source, p, edits, output) {
           continue;
         const group = patch[kind.id];
         if (!group) {
-          rv.setUint32(4 + j * 4, 0, true);
+          rv.setUint32(4 + (tod * per + j) * 4, 0, true);
           continue;
         }
         if (!Array.isArray(group.slots) || group.slots.length !== kind.count)
@@ -820,21 +826,21 @@ function applyGameDataEdits(source, p, edits, output) {
         group.slots.forEach((s, n) => {
           d2[n * 4] = integer(s.minLevel, 1, 100, "Wild minimum level");
           d2[n * 4 + 1] = integer(s.maxLevel, s.minLevel, 100, "Wild maximum level");
-          dv.setUint16(n * 4 + 2, integer(s.species, 1, p.speciesCount - 1, "Wild Pok\xE9mon"), true);
+          dv.setUint16(n * 4 + 2, integer(s.species, p.wildTod ? 0 : 1, p.speciesCount - 1, "Wild Pok\xE9mon"), true);
         });
         const info = new Uint8Array(8), iv = new DataView(info.buffer);
         info[0] = integer(group.rate, 0, 100, "Encounter rate");
         iv.setUint32(4, BASE + output.allocate(d2, "Wild " + kind.id + " slots"), true);
-        rv.setUint32(4 + j * 4, BASE + output.allocate(info, "Wild " + kind.id + " group"), true);
+        rv.setUint32(4 + (tod * per + j) * 4, BASE + output.allocate(info, "Wild " + kind.id + " group"), true);
       }
       report.push("Encounters " + key);
     }
     if (rows.length > 511)
       throw Error("Too many encounter-map rows.");
-    const d = new Uint8Array((rows.length + 1) * 20);
-    rows.forEach((r, i) => d.set(r, i * 20));
-    d[rows.length * 20] = 255;
-    d[rows.length * 20 + 1] = 255;
+    const d = new Uint8Array((rows.length + 1) * stride);
+    rows.forEach((r, i) => d.set(r, i * stride));
+    d[rows.length * stride] = 255;
+    d[rows.length * stride + 1] = 255;
     const at = output.allocate(d, "Wild encounter headers"), pv = new DataView(source.buffer, source.byteOffset, source.byteLength);
     for (const ref of p.wildRefs) {
       if (pv.getUint32(ref, true) !== BASE + p.wild)

@@ -304,6 +304,28 @@ export function discoverWildTable(b,speciesCount,isReferenced){
  return null;
 }
 
+// Wild encounter headers with time-of-day variants (Heart & Soul): bank, map, two padding
+// bytes, then four time blocks (morning, day, evening, night), each with five pointers
+// (land, water, rock smash, fishing, hidden). Rows are 84 bytes; the list ends 0xff 0xff.
+export const TOD_WILD={stride:84,blocks:4,kinds:5};
+export function discoverTodWildTable(b,speciesCount,isReferenced){
+ const S=TOD_WILD.stride,dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+ const ptr=a=>{const v=dv.getUint32(a,true);return v>=BASE&&v<BASE+b.length?v-BASE:-1;};
+ // Species 0 marks an unused slot in these tables.
+ const mon=(p,n)=>{if(p<0||p+n*4>b.length)return false;for(let i=0;i<n;i++){const q=p+i*4,m=dv.getUint16(q+2,true);// Hand-edited hacks can have a maximum below the minimum, so only the range is checked.
+ if(b[q]>100||b[q+1]>100||m>=speciesCount)return false;if(m>0&&b[q]<1)return false;}return true;};
+ const counts=[12,5,5,10,3];
+ // -1 invalid, otherwise how many pointer groups the row holds
+ const row=a=>{if(a<0||a+S>b.length||b[a+2]||b[a+3]||b[a]>127)return -1;let g=0;let any=b[a]|b[a+1];for(let t=0;t<4;t++)for(let k=0;k<5;k++){const at=a+4+(t*5+k)*4;if(dv.getUint32(at,true)===0)continue;const i=ptr(at);if(i<0||i+8>b.length||b[i]>100||b[i+1]!==0||!mon(ptr(i+4),counts[k]))return -1;g++;}return g||any?g:-1;};
+ for(let a=0;a+S<=b.length;a+=4){
+  if(row(a)<=0)continue;
+  let n=0,x=a,groups=0;while(row(x)>=0){groups+=row(x);n++;x+=S;}
+  if(n>=20&&groups>=30&&b[x]===255&&b[x+1]===255){let st=a;while(row(st-S)>=0)st-=S;if(!isReferenced||isReferenced(st))return{table:st,count:n+(a-st)/S};}
+  a=x-4>a?x-4:a;
+ }
+ return null;
+}
+
 // Trainer tables of pokeemerald-expansion releases. The record size and field
 // positions differ between releases, so they are found from the first
 // trainers (Sawyer, then five Aqua grunts): the name locates each record, the
