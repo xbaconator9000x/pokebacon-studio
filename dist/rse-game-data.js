@@ -146,6 +146,7 @@ export function discoverTrainerTable(b){
 // the catch rate (byte 8) are treated as editable; type numbering and the rest
 // differ between releases.
 const ENC=s=>[...s].map(c=>c>='A'&&c<='Z'?0xbb+c.charCodeAt(0)-65:0xd5+c.charCodeAt(0)-97);
+const ENCU=s=>[...s].map(c=>0xbb+c.charCodeAt(0)-65);
 export function findAllBytes(b,pat,limit){return findAll(b,pat,limit);}
 function findAll(b,pat,limit=64){const out=[];const first=pat[0];for(let i=b.indexOf(first);i>=0&&i+pat.length<=b.length&&out.length<limit;i=b.indexOf(first,i+1)){let ok=true;for(let k=1;k<pat.length;k++)if(b[i+k]!==pat[k]){ok=false;break;}if(ok)out.push(i);}return out;}
 export function discoverAnchoredSpecies(b,sourceSha256){
@@ -156,18 +157,22 @@ export function discoverAnchoredSpecies(b,sourceSha256){
  const S=hit.S,start=hit.x-S;
  // Names: inline in each record, or a separate table.
  let nameBase=-1,nameStride=0;
- const bn=ENC('Bulbasaur'),inn=ENC('Ivysaur');
- for(let off=0;off+inn.length<S&&nameBase<0;off++){
-  if(bn.every((v,i)=>b[hit.x+off+i]===v)&&b[hit.x+off+bn.length]===0xff&&inn.every((v,i)=>b[hit.x+S+off+i]===v)){nameBase=start+off;nameStride=S;}
- }
- if(nameBase<0){
-  const nb=findAll(b,[...bn,0xff]).filter(x=>x>0),ni=findAll(b,[...inn,0xff]);
-  for(const x of nb)for(const y of ni){const d=y-x;if(d>=10&&d<=24){nameBase=x-d;nameStride=d;}}
+ // Names are mixed case in most builds and upper case in others (Heart & Soul).
+ for(const [bn,inn] of [[ENC('Bulbasaur'),ENC('Ivysaur')],[ENCU('BULBASAUR'),ENCU('IVYSAUR')]]){
+  if(nameBase>=0)break;
+  for(let off=0;off+inn.length<S&&nameBase<0;off++){
+   if(bn.every((v,i)=>b[hit.x+off+i]===v)&&b[hit.x+off+bn.length]===0xff&&inn.every((v,i)=>b[hit.x+S+off+i]===v)){nameBase=start+off;nameStride=S;}
+  }
+  if(nameBase<0){
+   const nb=findAll(b,[...bn,0xff]).filter(x=>x>0),ni=findAll(b,[...inn,0xff]);
+   for(const x of nb)for(const y of ni){const d=y-x;if(d>=10&&d<=24){nameBase=x-d;nameStride=d;}}
+  }
  }
  if(nameBase<0)return null;
  const nameValid=i=>{const a=nameBase+i*nameStride;let n=0;for(;n<12&&b[a+n]!==0xff;n++){const c=b[a+n];if(!(c===0||c>=0xa1&&c<=0xee||[0xab,0xac,0xad,0xae,0xb0,0xb4,0x1b,0xf0,0xba,0xb8,0x2e].includes(c)))return false;}return n>0&&n<12&&b[a]!==0;};
  const valid=i=>{const a=start+i*S;if(a+S>b.length)return false;for(let k=0;k<6;k++)if(!b[a+k])return false;return b[a+6]<40&&b[a+7]<40&&nameValid(i);};
- let last=3,miss=0;for(let i=4;miss<20;i++){if(valid(i)){last=i;miss=0;}else miss++;}
+ // Large-record expansion hacks leave runs of blank unused ids (Heart & Soul has gaps of 50), so they get a longer tolerance.
+ const gap=S>=200?64:20;let last=3,miss=0;for(let i=4;miss<gap;i++){if(valid(i)){last=i;miss=0;}else miss++;}
  const speciesCount=last+1;
  const am=discoverAnchoredMoves(b),ai=discoverAnchoredItems(b);
  const lt=am&&ai?discoverLayoutTrainers(b,speciesCount,am.moveCount,ai.itemCount):null;
@@ -225,9 +230,9 @@ export function discoverAnchoredMoves(b){
 }
 export function discoverAnchoredItems(b){
  // Two known orderings of the first Poké Balls: older and newer releases.
- const orders=[[[1,'Master Ball',0],[2,'Ultra Ball',800],[3,'Great Ball',600]],[[1,'Poké Ball',200],[2,'Great Ball',600],[3,'Ultra Ball',800],[4,'Master Ball',0]]];
+ const orders=[[[1,'Master Ball',0],[2,'Ultra Ball',800],[3,'Great Ball',600]],[[1,'Poké Ball',200],[2,'Great Ball',600],[3,'Ultra Ball',800],[4,'Master Ball',0]],[[1,'Poké Ball',100],[2,'Great Ball',400],[3,'Ultra Ball',800],[4,'Master Ball',0]]];
  for(const A of orders){
-  const anchors=A.map(x=>({id:x[0],names:[x[1],x[1].toUpperCase()]}));
+  const anchors=A.map(x=>({id:x[0],names:[x[1],x[1].toUpperCase(),x[1].toUpperCase().replace('É','é')]}));
   const specs={price:{bits:[32,16],values:A.map(x=>x[2])}};
   const t=anchoredTable(b,anchors,specs,160);
   if(t)return{items:t.base,itemLayout:{stride:t.stride,namePtr:t.nameOff,price:t.fields.price},itemCount:countPtrRecords(b,t.base,t.stride,24,t.nameOff)};
@@ -295,6 +300,28 @@ export function discoverWildTable(b,speciesCount,isReferenced){
   if(seen.has(a)||!row(a))continue;
   let n=0,x=a;while(x+20<=b.length&&row(x)){seen.add(x);n++;x+=20;}
   if(n>=20&&b[x]===255&&b[x+1]===255){let s=a;while(s-20>=0&&row(s-20))s-=20;if(!isReferenced||isReferenced(s))return{table:s,count:n+(a-s)/20};}
+ }
+ return null;
+}
+
+// Wild encounter headers with time-of-day variants (Heart & Soul): bank, map, two padding
+// bytes, then four time blocks (morning, day, evening, night), each with five pointers
+// (land, water, rock smash, fishing, hidden). Rows are 84 bytes; the list ends 0xff 0xff.
+export const TOD_WILD={stride:84,blocks:4,kinds:5};
+export function discoverTodWildTable(b,speciesCount,isReferenced){
+ const S=TOD_WILD.stride,dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+ const ptr=a=>{const v=dv.getUint32(a,true);return v>=BASE&&v<BASE+b.length?v-BASE:-1;};
+ // Species 0 marks an unused slot in these tables.
+ const mon=(p,n)=>{if(p<0||p+n*4>b.length)return false;for(let i=0;i<n;i++){const q=p+i*4,m=dv.getUint16(q+2,true);// Hand-edited hacks can have a maximum below the minimum, so only the range is checked.
+ if(b[q]>100||b[q+1]>100||m>=speciesCount)return false;if(m>0&&b[q]<1)return false;}return true;};
+ const counts=[12,5,5,10,3];
+ // -1 invalid, otherwise how many pointer groups the row holds
+ const row=a=>{if(a<0||a+S>b.length||b[a+2]||b[a+3]||b[a]>127)return -1;let g=0;let any=b[a]|b[a+1];for(let t=0;t<4;t++)for(let k=0;k<5;k++){const at=a+4+(t*5+k)*4;if(dv.getUint32(at,true)===0)continue;const i=ptr(at);if(i<0||i+8>b.length||b[i]>100||b[i+1]!==0||!mon(ptr(i+4),counts[k]))return -1;g++;}return g||any?g:-1;};
+ for(let a=0;a+S<=b.length;a+=4){
+  if(row(a)<=0)continue;
+  let n=0,x=a,groups=0;while(row(x)>=0){groups+=row(x);n++;x+=S;}
+  if(n>=20&&groups>=30&&b[x]===255&&b[x+1]===255){let st=a;while(row(st-S)>=0)st-=S;if(!isReferenced||isReferenced(st))return{table:st,count:n+(a-st)/S};}
+  a=x-4>a?x-4:a;
  }
  return null;
 }
