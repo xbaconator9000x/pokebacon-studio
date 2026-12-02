@@ -31,6 +31,8 @@ CUBHMA follow-through is assigned to these existing batches, without a second wr
 
 ## Status update 2026-12-02: export friction and the all-in-one direction
 
+**Headline goal remains 100% HMA parity** ([101-item checklist](HMA_PARITY.md); all 101 are still `not_verified`). First pass on the 16 Pokémon/trainer/move/encounter items: [HMA_MON_AUDIT_2026-12-02.md](HMA_MON_AUDIT_2026-12-02.md) (5 have code, 7 partial, 4 missing; none verified). Everything below is extra to that goal.
+
 Direction: PokéBacon is the one program that builds a whole game. Project-specific content (for example an Australian dex) is imported, never built in.
 
 ### Done
@@ -50,6 +52,7 @@ Direction: PokéBacon is the one program that builds a whole game. Project-speci
 - [ ] Legendary and unlock rules: spawn conditions and story flags (for example three guardians unlocking a fourth encounter).
 
 ### Still open from earlier work
+- [ ] HMA parity verification pass: needs a real FireRed/Emerald base ROM with a verified species table; order proposed in the MON audit.
 - [ ] Play an exported ROM end to end (Shattered and a base game) and check overlaps and exits behave in game.
 - [ ] Palette overflow path exercised on a real project with prepared artwork packs.
 - [ ] Monomyth unknowns: about 180 opaque script commands.
