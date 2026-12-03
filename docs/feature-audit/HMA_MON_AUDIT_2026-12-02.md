@@ -42,3 +42,8 @@
 
 ## MON-08 trainers
 - Trainer edits are data and round-trip verified. In-game battle check still pending.
+
+## MON-04 TM/HM compatibility (partial)
+- pokeemerald: TM/HM move list at 0x762c44 (58 entries), `gTMHMLearnsets` at 0x77c6fc (8 bytes per species, bit n = TM/HM n). Discovery in `dist/tmhm-data.js` matches both map addresses and reads Bulbasaur's compatibility correctly (Toxic, Solar Beam, Cut, etc.).
+- The species editor has a TM/HM checklist, saved as `romEdits.tmhm` and written on export. `scripts/make-tmhm-test-rom.mjs` confirmed the bytes change.
+- Not done: tutor compatibility (`gTutorLearnsets`, 16 bits per species with `gTutorMoves` at 0x762094), in-game check, Heart & Soul and FRLG. Status stays `not_verified`.
