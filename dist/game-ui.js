@@ -9,7 +9,7 @@ import{regionalDexTab}from'./regional-dex-ui.js';
 import{trainerWarnings,legalitySummary}from'./trainer-legality.js';
 export function gameWorkshop(api){
  const $=s=>document.querySelector(s),esc=api.esc,state={tab:'overview',query:'',limit:40,context:null,revision:0,choiceStamps:new Map()};
- const typeNames=()=>state.context?.profile?.typeMax===18?[...TYPE_NAMES,'Fairy']:TYPE_NAMES;
+ const typeNames=()=>state.context?.profile?.typeNames||(state.context?.profile?.typeMax===18?[...TYPE_NAMES,'Fairy']:TYPE_NAMES);
  const edits=()=>editsFor(api.project(),state.context.hash)||{},effective=(key,id)=>({...(state.context.data[key][id]||state.context.data[key].find(r=>r.id===id)),...edits()[key]?.[id]});
  async function context(progress){const s=api.session();if(!s)throw Error('Open the original GBA ROM first.');const c=await gameContext(s.reader,progress);state.context=c;return c;}
  async function open(tab=state.tab){if(!api.session()){api.modal('Open your source ROM','<p>Game tools read your ROM’s Pokémon, moves, items, trainer teams, encounters and sprites. Open the original ROM used by this project.</p><button id="gameChooseROM" type="button" class="primary">Choose GBA ROM</button>');$('#gameChooseROM').onclick=()=>api.pickROM('game');return;}api.modal('Reading game data','<p id="gameReadProgress">Verifying native tables…</p>');try{state.context=await context(t=>{if($('#gameReadProgress'))$('#gameReadProgress').textContent=t;});state.tab=tab;state.query='';state.limit=40;render();}catch(e){api.error(e);}}

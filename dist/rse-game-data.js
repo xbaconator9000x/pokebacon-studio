@@ -178,9 +178,9 @@ export function discoverAnchoredSpecies(b,sourceSha256){
  const lt=am&&ai?discoverLayoutTrainers(b,speciesCount,am.moveCount,ai.itemCount):null;
  const capabilities={species:true,moves:!!am,items:!!ai,trainers:!!lt,encounters:false};
  return{version:2,rse:true,sourceSha256,capabilities,speciesCount,moveCount:am?am.moveCount:0,itemCount:ai?ai.itemCount:0,moveLayout:am?am.moveLayout:void 0,itemLayout:ai?ai.itemLayout:void 0,itemFields:ai?['price']:void 0,abilityCount:0,trainerCount:lt?lt.trainerCount:0,trainerClassCount:lt?1:0,trainerLayout:lt?lt.trainerLayout:void 0,
-  speciesNames:nameBase,baseStats:start,statsStride:S,speciesLayout:{stride:S,nameBase,nameStride,nameLen:11,types:0,catchRate:8,genderRatio:0,eggCycles:0,friendship:0},
+  speciesNames:nameBase,baseStats:start,statsStride:S,speciesLayout:{stride:S,nameBase,nameStride,nameLen:11,types:1,catchRate:8,genderRatio:0,eggCycles:0,friendship:0},
   moveNames:-1,moves:am?am.moves:-1,learnsets:null,evolutions:null,evolutionSlots:5,speciesAbilities:null,items:ai?ai.items:-1,itemNames:-1,abilityNames:-1,trainers:lt?lt.trainers:-1,trainerClasses:-1,wild:-1,wildCount:0,
-  speciesFields:['name','stats','catchRate'],typeMax:0};
+  speciesFields:['name','stats','types','catchRate'],typeMax:20,typeNames:['None','Normal','Fighting','Flying','Poison','Ground','Rock','Bug','Ghost','Steel','???','Fire','Water','Grass','Electric','Psychic','Ice','Dragon','Dark','Fairy','Stellar']};
 }
 
 // Table of records with a pointer to a name string, found from known entries:

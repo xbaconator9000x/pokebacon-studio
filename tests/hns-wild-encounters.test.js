@@ -59,3 +59,14 @@ test('species rename on a record with an inline name is not overwritten by the r
   assert.equal(after[2].name.toUpperCase(), 'RENAMED');
   assert.equal(after[2].stats[0], 61);
 });
+
+test('expansion-layout species types are editable and named with the expansion enum', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  assert.equal(profile.typeNames[11], 'Fire');
+  assert.equal(profile.typeNames[13], 'Grass');
+  assert.ok(profile.speciesFields.includes('types'));
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { species: { 1: { types: [11, 8] } } }, o);
+  assert.deepEqual(readGameData(o.bytes, profile).species[1].types, [11, 8]);
+  assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { types: [21, 1] } } }, new RomOutput(b)), /types/);
+});
