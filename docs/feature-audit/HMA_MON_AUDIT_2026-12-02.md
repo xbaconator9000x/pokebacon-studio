@@ -33,3 +33,11 @@
 - Still open for MON-01/05: abilities, evolutions and learnsets in game, move accuracy/effect, Heart & Soul move names and move types.
 - **Abilities and learnset, pokeemerald (2026-12-03):** `node scripts/make-species-test-rom.mjs ROM.gba OUT.gba TORCHIC '{"abilities":[26,26],"learnset":[{"level":1,"move":33},{"level":1,"move":45},{"level":5,"move":52}]}'`. The starter picked on the edited ROM shows ABILITY/LEVITATE on the summary and starts at Lv5 with Tackle, Growl and Ember (the edited level-up list) instead of Scratch and Growl. Heart & Soul abilities and learnsets are not editable yet (the editor reports it).
 - **Heart & Soul gender ratio, egg cycles, friendship (2026-12-03):** enabled for the 268-byte expansion record (offsets 18, 19, 20 of `struct SpeciesInfo`). Confirmed in game: an edited Chikorita (`{"genderRatio":255,"friendship":255}`) has no gender symbol and shows the full-friendship heart on the summary screen. Heart & Soul abilities (u16 x3 at +24) and learnsets are still not editable; the ability name table is not discovered on this layout yet.
+
+## MON-13 trainer payouts (partial)
+- pokeemerald `gTrainerMoneyTable` is at 0x5e2fc4 with 4-byte entries `{classId, value, 0, 0}` ending `{0xFF, default}`. Payout is value x 4 x last party level.
+- `dist/trainer-money.js` finds, reads and writes the table (discovery matches the .map address on pokeemerald, 55 classes). Unit tests added.
+- Not done: UI field, export wiring, in-game check, Heart & Soul (expansion keeps money in the class struct). Status stays `not_verified`.
+
+## MON-08 trainers
+- Trainer edits are data and round-trip verified. In-game battle check still pending.

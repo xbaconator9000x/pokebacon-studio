@@ -1861,7 +1861,7 @@
     "dist/story-ui.js": "2af16218661fe0a5c6d8f0934a9624575ec665d7f4c903e5bb04c9255e533529",
     "dist/story.css": "a864daf866be744657bf66b383e594ff6e595f8f3742edeb944018666ee3804e",
     "dist/style.css": "f99a41ef63c4fe7138c51c67380a4ec019e86c8a4015596589dcee418d935aab",
-    "dist/sw.js": "fb1dbd55fe0305f7b716fd915379fcf5751b7cea0ca6739378e73e53e1e339cc",
+    "dist/sw.js": "39625933f7a26cc9df3b29d81e0be9da104a920b79585f8af6b72adcc1baacd6",
     "dist/team-import.js": "ed2becdb414dc2d19919e42115bd31c318d8c494b0606397fff9e370c4a30df6",
     "dist/tile-grammar.js": "1b1b4f249c305f4f0f9e03a51928473a2069f37d4533bd4ca95809aba304a188",
     "dist/tileset-animation-ui.js": "299dc7ca85c01775b976ad07cb5a6721d5492695841e5610e000696364e15dd2",
@@ -1926,7 +1926,8 @@
     "dist/palette-meter.js": "9837a6bf65dcf28196380d9a956311b3f2fcdc85e08b43c79cca7252030c65f1",
     "dist/regional-dex.js": "2c54312722773f08503667f0e293eff69c36aa1bd48ab3da52d15ba3e6409434",
     "dist/regional-dex-ui.js": "bdda31b83d59e783212f6147ec646cceeb0f7cb02da69c755b03cd983b3eb9f5",
-    "dist/trainer-legality.js": "6e08060408d0e98f8f73bd83e05544c36f3ad302d5212cc30e9edf047470f784"
+    "dist/trainer-legality.js": "6e08060408d0e98f8f73bd83e05544c36f3ad302d5212cc30e9edf047470f784",
+    "dist/trainer-money.js": "ce447549d807da05cfade31ce7fedd3f9b0aea403073a418ceb069db782ae717"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
