@@ -2,6 +2,7 @@ import {ENGINE_SAVE_PROFILES,identifyEngineProfile} from './engine-profiles.js';
 import{patchNativeItems}from'./rom-items.js';
 import{findTrainerMoneyTable,writeTrainerMoney}from'./trainer-money.js';
 import{findTmhmLearnsets,encodeTmhm}from'./tmhm-data.js';
+import{findTutors,encodeTutor}from'./tutor-data.js';
 import{encodeTrainerParty}from'./native-trainer-party.js';
 import{discoverRseGameData,discoverAnchoredSpecies,discoverWildTable,discoverTodWildTable,TOD_WILD,discoverTrainerTable,readRseSpecies,readRseItem,readLayoutMove,getField,setField,readRseTrainer,encodeRseParty,readRseTrainerClass,readLayoutTrainer,encodeLayoutParty}from'./rse-game-data.js';
 var __async = (__this, __arguments, generator) => {
@@ -686,6 +687,7 @@ function applyGameDataEdits(source, p, edits, output) {
   for(const key of ['species','moves','items','trainers','encounters'])if(Object.keys(edits[key]||{}).length&&p.capabilities?.[key]===false)throw Error('The '+key+' table format is not supported in this ROM.');
   const report = [];
   if(Object.keys(edits.trainerMoney||{}).length){const t=findTrainerMoneyTable(source);if(!t)throw Error('The trainer payout table was not found in this ROM.');const w=writeTrainerMoney(source,t,edits.trainerMoney);for(const id of Object.keys(edits.trainerMoney)){for(let i=0;i<t.count;i++)if(source[t.offset+i*4]===Number(id))output.write(t.offset+i*4+1,Uint8Array.of(w[t.offset+i*4+1]));}report.push('Trainer payouts: '+Object.keys(edits.trainerMoney).length+' class(es)');}
+  if(Object.keys(edits.tutors||{}).length){const t=findTutors(source);if(!t)throw Error('The move tutor table was not found in this ROM.');for(const [idText,flags] of Object.entries(edits.tutors)){const id=integer(Number(idText),1,p.speciesCount-1,'Species');output.write(t.offset+id*4,encodeTutor(flags));}report.push('Tutor compatibility: '+Object.keys(edits.tutors).length+' species');}
   if(Object.keys(edits.tmhm||{}).length){const t=findTmhmLearnsets(source);if(!t)throw Error('The TM/HM compatibility table was not found in this ROM.');for(const [idText,flags] of Object.entries(edits.tmhm)){const id=integer(Number(idText),1,p.speciesCount-1,'Species');output.write(t.offset+id*8,encodeTmhm(flags));}report.push('TM/HM compatibility: '+Object.keys(edits.tmhm).length+' species');}
   for (const [idText, patch] of Object.entries(edits.species || {})) {
     if (p.rse) {
