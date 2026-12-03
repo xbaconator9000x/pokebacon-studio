@@ -37,7 +37,8 @@
 ## MON-13 trainer payouts (partial)
 - pokeemerald `gTrainerMoneyTable` is at 0x5e2fc4 with 4-byte entries `{classId, value, 0, 0}` ending `{0xFF, default}`. Payout is value x 4 x last party level.
 - `dist/trainer-money.js` finds, reads and writes the table (discovery matches the .map address on pokeemerald, 55 classes). Unit tests added.
-- Not done: UI field, export wiring, in-game check, Heart & Soul (expansion keeps money in the class struct). Status stays `not_verified`.
+- Wired: trainer editor has a class payout multiplier field, stored as `romEdits.trainerMoney`, validated, and written on export. `scripts/make-payout-test-rom.mjs` confirmed the bytes change in a pokeemerald export.
+- Not done: in-game battle payout check, Heart & Soul (expansion keeps money in the class struct). Status stays `not_verified`.
 
 ## MON-08 trainers
 - Trainer edits are data and round-trip verified. In-game battle check still pending.

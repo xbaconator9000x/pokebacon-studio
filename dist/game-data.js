@@ -1,5 +1,6 @@
 import {ENGINE_SAVE_PROFILES,identifyEngineProfile} from './engine-profiles.js';
 import{patchNativeItems}from'./rom-items.js';
+import{findTrainerMoneyTable,writeTrainerMoney}from'./trainer-money.js';
 import{encodeTrainerParty}from'./native-trainer-party.js';
 import{discoverRseGameData,discoverAnchoredSpecies,discoverWildTable,discoverTodWildTable,TOD_WILD,discoverTrainerTable,readRseSpecies,readRseItem,readLayoutMove,getField,setField,readRseTrainer,encodeRseParty,readRseTrainerClass,readLayoutTrainer,encodeLayoutParty}from'./rse-game-data.js';
 var __async = (__this, __arguments, generator) => {
@@ -683,6 +684,7 @@ function applyGameDataEdits(source, p, edits, output) {
   if(trustedGameProfiles.get(p)!==source)throw Error('Discover game tables from the opened ROM before writing.');
   for(const key of ['species','moves','items','trainers','encounters'])if(Object.keys(edits[key]||{}).length&&p.capabilities?.[key]===false)throw Error('The '+key+' table format is not supported in this ROM.');
   const report = [];
+  if(Object.keys(edits.trainerMoney||{}).length){const t=findTrainerMoneyTable(source);if(!t)throw Error('The trainer payout table was not found in this ROM.');const w=writeTrainerMoney(source,t,edits.trainerMoney);for(const id of Object.keys(edits.trainerMoney)){for(let i=0;i<t.count;i++)if(source[t.offset+i*4]===Number(id))output.write(t.offset+i*4+1,Uint8Array.of(w[t.offset+i*4+1]));}report.push('Trainer payouts: '+Object.keys(edits.trainerMoney).length+' class(es)');}
   for (const [idText, patch] of Object.entries(edits.species || {})) {
     if (p.rse) {
       applyRseSpecies(source, output, p, Number(idText), patch, report);
