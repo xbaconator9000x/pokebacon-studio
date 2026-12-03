@@ -1,5 +1,6 @@
 import {ENGINE_SAVE_PROFILES,identifyEngineProfile} from './engine-profiles.js';
 import{patchNativeItems}from'./rom-items.js';
+import{findTrainerMoneyTable,writeTrainerMoney}from'./trainer-money.js';
 import{encodeTrainerParty}from'./native-trainer-party.js';
 import{discoverRseGameData,discoverAnchoredSpecies,discoverWildTable,discoverTodWildTable,TOD_WILD,discoverTrainerTable,readRseSpecies,readRseItem,readLayoutMove,getField,setField,readRseTrainer,encodeRseParty,readRseTrainerClass,readLayoutTrainer,encodeLayoutParty}from'./rse-game-data.js';
 var __async = (__this, __arguments, generator) => {
@@ -541,11 +542,6 @@ function applyRseSpecies(source, output, p, id, patch, report) {
       throw Error("This ROM's " + k + " data is not editable yet.");
   if (!L.types && patch.types && JSON.stringify(patch.types) !== JSON.stringify(now.types))
     throw Error("This ROM's types data is not editable yet.");
-  if (patch.name !== void 0) {
-    const n = record(source, L.nameBase + id * L.nameStride, L.nameLen);
-    writeName(n, 0, L.nameLen, patch.name);
-    output.write(L.nameBase + id * L.nameStride, n);
-  }
   if (patch.abilities && L.abilities !== void 0) {
     if (patch.abilities.length !== 2)
       throw Error("Two abilities are required.");
@@ -563,6 +559,11 @@ function applyRseSpecies(source, output, p, id, patch, report) {
   }
   patchFields(b, patch, [["catchRate", 8, 1, 0, 255], ...["genderRatio", "eggCycles", "friendship"].filter((k) => L[k]).map((k) => [k, L[k], 1, k === "eggCycles" ? 1 : 0, 255])]);
   output.write(at, b);
+  if (patch.name !== void 0) {
+    const n = record(source, L.nameBase + id * L.nameStride, L.nameLen);
+    writeName(n, 0, L.nameLen, patch.name);
+    output.write(L.nameBase + id * L.nameStride, n);
+  }
   if (patch.learnset && JSON.stringify(patch.learnset) !== JSON.stringify(readSpecies(source, p, id).learnset))
     writeLearnset(output, p, id, patch.learnset);
   if (patch.evolutions && p.evolutionStride && JSON.stringify(patch.evolutions) !== JSON.stringify(readEvolutions(source, p, id)))
@@ -683,6 +684,7 @@ function applyGameDataEdits(source, p, edits, output) {
   if(trustedGameProfiles.get(p)!==source)throw Error('Discover game tables from the opened ROM before writing.');
   for(const key of ['species','moves','items','trainers','encounters'])if(Object.keys(edits[key]||{}).length&&p.capabilities?.[key]===false)throw Error('The '+key+' table format is not supported in this ROM.');
   const report = [];
+  if(Object.keys(edits.trainerMoney||{}).length){const t=findTrainerMoneyTable(source);if(!t)throw Error('The trainer payout table was not found in this ROM.');const w=writeTrainerMoney(source,t,edits.trainerMoney);for(const id of Object.keys(edits.trainerMoney)){for(let i=0;i<t.count;i++)if(source[t.offset+i*4]===Number(id))output.write(t.offset+i*4+1,Uint8Array.of(w[t.offset+i*4+1]));}report.push('Trainer payouts: '+Object.keys(edits.trainerMoney).length+' class(es)');}
   for (const [idText, patch] of Object.entries(edits.species || {})) {
     if (p.rse) {
       applyRseSpecies(source, output, p, Number(idText), patch, report);

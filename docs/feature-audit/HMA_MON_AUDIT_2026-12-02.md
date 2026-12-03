@@ -9,3 +9,36 @@
 - Still open for MON-11: Heart & Soul (time-of-day tables) in game, other groups (water, rock smash, fishing) and levels. `parityStatus` stays `not_verified` until those are done.
 - **In-game sighting, Heart & Soul 2.0.6 (2026-12-02):** `node scripts/make-encounter-test-rom.mjs ROM.gba OUT.gba 0.11@1,0.11@3 1` sets the day and night land tables of map 0.11 (Route 29) to species 1. Using a save-state on Route 29 after the intro, clock, Elm's lab and Chikorita, the same walk through tall grass gives a wild Hoothoot Lv3 on the unedited ROM and a wild Bulbasaur Lv3 on the edited ROM. Time-of-day tables are written correctly. The game was in the night block (3) in the emulator.
 - Drive runs with `scripts/emu-drive.mjs` (headless bundled mGBA; `LOAD=state` restores a save-state). Still open for MON-11: water, rock smash and fishing groups, level edits, and the editor UI path (the check used the data API, not the Wild Pokémon tab).
+
+## MON-01/05 verification pass, step 1: names (2026-12-03)
+
+- `node scripts/make-name-test-rom.mjs ROM.gba OUT.gba "OLD SPECIES=NEW" "OLD MOVE=NEW"` renames a species and a move in a copy of the ROM.
+- **pokeemerald:** the wild Poochyena shows as BACONYENA in the battle text and the renamed move BACONATE appears in the fight menu. Species and move names work in game.
+- **Heart & Soul:** the first run showed no change. The in-game check found a real bug: for a record with an inline name (268 byte species records) the name was written first and then the whole record write put the old name back, so the rename was silently lost. Fixed in `dist/game-data.js` (name written after the record), with a regression test that fails without the fix. After the fix the wild encounter reads "BACONHOOT" in game.
+- Heart & Soul move names live behind text pointers and are not editable yet (the editor reports this and refuses the edit). Base stats, types, power, accuracy and PP are not yet confirmed in game.
+- **Base stats, pokeemerald (2026-12-03):** `node scripts/make-stat-test-rom.mjs ROM.gba OUT.gba TORCHIC 100,100,100,100,100,100`. A starter picked on the edited ROM shows Lv5 stats of HP 26, Atk 15, Def 15, SpA 15, SpD 15, Spe 16 on the summary screen, against HP 20, Atk 11, Def 9, SpA 12, SpD 10, Spe 10 unedited. (A save-state taken after the starter was chosen keeps old stats, because party stats are stored when the Pokémon is created; test from before the pick.) Heart & Soul stats, types and move power/PP are still to check.
+
+## MON-16 trainer legality warnings (2026-12-03)
+
+- New `dist/trainer-legality.js` (pure functions, 8 tests in `tests/trainer-legality.test.js`) and a live summary under the party in the trainer editor (`#partyWarnings`, updates on every change).
+- Errors: level outside 1 to 100, species missing from the table. Warnings: a species below the level it evolves at (names the earlier form), duplicate moves, no moves when moves are custom. Notes: a move that is not learned by level-up (including earlier forms) by that level, which stays a note because TMs, tutors and egg moves can supply it.
+- Checked in the real UI on pokeemerald: a Level 10 Golbat shows "ZUBAT only evolves into it at level 22, so level 10 is too low". On ROMs where evolutions or learnsets are unreadable (Heart & Soul today) it stays silent rather than guessing.
+- Scope limit versus the HMA acceptance line ("species/learnset restrictions"): TM/HM and tutor compatibility are not checked yet, so `parityStatus` stays `not_verified`.
+- **Heart & Soul base stats (2026-12-03):** `make-stat-test-rom.mjs ROM.gba OUT.gba CHIKORITA 100,100,100,100,100,100`. A starter picked on the edited ROM shows Lv5 HP 25, Atk 15, Def 13, SpA 15, SpD 15, Spe 16 against HP 20, Atk 10, Def 10, SpA 10, SpD 11, Spe 9 unedited (natures differ slightly between runs, so compare the jump, not exact values). Stats confirmed in game on both ROMs.
+- **Types:** `make-stat-test-rom.mjs ... TORCHIC 45,60,40,45,70,50 11,11` makes the pokeemerald Torchic show TYPE/WATER on the summary screen. Heart & Soul types were not editable at first (the editor reported it rather than writing nothing); the expansion layout is now enabled with the expansion type enum (None, Normal, ... Fairy, Stellar) and an edited Chikorita shows TYPE/FIRE in game on Heart & Soul too.
+- Still open for MON-01/05: abilities, evolutions and learnsets in game, move power/PP/type, and Heart & Soul move names.
+- **Move power, PP and type (2026-12-03):** `node scripts/make-move-test-rom.mjs ROM.gba OUT.gba SCRATCH power=255,pp=40,type=11`.
+  - pokeemerald: the fight menu shows PP x/40 and TYPE/WATER for Scratch, and one hit empties a Lv3 Poochyena's HP bar and faints it; the unedited Scratch leaves it standing.
+  - Heart & Soul: Tackle with power 255 and PP 40 shows PP 35/40 in the fight menu and faints the wild Hoothoot in one hit; unedited, the Hoothoot survives and uses Foresight. Move type is not editable on Heart & Soul yet (the editor reports it).
+- Still open for MON-01/05: abilities, evolutions and learnsets in game, move accuracy/effect, Heart & Soul move names and move types.
+- **Abilities and learnset, pokeemerald (2026-12-03):** `node scripts/make-species-test-rom.mjs ROM.gba OUT.gba TORCHIC '{"abilities":[26,26],"learnset":[{"level":1,"move":33},{"level":1,"move":45},{"level":5,"move":52}]}'`. The starter picked on the edited ROM shows ABILITY/LEVITATE on the summary and starts at Lv5 with Tackle, Growl and Ember (the edited level-up list) instead of Scratch and Growl. Heart & Soul abilities and learnsets are not editable yet (the editor reports it).
+- **Heart & Soul gender ratio, egg cycles, friendship (2026-12-03):** enabled for the 268-byte expansion record (offsets 18, 19, 20 of `struct SpeciesInfo`). Confirmed in game: an edited Chikorita (`{"genderRatio":255,"friendship":255}`) has no gender symbol and shows the full-friendship heart on the summary screen. Heart & Soul abilities (u16 x3 at +24) and learnsets are still not editable; the ability name table is not discovered on this layout yet.
+
+## MON-13 trainer payouts (partial)
+- pokeemerald `gTrainerMoneyTable` is at 0x5e2fc4 with 4-byte entries `{classId, value, 0, 0}` ending `{0xFF, default}`. Payout is value x 4 x last party level.
+- `dist/trainer-money.js` finds, reads and writes the table (discovery matches the .map address on pokeemerald, 55 classes). Unit tests added.
+- Wired: trainer editor has a class payout multiplier field, stored as `romEdits.trainerMoney`, validated, and written on export. `scripts/make-payout-test-rom.mjs` confirmed the bytes change in a pokeemerald export.
+- Not done: in-game battle payout check, Heart & Soul (expansion keeps money in the class struct). Status stays `not_verified`.
+
+## MON-08 trainers
+- Trainer edits are data and round-trip verified. In-game battle check still pending.

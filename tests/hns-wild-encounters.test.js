@@ -49,3 +49,34 @@ test('a time-of-day key is refused on a classic table', async () => {
   profile.wildTod = false;
   assert.throws(() => applyGameDataEdits(b, profile, { encounters: { '0.5@1': { land: { rate: 1, slots: Array(12).fill({ minLevel: 1, maxLevel: 2, species: 5 }) } } } }, new RomOutput(b)), /Invalid encounter map key/);
 });
+
+test('species rename on a record with an inline name is not overwritten by the record write', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { species: { 1: { name: 'BACONSAUR' }, 2: { name: 'RENAMED', stats: [61, 62, 63, 60, 80, 80] } } }, o);
+  const after = readGameData(o.bytes, profile).species;
+  assert.equal(after[1].name.toUpperCase(), 'BACONSAUR');
+  assert.equal(after[2].name.toUpperCase(), 'RENAMED');
+  assert.equal(after[2].stats[0], 61);
+});
+
+test('expansion-layout species types are editable and named with the expansion enum', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  assert.equal(profile.typeNames[11], 'Fire');
+  assert.equal(profile.typeNames[13], 'Grass');
+  assert.ok(profile.speciesFields.includes('types'));
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { species: { 1: { types: [11, 8] } } }, o);
+  assert.deepEqual(readGameData(o.bytes, profile).species[1].types, [11, 8]);
+  assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { types: [21, 1] } } }, new RomOutput(b)), /types/);
+});
+
+test('268-byte species records expose gender ratio, egg cycles and friendship', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  if (profile.speciesLayout.stride !== 268) return;
+  assert.ok(profile.speciesFields.includes('genderRatio'));
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { species: { 1: { genderRatio: 255, eggCycles: 25, friendship: 200 } } }, o);
+  const s = readGameData(o.bytes, profile).species[1];
+  assert.deepEqual([s.genderRatio, s.eggCycles, s.friendship], [255, 25, 200]);
+});
