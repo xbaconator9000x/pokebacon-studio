@@ -70,3 +70,13 @@ test('expansion-layout species types are editable and named with the expansion e
   assert.deepEqual(readGameData(o.bytes, profile).species[1].types, [11, 8]);
   assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { types: [21, 1] } } }, new RomOutput(b)), /types/);
 });
+
+test('268-byte species records expose gender ratio, egg cycles and friendship', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  if (profile.speciesLayout.stride !== 268) return;
+  assert.ok(profile.speciesFields.includes('genderRatio'));
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { species: { 1: { genderRatio: 255, eggCycles: 25, friendship: 200 } } }, o);
+  const s = readGameData(o.bytes, profile).species[1];
+  assert.deepEqual([s.genderRatio, s.eggCycles, s.friendship], [255, 25, 200]);
+});
