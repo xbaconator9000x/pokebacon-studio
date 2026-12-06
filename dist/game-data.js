@@ -413,6 +413,7 @@ function readSpecies(bytes, p, id) {
   if (p.rse) {
     const s = readRseSpecies(get(bytes).b, p, id, fixedName);
     if (p.learnsets) s.learnset = readLearnset(bytes, get(bytes).ptr(p.learnsets + id * 4), p.moveCount, p.learnsetStride);
+    else if (p.speciesLayout.learnsetPtr !== void 0) { const at = p.baseStats + id * p.speciesLayout.stride + p.speciesLayout.learnsetPtr; s.learnset = readLearnset(bytes, get(bytes).ptr(at), p.moveCount, 4); }
     if (p.evolutionStride) s.evolutions = readEvolutions(bytes, p, id);
     return s;
   }
@@ -537,7 +538,7 @@ function applyRseSpecies(source, output, p, id, patch, report) {
   integer(id, 1, p.speciesCount - 1, "Species");
   const L = p.speciesLayout, at = p.baseStats + id * L.stride, b = record(source, at, L.stride), now = readRseSpecies(source, p, id, fixedName);
   for (const k of ["baseExp", "abilities", "evYield", "items", "growthRate", "eggGroups", "learnset", "evolutions"])
-    if (!(k === "abilities" && (L.abilities !== void 0 || L.abilitiesU16 !== void 0)) && !(k === "learnset" && p.learnsets) && !(k === "evolutions" && p.evolutionStride) && patch[k] !== void 0 && JSON.stringify(patch[k]) !== JSON.stringify(now[k]))
+    if (!(k === "abilities" && (L.abilities !== void 0 || L.abilitiesU16 !== void 0)) && !(k === "learnset" && (p.learnsets || L.learnsetPtr !== void 0)) && !(k === "evolutions" && p.evolutionStride) && patch[k] !== void 0 && JSON.stringify(patch[k]) !== JSON.stringify(now[k]))
       throw Error("This ROM's " + k + " data is not editable yet.");
   for (const k of ["genderRatio", "eggCycles", "friendship"])
     if (!L[k] && patch[k] !== void 0 && patch[k] !== now[k])
@@ -552,6 +553,22 @@ function applyRseSpecies(source, output, p, id, patch, report) {
     if (patch.abilities.length !== 2)
       throw Error("Two abilities are required.");
     patch.abilities.forEach((n, i) => b[L.abilities + i] = integer(n, 0, p.abilityCount - 1, "Ability"));
+  }
+  if (patch.learnset && L.learnsetPtr !== void 0 && JSON.stringify(patch.learnset) !== JSON.stringify(readSpecies(source, p, id).learnset)) {
+    if (!Array.isArray(patch.learnset) || patch.learnset.length > 127)
+      throw Error("Keep the learnset within127 entries.");
+    let prev = 0;
+    const raw = [];
+    for (const e of patch.learnset) {
+      const level = integer(e.level, 0, 100, "Learn level"), move = integer(e.move, 1, p.moveCount - 1, "Learn move");
+      if (level < prev)
+        throw Error("Learnset must be ordered by level.");
+      prev = level;
+      raw.push(move & 255, move >>> 8, level, 0);
+    }
+    raw.push(255, 255, 0, 0);
+    const na = output.allocate(Uint8Array.from(raw), "Level-up learnset");
+    new DataView(b.buffer, b.byteOffset).setUint32(L.learnsetPtr, BASE + na, true);
   }
   if (patch.stats) {
     if (patch.stats.length !== 6)
@@ -570,7 +587,7 @@ function applyRseSpecies(source, output, p, id, patch, report) {
     writeName(n, 0, L.nameLen, patch.name);
     output.write(L.nameBase + id * L.nameStride, n);
   }
-  if (patch.learnset && JSON.stringify(patch.learnset) !== JSON.stringify(readSpecies(source, p, id).learnset))
+  if (patch.learnset && L.learnsetPtr === void 0 && JSON.stringify(patch.learnset) !== JSON.stringify(readSpecies(source, p, id).learnset))
     writeLearnset(output, p, id, patch.learnset);
   if (patch.evolutions && p.evolutionStride && JSON.stringify(patch.evolutions) !== JSON.stringify(readEvolutions(source, p, id)))
     writeEvolutions(source, output, p, id, patch.evolutions);

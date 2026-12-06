@@ -57,3 +57,8 @@
 ## HEX-01/02/09 hex edit round trip (partial)
 - `scripts/make-hex-test-rom.mjs` stages a byte edit through the app's hex workspace (`stageROMHex`) and installs it with `installROMHexEdits` into the native ROM writer on a real pokeemerald ROM. Output bytes changed only at the staged offset; unrelated bytes untouched.
 - The edited ROM boots in the bundled mGBA to the title screen. Getting to the edited intro text from a cold boot was too timing-sensitive to finish, so an in-game visible check is still to do (from a save state near the text). Status stays `not_verified`.
+
+## Heart & Soul level-up learnsets (2026-12-06)
+- Each 268-byte species record holds its own level-up pointer at +152, to a list of `{u16 move, u16 level}` ending `{0xFFFF, 0xFFFF}`. The editor now reads it and writes a new list into free space, repointing the record.
+- `make-species-test-rom.mjs hns.gba OUT.gba Chikorita '{"learnset":[{"level":1,"move":33},{"level":1,"move":52},{"level":2,"move":89},{"level":5,"move":52}]}'`: the starter picked on the edited ROM knows Tackle, Ember and Earthquake on the battle moves page (unedited: Tackle, Growl). Confirmed in game.
+- The same record has an evolution pointer at +164 (not wired yet). Still open for Heart & Soul: move names and types, evolutions, ability name list. Status stays `not_verified`.
