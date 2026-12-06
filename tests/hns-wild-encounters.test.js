@@ -90,3 +90,14 @@ test('268-byte species records edit u16 ability ids', async () => {
   assert.deepEqual(readGameData(o.bytes, profile).species[1].abilities, [22, 300]);
   assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { abilities: [5000, 1] } } }, new RomOutput(b)), /Ability/);
 });
+
+test('268-byte species records read and write the per-record level-up learnset pointer', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  if (profile.speciesLayout.stride !== 268) return;
+  assert.ok(profile.speciesFields.includes('learnset'));
+  const o = new RomOutput(b);
+  const learnset = [{ level: 1, move: 33 }, { level: 1, move: 52 }, { level: 5, move: 89 }];
+  applyGameDataEdits(b, profile, { species: { 1: { learnset } } }, o);
+  assert.deepEqual(readGameData(o.bytes, profile).species[1].learnset, learnset.map(e => ({ move: e.move, level: e.level })));
+  assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { learnset: [{ level: 9, move: 33 }, { level: 2, move: 33 }] } } }, new RomOutput(b)), /ordered/);
+});
