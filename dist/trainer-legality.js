@@ -30,7 +30,7 @@ function ancestors(id, ix) {
   return out;
 }
 
-export function trainerWarnings(party, { species, moveName = (id) => 'move ' + id, custom = false, levelMethods = LEVEL_EVOLUTION_METHODS } = {}) {
+export function trainerWarnings(party, { species, moveName = (id) => 'move ' + id, custom = false, levelMethods = LEVEL_EVOLUTION_METHODS, machineMoves = null } = {}) {
   const ix = indexSpecies(species), warnings = [];
   const name = (id) => ix.byId.get(id)?.name || 'Pokémon ' + id;
   (party || []).forEach((m, i) => {
@@ -55,7 +55,15 @@ export function trainerWarnings(party, { species, moveName = (id) => 'move ' + i
       for (const l of s?.learnset || []) if (l.level <= level) learnable.add(l.move);
     }
     if (!(rec.learnset || []).length) return; // learnset not readable on this ROM; avoid false alarms
-    for (const mv of moves) if (!learnable.has(mv)) add('note', `${moveName(mv)} is not learned by level-up by level ${level}. Fine if it comes from a TM, tutor or egg move.`);
+    // TM, HM and tutor moves this species can be taught (and, if it evolved, its earlier forms).
+    const taught = new Set();
+    if (machineMoves) for (const id of [m.species, ...ancestors(m.species, ix).map((p) => p.id)]) for (const mv of machineMoves(id) || []) taught.add(mv);
+    for (const mv of moves) {
+      if (learnable.has(mv) || taught.has(mv)) continue;
+      add('note', machineMoves
+        ? `${moveName(mv)} is not learned by level-up by level ${level} and is not a TM, HM or tutor move for it. Fine if it is an egg move.`
+        : `${moveName(mv)} is not learned by level-up by level ${level}. Fine if it comes from a TM, tutor or egg move.`);
+    }
   });
   return warnings;
 }
