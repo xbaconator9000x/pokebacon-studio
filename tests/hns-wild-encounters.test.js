@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discoverTodWildTable, TOD_WILD } from '../dist/rse-game-data.js';
+import { discoverTodWildTable, TOD_WILD, discoverAnchoredAbilities } from '../dist/rse-game-data.js';
 import { readGameData, applyGameDataEdits, discoverGameData } from '../dist/game-data.js';
 import { RomOutput } from '../dist/rom-writer.js';
 
@@ -121,4 +121,27 @@ test('268-byte species records read and write expansion evolution lists', async 
   const at = new DataView(o.bytes.buffer, o.bytes.byteOffset).getUint32(rec + 164, true) - 0x08000000;
   assert.equal(new DataView(o.bytes.buffer, o.bytes.byteOffset).getUint32(at + 8, true), 0x08123456);
   assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { evolutions: [{ method: 5, param: 0, species: 3 }] } } }, new RomOutput(b)), /editable/);
+});
+
+test('expansion move records edit type and rename through text pointers', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  const at = 0x180000, dv = new DataView(b.buffer);
+  b.set([...up('TACKLE'), 0xff], 0x1c0000);
+  for (let i = 1; i < 60; i++) dv.setUint32(at + i * 68, 0x08000000 + 0x1c0000, true);
+  profile.capabilities = { ...profile.capabilities, moves: true };
+  profile.moves = at; profile.moveCount = 60;
+  profile.moveLayout = { stride: 68, namePtr: 0, fields: { power: { at: 8, sh: 23, bits: 9 }, accuracy: { at: 9, sh: 24, bits: 7 }, pp: { at: 11, sh: 24, bits: 8 }, type: { at: 7, sh: 24, bits: 5 } } };
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { moves: { 33: { name: 'BACON BASH', type: 11, power: 200 } } }, o);
+  const m = readGameData(o.bytes, profile).moves[33];
+  assert.equal(m.name, 'BACON BASH'); assert.equal(m.type, 11); assert.equal(m.power, 200);
+  assert.equal(readGameData(o.bytes, profile).moves[34].name, 'TACKLE');
+});
+
+test('expansion ability names are found by their inline records', () => {
+  const b = new Uint8Array(0x20000), S = 28, base = 0x8000, names = { 0: '-------', 1: 'STENCH', 2: 'DRIZZLE', 3: 'SPEED BOOST', 22: 'INTIMIDATE', 34: 'CHLOROPHYLL', 65: 'OVERGROW' };
+  const enc = t => [...t].map(c => c === ' ' ? 0 : c === '-' ? 0xae : 0xbb + c.charCodeAt(0) - 65);
+  for (let i = 0; i < 70; i++) { const n = names[i] || 'ABILITY' + String.fromCharCode(65 + i % 26); b.set([...enc(n), 0xff], base + i * S); new DataView(b.buffer).setUint32(base + i * S + 20, 0x08100000, true); }
+  const r = discoverAnchoredAbilities(b);
+  assert.equal(r.abilityNames, base); assert.equal(r.abilityNameLength, S); assert.equal(r.abilityCount, 70);
 });
