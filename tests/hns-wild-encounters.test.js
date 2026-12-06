@@ -95,6 +95,7 @@ test('268-byte species records read and write the per-record level-up learnset p
   const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
   if (profile.speciesLayout.stride !== 268) return;
   assert.ok(profile.speciesFields.includes('learnset'));
+  profile.moveCount = 900; // the synthetic ROM has no move table
   const o = new RomOutput(b);
   const learnset = [{ level: 1, move: 33 }, { level: 1, move: 52 }, { level: 5, move: 89 }];
   applyGameDataEdits(b, profile, { species: { 1: { learnset } } }, o);
