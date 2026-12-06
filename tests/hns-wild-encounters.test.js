@@ -80,3 +80,13 @@ test('268-byte species records expose gender ratio, egg cycles and friendship', 
   const s = readGameData(o.bytes, profile).species[1];
   assert.deepEqual([s.genderRatio, s.eggCycles, s.friendship], [255, 25, 200]);
 });
+
+test('268-byte species records edit u16 ability ids', async () => {
+  const b = build(), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  if (profile.speciesLayout.stride !== 268) return;
+  assert.ok(profile.speciesFields.includes('abilities'));
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { species: { 1: { abilities: [22, 300] } } }, o);
+  assert.deepEqual(readGameData(o.bytes, profile).species[1].abilities, [22, 300]);
+  assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { abilities: [5000, 1] } } }, new RomOutput(b)), /Ability/);
+});

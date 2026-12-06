@@ -71,7 +71,7 @@ function tolerantName(fixedName,b,at,n){
 }
 export function readRseSpecies(b,p,id,fixedName){
  const L=p.speciesLayout,a=p.baseStats+id*L.stride;
- return{id,name:tolerantName(fixedName,b,L.nameBase+id*L.nameStride,L.nameLen),stats:Array.from(b.slice(a,a+6)),types:[b[a+6],b[a+7]],catchRate:b[a+8],baseExp:0,evYield:[0,0,0,0,0,0],items:[0,0],genderRatio:L.genderRatio?b[a+L.genderRatio]:0,eggCycles:L.eggCycles?b[a+L.eggCycles]:0,friendship:L.friendship?b[a+L.friendship]:0,growthRate:0,eggGroups:[0,0],abilities:L.abilities===undefined?[0,0]:[b[a+L.abilities],b[a+L.abilities+1]],learnset:[],evolutions:[]};
+ return{id,name:tolerantName(fixedName,b,L.nameBase+id*L.nameStride,L.nameLen),stats:Array.from(b.slice(a,a+6)),types:[b[a+6],b[a+7]],catchRate:b[a+8],baseExp:0,evYield:[0,0,0,0,0,0],items:[0,0],genderRatio:L.genderRatio?b[a+L.genderRatio]:0,eggCycles:L.eggCycles?b[a+L.eggCycles]:0,friendship:L.friendship?b[a+L.friendship]:0,growthRate:0,eggGroups:[0,0],abilities:L.abilitiesU16!==undefined?[b[a+L.abilitiesU16]|b[a+L.abilitiesU16+1]<<8,b[a+L.abilitiesU16+2]|b[a+L.abilitiesU16+3]<<8]:L.abilities===undefined?[0,0]:[b[a+L.abilities],b[a+L.abilities+1]],learnset:[],evolutions:[]};
 }
 export function getField(b,a,f){let v=0;for(let i=3;i>=0;i--)v=v*256+(b[a+f.at+i]||0);return Math.floor(v/2**f.sh)%2**f.bits;}
 export function setField(b,a,f,x){const m=2**f.bits-1;if(!Number.isInteger(x)||x<0||x>m)throw Error('Value must be a whole number from 0 to '+m+'.');let v=0;for(let i=3;i>=0;i--)v=v*256+(b[a+f.at+i]||0);const old=Math.floor(v/2**f.sh)%2**f.bits;v+=(x-old)*2**f.sh;for(let i=0;i<4;i++){b[a+f.at+i]=v%256;v=Math.floor(v/256);}}
@@ -178,9 +178,9 @@ export function discoverAnchoredSpecies(b,sourceSha256){
  const lt=am&&ai?discoverLayoutTrainers(b,speciesCount,am.moveCount,ai.itemCount):null;
  const capabilities={species:true,moves:!!am,items:!!ai,trainers:!!lt,encounters:false};
  return{version:2,rse:true,sourceSha256,capabilities,speciesCount,moveCount:am?am.moveCount:0,itemCount:ai?ai.itemCount:0,moveLayout:am?am.moveLayout:void 0,itemLayout:ai?ai.itemLayout:void 0,itemFields:ai?['price']:void 0,abilityCount:0,trainerCount:lt?lt.trainerCount:0,trainerClassCount:lt?1:0,trainerLayout:lt?lt.trainerLayout:void 0,
-  speciesNames:nameBase,baseStats:start,statsStride:S,speciesLayout:{stride:S,nameBase,nameStride,nameLen:11,types:1,catchRate:8,...(S===268?{genderRatio:18,eggCycles:19,friendship:20}:{genderRatio:0,eggCycles:0,friendship:0})},
+  speciesNames:nameBase,baseStats:start,statsStride:S,speciesLayout:{stride:S,nameBase,nameStride,nameLen:11,types:1,catchRate:8,...(S===268?{genderRatio:18,eggCycles:19,friendship:20,abilitiesU16:24}:{genderRatio:0,eggCycles:0,friendship:0})},
   moveNames:-1,moves:am?am.moves:-1,learnsets:null,evolutions:null,evolutionSlots:5,speciesAbilities:null,items:ai?ai.items:-1,itemNames:-1,abilityNames:-1,trainers:lt?lt.trainers:-1,trainerClasses:-1,wild:-1,wildCount:0,
-  speciesFields:['name','stats','types','catchRate',...(S===268?['genderRatio','eggCycles','friendship']:[])],typeMax:20,typeNames:['None','Normal','Fighting','Flying','Poison','Ground','Rock','Bug','Ghost','Steel','???','Fire','Water','Grass','Electric','Psychic','Ice','Dragon','Dark','Fairy','Stellar']};
+  speciesFields:['name','stats','types','catchRate',...(S===268?['genderRatio','eggCycles','friendship','abilities']:[])],typeMax:20,typeNames:['None','Normal','Fighting','Flying','Poison','Ground','Rock','Bug','Ghost','Steel','???','Fire','Water','Grass','Electric','Psychic','Ice','Dragon','Dark','Fairy','Stellar']};
 }
 
 // Table of records with a pointer to a name string, found from known entries:

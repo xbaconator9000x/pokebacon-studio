@@ -48,3 +48,8 @@
 - The species editor has a TM/HM checklist, saved as `romEdits.tmhm` and written on export. `scripts/make-tmhm-test-rom.mjs` confirmed the bytes change.
 - Tutors: pokeemerald keeps a 30-move list at 0x762094 followed directly by one u32 per species at 0x7620d0. `dist/tutor-data.js` finds it and reads Bulbasaur's 12 tutor moves correctly. The species editor has a tutor checklist, saved as `romEdits.tutors` and written on export (`scripts/make-tutor-test-rom.mjs` confirmed the bytes).
 - Not done: in-game check for TM/HM and tutors, egg moves, Heart & Soul and FRLG. Status stays `not_verified`.
+
+## Heart & Soul abilities (2026-12-06)
+- Heart & Soul species records keep abilities as three u16 ids at +24 (the third is a hidden ability and is left alone). The first two are now editable (`abilities: [a, b]`, 0 to 1023). The expansion ability name table was not located, so the editor shows number inputs for these ROMs instead of a name list.
+- `node scripts/make-species-test-rom.mjs hns.gba OUT.gba Chikorita '{"abilities":[22,22]}'`: the starter picked on the edited ROM shows ABILITY / INTIMIDATE "Lowers the foe's Attack." on the summary screen (unedited: Overgrow). Confirmed in game.
+- Still open for Heart & Soul: ability name list in the editor, hidden ability slot, learnsets, move names and types. Status stays `not_verified`.
