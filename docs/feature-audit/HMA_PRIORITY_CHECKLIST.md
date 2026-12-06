@@ -4,6 +4,8 @@ Ordered by how much a mobile hacker would use each feature. Every item is still 
 
 Correction (2026-12-06): Tier 2 was sorted from memory and overstates what is missing. The app already has a hex workspace (goto and history, search including masked search, staged edits, diff, bookmarks), named anchors, HMA TOML import, a typed table editor, linked groups, CSV and bit fields (see the `HMA_*_DEV.md` notes and `dist/hma-*.js`). Those items need the verification pass, not a rebuild. Items still genuinely missing are called out in the audit notes as they are checked.
 
+Update (2026-12-07): HEX-01 to HEX-05 and TBL-01 were exercised on real ROMs with `scripts/verify-hex-features.mjs` and passed (see `HMA_HEX_AUDIT_2026-12-07.md`). TBL-07 had no editor; an Engine settings tab with shiny odds now exists for pokeemerald.
+
 ## Tier 1: everyday hacking, already built, needs the in-game verification pass
 
 - [ ] HMA-MON-01 Species base stats/types/abilities/EXP/EV data (P0)
