@@ -67,3 +67,10 @@
 - Species records keep an evolution pointer at +164 to 12-byte entries `{u16 method, u16 param, u16 species, u16 pad, u32 conditions pointer}` ending with method 0xFFFF. Methods seen: 1 level, 3 item (Eevee, Pikachu), with expansion condition lists behind the pointer.
 - The editor reads these, and can create level and item evolutions (up to 8). Existing entries keep their conditions pointer when unchanged; other methods can be kept but not created. The evolution dialog takes its labels and parameter kinds from the profile, so Heart & Soul no longer shows the vanilla method names.
 - Data round trip confirmed on the Heart & Soul ROM (Chikorita level 5 into Cyndaquil; Pikachu's item entries unchanged); the edited ROM boots and the starter loads. An in-game evolution was not triggered, so this stays data-verified only. Status stays `not_verified`.
+
+## Heart & Soul move types, move names and ability names (2026-12-07)
+- Move records (68 bytes): name pointer at +0, description pointer at +4, type is the low five bits of the byte at +10 (the rest of that byte is kept). The layout finder locates the type field by matching sample moves whose type is the same in every Gen 3+ game, tolerating a few edited moves so an edited ROM can be opened again.
+- Move renames are now written as new text in free space and the record is repointed (up to 16 characters). Items that use the same pointer layout get this too.
+- `make-move-test-rom.mjs hns.gba OUT TACKLE power=200,pp=40,type=11` plus `make-name-test-rom.mjs OUT OUT2 - "TACKLE=BACON BASH"`: the starter's battle moves page shows BACON BASH, Fire type, PP 40/40 (unedited: TACKLE, Normal, PP 35). Confirmed in game.
+- Ability names: 311 inline 28-byte records at 0xd353a4 (name first, description pointer at +20) are found by matching known ability names at their ids. The species editor shows the name list instead of numbers.
+- Still open for Heart & Soul: renaming abilities, move effect, accuracy checks in game, hidden ability slot. Status stays `not_verified`.

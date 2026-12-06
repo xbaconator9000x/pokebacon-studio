@@ -85,7 +85,7 @@ export function readRseItem(b,p,id,fixedName){
 }
 export function readLayoutMove(b,p,id,fixedName){
  const L=p.moveLayout,a=p.moves+id*L.stride,f=k=>L.fields[k]?getField(b,a,L.fields[k]):0;
- return{id,name:layoutName(fixedName,b,{...L,base:p.moves},id),effect:0,power:f('power'),type:0,accuracy:f('accuracy'),pp:f('pp'),secondaryChance:0,target:0,priority:0,flags:0};
+ return{id,name:layoutName(fixedName,b,{...L,base:p.moves},id),effect:0,power:f('power'),type:f('type'),accuracy:f('accuracy'),pp:f('pp'),secondaryChance:0,target:0,priority:0,flags:0};
 }
 
 // Party members: +0 personality (u32, 0 = random), +4 IV quality, +6 level,
@@ -174,12 +174,12 @@ export function discoverAnchoredSpecies(b,sourceSha256){
  // Large-record expansion hacks leave runs of blank unused ids (Heart & Soul has gaps of 50), so they get a longer tolerance.
  const gap=S>=200?64:20;let last=3,miss=0;for(let i=4;miss<gap;i++){if(valid(i)){last=i;miss=0;}else miss++;}
  const speciesCount=last+1;
- const am=discoverAnchoredMoves(b),ai=discoverAnchoredItems(b);
+ const am=discoverAnchoredMoves(b),ai=discoverAnchoredItems(b),aa=S===268?discoverAnchoredAbilities(b):null;
  const lt=am&&ai?discoverLayoutTrainers(b,speciesCount,am.moveCount,ai.itemCount):null;
  const capabilities={species:true,moves:!!am,items:!!ai,trainers:!!lt,encounters:false};
- return{version:2,rse:true,sourceSha256,capabilities,speciesCount,moveCount:am?am.moveCount:0,itemCount:ai?ai.itemCount:0,moveLayout:am?am.moveLayout:void 0,itemLayout:ai?ai.itemLayout:void 0,itemFields:ai?['price']:void 0,abilityCount:0,trainerCount:lt?lt.trainerCount:0,trainerClassCount:lt?1:0,trainerLayout:lt?lt.trainerLayout:void 0,
+ return{version:2,rse:true,sourceSha256,capabilities,speciesCount,moveCount:am?am.moveCount:0,itemCount:ai?ai.itemCount:0,moveLayout:am?am.moveLayout:void 0,itemLayout:ai?ai.itemLayout:void 0,itemFields:ai?['price']:void 0,abilityCount:aa?aa.abilityCount:0,...(aa?{abilityNameLength:aa.abilityNameLength}:{}),trainerCount:lt?lt.trainerCount:0,trainerClassCount:lt?1:0,trainerLayout:lt?lt.trainerLayout:void 0,
   speciesNames:nameBase,baseStats:start,statsStride:S,speciesLayout:{stride:S,nameBase,nameStride,nameLen:11,types:1,catchRate:8,...(S===268?{genderRatio:18,eggCycles:19,friendship:20,abilitiesU16:24,learnsetPtr:152,evolutionPtr:164}:{genderRatio:0,eggCycles:0,friendship:0})},
-  moveNames:-1,moves:am?am.moves:-1,learnsets:null,evolutions:null,evolutionSlots:5,speciesAbilities:null,items:ai?ai.items:-1,itemNames:-1,abilityNames:-1,trainers:lt?lt.trainers:-1,trainerClasses:-1,wild:-1,wildCount:0,
+  moveNames:-1,moves:am?am.moves:-1,learnsets:null,evolutions:null,evolutionSlots:5,speciesAbilities:null,items:ai?ai.items:-1,itemNames:-1,abilityNames:aa?aa.abilityNames:-1,trainers:lt?lt.trainers:-1,trainerClasses:-1,wild:-1,wildCount:0,
   speciesFields:['name','stats','types','catchRate',...(S===268?['genderRatio','eggCycles','friendship','abilities','learnset','evolutions']:[])],typeMax:20,...(S===268?{evolutionUi:{labels:{1:'Level',2:'Trade',3:'Use item'},itemMethods:[3],noParamMethods:[2],defaultMethod:1}}:{}),typeNames:['None','Normal','Fighting','Flying','Poison','Ground','Rock','Bug','Ghost','Steel','???','Fire','Water','Grass','Electric','Psychic','Ice','Dragon','Dark','Fairy','Stellar']};
 }
 
@@ -219,6 +219,23 @@ function countPtrRecords(b,base,S,miss,off){
   if(ok){last=i;m=0;}else m++;}
  return last+1;
 }
+// Expansion ability names: inline, fixed-stride records whose first field is the name (end 0xFF).
+export function discoverAnchoredAbilities(b){
+ const enc=t=>{const o=[];for(const c of t)o.push(c===' '?0:c==='-'?0xae:0xbb+c.charCodeAt(0)-65);o.push(0xff);return o;};
+ const find=(t)=>{const k=enc(t),out=[];for(let i=0;i+k.length<=b.length&&out.length<12;i++){let j=0;while(j<k.length&&b[i+j]===k[j])j++;if(j===k.length)out.push(i);}return out;};
+ const A=[[1,'STENCH'],[2,'DRIZZLE'],[3,'SPEED BOOST'],[22,'INTIMIDATE'],[34,'CHLOROPHYLL'],[65,'OVERGROW']];
+ const hits=A.map(a=>find(a[1]));
+ for(const h of hits[0])for(let S=20;S<=64;S+=4){
+  const base=h-S;if(base<0)continue;
+  if(!A.every((a,i)=>hits[i].includes(base+a[0]*S)))continue;
+  const ok=(o)=>{let n=0;while(n<=S-4&&b[o+n]!==0xff){const c=b[o+n];if(!(c===0||c>=0xa1&&c<=0xee||[0xab,0xac,0xad,0xae,0xb0,0xb4,0xb8,0xba,0xf0].includes(c)))return false;n++;}if(!(n>0&&n<=S-8&&b[o+n]===0xff))return false;const q=b[o+S-8]|b[o+S-7]<<8|b[o+S-6]<<16|b[o+S-5]<<24>>>0;return q>=0x08000000&&q<0x0a000000;};
+  if(!ok(base+S))continue;
+  let count=1;while(base+(count+1)*S<=b.length&&ok(base+count*S))count++;
+  if(count<A[A.length-1][0]+1)continue;
+  return{abilityNames:base,abilityNameLength:S,abilityCount:count};
+ }
+ return null;
+}
 export function discoverAnchoredMoves(b){
  const v=(n)=>[n,n.toUpperCase()];
  const A=[[1,'Pound',40,100,35],[2,'Karate Chop',50,100,25],[4,'Comet Punch',18,85,15],[5,'Mega Punch',80,85,20],[6,'Pay Day',40,100,20]];
@@ -226,6 +243,11 @@ export function discoverAnchoredMoves(b){
  const t=anchoredTable(b,anchors,{power:{bits:[9,8,7],values:A.map(x=>x[2])},accuracy:{bits:[7,8],values:A.map(x=>x[3])},pp:{bits:[8,6],values:A.map(x=>x[4])}},128);
  if(!t)return null;
  const count=countPtrRecords(b,t.base,t.stride,12,t.nameOff);
+ // The type is a 5-bit field; find it from moves whose type is the same in every Gen 3+ game.
+ const T={1:1,2:2,13:1,33:1,52:11,57:12,75:13,85:14,89:5,94:15,95:15,53:11,56:12,58:16};
+ const ids=Object.keys(T).map(Number).filter(i=>i<count);let tf=null;
+ for(let at=0;at+4<=t.stride&&!tf;at++)for(let sh=0;sh<=27&&!tf;sh++){const f={at,sh,bits:5};if(ids.length>=8&&ids.filter(i=>getField(b,t.base+i*t.stride,f)!==T[i]).length<=Math.floor(ids.length/5))tf=f;}
+ if(tf)t.fields.type=tf;
  return{moves:t.base,moveLayout:{stride:t.stride,namePtr:t.nameOff,fields:t.fields},moveCount:count};
 }
 export function discoverAnchoredItems(b){

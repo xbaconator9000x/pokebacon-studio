@@ -580,7 +580,7 @@ function applyRseSpecies(source, output, p, id, patch, report) {
   if (patch.abilities && L.abilitiesU16 !== void 0) {
     if (patch.abilities.length !== 2)
       throw Error("Two abilities are required.");
-    patch.abilities.forEach((n, i) => { const v = integer(n, 0, 1023, "Ability"); b[L.abilitiesU16 + i * 2] = v & 255; b[L.abilitiesU16 + i * 2 + 1] = v >> 8; });
+    patch.abilities.forEach((n, i) => { const v = integer(n, 0, p.abilityCount > 0 ? p.abilityCount - 1 : 1023, "Ability"); b[L.abilitiesU16 + i * 2] = v & 255; b[L.abilitiesU16 + i * 2 + 1] = v >> 8; });
   } else if (patch.abilities && L.abilities !== void 0) {
     if (patch.abilities.length !== 2)
       throw Error("Two abilities are required.");
@@ -628,8 +628,15 @@ function applyRseSpecies(source, output, p, id, patch, report) {
   report.push("Species " + id);
 }
 function layoutNameEdit(source, output, L, at, id, base, b, name) {
-  if (L.namePtr !== void 0)
-    throw Error("This ROM keeps names in text pointers; renaming is not editable yet.");
+  if (L.namePtr !== void 0) {
+    const raw = new Uint8Array(17);
+    writeName(raw, 0, 17, name);
+    let end = raw.indexOf(255);
+    if (end < 0) throw Error("Names can be at most 16 characters in this ROM.");
+    const a = output.allocate(raw.slice(0, end + 1), "Name text");
+    new DataView(b.buffer, b.byteOffset).setUint32(L.namePtr, BASE + a, true);
+    return;
+  }
   const na = L.nameBase + id * L.nameStride;
   if (na >= at && na + L.nameLen <= at + L.stride)
     writeName(b, na - at, L.nameLen, name);
@@ -643,11 +650,11 @@ function applyLayoutMove(source, output, p, id, patch, report) {
   integer(id, 1, p.moveCount - 1, "Move");
   const L = p.moveLayout, at = p.moves + id * L.stride, b = record(source, at, L.stride), now = readLayoutMove(source, p, id, fixedName);
   for (const k of ["effect", "type", "secondaryChance", "target", "priority", "flags"])
-    if (patch[k] !== void 0 && patch[k] !== now[k])
+    if (patch[k] !== void 0 && patch[k] !== now[k] && !(k === "type" && L.fields.type))
       throw Error("This ROM's move " + k + " data is not editable yet.");
   if (patch.name !== void 0 && patch.name !== now.name)
     layoutNameEdit(source, output, L, at, id, p.moves, b, patch.name);
-  for (const k of ["power", "accuracy", "pp"])
+  for (const k of ["power", "accuracy", "pp", "type"])
     if (patch[k] !== void 0 && L.fields[k])
       setField(b, 0, L.fields[k], integer(patch[k], k === "pp" ? 1 : 0, 2 ** L.fields[k].bits - 1, k));
   output.write(at, b);
