@@ -1,12 +1,14 @@
 import { ENCOUNTER_KINDS, TYPE_NAMES, applyGameDataEdits } from './game-data.js';
 import { editsFor } from './game-edits.js';
+import { findDexTables } from './dex-order.js';
 import { biomeChoices, suggestDex, planEncounter, coverage, sortDex, importDex } from './regional-dex.js';
 
 // "Regional dex" tab of the Game workshop: choose your region's Pokémon, then plan where they spawn.
 export function regionalDexTab(api, target) {
   const $ = s => target.querySelector(s), esc = api.esc, ctx = api.context();
-  const species = ctx.data.species.filter(s => s.id > 0 && s.name && !/^\?+$/.test(s.name));
+  const dexTables = findDexTables(ctx.reader.bytes), species = ctx.data.species.filter(s => s.id > 0 && s.name && !/^\?+$/.test(s.name));
   const byId = new Map(species.map(s => [s.id, s]));
+  const queuedOrder = () => editsFor(api.project(), ctx.hash)?.dexOrder || null;
   const dex = () => api.project().regionalDex || { name: 'My regional dex', ids: [] };
   const save = fn => api.change(() => { const p = api.project(); p.regionalDex ??= { name: 'My regional dex', ids: [] }; fn(p.regionalDex); });
   const typeName = t => (TYPE_NAMES[t] || '?');
@@ -16,7 +18,7 @@ export function regionalDexTab(api, target) {
   const canWrite = ctx.profile?.capabilities?.encounters !== false;
 
   function draw() {
-    const d = dex(), chosen = new Set(d.ids);
+    const d = dex(), chosen = new Set(d.ids), written = queuedOrder();
     const matches = species.filter(s => !state.query || s.name.toLowerCase().includes(state.query.toLowerCase()) || String(s.id) === state.query).slice(0, state.limit);
     target.innerHTML = `<p class="hint-line">Pick the Pokémon for your region, then plan where they appear. Nothing is written to a map until you accept a plan.</p>
 <label>Dex name<input id="dexName" maxlength="60" value="${esc(d.name)}"></label>
@@ -26,7 +28,7 @@ export function regionalDexTab(api, target) {
 <details open><summary>Import from a spreadsheet</summary><p class="hint-line">A CSV with a <b>name</b> column (and optionally <b>regional_no</b> and <b>habitat</b>). Matched by name, so it works on any engine. Habitats guide the spawn planner.</p><input id="dexCsv" type="file" accept=".csv,text/csv" aria-label="Import dex CSV"><div id="dexImportOut"></div></details>
 <details open><summary>Fill by biome</summary><div class="field-row"><label>Biome<select id="dexBiome">${biomeChoices().map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label><label>How many<input id="dexCount" type="number" min="5" max="200" value="40"></label></div><button id="dexSuggest" type="button">Add best fits</button></details>
 <details open><summary>Your dex (${d.ids.length})</summary><ol class="dex-list">${d.ids.map((id, i) => `<li><span>${i + 1}. ${byId.get(id) ? label(byId.get(id)) : '#' + id}</span><span class="dex-btns"><button type="button" data-up="${i}" aria-label="Move up">↑</button><button type="button" data-down="${i}" aria-label="Move down">↓</button><button type="button" data-rm="${i}" aria-label="Remove">×</button></span></li>`).join('') || '<li><small>Empty. Add some below.</small></li>'}</ol></details>
-<details><summary>Add Pokémon</summary><input id="dexSearch" type="search" placeholder="Search by name or number" value="${esc(state.query)}" aria-label="Search Pokémon"><div class="dex-pick">${matches.map(s => `<button type="button" data-add="${s.id}" ${chosen.has(s.id) ? 'disabled' : ''}>${chosen.has(s.id) ? '✓ ' : '+ '}${label(s)}</button>`).join('')}</div>${species.length > state.limit ? '<button id="dexMore" type="button">Show more</button>' : ''}</details>
+${dexTables ? `<details><summary>Write order into the game</summary><p>Makes this list the game's own regional Pokédex order (the numbers on the summary screen and the Pokédex list). Everything not in your list keeps its existing order after it.</p><p><button type="button" id="dexWrite" ${d.ids.length ? '' : 'disabled'}>Use my ${d.ids.length} Pokémon as the in-game order</button> ${written ? '<button type="button" id="dexUnwrite">Remove from export</button><small> Queued: ' + written.length + ' Pokémon</small>' : ''}</p></details>` : ''}<details><summary>Add Pokémon</summary><input id="dexSearch" type="search" placeholder="Search by name or number" value="${esc(state.query)}" aria-label="Search Pokémon"><div class="dex-pick">${matches.map(s => `<button type="button" data-add="${s.id}" ${chosen.has(s.id) ? 'disabled' : ''}>${chosen.has(s.id) ? '✓ ' : '+ '}${label(s)}</button>`).join('')}</div>${species.length > state.limit ? '<button id="dexMore" type="button">Show more</button>' : ''}</details>
 <details><summary>Plan spawns</summary>${canWrite ? '' : '<p class="callout">This ROM has no verified encounter adapter, so plans can be previewed but not saved.</p>'}<label>Map<select id="planMap">${maps.map(m => `<option value="${esc(m.key)}">${esc(m.name)}</option>`).join('')}</select></label><label>Biome<select id="planBiome">${biomeChoices().map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label><label>How far into the game: <b id="planPct">20</b>%<input id="planProgress" type="range" min="0" max="100" value="20"></label><div class="smart-actions">${ENCOUNTER_KINDS.map(k => `<label class="check"><input type="checkbox" data-kind="${k.id}" ${k.id === 'land' ? 'checked' : ''}> ${k.name}</label>`).join('')}</div><div class="smart-actions"><button id="planPreview" type="button">Preview plan</button><button id="planReroll" type="button">Re-roll</button></div>${ctx.profile?.wildTod ? '<div class="smart-actions"><b>Times of day</b>'+['morning','day','evening','night'].map((n,i)=>`<label class="check"><input type="checkbox" data-tod="${i}" checked> ${n}</label>`).join('')+'</div>' : ''}<div id="planOut"></div></details>
 <details><summary>Coverage</summary><button id="dexCoverage" type="button">Check where each Pokémon appears</button><div id="covOut"></div></details>`;
     wire();
@@ -43,6 +45,8 @@ export function regionalDexTab(api, target) {
         out.closest('details').open = true;
       } catch (err) { api.error(err); }
     };
+    if ($('#dexWrite')) $('#dexWrite').onclick = () => { try { applyGameDataEdits(ctx.reader.bytes, ctx.profile, { dexOrder: [...dex().ids] }, { write() {}, int() {}, allocate() { return 0x1000000; } }); } catch (e) { api.error ? api.error(e) : api.toast(e.message); return; } api.change(() => { const e = editsFor(api.project(), ctx.hash, true); e.dexOrder = [...dex().ids]; }); api.toast('Pokédex order queued for export.'); draw(); };
+    if ($('#dexUnwrite')) $('#dexUnwrite').onclick = () => { api.change(() => { const e = editsFor(api.project(), ctx.hash, true); delete e.dexOrder; }); draw(); };
     $('#dexClear').onclick = () => { save(x => { x.ids = []; x.habitats = {}; }); draw(); };
     $('#dexSort').onchange = e => { if (e.target.value) { save(x => { x.ids = sortDex(x.ids, species, e.target.value); }); draw(); } };
     $('#dexSuggest').onclick = () => { const have = dex().ids, add = suggestDex({ species, biome: $('#dexBiome').value, size: +$('#dexCount').value || 40, exclude: have }); save(x => { x.ids = [...x.ids, ...add]; }); api.toast(add.length + ' Pokémon added.'); draw(); };

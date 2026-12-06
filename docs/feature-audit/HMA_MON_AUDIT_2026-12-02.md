@@ -78,3 +78,12 @@
 ## MON-08 / MON-16 trainer legality with TM, HM and tutor data (2026-12-07)
 - The "not learned by level-up" note no longer fires for moves the species (or an earlier form) can be taught by TM, HM or tutor on ROMs where those tables are known, so notes now point at likely egg moves only. TM/HM and tutor edits made in the same project are respected. The level-evolution check on Heart & Soul now uses that profile's level method (1), not the vanilla one (4).
 - In-game trainer battle check was not done in this run: none of the saved states is next to a trainer and walking to one from the lab takes many unattended steps. It stays open for MON-08. Status stays `not_verified`.
+
+## MON-14 Pokédex order (pokeemerald)
+
+- New `dist/dex-order.js` finds the three 411-entry tables (speciesToHoenn, speciesToNational, hoennToNational), anchored on the never-edited National table, so an already reordered ROM is found again.
+- Regional dex editor has "Write order into the game"; edit is `dexOrder` (distinct ids 1..411), applied as a permutation of the Hoenn tables.
+- Verified in game: order TORCHIC, TREECKO, MUDKIP on pokeemerald; Torchic summary shows No001 (vanilla No004). Tests in tests/dex-order.test.js.
+- Heart & Soul: tables not found (different layout), not supported yet.
+- FireRed: no FireRed ROM was available overnight, so TM/HM, tutors and payouts on FireRed are not checked. Needs a FireRed ROM to locate the tables and run the same test-ROM scripts.
+- parityStatus stays not_verified.
