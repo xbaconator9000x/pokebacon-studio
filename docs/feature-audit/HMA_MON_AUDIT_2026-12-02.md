@@ -53,3 +53,7 @@
 - Heart & Soul species records keep abilities as three u16 ids at +24 (the third is a hidden ability and is left alone). The first two are now editable (`abilities: [a, b]`, 0 to 1023). The expansion ability name table was not located, so the editor shows number inputs for these ROMs instead of a name list.
 - `node scripts/make-species-test-rom.mjs hns.gba OUT.gba Chikorita '{"abilities":[22,22]}'`: the starter picked on the edited ROM shows ABILITY / INTIMIDATE "Lowers the foe's Attack." on the summary screen (unedited: Overgrow). Confirmed in game.
 - Still open for Heart & Soul: ability name list in the editor, hidden ability slot, learnsets, move names and types. Status stays `not_verified`.
+
+## HEX-01/02/09 hex edit round trip (partial)
+- `scripts/make-hex-test-rom.mjs` stages a byte edit through the app's hex workspace (`stageROMHex`) and installs it with `installROMHexEdits` into the native ROM writer on a real pokeemerald ROM. Output bytes changed only at the staged offset; unrelated bytes untouched.
+- The edited ROM boots in the bundled mGBA to the title screen. Getting to the edited intro text from a cold boot was too timing-sensitive to finish, so an in-game visible check is still to do (from a save state near the text). Status stays `not_verified`.
