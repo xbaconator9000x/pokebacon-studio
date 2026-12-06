@@ -2,6 +2,8 @@
 
 Ordered by how much a mobile hacker would use each feature. Every item is still `not_verified` in `hma-parity.json`; tiers say what to work on, not what is done. Tier 1 items have editors in the app already and need edit, export, boot and in-game checks.
 
+Correction (2026-12-06): Tier 2 was sorted from memory and overstates what is missing. The app already has a hex workspace (goto and history, search including masked search, staged edits, diff, bookmarks), named anchors, HMA TOML import, a typed table editor, linked groups, CSV and bit fields (see the `HMA_*_DEV.md` notes and `dist/hma-*.js`). Those items need the verification pass, not a rebuild. Items still genuinely missing are called out in the audit notes as they are checked.
+
 ## Tier 1: everyday hacking, already built, needs the in-game verification pass
 
 - [ ] HMA-MON-01 Species base stats/types/abilities/EXP/EV data (P0)
