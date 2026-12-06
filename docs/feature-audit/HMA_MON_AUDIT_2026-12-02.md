@@ -62,3 +62,8 @@
 - Each 268-byte species record holds its own level-up pointer at +152, to a list of `{u16 move, u16 level}` ending `{0xFFFF, 0xFFFF}`. The editor now reads it and writes a new list into free space, repointing the record.
 - `make-species-test-rom.mjs hns.gba OUT.gba Chikorita '{"learnset":[{"level":1,"move":33},{"level":1,"move":52},{"level":2,"move":89},{"level":5,"move":52}]}'`: the starter picked on the edited ROM knows Tackle, Ember and Earthquake on the battle moves page (unedited: Tackle, Growl). Confirmed in game.
 - The same record has an evolution pointer at +164 (not wired yet). Still open for Heart & Soul: move names and types, evolutions, ability name list. Status stays `not_verified`.
+
+## Heart & Soul evolutions (2026-12-07)
+- Species records keep an evolution pointer at +164 to 12-byte entries `{u16 method, u16 param, u16 species, u16 pad, u32 conditions pointer}` ending with method 0xFFFF. Methods seen: 1 level, 3 item (Eevee, Pikachu), with expansion condition lists behind the pointer.
+- The editor reads these, and can create level and item evolutions (up to 8). Existing entries keep their conditions pointer when unchanged; other methods can be kept but not created. The evolution dialog takes its labels and parameter kinds from the profile, so Heart & Soul no longer shows the vanilla method names.
+- Data round trip confirmed on the Heart & Soul ROM (Chikorita level 5 into Cyndaquil; Pikachu's item entries unchanged); the edited ROM boots and the starter loads. An in-game evolution was not triggered, so this stays data-verified only. Status stays `not_verified`.

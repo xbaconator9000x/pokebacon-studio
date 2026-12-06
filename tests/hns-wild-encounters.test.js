@@ -102,3 +102,23 @@ test('268-byte species records read and write the per-record level-up learnset p
   assert.deepEqual(readGameData(o.bytes, profile).species[1].learnset, learnset.map(e => ({ move: e.move, level: e.level })));
   assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { learnset: [{ level: 9, move: 33 }, { level: 2, move: 33 }] } } }, new RomOutput(b)), /ordered/);
 });
+
+test('268-byte species records read and write expansion evolution lists', async () => {
+  const b = build(), dv = new DataView(b.buffer), reader = { bytes: b, maps: [], byKey: () => null }, profile = await discoverGameData(reader, { sourceSha256: 'x' });
+  if (profile.speciesLayout.stride !== 268) return;
+  assert.ok(profile.speciesFields.includes('evolutions'));
+  assert.equal(profile.evolutionUi.defaultMethod, 1);
+  profile.speciesCount = 200; profile.itemCount = 500;
+  // species 1 evolves into 2 at level 16 with a conditions pointer that must survive an unrelated edit
+  const list = 0x1f0000, rec = profile.baseStats + 1 * 268;
+  dv.setUint16(list, 1, true); dv.setUint16(list + 2, 16, true); dv.setUint16(list + 4, 2, true); dv.setUint32(list + 8, 0x08123456, true); dv.setUint16(list + 12, 0xffff, true);
+  dv.setUint32(rec + 164, 0x08000000 + list, true);
+  assert.deepEqual(readGameData(b, profile).species[1].evolutions, [{ method: 1, param: 16, species: 2 }]);
+  const o = new RomOutput(b);
+  applyGameDataEdits(b, profile, { species: { 1: { evolutions: [{ method: 1, param: 16, species: 2 }, { method: 3, param: 20, species: 3 }] } } }, o);
+  const out = readGameData(o.bytes, profile).species[1].evolutions;
+  assert.deepEqual(out, [{ method: 1, param: 16, species: 2 }, { method: 3, param: 20, species: 3 }]);
+  const at = new DataView(o.bytes.buffer, o.bytes.byteOffset).getUint32(rec + 164, true) - 0x08000000;
+  assert.equal(new DataView(o.bytes.buffer, o.bytes.byteOffset).getUint32(at + 8, true), 0x08123456);
+  assert.throws(() => applyGameDataEdits(b, profile, { species: { 1: { evolutions: [{ method: 5, param: 0, species: 3 }] } } }, new RomOutput(b)), /editable/);
+});
