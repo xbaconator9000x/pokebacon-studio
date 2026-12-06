@@ -537,14 +537,18 @@ function applyRseSpecies(source, output, p, id, patch, report) {
   integer(id, 1, p.speciesCount - 1, "Species");
   const L = p.speciesLayout, at = p.baseStats + id * L.stride, b = record(source, at, L.stride), now = readRseSpecies(source, p, id, fixedName);
   for (const k of ["baseExp", "abilities", "evYield", "items", "growthRate", "eggGroups", "learnset", "evolutions"])
-    if (!(k === "abilities" && L.abilities !== void 0) && !(k === "learnset" && p.learnsets) && !(k === "evolutions" && p.evolutionStride) && patch[k] !== void 0 && JSON.stringify(patch[k]) !== JSON.stringify(now[k]))
+    if (!(k === "abilities" && (L.abilities !== void 0 || L.abilitiesU16 !== void 0)) && !(k === "learnset" && p.learnsets) && !(k === "evolutions" && p.evolutionStride) && patch[k] !== void 0 && JSON.stringify(patch[k]) !== JSON.stringify(now[k]))
       throw Error("This ROM's " + k + " data is not editable yet.");
   for (const k of ["genderRatio", "eggCycles", "friendship"])
     if (!L[k] && patch[k] !== void 0 && patch[k] !== now[k])
       throw Error("This ROM's " + k + " data is not editable yet.");
   if (!L.types && patch.types && JSON.stringify(patch.types) !== JSON.stringify(now.types))
     throw Error("This ROM's types data is not editable yet.");
-  if (patch.abilities && L.abilities !== void 0) {
+  if (patch.abilities && L.abilitiesU16 !== void 0) {
+    if (patch.abilities.length !== 2)
+      throw Error("Two abilities are required.");
+    patch.abilities.forEach((n, i) => { const v = integer(n, 0, 1023, "Ability"); b[L.abilitiesU16 + i * 2] = v & 255; b[L.abilitiesU16 + i * 2 + 1] = v >> 8; });
+  } else if (patch.abilities && L.abilities !== void 0) {
     if (patch.abilities.length !== 2)
       throw Error("Two abilities are required.");
     patch.abilities.forEach((n, i) => b[L.abilities + i] = integer(n, 0, p.abilityCount - 1, "Ability"));
