@@ -47,3 +47,17 @@ test('unreadable learnsets and unknown species do not cause false alarms', () =>
 test('summary counts each severity', () => {
   assert.equal(legalitySummary([{ severity: 'error' }, { severity: 'note' }, { severity: 'note' }]), '1 error, 2 notes.');
 });
+
+test('TM, HM and tutor moves are not flagged when machine data is supplied', () => {
+  const species = [{ id: 1, name: 'A', evolutions: [], learnset: [{ level: 1, move: 33 }] }];
+  const party = [{ species: 1, level: 20, moves: [33, 14, 99] }];
+  const w = trainerWarnings(party, { species, custom: true, machineMoves: () => new Set([14]) });
+  assert.equal(w.filter((x) => x.severity === 'note').length, 1);
+  assert.match(w[0].text, /move 99/);
+  assert.match(w[0].text, /egg move/);
+});
+test('machine moves of earlier forms count', () => {
+  const species = [{ id: 1, name: 'A', evolutions: [{ method: 4, param: 16, species: 2 }], learnset: [{ level: 1, move: 33 }] }, { id: 2, name: 'B', evolutions: [], learnset: [{ level: 1, move: 45 }] }];
+  const w = trainerWarnings([{ species: 2, level: 30, moves: [14] }], { species, custom: true, machineMoves: (id) => id === 1 ? [14] : [] });
+  assert.equal(w.length, 0);
+});

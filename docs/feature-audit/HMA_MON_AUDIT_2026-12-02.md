@@ -74,3 +74,7 @@
 - `make-move-test-rom.mjs hns.gba OUT TACKLE power=200,pp=40,type=11` plus `make-name-test-rom.mjs OUT OUT2 - "TACKLE=BACON BASH"`: the starter's battle moves page shows BACON BASH, Fire type, PP 40/40 (unedited: TACKLE, Normal, PP 35). Confirmed in game.
 - Ability names: 311 inline 28-byte records at 0xd353a4 (name first, description pointer at +20) are found by matching known ability names at their ids. The species editor shows the name list instead of numbers.
 - Still open for Heart & Soul: renaming abilities, move effect, accuracy checks in game, hidden ability slot. Status stays `not_verified`.
+
+## MON-08 / MON-16 trainer legality with TM, HM and tutor data (2026-12-07)
+- The "not learned by level-up" note no longer fires for moves the species (or an earlier form) can be taught by TM, HM or tutor on ROMs where those tables are known, so notes now point at likely egg moves only. TM/HM and tutor edits made in the same project are respected. The level-evolution check on Heart & Soul now uses that profile's level method (1), not the vanilla one (4).
+- In-game trainer battle check was not done in this run: none of the saved states is next to a trainer and walking to one from the lab takes many unattended steps. It stays open for MON-08. Status stays `not_verified`.
