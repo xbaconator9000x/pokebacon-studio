@@ -48,3 +48,7 @@
 - The species editor has a TM/HM checklist, saved as `romEdits.tmhm` and written on export. `scripts/make-tmhm-test-rom.mjs` confirmed the bytes change.
 - Tutors: pokeemerald keeps a 30-move list at 0x762094 followed directly by one u32 per species at 0x7620d0. `dist/tutor-data.js` finds it and reads Bulbasaur's 12 tutor moves correctly. The species editor has a tutor checklist, saved as `romEdits.tutors` and written on export (`scripts/make-tutor-test-rom.mjs` confirmed the bytes).
 - Not done: in-game check for TM/HM and tutors, egg moves, Heart & Soul and FRLG. Status stays `not_verified`.
+
+## HEX-01/02/09 hex edit round trip (partial)
+- `scripts/make-hex-test-rom.mjs` stages a byte edit through the app's hex workspace (`stageROMHex`) and installs it with `installROMHexEdits` into the native ROM writer on a real pokeemerald ROM. Output bytes changed only at the staged offset; unrelated bytes untouched.
+- The edited ROM boots in the bundled mGBA to the title screen. Getting to the edited intro text from a cold boot was too timing-sensitive to finish, so an in-game visible check is still to do (from a save state near the text). Status stays `not_verified`.
