@@ -11,3 +11,14 @@ test('project validation accepts payout edits and rejects bad', () => {
   validateGameEdits({ romEdits: { [h]: { trainerMoney: { 3: 40 } } } });
   assert.throws(() => validateGameEdits({ romEdits: { [h]: { trainerMoney: { 3: 999 } } } }));
 });
+test('FireRed 2-byte payout entries are found, read and written', async () => {
+  const { findTrainerMoneyTable, readTrainerMoney, writeTrainerMoney } = await import('../dist/trainer-money.js');
+  const rom = new Uint8Array(1024);
+  for (let i = 0; i < 50; i++) { rom[100 + i * 2] = 40 + i; rom[101 + i * 2] = 10 + (i % 7); }
+  rom[200] = 0xff; rom[201] = 5;
+  const t = findTrainerMoneyTable(rom);
+  assert.ok(t); assert.equal(t.stride, 2); assert.equal(t.count, 50);
+  assert.deepEqual(readTrainerMoney(rom, t).entries[0], { classId: 40, value: 10 });
+  assert.equal(readTrainerMoney(rom, t).defaultValue, 5);
+  assert.equal(writeTrainerMoney(rom, t, { 41: 99 })[100 + 2 + 1], 99);
+});

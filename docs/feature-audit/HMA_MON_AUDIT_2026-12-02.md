@@ -87,3 +87,12 @@
 - Heart & Soul: tables not found (different layout), not supported yet.
 - FireRed: no FireRed ROM was available overnight, so TM/HM, tutors and payouts on FireRed are not checked. Needs a FireRed ROM to locate the tables and run the same test-ROM scripts.
 - parityStatus stays not_verified.
+
+## FireRed tutors and trainer payouts (pokefirered)
+
+- Test ROM: pokefirered `pokefirered_modern.gba` built from the pret decomp. Fixes the earlier "no FireRed ROM" gap for tutors and payouts.
+- Tutors: 15-move list (u16) then one u16 bitmask per species; the table can sit directly after the list or after two bytes of padding. Finder, reader and writer handle both this and Emerald's 30-tutor u32 layout.
+- Payouts: this build uses 4-byte entries (class ids go past 66, so the finder now also tries a 107-class limit); a 2-byte entry layout (the struct as written in the source) is also supported.
+- Byte-verified with the test-ROM scripts: Bulbasaur tutor mask 0x409a to 0x7fff changes exactly those two bytes; class 81 (rival early) multiplier 4 to 60 changes exactly one byte.
+- Both edited ROMs boot to the FireRed intro. NOT checked in a tutor screen or a trainer battle, so status stays not_verified.
+- TM/HM finders already locate the FireRed lists (block 2 verifies them in game).
