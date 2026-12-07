@@ -103,3 +103,10 @@
 - Edit via `scripts/make-tmhm-test-rom.mjs pokefirered_modern.gba out.gba BULBASAUR TM01,TM50,HM01`: Bulbasaur's row changed from `2007 3584 081e e400` to `0100 0000 0006 00` style bits; the diff against the original is only that species' 8 bytes (TM01 = bit 0, TM50 = bit 49, HM01 = bit 50).
 - Boot: the edited ROM produces frame-identical screens to the unedited ROM for the same input script (intro and start presses).
 - NOT verified in game. Using a TM or HM on FireRed needs a party Pokémon and the item in the bag, which a headless new game can't reach quickly (no TM before the first gym, no starter until Oak's lab). To close this, supply a FireRed `.sav` with a party and TMs/HM01 in the bag (the emulator can load a .sav), or add a save-state fixture. parityStatus stays not_verified.
+
+## MON-08 trainer battle check (2026-12-07, not completed in game)
+
+- New `scripts/make-trainer-test-rom.mjs ROM.gba OUT.gba TRAINER_ID SPECIES:LEVEL,...` replaces one trainer's party through `applyGameDataEdits`. Used on pokeemerald: Calvin (id 318, Route 102, vanilla Poochyena L5) became one Mudkip L9.
+- Read-back through the app's own reader shows the new party; 11 bytes differ from the original in total.
+- In-game battle NOT reached. Starting from the Route 101 state with Torchic, headless input could not get past the ledge and tree layout north of the start, so Route 102 and Calvin were never reached. Each blind walk needs a screenshot per few steps. To close this, make a save state standing next to a trainer (or give a save at Route 102) and run the same script; the check is then: enter the battle and read the foe's name/level on screen.
+- Status for MON-08 stays not_verified.
