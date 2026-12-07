@@ -1,3 +1,4 @@
+import { uiDrawList, paintUIDrawList } from "./ui-preview.js";
 import { authoring } from "./authoring-model.js";
 import { makeZip } from "./zip.js";
 import { uiEngineSource } from "./ui-engine-source.js";
@@ -374,35 +375,7 @@ export function uiThemeEditor(api) {
       e = current();
     x.fillStyle = "#182028";
     x.fillRect(0, 0, 240, 160);
-    for (const v of active().elements) {
-      if (!v.visible) continue;
-      x.fillStyle = theme.colours[v.fill];
-      x.strokeStyle = theme.colours[v.stroke];
-      if (v.type === "text") {
-        x.font = "10px monospace";
-        v.text
-          .split("\n")
-          .forEach((l, i) => x.fillText(l, v.x, v.y + 10 + i * 12));
-      } else if (v.type === "bar") {
-        x.fillRect(v.x, v.y, v.width, v.height);
-        x.fillStyle = theme.colours.accent;
-        x.fillRect(
-          v.x,
-          v.y,
-          v.width * Math.min(1, (v.value || 0) / (v.max || 1)),
-          v.height,
-        );
-        x.strokeRect(v.x, v.y, v.width, v.height);
-      } else {
-        x.fillRect(v.x, v.y, v.width, v.height);
-        x.strokeRect(v.x, v.y, v.width, v.height);
-        if (v.type === "image") {
-          x.fillStyle = theme.colours.ink;
-          x.font = "9px monospace";
-          x.fillText("IMAGE", v.x + 4, v.y + 12);
-        }
-      }
-    }
+    paintUIDrawList(x, uiDrawList(theme, active()), theme.colours.ink);
     if (e) {
       x.strokeStyle = "#ff6090";
       x.lineWidth = 2;
