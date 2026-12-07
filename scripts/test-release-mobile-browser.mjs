@@ -215,6 +215,23 @@ try{
  assert.equal(restored.repoint,0x550);
  assert.equal(restored.autoTable,2);
 
+ // Game maker: wrapped chips with a More menu, one bottom action sheet, nothing sideways.
+ for(const [width,height] of [[360,800],[412,915],[640,360]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(async()=>{document.querySelector('#closeDialog').click();await __releaseQA.openWorkspace('authoring');});
+  for(const tab of ['overview','state','actors','dialogue','options','audit']){
+   if(!['overview','state','actors','dialogue'].includes(tab))await page.locator('.author-tabs summary').click();
+   await page.locator('[data-author-tab="'+tab+'"]').click();
+   const fit=await page.evaluate(()=>{const body=document.querySelector('#dialogBody'),sheet=document.querySelector('#authorSheet').getBoundingClientRect();return{overflow:body.scrollWidth-body.clientWidth,left:sheet.left,right:sheet.right,top:sheet.top,bottom:sheet.bottom,buttons:document.querySelectorAll('#authorSheet button').length,back:!document.querySelector('#dialogBack').hidden};});
+   assert.ok(fit.overflow<=1&&fit.left>=-1&&fit.right<=width+1&&fit.top>=0&&fit.bottom<=height+1&&fit.buttons>0&&!fit.back,tab+' '+width+' '+JSON.stringify(fit));
+   if(tab==='state')await page.screenshot({path:path.join(screens,'game-maker-state-'+width+'.png')});
+   if(tab==='overview')await page.screenshot({path:path.join(screens,'game-maker-'+width+'.png')});
+  }
+  await page.locator('.author-tabs summary').click();
+  const menu=await page.locator('.author-tabs .more-drop-list').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1,JSON.stringify(menu));
+  await page.screenshot({path:path.join(screens,'game-maker-more-'+width+'.png')});
+ }
+ await page.setViewportSize({width:412,height:915});
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);
 }finally{await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}

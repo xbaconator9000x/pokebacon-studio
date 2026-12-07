@@ -9,7 +9,7 @@ Target: workspace hub home, full-screen canvas with ONE pull-up sheet per worksp
 - [x] Sprite editing moved inside the Pokémon editor: hub tile is now Pokémon & sprites, Sprite workshop tile removed, Pokémon browser and editor use a wrapped chip bar with a More menu, sprites are one tap from every Pokémon card
 - [x] Game data: wrapped chip bar with a More menu for Abilities, Regional dex, Engine settings and Sprites; all tab strips (Game maker, hex, source, Interface designer tabs) now wrap instead of scrolling sideways
 - [x] Story: both Story screens (project cards and ROM story) are a full canvas with one bottom sheet, a slim one-line header with a More menu, and on ROM story the map, view and search controls fold away inside the sheet
-- [ ] Game maker
+- [x] Game maker: full screen on phones, wrapped chip bar with a More menu, tool actions in one bottom sheet, overview button grid replaced by four small counts, switching tabs no longer stacks Back history
 - [ ] Engine & source
 - [ ] Playtest
 - [ ] Interface designer (layout), then the later block: Bag, start menu and battle menu previews must match the real game screens accurately (Wade wants to return to this specifically)
