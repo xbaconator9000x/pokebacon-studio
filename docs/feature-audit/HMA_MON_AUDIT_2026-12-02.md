@@ -110,3 +110,13 @@
 - Read-back through the app's own reader shows the new party; 11 bytes differ from the original in total.
 - In-game battle NOT reached. Starting from the Route 101 state with Torchic, headless input could not get past the ledge and tree layout north of the start, so Route 102 and Calvin were never reached. Each blind walk needs a screenshot per few steps. To close this, make a save state standing next to a trainer (or give a save at Route 102) and run the same script; the check is then: enter the battle and read the foe's name/level on screen.
 - Status for MON-08 stays not_verified.
+
+## FireRed in-game checks via test fixture (2026-12-07)
+
+Fixture: `docs/fixtures/firered-test-fixture.patch` (see docs/fixtures/README.md). New game starts next to Bug Catcher Doug with a Charmander, TM Case, TM01, TM02 and HM01.
+
+- Trainer party (MON-08), CONFIRMED IN GAME on FireRed: `make-trainer-test-rom.mjs ... 103 SQUIRTLE:12` makes Doug send out a level 12 Squirtle (vanilla: three level 7 Weedle). Also confirmed with CATERPIE:2.
+- Trainer payout, CONFIRMED IN GAME on FireRed: class 58 multiplier set to 60, Doug's last Pokemon level 12; after winning, the trainer card shows money 5880 = 3000 + 12 x 4 x 60.
+- TM/HM compatibility, CONFIRMED IN GAME on FireRed: Charmander's row set to TM01+TM02 only. In the TM Case, HM01 Cut shows ABLE on the unedited build and NOT ABLE on the edited build. (The TM01 side, newly able, was not separately captured: the cursor stayed on Cut.)
+- Not done: move tutors on FireRed (no tutor reachable in the fixture), Emerald trainer battle.
+- parityStatus unchanged (not_verified): the full export-from-app chain was not run; these used the test-ROM scripts.
