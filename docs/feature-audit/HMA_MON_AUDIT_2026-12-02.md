@@ -96,3 +96,10 @@
 - Byte-verified with the test-ROM scripts: Bulbasaur tutor mask 0x409a to 0x7fff changes exactly those two bytes; class 81 (rival early) multiplier 4 to 60 changes exactly one byte.
 - Both edited ROMs boot to the FireRed intro. NOT checked in a tutor screen or a trainer battle, so status stays not_verified.
 - TM/HM finders already locate the FireRed lists (block 2 verifies them in game).
+
+## FireRed TM/HM compatibility (pokefirered)
+
+- The existing finders locate the FireRed 58-move TM/HM list (Focus Punch, Dragon Claw, Water Pulse, Calm Mind, Roar...) and the 8-byte-per-species learnset table. No code change was needed.
+- Edit via `scripts/make-tmhm-test-rom.mjs pokefirered_modern.gba out.gba BULBASAUR TM01,TM50,HM01`: Bulbasaur's row changed from `2007 3584 081e e400` to `0100 0000 0006 00` style bits; the diff against the original is only that species' 8 bytes (TM01 = bit 0, TM50 = bit 49, HM01 = bit 50).
+- Boot: the edited ROM produces frame-identical screens to the unedited ROM for the same input script (intro and start presses).
+- NOT verified in game. Using a TM or HM on FireRed needs a party Pokémon and the item in the bag, which a headless new game can't reach quickly (no TM before the first gym, no starter until Oak's lab). To close this, supply a FireRed `.sav` with a party and TMs/HM01 in the bag (the emulator can load a .sav), or add a save-state fixture. parityStatus stays not_verified.
