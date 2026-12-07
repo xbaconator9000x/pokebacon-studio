@@ -311,7 +311,7 @@ function setPanel(name,open=true){
   if(name==='toolbox')name=toolContext;
   activePanel=name;$('#panelTitle').textContent=panelTitle(name);$('#panel').classList.toggle('closed',!open);$('#panel').dataset.current=name;
   if(open&&name!=='maps'&&name!=='connections')setView('map');
-  syncNavigation();if(open||!phone())renderPanel();requestDraw();
+  if(open&&$('#app').classList.contains('panel-collapsed'))setDeskCollapsed(false);syncNavigation();if(open||!phone())renderPanel();requestDraw();
 }
 function renderPanel() {
   if(!project||phone()&&$('#panel').classList.contains('closed'))return;const p=$('#panelContent'),map=m();
@@ -785,6 +785,9 @@ $('#tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=
 renderToolButtons();
 $$('[data-panel]').forEach(b=>b.onclick=()=>{const name=b.dataset.panel==='toolbox'?toolContext:b.dataset.panel,open=!(activePanel===name&&!$('#panel').classList.contains('closed'));if(name==='connections')setView('world');setPanel(name,open);});
 $('#closePanel').onclick=()=>setPanel(activePanel,false);
+function setDeskCollapsed(on,save=true){$('#app').classList.toggle('panel-collapsed',!!on);$('#panelReveal').hidden=!on;$('#panelCollapse').setAttribute('aria-expanded',String(!on));if(save)try{localStorage.setItem('pbPanelCollapsed',on?'1':'0');}catch{}requestDraw();}
+$('#panelCollapse').onclick=()=>setDeskCollapsed(true);$('#panelReveal').onclick=()=>setDeskCollapsed(false);
+try{if(localStorage.getItem('pbPanelCollapsed')==='1')setDeskCollapsed(true,false);}catch{}
 const SHEET_STATES=['peek','half','full'];function setSheet(state){const panel=$('#panel');SHEET_STATES.forEach(x=>panel.classList.toggle('sheet-'+x,x===state));panel.classList.toggle('expanded',state==='full');panel.dataset.sheet=state;$('#expandPanel').textContent=state==='full'?'Smaller':'Expand';$('#expandPanel').setAttribute('aria-expanded',String(state==='full'));}
 $('#expandPanel').onclick=()=>setSheet($('#panel').dataset.sheet==='full'?'half':'full');
 $('#sheetGrabber').onclick=()=>setSheet(SHEET_STATES[(SHEET_STATES.indexOf($('#panel').dataset.sheet||'half')+1)%3]);

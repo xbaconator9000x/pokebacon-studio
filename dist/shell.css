@@ -10,3 +10,11 @@
 .mobile-dock button span,.mobile-dock button{font-size:10px}
 }
 @media(max-width:700px),(max-height:540px) and (max-width:1000px){.panel-handle button,.panel-handle .sheet-grabber{box-shadow:none!important;background:transparent!important;border:0!important}}
+
+.panel-collapse,.panel-reveal{display:none}
+@media(min-width:701px) and (min-height:541px){
+.panel-handle{display:flex!important;min-height:34px;padding:2px 8px}.panel-handle strong{flex:1;font-size:12px}.panel-handle #expandPanel,.panel-handle #closePanel{display:none}
+.panel-collapse{display:inline-flex;align-items:center;justify-content:center;min-width:30px;min-height:28px;padding:0;font-size:18px;line-height:1;background:transparent;border:0;box-shadow:none}
+.main{position:relative}.panel-reveal:not([hidden]){display:inline-flex;align-items:center;justify-content:center;position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:6;min-width:34px;min-height:44px;padding:0;font-size:20px;border-radius:0 10px 10px 0;box-shadow:0 2px 10px #27283e30}
+.panel-collapsed .panel{display:none}
+}
