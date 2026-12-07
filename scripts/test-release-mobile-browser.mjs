@@ -98,7 +98,7 @@ try{
   qa.attachROM(reader,'shared-event');qa.change(()=>{qa.project().nativeStory={...qa.project().nativeStory,'shared-event':graph};});qa.story().open();
  });
 
- const sharedPick=async(query)=>{await page.locator('#nativeStoryFind').click();await page.locator('#storyEventQuery').fill(query);await page.locator('[data-story-event-result]').first().click();await page.locator('#nativeStoryFind').waitFor({state:'visible'});await page.selectOption('#nativeStoryView','steps');};
+ const sharedPick=async(query)=>{await page.locator('#nativeStoryFind').click();await page.locator('#storyEventQuery').fill(query);await page.locator('[data-story-event-result]').first().click();await page.locator('#nativeStoryFind').waitFor({state:'visible'});if(await page.locator('#nativeStorySheetExtra').isHidden())await page.locator('#nativeStorySheet').click();await page.selectOption('#nativeStoryView','steps');};
  const sharedOpenCommand=async()=>{const closed=page.locator('details:has([data-native-command]):not([open]) > summary');if(await closed.count())await closed.first().click();await page.locator('[data-native-command]:visible').first().click();};
  const sharedEdits=()=>page.evaluate(()=>{const n=__releaseQA.project().nativeStory['shared-event'];return{commands:Object.keys(n.edits.commands).length,texts:Object.keys(n.edits.texts).length,flows:Object.keys(n.edits.flows||{}).length};});
  // 1. A shared command: the dialog itemises every entry and asks for confirmation.
