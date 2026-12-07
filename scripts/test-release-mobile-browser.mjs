@@ -155,6 +155,7 @@ try{
   q('#romSearch').value='';q('#romSearch').dispatchEvent(new Event('input'));q('#romClear').click();q('#dialog').close();
   await __releaseQA.openWorkspace('source');
  });
+ await page.locator('.author-tabs summary').click();
  await page.locator('#sourceHexWorkspace').click();
  await page.locator('#hmaGoto').fill('0xA0');await page.locator('#hmaGo').click();
  assert.equal(await page.locator('#hmaEditAt').inputValue(),'0xA0');
@@ -230,6 +231,32 @@ try{
   await page.locator('.author-tabs summary').click();
   const menu=await page.locator('.author-tabs .more-drop-list').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1,JSON.stringify(menu));
   await page.screenshot({path:path.join(screens,'game-maker-more-'+width+'.png')});
+ }
+ // Engine & source: same shape, one bottom sheet, secondary tools in More.
+ for(const [width,height] of [[360,800],[412,915],[640,360]]){
+  await page.setViewportSize({width,height});
+  await page.evaluate(async()=>{document.querySelector('#closeDialog').click();await __releaseQA.openWorkspace('source');});
+  const fit=await page.evaluate(()=>{const body=document.querySelector('#dialogBody'),sheet=document.querySelector('#sourceSheet').getBoundingClientRect();return{overflow:body.scrollWidth-body.clientWidth,left:sheet.left,right:sheet.right,top:sheet.top,bottom:sheet.bottom,buttons:document.querySelectorAll('#sourceSheet button').length};});
+  assert.ok(fit.overflow<=1&&fit.left>=-1&&fit.right<=width+1&&fit.top>=0&&fit.bottom<=height+1&&fit.buttons===3,'source '+width+' '+JSON.stringify(fit));
+  await page.screenshot({path:path.join(screens,'engine-source-'+width+'.png')});
+  await page.locator('.author-tabs summary').click();
+  const menu=await page.locator('.author-tabs .more-drop-list').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1,JSON.stringify(menu));
+  await page.screenshot({path:path.join(screens,'engine-source-more-'+width+'.png')});
+ }
+ // With source attached the tabs are chips and switching them never stacks Back history.
+ const {makeZip}=await import('../dist/zip.js'),enc=s=>new TextEncoder().encode(s);
+ const sourceZip=Buffer.from(await new Blob([makeZip([['README.md',enc('Shiny CFRU-expansion')],['src/config.h',enc('#define ENABLE_FOLLOWER_POKEMON\n')],['scripts/make.py',enc('ROM_NAME="BPRE0.gba"')],['hooks',enc('original')],['BPRE.ld',enc('original')],['songs',enc('')],['include/constants/songs.h',enc('#define BGM_ROUTE 300')]])]).arrayBuffer());
+ await page.evaluate(async()=>{document.querySelector('#closeDialog').click();await __releaseQA.openWorkspace('source');});
+ await page.locator('#sourceZipInput').setInputFiles({name:'Source.zip',mimeType:'application/zip',buffer:sourceZip});
+ await page.locator('[data-source-tab="features"]').waitFor({state:'visible'});
+ for(const [width,height] of [[360,800],[640,360]]){
+  await page.setViewportSize({width,height});
+  for(const tab of ['sprites','music','build','features']){
+   await page.locator('[data-source-tab="'+tab+'"]').click();
+   const fit=await page.evaluate(()=>{const body=document.querySelector('#dialogBody'),sheet=document.querySelector('#sourceSheet').getBoundingClientRect();return{overflow:body.scrollWidth-body.clientWidth,top:sheet.top,bottom:sheet.bottom,buttons:document.querySelectorAll('#sourceActions button').length,back:!document.querySelector('#dialogBack').hidden};});
+   assert.ok(fit.overflow<=1&&fit.top>=0&&fit.bottom<=height+1&&fit.buttons>0&&!fit.back,'source '+tab+' '+width+' '+JSON.stringify(fit));
+   await page.screenshot({path:path.join(screens,'engine-source-'+tab+'-'+width+'.png')});
+  }
  }
  await page.setViewportSize({width:412,height:915});
  assert.equal(errors.length,0,errors.join('\n'));
