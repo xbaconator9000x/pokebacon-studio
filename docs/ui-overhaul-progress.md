@@ -11,7 +11,7 @@ Target: workspace hub home, full-screen canvas with ONE pull-up sheet per worksp
 - [x] Story: both Story screens (project cards and ROM story) are a full canvas with one bottom sheet, a slim one-line header with a More menu, and on ROM story the map, view and search controls fold away inside the sheet
 - [x] Game maker: full screen on phones, wrapped chip bar with a More menu, tool actions in one bottom sheet, overview button grid replaced by four small counts, switching tabs no longer stacks Back history
 - [x] Engine & source: full screen on phones, Features, Sprites, Music and Review chips with a More menu, one bottom sheet holding the status and the current tab's actions, switching tabs no longer stacks Back history (ROM hex and Expanded FireRed screens are unchanged)
-- [ ] Playtest
+- [x] Playtest: the game screen has small sound, pause and close icons in a slim header, a bottom bar with the status and one pull-up Saves sheet (rarely used actions under More); game buttons are unchanged
 - [ ] Interface designer (layout), then the later block: Bag, start menu and battle menu previews must match the real game screens accurately (Wade wants to return to this specifically)
 
 Rules: parityStatus stays not_verified. Keep dist/ source, rehash qa/source-manifest.json, add new dist files to sw.js CORE.

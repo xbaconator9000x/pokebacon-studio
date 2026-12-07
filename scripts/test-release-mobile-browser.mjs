@@ -258,6 +258,28 @@ try{
    await page.screenshot({path:path.join(screens,'engine-source-'+tab+'-'+width+'.png')});
   }
  }
+ // Playtest: the game fills the screen, header icons, one pull-up sheet. A stub core, no ROM or emulation.
+ await page.evaluate(async()=>{
+  document.querySelector('#closeDialog').click();
+  const {createROMPlayer}=await import('/playtest-ui.js');
+  const core={loaded:false,fps:60,load(){this.loaded=true;},unload(){this.loaded=false;},keys(){},frame(){},reset(){},saveRAM:()=>null,snapshot:()=>new Uint8Array(4),video:()=>({width:240,height:160,pixels:new Uint8Array(240*160*4).fill(120)})};
+  // No database, so closing exercises the failed-save path.
+  const player=createROMPlayer({db:()=>null,esc:s=>s,error(){},save(){}},{loadCore:async()=>core,hash:async()=>'stub'});
+  await player.launch({bytes:new Uint8Array(4),sourceId:'s',projectId:'p',title:'Synthetic playtest with a long map name'});
+ });
+ for(const [width,height] of [[360,800],[412,915],[640,360]]){
+  await page.setViewportSize({width,height});
+  const fit=await page.evaluate(()=>{const root=document.querySelector('#romPlayer'),r=s=>root.querySelector(s).getBoundingClientRect();return{overflow:root.scrollWidth-root.clientWidth,screen:r('.rom-game-screen').height,handle:r('#romPlayMenuButton'),close:r('#romPlayClose'),start:r('[data-gba-key=start]'),bar:r('.rom-play-bar'),hidden:root.querySelector('#romPlayMenu').hidden};});
+  assert.ok(fit.hidden&&fit.overflow<=1&&fit.screen>=100&&fit.handle.bottom<=height+1&&fit.handle.right<=width+1&&fit.close.right<=width+1&&fit.start.bottom<=fit.bar.top+1,'playtest '+width+' '+JSON.stringify(fit));
+  await page.screenshot({path:path.join(screens,'playtest-'+width+'.png')});
+  await page.locator('#romPlayMenuButton').click();
+  const sheet=await page.locator('#romPlayMenu').boundingBox();assert.ok(sheet.y>=0&&sheet.x>=0&&sheet.x+sheet.width<=width+1&&sheet.y+sheet.height<=height+1,JSON.stringify(sheet));
+  assert.equal(await page.locator('#romPlayReset').isVisible(),false);
+  await page.locator('.rom-play-more summary').click();await page.locator('#romPlayReset').scrollIntoViewIfNeeded();assert.equal(await page.locator('#romPlayReset').isVisible(),true);
+  await page.screenshot({path:path.join(screens,'playtest-sheet-'+width+'.png')});
+  await page.locator('.rom-play-more summary').click();await page.locator('#romPlayMenuResume').click();assert.equal(await page.locator('#romPlayMenu').isVisible(),false);
+ }
+ await page.locator('#romPlayClose').click();await page.locator('#romPlayForceClose').waitFor({state:'visible'});await page.locator('#romPlayForceClose').click();assert.equal(await page.locator('#romPlayer').count(),0);
  await page.setViewportSize({width:412,height:915});
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);
