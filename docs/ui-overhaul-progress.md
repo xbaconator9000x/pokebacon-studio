@@ -7,7 +7,7 @@ Target: workspace hub home, full-screen canvas with ONE pull-up sheet per worksp
 - [x] Map editor canvas-first layout, phone: More menu for map actions, peek/half/full pull-up sheet with drag grabber, status bar removed
 - [x] Map editor canvas-first layout, desktop: panel collapses to a full-width map with a reveal tab (remembered per device), slim title bar in place of the tall tab header
 - [x] Sprite editing moved inside the Pokémon editor: hub tile is now Pokémon & sprites, Sprite workshop tile removed, Pokémon browser and editor use a wrapped chip bar with a More menu, sprites are one tap from every Pokémon card
-- [ ] Game data
+- [x] Game data: wrapped chip bar with a More menu for Abilities, Regional dex, Engine settings and Sprites; all tab strips (Game maker, hex, source, Interface designer tabs) now wrap instead of scrolling sideways
 - [ ] Story
 - [ ] Game maker
 - [ ] Engine & source
