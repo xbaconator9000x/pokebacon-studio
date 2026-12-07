@@ -1539,7 +1539,7 @@
     "dist/assets/walls/wall-thistle-chainlink.png": "bfd015c90c0d16a1560df688724b0ef26b7b90056767a3c2487c1553dcf7dd0c",
     "dist/authoring-model.js": "d9b49bfe77b0789e916095896b5bcfd624124123adb4fa30536e0e81e95e6053",
     "dist/authoring-native.js": "25b24a83ccc7d65a1d83819406b2227055fa215e35a9b3f86f79cdc7c2be0805",
-    "dist/authoring-ui.js": "4495d0a32e3a55414db01a05aa7d4342d96ad1e2444936eadfea01f9bff0b9dd",
+    "dist/authoring-ui.js": "6aa679e1de30f2fb5c9e7d7980827da1d40a7fde2b666cd92c0da88277b4d58a",
     "dist/authoring.css": "a0e10d5fba0304283122f280bc55e125fa84b5f067865e6ef05b2e368dc7e14e",
     "dist/background-repair-upgrade.js": "2c3404aa19764805fb9e7673d756d430c2e79963ad1040e01721a7d239a7f7f1",
     "dist/bps.js": "c7754e5de4484e8c9d47632b84082055f2b2d1c1415fa844ccc6080c8b392415",
@@ -1933,7 +1933,7 @@
     "dist/rom-constants.js": "1f52e8abdc52027c41ab60a138efdb07965d33a4a2a1a1631c730c3c3052e50d",
     "dist/dex-order.js": "696692e63ad4a4935405815c517a38b02ff6d259fb28bc8530d71e31fa1bae56",
     "dist/ui-preview.js": "0936b65dd5a35d71afe157372063425513dbba5dda824d5462ccfe3f3b763569",
-    "dist/shell.css": "4906ef6c5605599ea6c9c17eca98093c86db4981ba0a13557a6b7bfdb69679ca"
+    "dist/shell.css": "b80b4c7fd727a9fbc6eb2dcd8af9dff89e54bd2d187f4956156b3f7e0a0040ba"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
