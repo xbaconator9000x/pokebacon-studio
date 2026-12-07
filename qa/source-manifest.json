@@ -1861,7 +1861,7 @@
     "dist/story-ui.js": "2af16218661fe0a5c6d8f0934a9624575ec665d7f4c903e5bb04c9255e533529",
     "dist/story.css": "a864daf866be744657bf66b383e594ff6e595f8f3742edeb944018666ee3804e",
     "dist/style.css": "f99a41ef63c4fe7138c51c67380a4ec019e86c8a4015596589dcee418d935aab",
-    "dist/sw.js": "de044f07d65c2597120d6d3b81fe53d43b6dcd3c0b624513d9a0aeaaae985673",
+    "dist/sw.js": "45672e07af1b702bf623bbb84ef96effc49c761943fb1f0fdca426d15786e5cf",
     "dist/team-import.js": "ed2becdb414dc2d19919e42115bd31c318d8c494b0606397fff9e370c4a30df6",
     "dist/tile-grammar.js": "1b1b4f249c305f4f0f9e03a51928473a2069f37d4533bd4ca95809aba304a188",
     "dist/tileset-animation-ui.js": "299dc7ca85c01775b976ad07cb5a6721d5492695841e5610e000696364e15dd2",
@@ -1882,7 +1882,7 @@
     "dist/ui-screen-catalog.js": "00bd3c453f61b272a7d40ac8e91e938dbab4c6ffa352997f9cf53ae54923d382",
     "dist/ui-source-editor.js": "04c410007cc497cbd9bd54bbf4680776b2eb32fe35d683ad999a6a0bda308844",
     "dist/ui-source-layouts.js": "4934f8b1027ad86eafc78d1ef968130ed980879683904a2cb19d5bad83a19f84",
-    "dist/ui-theme.js": "ea50b9f605aec610b97f88f718191503d1092dc24dfc314ea2be7017be7652bc",
+    "dist/ui-theme.js": "35c28bd4f2b7cb38183170df655fbbd1eb52a36feb9b60fc9ce53ec2d637694f",
     "dist/ups.js": "010a26011903d492c11548d9c26fe0e1f573c1567d655709edbb7adde60c2bd7",
     "dist/vendor/js-yaml/LICENSE": "a07bc24468b9654ce76a547d47a2db282d07733b715db4c73a98bd63961f9550",
     "dist/vendor/js-yaml/js-yaml.mjs": "efbc45850bf15f0c8ee3434983f512be656002d7507dc292c7ade4449b5d57fa",
@@ -1931,7 +1931,8 @@
     "dist/tmhm-data.js": "693bc4a070c19027eac199361a52413ec771e80f04cba2f6a24fcbb7192be538",
     "dist/tutor-data.js": "eac7a75716f24900c717582543916398159ac643939a6e0d7f3d6ee08a3d7e95",
     "dist/rom-constants.js": "1f52e8abdc52027c41ab60a138efdb07965d33a4a2a1a1631c730c3c3052e50d",
-    "dist/dex-order.js": "696692e63ad4a4935405815c517a38b02ff6d259fb28bc8530d71e31fa1bae56"
+    "dist/dex-order.js": "696692e63ad4a4935405815c517a38b02ff6d259fb28bc8530d71e31fa1bae56",
+    "dist/ui-preview.js": "0936b65dd5a35d71afe157372063425513dbba5dda824d5462ccfe3f3b763569"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
