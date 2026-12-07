@@ -1846,7 +1846,7 @@
     "dist/source-cells.js": "83553653af6d5759846ae570f926ddb30486eb1c507af9bb0be766324c19d6db",
     "dist/source-features.js": "6d6b04f54354ace05628c45105bc2a0d5bce3e5fd42d62631c9d24e1f224bcd4",
     "dist/source-project.js": "56f8191558d71e084e100c8f116e3e5f68b83ae8857774f0dd9de6ca56b09fcc",
-    "dist/source-ui.js": "4c96ab3881111acbf30fe42ac13d06ebc0cd6a89d9102e8708d7ba9a319b7ca0",
+    "dist/source-ui.js": "deae367dc4631b1ad0beab9e6a676a663127d1b41ac8c74cba805239e14c41a6",
     "dist/sprite-library.js": "c5ca8aac04c6731eb8f3e560889a4c73b0a6a1c0d1878ff8f0557074f4175bcf",
     "dist/sprite-mobile.css": "f15b509df7653c296232bfa4f531a1292e39cf9cf6d156e3de18efe783b124f5",
     "dist/sprite-mobile.js": "2e2dbefaf83f52437857f723675d5a8a0617582286adb190142b9137d5bfa6f3",
@@ -1933,7 +1933,7 @@
     "dist/rom-constants.js": "1f52e8abdc52027c41ab60a138efdb07965d33a4a2a1a1631c730c3c3052e50d",
     "dist/dex-order.js": "696692e63ad4a4935405815c517a38b02ff6d259fb28bc8530d71e31fa1bae56",
     "dist/ui-preview.js": "0936b65dd5a35d71afe157372063425513dbba5dda824d5462ccfe3f3b763569",
-    "dist/shell.css": "b80b4c7fd727a9fbc6eb2dcd8af9dff89e54bd2d187f4956156b3f7e0a0040ba"
+    "dist/shell.css": "bb84bda479b890165cce14ec76e9c6b4f923b9ffee094740b760924e1f3bc1e8"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
