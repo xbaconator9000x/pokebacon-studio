@@ -1734,7 +1734,7 @@
     "dist/native-source/tileset-runtime.ld": "c656ca5f56f5121ffd0cae4e141320953f82bbbbcaab40fea2fed799d9aeeefb",
     "dist/native-sprites.js": "2014e18ae8ca44dd6e2e7f319cbd7d8a974781f1566b1acfea680f9daca8bdf9",
     "dist/native-story-state.js": "09b652bfd09927f4e0300dfc2908deb140564cbe874a6ed47e9ce45e8a1ec7d3",
-    "dist/native-story-ui.js": "a8cfc1841548a72135fcadbd77faf21d2414149a6f2f3a0bbaa5d5e11a49fdc2",
+    "dist/native-story-ui.js": "4f46a0254fabe021ed70770a18e6dd3e22732728ca29c4c7fdfed3724d0f19a7",
     "dist/native-story.js": "d98fbd5ed0dc2046d4b3c876efc93c557f66eed05cef1c6e986ccddd6fe1d6e7",
     "dist/native-studio-code.js": "4f060869ccd9b9801313a8a161098bd6cf0de0d9dd60de6fa23bc0c52c2309ff",
     "dist/native-studio.js": "aa07bc018ec6707d28c8c4d38dc9df773440d85e4f56efc54c4cf09e1ca7888c",
@@ -1858,7 +1858,7 @@
     "dist/story-flow.js": "1b83586cc936fd50b0f282932c96ccc7128cd1909721356ec3fbc585420a5ffc",
     "dist/story-model.js": "77c48257eb24023296550e9ec9dad31d87c8e8bd5555fcf7a5cd17f424aa140b",
     "dist/story-readable.js": "a704a876c7577252b1fb7547f086ba525ac3316001107d2b0ffac937c820d936",
-    "dist/story-ui.js": "2af16218661fe0a5c6d8f0934a9624575ec665d7f4c903e5bb04c9255e533529",
+    "dist/story-ui.js": "3bc47d24efd3620209ea35db664ff82c09f79f47753af389e2a3316fdb07dd16",
     "dist/story.css": "a864daf866be744657bf66b383e594ff6e595f8f3742edeb944018666ee3804e",
     "dist/style.css": "f99a41ef63c4fe7138c51c67380a4ec019e86c8a4015596589dcee418d935aab",
     "dist/sw.js": "5d6b19367226c32da99f5f2693d449f42d21b9e53f981424c4eaeb8470012a02",
@@ -1933,7 +1933,7 @@
     "dist/rom-constants.js": "1f52e8abdc52027c41ab60a138efdb07965d33a4a2a1a1631c730c3c3052e50d",
     "dist/dex-order.js": "696692e63ad4a4935405815c517a38b02ff6d259fb28bc8530d71e31fa1bae56",
     "dist/ui-preview.js": "0936b65dd5a35d71afe157372063425513dbba5dda824d5462ccfe3f3b763569",
-    "dist/shell.css": "bdccaf9f312f03d75d0108b362eef6a71e6ccc1402e2e8386493e78d5ed24ee8"
+    "dist/shell.css": "4906ef6c5605599ea6c9c17eca98093c86db4981ba0a13557a6b7bfdb69679ca"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
