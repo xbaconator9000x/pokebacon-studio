@@ -5,7 +5,7 @@ Target: workspace hub home, full-screen canvas with ONE pull-up sheet per worksp
 - [x] PR 77: Interface designer preview follows PBUI_Draw
 - [x] PR 78: grouped workspace hub and topbar edit counter
 - [x] Map editor canvas-first layout, phone: More menu for map actions, peek/half/full pull-up sheet with drag grabber, status bar removed
-- [ ] Map editor canvas-first layout, desktop: collapsible sheet in place of the fixed side panel
+- [x] Map editor canvas-first layout, desktop: panel collapses to a full-width map with a reveal tab (remembered per device), slim title bar in place of the tall tab header
 - [ ] Sprite editing moved inside the Pokémon editor
 - [ ] Game data
 - [ ] Story
