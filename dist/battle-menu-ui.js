@@ -3,6 +3,7 @@ import { digestBytes } from "./playtest-core.js";
 import { editsFor } from "./game-edits.js";
 import { gameOf } from "./start-menu.js";
 import { glyphSource } from "./start-menu-ui.js";
+import { BOX_WIDTH, boxPixels, findHealthBoxes } from "./health-boxes.js";
 import {
   WIDTH, HEIGHT, GAMES, PARTS, VIEWS, battleMenuEditCount, battleRect, clampPosition, drawBattleMenu, findBattleMenu, installBattleMenu,
 } from "./battle-menu.js";
@@ -30,6 +31,15 @@ export function battleMenuEditor(api) {
 
   const parts = () => PARTS.filter((p) => p[2] === view);
 
+  // The ROM's own health boxes, with any saved drawing, for the preview.
+  function boxes() {
+    const found = findHealthBoxes(rom.reader.bytes);
+    if (!found) return null;
+    const changes = editsFor(api.project(), rom.hash)?.healthBoxes;
+    const one = (id) => ({ width: BOX_WIDTH, pixels: changes?.pictures?.[id] || boxPixels(found.pictures.find((p) => p.id === id)), palette: changes?.palette || found.palette });
+    return { foe: one("foe"), player: one("player") };
+  }
+
   async function load(session) {
     const bytes = session.reader.bytes, screen = findBattleMenu(bytes);
     const base = { reader: session.reader, game: gameOf(bytes), screen };
@@ -40,7 +50,7 @@ export function battleMenuEditor(api) {
   function draw(e = saved()) {
     const canvas = $("#battleCanvas");
     if (!canvas) return;
-    const picture = drawBattleMenu(new Uint8ClampedArray(WIDTH * HEIGHT * 4), { screen: rom.screen, edit: e, view, glyphs: rom.font.glyphs });
+    const picture = drawBattleMenu(new Uint8ClampedArray(WIDTH * HEIGHT * 4), { screen: rom.screen, edit: e, view, glyphs: rom.font.glyphs, boxes: boxes() });
     canvas.getContext("2d").putImageData(new ImageData(picture, WIDTH, HEIGHT), 0, 0);
     const overlay = $("#battleOverlay"), o = overlay.getContext("2d"), s = overlay.width / WIDTH;
     o.clearRect(0, 0, overlay.width, overlay.height);
@@ -101,9 +111,9 @@ export function battleMenuEditor(api) {
 <div class="bag-tools"><button type="button" id="battleUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="battleRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="battleGrid" aria-pressed="${grid}" class="${grid ? "active" : ""}">8 px grid</button></div>
 <div class="chip-bar"><select id="battlePart" aria-label="Window to drag">${parts().map(([id, label]) => `<option value="${id}" ${id === part ? "selected" : ""}>Drag: ${label}</option>`).join("")}</select></div>
 <div class="screen-windows">${fields}<p class="ui-note">Numbers are in 8-pixel tiles. Only the text moves. The panel, its frames and the selection arrow stay where the game draws them, so moved text can cover them or leave the arrow behind.</p></div>
-<div class="chip-bar"><button type="button" id="battleReset" ${battleMenuEditCount(saved()) ? "" : "disabled"}>Restore original</button></div>
+<div class="chip-bar"><button type="button" id="battleReset" ${battleMenuEditCount(saved()) ? "" : "disabled"}>Restore original</button>${api.healthBoxes ? `<button type="button" id="battleBoxes">Health box pictures</button>` : ""}</div>
 <button type="button" id="battleSaveROM" class="primary">Save ROM copy with my battle menu</button>
-<p class="ui-note">The window positions come from your ROM. The scene, panel, colours and arrow are stand-ins for the standard ${GAMES[screen.game].name} battle screen.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Health boxes cannot be moved yet. Check the result in Playtest.</p></div>`,
+<p class="ui-note">The window positions come from your ROM. The scene, panel, colours and arrow are stand-ins for the standard ${GAMES[screen.game].name} battle screen. ${boxes() ? "The health box pictures are from your ROM, placed roughly." : "The health boxes are stand-ins too."}${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Health boxes cannot be moved yet. Check the result in Playtest.</p></div>`,
       null,
       "Done",
     );
@@ -163,6 +173,7 @@ export function battleMenuEditor(api) {
     click("#battleRedo", () => step(redo, undo));
     click("#battleGrid", () => ((grid = !grid), render()));
     click("#battleReset", () => commit({}));
+    click("#battleBoxes", () => api.healthBoxes());
     click("#battleSaveROM", () => saveBattleMenuROM(api, rom.reader, rom.name, saved()));
   }
 

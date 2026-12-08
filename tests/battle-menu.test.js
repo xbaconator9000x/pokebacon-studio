@@ -89,3 +89,13 @@ test("the preview moves the text", () => {
   assert.deepEqual(at(picture("moves", { moves: { left: 4, top: 15 } }), 32, 121), ink);
   assert.deepEqual(at(picture("message"), 16, 121), [255, 255, 255]);
 });
+
+test("the preview draws the ROM's own health boxes when given them", () => {
+  const screen = findBattleMenu(rom());
+  const glyphs = () => ({ width: 6, pixels: [] });
+  const pixels = new Array(128 * 32).fill(0);
+  pixels[5 * 128 + 3] = 1;
+  const box = { width: 128, pixels, palette: ["#000000", "#ff0000"] };
+  const out = drawBattleMenu(new Uint8ClampedArray(240 * 160 * 4), { screen, glyphs, boxes: { foe: box, player: box } });
+  for (const [x, y] of [[14, 17], [136, 75]]) assert.deepEqual([...out.subarray((y * 240 + x) * 4, (y * 240 + x) * 4 + 3)], [255, 0, 0]);
+});
