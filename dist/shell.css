@@ -360,3 +360,61 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #dialog[data-page] #shellCounter{order:0}
 #dialog[data-page] #dialogBody>.chip-bar{background:var(--bg)}
 #dialog[data-page] .creature-cards{align-content:start;align-items:start;grid-auto-rows:max-content}
+
+/* desktop polish: the sheet becomes a floating side card; phone and short landscape are unchanged */
+@media(min-width:701px) and (min-height:541px){
+#app .workbench{--side-w:clamp(300px,26vw,360px)}
+#app .panel:not(.closed){position:absolute;z-index:10;top:12px;right:12px;bottom:12px;left:auto;width:var(--side-w);max-width:none;height:auto;max-height:none;min-height:0;border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:0 12px 32px rgba(0,0,0,.45);overflow:hidden}
+#app .panel:not(.closed).expanded{width:min(500px,48vw)}
+#app .panel:not(.closed) .panel-tabs{gap:4px;padding:10px 10px 4px}
+#app .panel:not(.closed) .panel-tabs>button{flex:1 1 auto;padding:0 8px;font-size:var(--fs-s)}
+#app .panel>.panel-handle{padding:2px 8px 4px 14px}
+#app .panel .toolbox-tabs{flex-wrap:wrap;overflow:visible}
+#app .workbench:has(>.panel:not(.closed)){--panel-edge:calc(var(--side-w) + 12px)}
+#app .workbench:has(>.panel.expanded:not(.closed)){--panel-edge:calc(min(500px,48vw) + 12px)}
+#app.panel-collapsed .workbench{--panel-edge:0px!important}
+#app .main>.mapbar{right:calc(var(--panel-edge) + 12px)}
+#app .main>.map-flow{right:calc(var(--panel-edge) + 12px)}
+#app .main>.tool-subtools{max-width:calc(100% - var(--panel-edge) - 94px)}
+#app .main>.contextbar{max-width:calc(100% - var(--panel-edge) - 300px)}
+#app .viewport .zoom-controls{right:calc(var(--panel-edge) + 12px)}
+#app.panel-collapsed .panel-reveal:not([hidden]){left:auto;right:0;bottom:64px;border-radius:10px 0 0 10px}
+}
+@media(min-width:701px) and (max-width:1300px) and (min-height:541px){
+#app .workbench:has(>.panel:not(.closed)) .mapbar :is(.new-map-button,.rom-button,.reference-button,.palette-meter){display:none}
+#app.panel-collapsed .workbench .mapbar :is(.new-map-button,.rom-button,.reference-button){display:inline-flex}
+}
+@media(min-width:701px) and (max-width:1000px) and (min-height:541px){
+#app .workbench:has(>.panel:not(.closed)) .mapbar .view-switch{display:none}
+#app.panel-collapsed .workbench .mapbar .view-switch{display:flex}
+}
+
+@media(min-width:1000px) and (min-height:541px){
+/* home: project on the left, workspaces on the right */
+#dialog:has(#home) form>header{max-width:1120px}
+.home{display:grid;grid-template-columns:340px minmax(0,1fr);grid-template-rows:repeat(5,auto) 1fr;align-items:start;align-content:start;gap:var(--s-3) 24px;max-width:1084px}
+.home>*{grid-column:1;min-width:0}
+.home>.home-groups{grid-column:2;grid-row:1/-1;grid-template-columns:1fr;gap:10px}
+.home>.home-groups .hub-group{margin-top:0}
+.home .home-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.home .home-grid>:last-child:nth-child(odd){grid-column:auto}
+
+/* workspaces: wider content with the actions in a side card */
+#dialog[data-page]:not(:has(#home)) form>header,#dialog[data-page]:not(:has(#home)) #dialogBody{max-width:1200px}
+#dialog[data-page]:not(:has(#home)) #dialogBody:has(>.author-sheet:not([hidden])){display:block;padding:14px 324px 24px 12px}
+#dialog[data-page] #dialogBody>.author-sheet:not([hidden]){position:fixed;z-index:6;top:calc(var(--topbar-h) + 58px);right:max(12px,calc((100vw - 1200px)/2 + 12px));bottom:auto;left:auto;width:288px;margin:0;padding:14px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:0 12px 32px rgba(0,0,0,.4)}
+#dialog[data-page] .author-sheet>button,#dialog[data-page] .author-sheet #sourceActions>button,#dialog[data-page] .author-sheet>#sourceStatus{flex:0 0 auto}
+#dialog[data-page] .author-sheet .more-drop>summary{width:100%;justify-content:center}
+#dialog[data-page] .author-sheet .more-drop-list{top:calc(100% + 6px);bottom:auto;left:0;right:0;width:auto}
+#dialog[data-page] #dialogFooter:not([hidden]){justify-content:flex-end;max-width:1176px;margin-bottom:12px;border-bottom:1px solid var(--line);border-radius:var(--r-xl)}
+#dialog[data-page] #dialogFooter>button{flex:0 0 auto;min-width:180px}
+
+/* story: the board fills the left, its sheet sits on the right */
+.story-workspace:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr)}
+.story-workspace>.story-header{grid-column:1/-1}
+.story-workspace>.story-board{grid-column:1;grid-row:2;min-width:0;min-height:0}
+.story-workspace>.story-footer.story-sheet{grid-column:2;grid-row:2;align-self:start;max-height:calc(100% - 24px);overflow:auto;margin:12px 12px 12px 0;border-bottom:1px solid var(--line);border-radius:var(--r-xl)}
+.story-workspace .story-sheet #nativeStorySheetExtra:not([hidden]){display:flex;flex-direction:column;flex-wrap:nowrap;grid-template-columns:1fr;max-height:none}
+.story-workspace .story-sheet #nativeStorySheetExtra>*{flex:0 0 auto;min-width:0}
+.story-workspace .story-sheet label,.story-workspace .story-sheet input,.story-workspace .story-sheet select{min-width:0;width:100%}
+}
