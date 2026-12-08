@@ -9,7 +9,7 @@ export function itemMarkerStyle(n){
  return null;
 }
 export function drawItemMarker(ctx,x,y,size,style){
- ctx.save();ctx.translate(x,y);ctx.lineWidth=Math.max(.8,size*.14);ctx.strokeStyle='#182630';
+ ctx.save();ctx.translate(x,y);ctx.lineWidth=Math.max(.8,size*.14);ctx.strokeStyle='#17181c';
  if(style==='hidden'){ctx.globalAlpha*=.7;ctx.setLineDash([size*.25,size*.2]);}
  ctx.beginPath();ctx.arc(0,0,size,Math.PI,Math.PI*2);ctx.closePath();ctx.fillStyle=style==='hidden'?'#b58cde':'#ed5555';ctx.fill();
  ctx.beginPath();ctx.arc(0,0,size,0,Math.PI);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();
