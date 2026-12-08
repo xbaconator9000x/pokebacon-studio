@@ -418,3 +418,31 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .story-workspace .story-sheet #nativeStorySheetExtra>*{flex:0 0 auto;min-width:0}
 .story-workspace .story-sheet label,.story-workspace .story-sheet input,.story-workspace .story-sheet select{min-width:0;width:100%}
 }
+
+/* Interface designer: the same slim bar and header, a dotted canvas and one rounded sheet */
+.ui-stage{background:var(--canvas) radial-gradient(var(--canvas-dot) 1.5px,transparent 1.5px);background-size:28px 28px;border:1px solid var(--line);border-radius:var(--r-l);overflow:hidden}
+.ui-stage>canvas{inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.ui-top>button,.ui-sheet-row>button{border-radius:var(--r-pill)}
+#uiSheetTitle small{font-weight:500;color:var(--muted);margin-left:4px}
+.ui-note{margin:2px 0 8px;font-size:var(--fs-xs);color:var(--muted)}
+.ui-sheet .ui-game-pick{margin:0 0 6px}
+#dialog[data-page]:has(#uiSheet) #dialogBody:has(>#uiSheet){display:flex;flex-direction:column;overflow:hidden;padding:8px 10px 0}
+#dialog[data-page]:has(#uiSheet) #dialogBody>.ui-stage{flex:1 1 0;min-height:80px}
+#dialog[data-page]:has(#uiSheet) #dialogBody>#uiSheet{flex:0 0 auto;max-height:62%;margin:0 -10px;padding:10px 10px max(10px,env(safe-area-inset-bottom))}
+#dialog[data-page]:has(#uiSheet) #dialogBody>#dialogError{flex:0 0 auto}
+#dialog[data-page]:has(#uiSheet) .ui-sheet .more-drop-list{bottom:auto}
+@media(max-height:540px) and (min-width:560px){
+#dialog[data-page]:has(#uiSheet) #dialogBody:has(>#uiSheet){display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,40%);grid-template-rows:auto minmax(0,1fr);column-gap:8px;max-width:none;padding:6px 8px}
+#dialog[data-page]:has(#uiSheet) #dialogBody>.ui-stage{margin:4px 0 0}
+#dialog[data-page]:has(#uiSheet) #dialogBody>#uiSheet{align-self:end;max-height:100%;min-height:0;margin:0;padding:8px;border-bottom:1px solid var(--line);border-radius:var(--r-l)}
+#uiSheetTitle small{display:none}
+/* the one-line header folds into the top bar so the game screen keeps its height */
+#dialog[data-page]:has(#uiSheet) form>header{min-height:0;padding:2px 10px}
+#dialog[data-page]:has(#uiSheet) form>header :is(.dialog-back,.close-button){height:28px;min-height:28px}
+}
+@media(min-width:1000px) and (min-height:541px){
+#dialog[data-page]:has(#uiSheet) #dialogBody:has(>#uiSheet){display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr);column-gap:12px;max-width:1200px;padding:10px 12px 14px}
+#dialog[data-page]:has(#uiSheet) #dialogBody>.ui-top{grid-column:1/-1}
+#dialog[data-page]:has(#uiSheet) #dialogBody>.ui-stage{grid-column:1;grid-row:2;margin:8px 0 0}
+#dialog[data-page]:has(#uiSheet) #dialogBody>#uiSheet{position:static;grid-column:2;grid-row:2;align-self:start;width:auto;max-height:100%;min-height:0;margin:8px 0 0;padding:12px;border:1px solid var(--line);border-radius:var(--r-xl)}
+}

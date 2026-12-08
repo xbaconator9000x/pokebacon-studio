@@ -529,11 +529,11 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
 function dialogSnapshot(){const d=$('#dialog'),form=$('#dialogForm'),body=$('#dialogBody');return{title:$('#dialogTitle').textContent,children:[...body.childNodes],submitText:$('#submitDialog').textContent,submitDisabled:$('#submitDialog').disabled,submitHidden:$('#submitDialog').hidden,cancelText:$('#cancelDialog').textContent,footerHidden:$('#dialogFooter').hidden,dialogClass:d.className,onSubmit:form._modalSubmit||null};}
 // Workspaces other than the map and Story are full screens with their own copy of the slim top bar.
-const PAGE_WORKSPACES=new Set(['sprites','creatures','game','authoring','source','play']);
+const PAGE_WORKSPACES=new Set(['sprites','creatures','game','authoring','interface','source','play']);
 const workspaceName=()=>({map:'Map editor',sprites:'Sprites',creatures:'Pokémon & sprites',game:'Game data',story:'Story',authoring:'Game maker',interface:'Interface designer',source:'Engine & source',play:'Playtest'}[workspace]||'Map editor');
-// The home screen and the Interface designer canvas keep their own full-height layout.
+// The home screen keeps its own full-height layout.
 function clearShell(){const bar=$('#shellBar');if(!bar)return;$('#dialog').removeAttribute('data-page');bar.hidden=true;}
-function syncShell(){const bar=$('#shellBar');if(!bar)return;const page=PAGE_WORKSPACES.has(workspace)&&!$('#dialogBody #home, #dialogBody #uiSheet');$('#dialog').toggleAttribute('data-page',page);bar.hidden=!page;if(!page)return;const chip=$('#shellWorkspace');chip.textContent=workspaceName()+' ▾';chip.setAttribute('aria-label',workspaceName()+', switch workspace');syncShellState();}
+function syncShell(){const bar=$('#shellBar');if(!bar)return;const page=PAGE_WORKSPACES.has(workspace)&&!$('#dialogBody #home');$('#dialog').toggleAttribute('data-page',page);bar.hidden=!page;if(!page)return;const chip=$('#shellWorkspace');chip.textContent=workspaceName()+' ▾';chip.setAttribute('aria-label',workspaceName()+', switch workspace');syncShellState();}
 function syncShellState(){const count=$('#shellCounter'),save=$('#shellSave'),source=$('#saveState');if(!count)return;count.textContent=history.length;count.hidden=!history.length;save.dataset.state=source.classList.contains('error')?'error':source.dataset.state||'';save.title=source.textContent;}
 if($('#shellBar')){$('#shellHome').onclick=$('#shellWorkspace').onclick=workspaceMenu;$('#shellExport').onclick=()=>$('#exportButton').click();$('#shellMenu').onclick=()=>$('#menuButton').click();new MutationObserver(syncShellState).observe($('#saveState'),{attributes:true,childList:true});}
 function syncDialogBack(){const back=$('#dialogBack');if(back)back.hidden=modalHistory.length===0;}

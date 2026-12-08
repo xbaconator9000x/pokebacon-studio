@@ -3,6 +3,7 @@
  * visible unless `visible === false`, bars draw only the filled portion with
  * the element's own fill/stroke, values clamp to max, text is clipped to its box. */
 import { glyphPixels, paintFrame } from "./ui-game-assets.js";
+import { STAND_IN_FONT, STAND_IN_FRAME } from "./ui-gba.js";
 export const UI_W = 240, UI_H = 160;
 export function uiDrawList(theme, screen, linePitch = 12) {
   const ops = [], c = theme.colours;
@@ -22,25 +23,35 @@ export function uiDrawList(theme, screen, linePitch = 12) {
   }
   return ops;
 }
-// `game` (optional) swaps in the source font and window frame.
+// Light letters take a dark shadow, dark letters the game's usual light grey.
+const shadowFor = (colour) => {
+  const n = /^#([0-9a-f]{6})$/i.exec(colour)?.[1];
+  const light = n && [0, 2, 4].reduce((sum, i, k) => sum + parseInt(n.slice(i, i + 2), 16) * [0.3, 0.59, 0.11][k], 0) > 170;
+  return light ? "#606060" : "#d0d0c8";
+};
+const paintText = (ctx, font, text, x, y, colour) => {
+  const shadow = shadowFor(colour);
+  for (const [dx, dy, index] of glyphPixels(font, text)) { ctx.fillStyle = index === 1 ? colour : shadow; ctx.fillRect(x + dx, y + dy, 1, 1); }
+};
+// `game` (optional) swaps the stand-in font and window frame for the source ones.
 export function paintUIDrawList(ctx, ops, ink, game) {
   ctx.imageSmoothingEnabled = false;
   for (const o of ops) {
     ctx.save();
     if (o.op === "text") {
       ctx.beginPath(); ctx.rect(o.clip.x, o.clip.y, o.clip.w, o.clip.h); ctx.clip();
-      if (game?.font) {
-        // The theme chooses the letter colour; the shadow is the game's usual light grey.
-        for (const [x, y, index] of glyphPixels(game.font, o.text)) { ctx.fillStyle = index === 1 ? o.fill : "#d0d0c8"; ctx.fillRect(o.x + x, o.y - 10 + y, 1, 1); }
-      } else { ctx.fillStyle = o.fill; ctx.font = "10px monospace"; ctx.fillText(o.text, o.x, o.y); }
-    } else if (o.frame && game?.frame && o.w >= 16 && o.h >= 16) {
+      // The theme chooses the letter colour.
+      paintText(ctx, game?.font || STAND_IN_FONT, o.text, o.x, o.y - 10, o.fill);
+    } else if (o.frame && o.w >= 16 && o.h >= 16) {
       // Kept inside the element's own box so what you drag matches what you see.
-      ctx.fillStyle = o.fill; ctx.fillRect(o.x, o.y, o.w, o.h);
-      paintFrame(ctx, game.frame, o.x, o.y, o.w, o.h);
+      // The stand-in frame has rounded corners, so its fill is inset to match.
+      const inset = game?.frame ? 0 : 2;
+      ctx.fillStyle = o.fill; ctx.fillRect(o.x + inset, o.y + inset, o.w - inset * 2, o.h - inset * 2);
+      paintFrame(ctx, game?.frame || STAND_IN_FRAME, o.x, o.y, o.w, o.h);
     } else {
       ctx.fillStyle = o.fill; ctx.fillRect(o.x, o.y, o.w, o.h);
       ctx.strokeStyle = o.stroke; ctx.lineWidth = 1; ctx.strokeRect(o.x + .5, o.y + .5, o.w - 1, o.h - 1);
-      if (o.op === "image") { ctx.fillStyle = ink; ctx.font = "9px monospace"; ctx.fillText("IMAGE", o.x + 4, o.y + 12); }
+      if (o.op === "image") paintText(ctx, STAND_IN_FONT, "IMG", o.x + Math.max(1, (o.w - 17) >> 1), o.y + ((o.h - 16) >> 1), ink);
     }
     ctx.restore();
   }
