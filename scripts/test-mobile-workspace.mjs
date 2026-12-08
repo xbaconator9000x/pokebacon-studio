@@ -1,7 +1,7 @@
 import {session,assert,newProject,newMap,movementAt,validateProject,catalog} from './qa-harness.mjs';
 
 const a=await session({},true),{$,qa,wait,tap,pointer,pos,input,submit}=a;
-const dock=name=>$('.mobile-dock [data-panel="'+name+'"]');
+const dock=name=>$('.panel-tabs [data-panel="'+name+'"]');
 assert.ok($('#panel').classList.contains('closed'));
 for(const name of ['layers','connections'])assert.ok(dock(name),'persistent '+name+' tab');
 // Selecting a tool changes the collapsed panel's destination without a popup.
@@ -35,7 +35,7 @@ qa.switchMap(inside.id);qa.state.mapCrop.begin();$('#cropNumbers').click();input
 // A user interior is reusable in a different project and after reopening the app.
 qa.switchMap(p.maps[2].id);qa.state.interiors.saveCurrent();input('#saveInteriorName','Saved Silph room');submit();await wait(()=>!$('#dialog').open);assert.ok(qa.state.library.value.interiorTemplates.some(t=>t.name==='Saved Silph room'));
 const fresh=newProject('Fresh project');await qa.switchProject(fresh);assert.ok(qa.state.interiors.list().some(t=>t.name==='Saved Silph room'));
-$('#workspaceMenu').click();assert.equal($('[data-workspace="sprites"]'),null);$('[data-workspace="creatures"]').click();await wait(()=>$('#dialog').open&&$('#app').dataset.workspace==='creatures'&&$('#creatureAllSprites'));assert.match($('#workspaceButton').textContent,/Pokémon & sprites/);assert.ok($('.chip-bar .more-drop'));$('#creatureAllSprites').click();await wait(()=>$('#dialog').open&&/sprite/i.test($('#dialogBody').textContent));$('#closeDialog').click();await new Promise(r=>setTimeout(r,0));assert.equal($('#app').dataset.workspace,'map');
+$('#workspaceButton').click();assert.equal($('[data-workspace="sprites"]'),null);$('[data-workspace="creatures"]').click();await wait(()=>$('#dialog').open&&$('#app').dataset.workspace==='creatures'&&$('#creatureAllSprites'));assert.match($('#workspaceButton').textContent,/Pokémon & sprites/);assert.ok($('.chip-bar .more-drop'));$('#creatureAllSprites').click();await wait(()=>$('#dialog').open&&/sprite/i.test($('#dialogBody').textContent));$('#closeDialog').click();await new Promise(r=>setTimeout(r,0));assert.equal($('#app').dataset.workspace,'map');
 validateProject(fresh,[...JSON.parse((await import('node:fs')).readFileSync('dist/assets/catalog.json')),...catalog.assets]);
-const saved=await a.close(),b=await session(saved,true);assert.ok(b.qa.state.library.value.interiorTemplates.some(t=>t.name==='Saved Silph room'));assert.ok(b.$('.mobile-dock [data-panel="layers"]'));await b.close();
+const saved=await a.close(),b=await session(saved,true);assert.ok(b.qa.state.library.value.interiorTemplates.some(t=>t.name==='Saved Silph room'));assert.ok(b.$('.panel-tabs [data-panel="layers"]'));await b.close();
 console.log('PASS mobile workspace: contextual collapsed/open panels, flat brush families, persistent layers/connections, exact arrival selection, bounded draggable links, source interiors, crop handle preview/apply/undo/protected exits, saved interiors across projects/reopen, and explicit editor switching.');
