@@ -13,6 +13,13 @@ Target: workspace hub home, full-screen canvas with ONE pull-up sheet per worksp
 - [x] Engine & source: full screen on phones, Features, Sprites, Music and Review chips with a More menu, one bottom sheet holding the status and the current tab's actions, switching tabs no longer stacks Back history (ROM hex and Expanded FireRed screens are unchanged)
 - [x] Playtest: the game screen has small sound, pause and close icons in a slim header, a bottom bar with the status and one pull-up Saves sheet (rarely used actions under More); game buttons are unchanged
 - [x] Interface designer layout: the preview is a full canvas with a screen dropdown, Undo/Redo icons and a More menu, one bottom sheet (Element, Add, Screen, Colours), selecting an element no longer counts as an edit, redraws no longer stack Back history; the native source layout screen follows the same shape
-- [ ] Later block: Bag, start menu and battle menu previews must match the real game screens accurately (Wade wants to return to this specifically)
+
+## Accurate previews (Bag, start menu, battle menu)
+
+Wade wants to return to this specifically.
+
+- [x] Real game picture behind the preview: capture the current screen in Playtest (Saves sheet) or load a GBA screenshot; Game + design, Game only and Design only views; the Native source layouts canvas shows the same Bag, Start menu or Battle menu picture. Pictures stay on the device and are never part of the project or theme export
+- [ ] Start menu, Bag and battle menu starting templates placed to match those real screens (needs captures of Wade's own game to check against)
+- [ ] Preview text and window frames drawn with the game's own font and frame graphics, read from the ROM or attached source
 
 Rules: parityStatus stays not_verified. Keep dist/ source, rehash qa/source-manifest.json, add new dist files to sw.js CORE.

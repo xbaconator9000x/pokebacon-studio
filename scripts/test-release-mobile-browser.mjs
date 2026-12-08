@@ -301,6 +301,33 @@ try{
  await page.mouse.click(art.x+(art.width-240*scale)/2+20*scale,art.y+(art.height-160*scale)/2+125*scale);
  assert.equal(await page.locator('#undo').isDisabled(),true);assert.match(await page.locator('#uiSheetTitle').innerText(),/Text/);
  await page.locator('#clone').click();assert.equal(await page.locator('#undo').isDisabled(),false);await page.locator('#undo').click();assert.equal(await page.locator('#undo').isDisabled(),true);
+ // A real game picture sits behind the preview: sent from Playtest, kept on the device, never in the theme.
+ await page.evaluate(async()=>{
+  document.querySelector('#closeDialog').click();
+  const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('capture-qa',1);r.onupgradeneeded=()=>r.result.createObjectStore('playtests',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+  globalThis.__captureDB=db;
+  const {createROMPlayer}=await import('/playtest-ui.js');
+  // A flat colour frame with zero alpha stands in for the game.
+  const pixels=new Uint8Array(240*160*4);for(let i=0;i<pixels.length;i+=4){pixels[i]=200;pixels[i+1]=40;pixels[i+2]=40;}
+  const core={loaded:false,fps:60,load(){this.loaded=true;},unload(){this.loaded=false;},keys(){},frame(){},reset(){},saveRAM:()=>null,snapshot:()=>new Uint8Array(4),video:()=>({width:240,height:160,pixels})};
+  const player=createROMPlayer({db:()=>db,esc:s=>s,error(e){throw e;},save(){}},{loadCore:async()=>core,hash:async()=>'stub'});
+  await player.launch({bytes:new Uint8Array(4),sourceId:'s',projectId:'capture-project',title:'Capture'});
+ });
+ await page.locator('#romPlayMenuButton').click();await page.screenshot({path:path.join(screens,'playtest-capture-412.png')});
+ await page.locator('[data-capture="start"]').click();await page.waitForFunction(()=>/Start menu picture saved/.test(document.querySelector('#romPlayStatus').textContent));
+ await page.locator('#romPlayClose').click();await page.locator('#romPlayer').waitFor({state:'detached'});
+ await page.evaluate(async()=>{const {uiThemeEditor,newUITheme,UI_TEMPLATES}=await import('/ui-theme.js');const theme=newUITheme();theme.screens=[UI_TEMPLATES.menu()];
+  const project={id:'capture-project',authoring:{presentation:{uiTheme:theme}}},d=document.querySelector('#dialog'),modal=(title,body)=>{document.querySelector('#dialogTitle').textContent=title;document.querySelector('#dialogBody').innerHTML=body;document.querySelector('#dialogFooter').hidden=true;if(!d.open)d.showModal();};
+  uiThemeEditor({db:()=>__captureDB,esc:s=>String(s),modal,project:()=>project,change:fn=>fn(),error:e=>{throw e;},save(){}}).open();});
+ const corner=()=>page.evaluate(()=>[...document.querySelector('#preview').getContext('2d').getImageData(2,2,1,1).data]);
+ await page.locator('#uiView').waitFor({state:'visible'});assert.deepEqual(await corner(),[200,40,40,255]);
+ await page.screenshot({path:path.join(screens,'interface-designer-capture-412.png')});
+ await page.locator('#uiView').click();await page.locator('#uiView').click();assert.notDeepEqual(await corner(),[200,40,40,255]);
+ await page.locator('#uiView').click();await page.locator('#uiSheetToggle').click();await page.locator('[data-sheet-tab="screen"]').click();
+ await page.locator('#shotRemove').click();await page.locator('#uiView').waitFor({state:'detached'});assert.match(await page.locator('#backdropNote').innerText(),/No picture yet/);
+ const shot=await page.evaluate(()=>{const c=Object.assign(document.createElement('canvas'),{width:480,height:320}),x=c.getContext('2d');x.fillStyle='#2828c8';x.fillRect(0,0,480,320);return c.toDataURL('image/png').split(',')[1];});
+ await page.locator('#shotFile').setInputFiles({name:'shot.png',mimeType:'image/png',buffer:Buffer.from(shot,'base64')});
+ await page.locator('#uiView').waitFor({state:'visible'});assert.deepEqual(await corner(),[40,40,200,255]);
  // Native source layouts share the shape: dropdowns, canvas, one sheet of nudge icons.
  await page.evaluate(async()=>{document.querySelector('#closeDialog').click();const {sourceUIEditor}=await import('/ui-source-editor.js');
   const files=new Map([['src/window.c',new TextEncoder().encode('const struct WindowTemplate sWindows[] = {\n    { .tilemapLeft = 1, .tilemapTop = 2, .width = 10, .height = 8 },\n};\n')]]);

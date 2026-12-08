@@ -2,6 +2,7 @@ import { uiDrawList, paintUIDrawList } from "./ui-preview.js";
 import { authoring } from "./authoring-model.js";
 import { makeZip } from "./zip.js";
 import { uiEngineSource } from "./ui-engine-source.js";
+import { CAPTURE_KINDS, backdropKind, captureLabel, readCapture, writeCapture, screenshotPNG, loadScreenImage } from "./ui-captures.js";
 const uid = () =>
     globalThis.crypto?.randomUUID?.() ||
     `ui-${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -181,7 +182,15 @@ export function uiThemeEditor(api) {
     future = [],
     drag,
     sheetOpen = false,
-    sheetTab = "element";
+    sheetTab = "element",
+    view = "both",
+    captures = {};
+  const VIEWS = { both: "Game + design", game: "Game only", design: "Design only" };
+  const backdrop = () => captures[backdropKind(active())];
+  const gameOnly = () => view === "game" && !!backdrop();
+  const loadCapture = async (kind) => {
+    captures[kind] = await loadScreenImage(await readCapture(api.db?.(), api.project().id, kind));
+  };
   const $ = (s) => document.querySelector(s),
     esc = api.esc,
     active = () => theme.screens[screenIndex],
@@ -222,14 +231,16 @@ export function uiThemeEditor(api) {
           : "<p>This screen has no elements. Open Add to place one.</p>",
       add: () =>
         `<h4>Element</h4>${adds}<h4>New screen from a template</h4><div class="chip-bar">${Object.keys(UI_TEMPLATES).map((k) => `<button type="button" data-template="${k}">${esc(label(k))}</button>`).join("")}</div>`,
-      screen: () =>
-        `<label>Name<input id="name" value="${esc(s.name)}"></label><div class="chip-bar"><button type="button" id="rename">Rename</button><button type="button" id="copy">Duplicate screen</button><button type="button" id="remove" ${theme.screens.length === 1 ? "disabled" : ""}>Delete screen</button></div>`,
+      screen: () => {
+        const kind = backdropKind(s);
+        return `<label>Name<input id="name" value="${esc(s.name)}"></label><div class="chip-bar"><button type="button" id="rename">Rename</button><button type="button" id="copy">Duplicate screen</button><button type="button" id="remove" ${theme.screens.length === 1 ? "disabled" : ""}>Delete screen</button></div><label>Game screen behind preview<select id="backdrop"><option value="none">None</option>${CAPTURE_KINDS.map(([k, n]) => `<option value="${k}" ${k === kind ? "selected" : ""}>${n}</option>`).join("")}</select></label>${kind ? `<p id="backdropNote">${captures[kind] ? "Showing your captured picture. It is kept on this device only." : `No picture yet. In Playtest, open that screen in the game, tap Saves, then ${captureLabel(kind)}. You can also load a screenshot.`}</p><div class="chip-bar"><button type="button" id="shotLoad">Load screenshot</button>${captures[kind] ? `<button type="button" id="shotRemove">Remove picture</button>` : ""}</div><input hidden id="shotFile" type="file" accept="image/png,image/*">` : ""}`;
+      },
       colours: () =>
         `<div class="field-row">${Object.entries(theme.colours).map(([k, v]) => `<label>${esc(k)}<input type="color" data-colour="${k}" value="${v}"></label>`).join("")}</div>`,
     };
     ((!first && api.modal.replace) || api.modal)(
       "Interface designer",
-      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select><button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch.</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : "")) : "No element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
+      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. Preview text and shapes are not the game’s own graphics.</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : "")) : "No element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
       null,
       "Done",
     );
@@ -273,6 +284,27 @@ export function uiThemeEditor(api) {
             selected = s.elements.length - 1;
           })),
     );
+    on_("#uiView", "onclick", () => {
+      view = view === "both" ? "game" : view === "game" ? "design" : "both";
+      render();
+    });
+    on_("#backdrop", "onchange", (x) => change(() => (s.backdrop = x.target.value)));
+    on_("#shotLoad", "onclick", () => $("#shotFile").click());
+    const setCapture = async (kind, image) => {
+      await writeCapture(api.db?.(), api.project().id, kind, image);
+      await loadCapture(kind);
+      view = "both";
+      render();
+    };
+    on_("#shotFile", "onchange", async (x) => {
+      try {
+        const file = x.target.files[0];
+        if (file) await setCapture(backdropKind(s), await screenshotPNG(file));
+      } catch (err) {
+        api.error(err);
+      }
+    });
+    on_("#shotRemove", "onclick", () => setCapture(backdropKind(s), "").catch(api.error));
     $("#screens").onchange = (x) => {
       screenIndex = +x.target.value;
       selected = 0;
@@ -385,12 +417,22 @@ export function uiThemeEditor(api) {
         "pokebacon-ui-engine-source.zip",
       );
   }
+  function on_(selector, event, fn) {
+    const node = $(selector);
+    if (node) node[event] = fn;
+  }
   function paint(c) {
     const x = c.getContext("2d"),
       e = current();
     x.fillStyle = "#182028";
     x.fillRect(0, 0, 240, 160);
+    const game = view === "design" ? null : backdrop();
+    if (game) x.drawImage(game, 0, 0, 240, 160);
+    if (gameOnly()) return;
+    x.save();
+    if (game) x.globalAlpha = 0.55;
     paintUIDrawList(x, uiDrawList(theme, active()), theme.colours.ink);
+    x.restore();
     if (e) {
       x.strokeStyle = "#ff6090";
       x.lineWidth = 2;
@@ -413,6 +455,7 @@ export function uiThemeEditor(api) {
       };
     };
     c.onpointerdown = (v) => {
+      if (gameOnly()) return;
       const p = point(v);
       for (let i = active().elements.length - 1; i >= 0; i--) {
         const q = active().elements[i];
@@ -477,7 +520,15 @@ export function uiThemeEditor(api) {
       future = [];
       sheetOpen = false;
       sheetTab = "element";
+      view = "both";
+      captures = {};
       render(true);
+      // Pictures load from device storage after the first draw.
+      Promise.all(CAPTURE_KINDS.map(([kind]) => loadCapture(kind)))
+        .then(() => {
+          if ($("#preview") && Object.values(captures).some(Boolean)) render();
+        })
+        .catch(api.error);
     },
   };
 }
