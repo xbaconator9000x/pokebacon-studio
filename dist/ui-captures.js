@@ -3,7 +3,7 @@
  * with the test saves, never inside the project, theme export or engine source. */
 import { playtestStorage } from "./playtest-storage.js";
 
-export const CAPTURE_KINDS = [["start", "Start menu"], ["bag", "Bag"], ["battle", "Battle menu"], ["other", "Other screen"]];
+export const CAPTURE_KINDS = [["start", "Start menu"], ["bag", "Bag"], ["battle", "Battle menu"], ["trainer", "Trainer Card"], ["options", "Options"], ["other", "Other screen"]];
 const known = (kind) => CAPTURE_KINDS.some(([k]) => k === kind);
 export const captureLabel = (kind) => CAPTURE_KINDS.find(([k]) => k === kind)?.[1] || "";
 
@@ -15,6 +15,8 @@ export function backdropKind(screen) {
   if (/\b(main|start) menu\b/i.test(name)) return "start";
   if (/\bbag\b/i.test(name)) return "bag";
   if (/\bbattle\b/i.test(name)) return "battle";
+  if (/\btrainer card\b/i.test(name)) return "trainer";
+  if (/\boptions\b/i.test(name)) return "options";
   return "";
 }
 

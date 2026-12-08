@@ -3,6 +3,7 @@ import { authoring } from "./authoring-model.js";
 import { makeZip } from "./zip.js";
 import { uiEngineSource } from "./ui-engine-source.js";
 import { readGameAssets } from "./ui-game-assets.js";
+import { GAME_SCREENS, SCENE_NAMES, STAND_IN_FONT, gameScreen, paintScene, projectGame } from "./ui-gba.js";
 import { CAPTURE_KINDS, backdropKind, captureLabel, readCapture, writeCapture, screenshotPNG, loadScreenImage } from "./ui-captures.js";
 const uid = () =>
     globalThis.crypto?.randomUUID?.() ||
@@ -23,50 +24,17 @@ const uid = () =>
     value: 50,
     max: 100,
   }),
-  S = (name, elements) => ({ id: uid(), name, elements });
+  S = (name, elements) => ({ id: uid(), name, elements }),
+  G = (kind) => (game = "frlg") => ({ id: uid(), ...gameScreen(kind, game, E) });
 export const UI_TEMPLATES = {
   dialogue: () =>
     S("Dialogue", [
       E("window", 4, 112, 232, 44),
       E("text", 12, 120, 216, 28, "Welcome, {PLAYER}!"),
     ]),
-  bag: () =>
-    S("Bag", [
-      E("window", 2, 2, 236, 156),
-      E("text", 12, 12, 140, 14, "BAG"),
-      E("window", 10, 30, 144, 112),
-      E("text", 18, 38, 128, 88, "Potion × 3\nPoké Ball × 10\nEscape Rope"),
-      E("image", 166, 34, 62, 62),
-      E("text", 164, 104, 64, 30, "Potion\nHeals 20 HP"),
-    ]),
-  trainer: () =>
-    S("Trainer card", [
-      E("window", 8, 8, 224, 144),
-      E("text", 18, 18, 130, 14, "TRAINER CARD"),
-      E("image", 18, 42, 72, 72),
-      E(
-        "text",
-        104,
-        42,
-        112,
-        72,
-        "WADE\nID No. 00001\nBADGES  0\nMONEY  ₽3,000",
-      ),
-    ]),
-  options: () =>
-    S("Options", [
-      E("window", 22, 18, 196, 124),
-      E("text", 34, 30, 160, 14, "OPTIONS"),
-      E(
-        "text",
-        36,
-        56,
-        144,
-        68,
-        "Text Speed     Fast\nBattle Style   Set\nSound          Stereo\nButton Mode    Help",
-      ),
-      E("window", 32, 54, 10, 10),
-    ]),
+  bag: G("bag"),
+  trainer: G("trainer"),
+  options: G("options"),
   party: () =>
     S("Party", [
       E("window", 4, 4, 232, 152),
@@ -101,22 +69,11 @@ export const UI_TEMPLATES = {
       E("text", 16, 118, 110, 12, "BULBASAUR  Lv12"),
       E("bar", 56, 134, 64, 5, "", "player_hp"),
     ]),
-  menu: () =>
-    S("Main menu", [
-      E("window", 132, 12, 96, 120),
-      E(
-        "text",
-        146,
-        24,
-        70,
-        98,
-        "POKÉDEX\nPOKÉMON\nBAG\nTRAINER\nSAVE\nOPTIONS\nEXIT",
-      ),
-    ]),
+  menu: G("menu"),
   summary: () => S("Pokémon summary", [E("window", 4, 4, 232, 152), E("image", 14, 30, 72, 72), E("text", 96, 18, 126, 102, "BULBASAUR  Lv.12\nGRASS / POISON\n\nHP  28 / 28\nATTACK  18\nDEFENSE  17\n\nOT  WADE"), E("bar", 104, 54, 104, 6, "", "summary_hp")]),
   pc: () => S("PC storage", [E("window", 4, 4, 232, 152), E("text", 16, 14, 200, 16, "BILL'S PC · BOX 1"), ...Array.from({length: 30}, (_, i) => E("window", 14 + (i % 6) * 36, 38 + Math.floor(i / 6) * 20, 28, 16)), E("text", 16, 140, 190, 12, "MOVE  SUMMARY  WITHDRAW  EXIT")]),
   target: () => S("Battle target", [E("window", 14, 12, 212, 132), E("text", 30, 24, 180, 16, "Which target?"), E("button", 34, 54, 172, 26, "BULBASAUR"), E("button", 34, 90, 172, 26, "PIDGEY")]),
-  battlemenu: () => S("Battle commands", [E("window", 4, 110, 232, 46), E("button", 14, 120, 96, 14, "FIGHT"), E("button", 130, 120, 96, 14, "BAG"), E("button", 14, 140, 96, 12, "POKÉMON"), E("button", 130, 140, 96, 12, "RUN")]),
+  battlemenu: G("battlemenu"),
   wardrobe: () => S("Wardrobe", [E("window", 6, 6, 228, 148), E("text", 18, 18, 140, 16, "WARDROBE"), E("image", 20, 44, 76, 90), E("button", 116, 42, 96, 22, "OUTFIT"), E("button", 116, 72, 96, 22, "HAIR"), E("button", 116, 102, 96, 22, "SAVE LOOK")]),
   pokepedia: () => S("PokéPedia", [E("window", 4, 4, 232, 152), E("text", 16, 16, 180, 16, "POKÉPEDIA"), E("window", 14, 38, 86, 102), E("text", 22, 48, 72, 80, "CREATURES\nMOVES\nABILITIES\nITEMS"), E("text", 116, 48, 100, 72, "Select a topic\nto browse your\nregional guide.")]),
 };
@@ -188,6 +145,9 @@ export function uiThemeEditor(api) {
     captures = {},
     gameAssets = null,
     useGameAssets = true,
+    game = "frlg",
+    grid = false,
+    snap = false,
     opened = 0;
   const VIEWS = { both: "Game + design", game: "Game only", design: "Design only" };
   const backdrop = () => captures[backdropKind(active())];
@@ -223,9 +183,9 @@ export function uiThemeEditor(api) {
     };
   // Say exactly which parts of the preview come from the attached source.
   const gameNote = () => {
-    if (!gameAssets) return "Preview text and shapes are not the game’s own graphics. Attach decomp source in Engine & source to use its font and window frame.";
+    if (!gameAssets) return "The preview font, window frame and backgrounds are PokéBacon stand-ins, not the game’s own graphics. Attach decomp source in Engine & source to use its font and window frame.";
     const parts = [gameAssets.font && "font", gameAssets.frame && "window frame"].filter(Boolean).join(" and ");
-    return useGameAssets ? `Preview uses the ${parts} from your attached source. Everything else is a plain stand-in.` : "Game graphics are off, so text and shapes are stand-ins.";
+    return useGameAssets ? `Preview uses the ${parts} from your attached source. Everything else is a stand-in.` : "Game graphics are off, so the font, frame and backgrounds are stand-ins.";
   };
   function render(first = false) {
     const s = active(),
@@ -233,24 +193,26 @@ export function uiThemeEditor(api) {
       types = ["window", "text", "bar", "button", "image"],
       tabs = [["element", "Element"], ["add", "Add"], ["screen", "Screen"], ["colours", "Colours"]],
       label = (k) => (k === "dex" ? "Pokédex" : k[0].toUpperCase() + k.slice(1)),
-      adds = `<div class="chip-bar">${types.map((t) => `<button type="button" data-add="${t}">+ ${t}</button>`).join("")}</div>`;
+      adds = `<div class="chip-bar">${[...types, "cursor"].map((t) => `<button type="button" data-add="${t}">+ ${t}</button>`).join("")}</div>`,
+      gameKinds = GAME_SCREENS.map(([k]) => k),
+      templates = (keys, names) => `<div class="chip-bar">${keys.map((k) => `<button type="button" data-template="${k}">${esc(names?.[k] || label(k))}</button>`).join("")}</div>`;
     const panels = {
       element: () =>
         e
           ? `<label>Type<select id="type">${types.map((t) => `<option ${e.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label><div class="field-row">${["x", "y", "width", "height"].map((k) => `<label>${k}<input data-field="${k}" type="number" value="${e[k]}"></label>`).join("")}</div><label>Text<textarea id="text">${esc(e.text || "")}</textarea></label><label>Binding<input id="binding" value="${esc(e.binding || "")}" placeholder="player_hp, money, badge_count"></label>${e.type === "bar" ? `<div class="field-row"><label>Preview value<input id="value" type="number" value="${e.value || 0}"></label><label>Maximum<input id="max" type="number" value="${e.max || 100}"></label></div>` : ""}<button type="button" id="apply" class="primary">Apply</button>`
-          : "<p>This screen has no elements. Open Add to place one.</p>",
+          : `<p>${s.elements.length ? "Tap something on the screen to edit it." : "This screen has no elements. Open Add to place one."}</p>`,
       add: () =>
-        `<h4>Element</h4>${adds}<h4>New screen from a template</h4><div class="chip-bar">${Object.keys(UI_TEMPLATES).map((k) => `<button type="button" data-template="${k}">${esc(label(k))}</button>`).join("")}</div>`,
+        `<h4>Game screens</h4><div class="chip-bar ui-game-pick" role="group" aria-label="Base game">${[["frlg", "FireRed"], ["rse", "Emerald"]].map(([k, name]) => `<button type="button" data-game="${k}" aria-pressed="${game === k}" class="${game === k ? "active" : ""}">${name}</button>`).join("")}</div>${templates(gameKinds, Object.fromEntries(GAME_SCREENS))}<p class="ui-note">Placed like the standard game screens, with stand-in art. Check against your own game with a captured picture.</p><h4>Other templates</h4>${templates(Object.keys(UI_TEMPLATES).filter((k) => !gameKinds.includes(k)), { pc: "PC", pokepedia: "PokéPedia" })}<h4>Element</h4>${adds}`,
       screen: () => {
         const kind = backdropKind(s);
-        return `<label>Name<input id="name" value="${esc(s.name)}"></label><div class="chip-bar"><button type="button" id="rename">Rename</button><button type="button" id="copy">Duplicate screen</button><button type="button" id="remove" ${theme.screens.length === 1 ? "disabled" : ""}>Delete screen</button></div><label>Game screen behind preview<select id="backdrop"><option value="none">None</option>${CAPTURE_KINDS.map(([k, n]) => `<option value="${k}" ${k === kind ? "selected" : ""}>${n}</option>`).join("")}</select></label>${kind ? `<p id="backdropNote">${captures[kind] ? "Showing your captured picture. It is kept on this device only." : `No picture yet. In Playtest, open that screen in the game, tap Saves, then ${captureLabel(kind)}. You can also load a screenshot.`}</p><div class="chip-bar"><button type="button" id="shotLoad">Load screenshot</button>${captures[kind] ? `<button type="button" id="shotRemove">Remove picture</button>` : ""}</div><input hidden id="shotFile" type="file" accept="image/png,image/*">` : ""}`;
+        return `<label>Name<input id="name" value="${esc(s.name)}"></label><div class="chip-bar"><button type="button" id="rename">Rename</button><button type="button" id="copy">Duplicate screen</button><button type="button" id="remove" ${theme.screens.length === 1 ? "disabled" : ""}>Delete screen</button></div><label>Stand-in background<select id="scene"><option value="">None</option>${SCENE_NAMES.map(([k, n]) => `<option value="${k}" ${k === s.scene ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Game screen behind preview<select id="backdrop"><option value="none">None</option>${CAPTURE_KINDS.map(([k, n]) => `<option value="${k}" ${k === kind ? "selected" : ""}>${n}</option>`).join("")}</select></label>${kind ? `<p id="backdropNote">${captures[kind] ? "Showing your captured picture. It is kept on this device only." : `No picture yet. In Playtest, open that screen in the game, tap Saves, then ${captureLabel(kind)}. You can also load a screenshot.`}</p><div class="chip-bar"><button type="button" id="shotLoad">Load screenshot</button>${captures[kind] ? `<button type="button" id="shotRemove">Remove picture</button>` : ""}</div><input hidden id="shotFile" type="file" accept="image/png,image/*">` : ""}`;
       },
       colours: () =>
         `<div class="field-row">${Object.entries(theme.colours).map(([k, v]) => `<label>${esc(k)}<input type="color" data-colour="${k}" value="${v}"></label>`).join("")}</div>`,
     };
     ((!first && api.modal.replace) || api.modal)(
       "Interface designer",
-      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button>${gameAssets ? `<button type="button" id="uiGameArt" aria-pressed="${useGameAssets}">Game graphics: ${useGameAssets ? "on" : "off"}</button>` : ""}<p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. ${esc(gameNote())}</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : "")) : "No element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
+      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><button type="button" id="uiGrid" aria-pressed="${grid}">8 px grid: ${grid ? "on" : "off"}</button><button type="button" id="uiSnap" aria-pressed="${snap}">Snap to grid: ${snap ? "on" : "off"}</button>${gameAssets ? `<button type="button" id="uiGameArt" aria-pressed="${useGameAssets}">Game graphics: ${useGameAssets ? "on" : "off"}</button>` : ""}<p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. ${esc(gameNote())}</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? `${esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : ""))} <small>${e.x}, ${e.y}</small>` : "Tap an element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
       null,
       "Done",
     );
@@ -272,28 +234,50 @@ export function uiThemeEditor(api) {
       (b) =>
         (b.onclick = () =>
           change(() => {
-            theme.screens.push(UI_TEMPLATES[b.dataset.template]());
+            const added = UI_TEMPLATES[b.dataset.template](game);
+            theme.screens.push(added);
             screenIndex = theme.screens.length - 1;
-            selected = 0;
+            // Game screens open clean, with nothing outlined, and the sheet closed.
+            selected = added.scene ? -1 : 0;
+            if (added.scene) sheetOpen = false;
           })),
     );
     document.querySelectorAll("[data-add]").forEach(
       (b) =>
         (b.onclick = () =>
           change(() => {
+            const type = b.dataset.add;
             s.elements.push(
-              E(
-                b.dataset.add,
-                12,
-                12,
-                b.dataset.add === "text" ? 100 : 72,
-                b.dataset.add === "text" ? 16 : 24,
-                b.dataset.add === "button" ? "Button" : "Text",
-              ),
+              type === "cursor"
+                ? E("text", 16, 16, 6, 14, "▶")
+                : E(
+                    type,
+                    16,
+                    16,
+                    type === "text" ? 100 : 72,
+                    type === "text" ? 16 : 24,
+                    type === "button" ? "Button" : "Text",
+                  ),
             );
             selected = s.elements.length - 1;
           })),
     );
+    document.querySelectorAll("[data-game]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          game = b.dataset.game;
+          render();
+        }),
+    );
+    on_("#uiGrid", "onclick", () => {
+      grid = !grid;
+      render();
+    });
+    on_("#uiSnap", "onclick", () => {
+      snap = !snap;
+      render();
+    });
+    on_("#scene", "onchange", (x) => change(() => (s.scene = x.target.value)));
     on_("#uiGameArt", "onclick", () => {
       useGameAssets = !useGameAssets;
       render();
@@ -437,23 +421,33 @@ export function uiThemeEditor(api) {
   }
   function paint(c) {
     const x = c.getContext("2d"),
-      e = current();
+      e = current(),
+      s = active();
     x.fillStyle = "#182028";
     x.fillRect(0, 0, 240, 160);
-    const game = view === "design" ? null : backdrop();
-    if (game) x.drawImage(game, 0, 0, 240, 160);
-    if (gameOnly()) return;
-    x.save();
-    if (game) x.globalAlpha = 0.55;
-    const art = useGameAssets ? gameAssets : null;
-    paintUIDrawList(x, uiDrawList(theme, active(), art?.font?.lineHeight), theme.colours.ink, art);
-    x.restore();
-    if (e) {
+    const picture = view === "design" ? null : backdrop();
+    if (picture) x.drawImage(picture, 0, 0, 240, 160);
+    else paintScene(x, s.scene);
+    if (!gameOnly()) {
+      x.save();
+      if (picture) x.globalAlpha = 0.55;
+      const art = useGameAssets ? gameAssets : null;
+      const pitch = art?.font?.lineHeight || (s.scene?.endsWith("-rse") ? 16 : STAND_IN_FONT.lineHeight);
+      paintUIDrawList(x, uiDrawList(theme, s, pitch), theme.colours.ink, art);
+      x.restore();
+      if (!picture) paintScene(x, s.scene, "over");
+    }
+    if (grid) {
+      x.fillStyle = "rgba(255,255,255,0.28)";
+      for (let i = 8; i < 240; i += 8) x.fillRect(i, 0, 1, 160);
+      for (let i = 8; i < 160; i += 8) x.fillRect(0, i, 240, 1);
+    }
+    if (e && !gameOnly()) {
       x.strokeStyle = "#ff6090";
-      x.lineWidth = 2;
-      x.strokeRect(e.x + 1, e.y + 1, e.width - 2, e.height - 2);
+      x.lineWidth = 1;
+      x.strokeRect(e.x + 0.5, e.y + 0.5, e.width - 1, e.height - 1);
       x.fillStyle = "#ff6090";
-      x.fillRect(e.x + e.width - 4, e.y + e.height - 4, 6, 6);
+      x.fillRect(e.x + e.width - 3, e.y + e.height - 3, 4, 4);
     }
   }
   function bind(c) {
@@ -472,6 +466,7 @@ export function uiThemeEditor(api) {
     c.onpointerdown = (v) => {
       if (gameOnly()) return;
       const p = point(v);
+      let hit = false;
       for (let i = active().elements.length - 1; i >= 0; i--) {
         const q = active().elements[i];
         if (
@@ -480,8 +475,10 @@ export function uiThemeEditor(api) {
           p.x < q.x + q.width &&
           p.y < q.y + q.height
         ) {
+          hit = true;
           selected = i;
           drag = {
+            from: { ...q },
             before: structuredClone(theme),
             x: p.x,
             y: p.y,
@@ -492,22 +489,27 @@ export function uiThemeEditor(api) {
           break;
         }
       }
+      if (!hit && selected !== -1) {
+        selected = -1;
+        render();
+      }
     };
     c.onpointermove = (v) => {
       if (!drag) return;
       const p = point(v),
         q = current(),
         dx = p.x - drag.x,
-        dy = p.y - drag.y;
+        dy = p.y - drag.y,
+        step = (n) => (snap ? Math.round(n / 8) * 8 : n),
+        // A tap that does not move leaves the element where it is, even with snapping on.
+        move = (from, d) => (d ? step(from + d) : from);
       if (drag.resize) {
-        q.width = Math.max(1, Math.min(240 - q.x, q.width + dx));
-        q.height = Math.max(1, Math.min(160 - q.y, q.height + dy));
+        q.width = Math.max(1, Math.min(240 - q.x, move(drag.from.width, dx)));
+        q.height = Math.max(1, Math.min(160 - q.y, move(drag.from.height, dy)));
       } else {
-        q.x = Math.max(0, Math.min(240 - q.width, q.x + dx));
-        q.y = Math.max(0, Math.min(160 - q.height, q.y + dy));
+        q.x = Math.max(0, Math.min(240 - q.width, move(drag.from.x, dx)));
+        q.y = Math.max(0, Math.min(160 - q.height, move(drag.from.y, dy)));
       }
-      drag.x = p.x;
-      drag.y = p.y;
       paint(c);
     };
     c.onpointerup = () => {
@@ -536,6 +538,9 @@ export function uiThemeEditor(api) {
       sheetOpen = false;
       sheetTab = "element";
       view = "both";
+      game = projectGame(api.project());
+      grid = false;
+      snap = false;
       captures = {};
       gameAssets = null;
       useGameAssets = true;

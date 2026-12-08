@@ -6,7 +6,7 @@ const read=name=>fs.readFileSync(new URL('../dist/'+name,import.meta.url),'utf8'
 test('full-screen workspaces keep the slim top bar controls',()=>{
   const html=read('index.html'),app=read('app.js');
   for(const id of ['shellBar','shellHome','shellWorkspace','shellCounter','shellSave','shellExport','shellMenu'])assert.ok(html.includes(`id="${id}"`),id);
-  assert.match(app,/PAGE_WORKSPACES=new Set\(\['sprites','creatures','game','authoring','source','play'\]\)/);
+  assert.match(app,/PAGE_WORKSPACES=new Set\(\['sprites','creatures','game','authoring','interface','source','play'\]\)/);
   assert.match(app,/\$\('#shellExport'\)\.onclick=\(\)=>\$\('#exportButton'\)\.click\(\)/);
   assert.match(app,/\$\('#shellMenu'\)\.onclick=\(\)=>\$\('#menuButton'\)\.click\(\)/);
 });
