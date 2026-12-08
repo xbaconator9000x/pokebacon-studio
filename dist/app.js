@@ -284,15 +284,16 @@ function draw() {
 }
 function worldBounds() {const xs=project.maps.map(m=>m.world.x),ys=project.maps.map(m=>m.world.y);return{x:Math.min(...xs)-30,y:Math.min(...ys)-30,w:Math.max(...xs)-Math.min(...xs)+280,h:Math.max(...ys)-Math.min(...ys)+230};}
 function fit() {
-  const inset=canvasInsets(),w=Math.max(80,viewport.clientWidth-inset.left),h=Math.max(80,viewport.clientHeight-inset.top-inset.bottom),pad=inset.left?10:34;
+  const inset=canvasInsets(),w=Math.max(80,viewport.clientWidth-inset.left-(inset.right||0)),h=Math.max(80,viewport.clientHeight-inset.top-inset.bottom),pad=inset.left?10:34;
   const b=view==='world'?worldBounds():{x:0,y:0,w:m().width*TILE,h:m().height*TILE};
   cam.scale=clamp(Math.min((w-pad*2)/b.w,(h-pad*2)/b.h),.15,3);cam.x=(w-b.w*cam.scale)/2-b.x*cam.scale;cam.y=(h-b.h*cam.scale)/2-b.y*cam.scale;cam.x+=inset.left;cam.y+=inset.top;requestDraw();
 }
 // Space taken by the floating header, tool rail and collapsed sheet over the full-bleed canvas.
 function canvasInsets(){
-  const v=viewport.getBoundingClientRect?.();if(!v||!v.width)return{left:0,top:0,bottom:0};
+  const v=viewport.getBoundingClientRect?.();if(!v||!v.width)return{left:0,top:0,bottom:0,right:0};
   const box=s=>document.querySelector(s)?.getBoundingClientRect(),rail=box('.toolrow'),bar=box('.mapbar'),sheet=box('#panel');
-  return{left:rail?.width?Math.max(0,rail.right-v.left):0,top:bar?.height?Math.max(0,bar.bottom-v.top):0,bottom:sheet?.height&&(sheet.width>v.width*.9||document.querySelector('#panel.closed'))?Math.max(0,Math.min(v.height*.8,v.bottom-sheet.top)):0};
+  const side=sheet?.width&&sheet.width<=v.width*.9&&sheet.left>v.left+v.width/2&&sheet.height>v.height*.6;
+  return{left:rail?.width?Math.max(0,rail.right-v.left):0,top:bar?.height?Math.max(0,bar.bottom-v.top):0,bottom:sheet?.height&&(sheet.width>v.width*.9||document.querySelector('#panel.closed'))?Math.max(0,Math.min(v.height*.8,v.bottom-sheet.top)):0,right:side?Math.max(0,v.right-sheet.left):0};
 }
 function zoom(factor,x=viewport.clientWidth/2,y=viewport.clientHeight/2) {const wx=(x-cam.x)/cam.scale,wy=(y-cam.y)/cam.scale;cam.scale=clamp(cam.scale*factor,.15,10);cam.x=x-wx*cam.scale;cam.y=y-wy*cam.scale;requestDraw();}
 function rounded(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h);}
