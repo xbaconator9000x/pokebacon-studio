@@ -1,10 +1,10 @@
 import{session,assert,fs,newProject,createCanvas,movementAt}from'./qa-harness.mjs';
 const a=await session({},true),{qa,$,tap,input,wait}=a;
 await qa.switchProject(newProject('Native Emerald puddles'));
-qa.setTool('brush');$('.mobile-dock [data-panel="toolbox"]').click();$('[data-tile-library="ready"]').click();input('#objectSearch','emerald puddle');
+qa.setTool('brush');$('.panel-tabs [data-panel="toolbox"]').click();$('[data-tile-library="ready"]').click();input('#objectSearch','emerald puddle');
 assert.equal(a.w.document.querySelectorAll('[data-object-id]').length,1);$('[data-object-id="emerald-route120-puddle"]').click();tap(4,4);
 const object=qa.state.map.objects.at(-1);assert.equal(object.w,2);assert.equal(object.h,2);assert.equal(movementAt(qa.state.map,5,5).collision,0);
-qa.setTool('brush');$('.mobile-dock [data-panel="toolbox"]').click();$('[data-tile-library="terrain"]').click();input('#terrainGroup','Water','change');input('#brushSearch','emerald puddle');
+qa.setTool('brush');$('.panel-tabs [data-panel="toolbox"]').click();$('[data-tile-library="terrain"]').click();input('#terrainGroup','Water','change');input('#brushSearch','emerald puddle');
 const beforeGround=JSON.stringify(qa.state.map.layers.ground),button=$('[data-brush-style="emerald-puddle-terrain"]');assert.ok(button,'Native puddles discoverable in Water terrain');button.click();assert.equal(qa.state.activeLayer,'details');
 for(const [x,y]of [[10,5],[11,5],[12,5],[10,6],[11,6],[10,7]])tap(x,y);
 const map=qa.state.map;for(const [x,y]of [[10,5],[11,5],[12,5],[10,6],[11,6],[10,7]]){assert.equal(map.layers.details[y*map.width+x].terrain,'emerald-puddle-terrain');assert.equal(movementAt(map,x,y).collision,0);assert.equal(map.layers.details[y*map.width+x].movementMode,'walk');}assert.equal(JSON.stringify(map.layers.ground),beforeGround,'Puddle brush preserves the ground artwork');

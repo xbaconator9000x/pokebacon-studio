@@ -199,6 +199,7 @@ function updateChrome() {renderToolButtons();
   $('#selectionAction').hidden=!selection||view==='world';$('#selectionAction').textContent=selection?.kind==='link'?'Edit connection':selection?.kind==='gate'?'Edit gate':selection?.kind==='marker'?'Edit pin':selection?.kind==='field'?'Edit HM object':'Edit object';
   $('#activeLayerButton').textContent=layerName;$('#toolOptionsButton').textContent=panelTitle(toolContext);syncNavigation();
   $('#footprintAction').hidden=selection?.kind!=='object'||view!=='map';
+  renderToolButtons();
   $('#gestureHint').textContent=view==='world'?'Two fingers to move & zoom':'Two fingers to move & zoom';
   $('#zoomLabel').textContent=Math.round(cam.scale*100)+'%';
   $('#romButton span').textContent=romSession?'ROM maps':'Open ROM';
@@ -283,9 +284,15 @@ function draw() {
 }
 function worldBounds() {const xs=project.maps.map(m=>m.world.x),ys=project.maps.map(m=>m.world.y);return{x:Math.min(...xs)-30,y:Math.min(...ys)-30,w:Math.max(...xs)-Math.min(...xs)+280,h:Math.max(...ys)-Math.min(...ys)+230};}
 function fit() {
-  const w=viewport.clientWidth,h=viewport.clientHeight,pad=34;
+  const inset=canvasInsets(),w=Math.max(80,viewport.clientWidth-inset.left),h=Math.max(80,viewport.clientHeight-inset.top-inset.bottom),pad=inset.left?10:34;
   const b=view==='world'?worldBounds():{x:0,y:0,w:m().width*TILE,h:m().height*TILE};
-  cam.scale=clamp(Math.min((w-pad*2)/b.w,(h-pad*2)/b.h),.15,3);cam.x=(w-b.w*cam.scale)/2-b.x*cam.scale;cam.y=(h-b.h*cam.scale)/2-b.y*cam.scale;requestDraw();
+  cam.scale=clamp(Math.min((w-pad*2)/b.w,(h-pad*2)/b.h),.15,3);cam.x=(w-b.w*cam.scale)/2-b.x*cam.scale;cam.y=(h-b.h*cam.scale)/2-b.y*cam.scale;cam.x+=inset.left;cam.y+=inset.top;requestDraw();
+}
+// Space taken by the floating header, tool rail and collapsed sheet over the full-bleed canvas.
+function canvasInsets(){
+  const v=viewport.getBoundingClientRect?.();if(!v||!v.width)return{left:0,top:0,bottom:0};
+  const box=s=>document.querySelector(s)?.getBoundingClientRect(),rail=box('.toolrow'),bar=box('.mapbar'),sheet=box('#panel');
+  return{left:rail?.width?Math.max(0,rail.right-v.left):0,top:bar?.height?Math.max(0,bar.bottom-v.top):0,bottom:sheet?.height&&(sheet.width>v.width*.9||document.querySelector('#panel.closed'))?Math.max(0,Math.min(v.height*.8,v.bottom-sheet.top)):0};
 }
 function zoom(factor,x=viewport.clientWidth/2,y=viewport.clientHeight/2) {const wx=(x-cam.x)/cam.scale,wy=(y-cam.y)/cam.scale;cam.scale=clamp(cam.scale*factor,.15,10);cam.x=x-wx*cam.scale;cam.y=y-wy*cam.scale;requestDraw();}
 function rounded(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h);}
@@ -300,16 +307,18 @@ function drawWorld(c) {
 }
 
 function panelTitle(name){return{tiles:'Tiles',objects:'Objects',brushes:'Brushes',maps:'Maps',layers:'Layers',connections:'Connections',movement:'Walking rules',events:'Events',maptools:'Map tools',notes:'Notes'}[name]||'Tools';}
+// The first sheet tab follows the tool; Connections already has its own tab.
+const toolboxPanel=()=>toolContext==='connections'?'tiles':toolContext;
 function syncNavigation(){
   const open=!$('#panel').classList.contains('closed');
-  $$('[data-panel]').forEach(b=>{const name=b.dataset.panel==='toolbox'?toolContext:b.dataset.panel,selected=name===activePanel&&open;b.classList.toggle('active',selected);if(b.getAttribute('role')==='tab')b.setAttribute('aria-selected',String(selected));b.setAttribute('aria-expanded',String(selected));});
-  $$('[data-toolbox-label]').forEach(el=>el.textContent=panelTitle(toolContext));
+  $$('[data-panel]').forEach(b=>{const name=b.dataset.panel==='toolbox'?toolboxPanel():b.dataset.panel,selected=name===activePanel&&open;b.classList.toggle('active',selected);if(b.getAttribute('role')==='tab')b.setAttribute('aria-selected',String(selected));b.setAttribute('aria-expanded',String(selected));});
+  $$('[data-toolbox-label]').forEach(el=>el.textContent=panelTitle(toolboxPanel()));
   $$('[data-toolbox-icon]').forEach(el=>el.setAttribute('href','#i-'+({tiles:'grid',objects:'stamp',brushes:'brush',connections:'link',events:'note',movement:'brush'}[toolContext]||'grid')));
   $('#workspaceButton').textContent=({map:'Map editor',sprites:'Sprites',creatures:'Pokémon & sprites',game:'Game data',story:'Story',authoring:'Game maker',interface:'Interface designer',source:'Engine & source',play:'Playtest'}[workspace]||'Map editor')+' ▾';$('#workspaceButton').setAttribute('aria-label',$('#workspaceButton').textContent.replace(' ▾','')+', switch workspace');
   $('#app').dataset.workspace=workspace;
 }
 function setPanel(name,open=true){
-  if(name==='toolbox')name=toolContext;
+  if(name==='toolbox')name=toolboxPanel();
   activePanel=name;$('#panelTitle').textContent=panelTitle(name);$('#panel').classList.toggle('closed',!open);$('#panel').dataset.current=name;
   if(open&&name!=='maps'&&name!=='connections')setView('map');
   if(open&&$('#app').classList.contains('panel-collapsed'))setDeskCollapsed(false);syncNavigation();if(open||!phone())renderPanel();requestDraw();
@@ -767,34 +776,55 @@ function activateTool(t){
   if(t==='tree'&&!builder.state.treeIds.length)builder.state.treeIds=[builder.trees()[0]?.id].filter(Boolean);
   setTool(t);if(['wall','wallbox','rules'].includes(t))activeLayer='details';
 }
+let subtoolsOpen=false;
+function railInfo(id){
+ if(id==='connections')return['link','Connections','See how maps connect and add links'];
+ if(id==='brushes')return['brush','Brushes','Paths, textures, trees, walls and rooms'];
+ const[svg,label,hint]=toolInfo[id];return[id==='event'?'note':svg,{move:'Select',event:'Events'}[id]||label,hint];
+}
 function renderToolButtons(){
   const core=toolbarOrder(phone());
-  const selected=BRUSH_TOOLS.has(activeTool)?'brushes':['rulesRect','rulesFill','inspect'].includes(activeTool)?(core.includes(activeTool)?activeTool:'rules'):['scenePlace','sceneArea','scenePath','actorPlace'].includes(activeTool)?'event':activeTool,sig=core.join(',');
-  if(sig!==toolSignature){toolSignature=sig;$('#tools').innerHTML=core.map(id=>{const[svg,label,hint]=id==='brushes'?['brush','Brushes','Paths, textures, trees, walls and rooms']:toolInfo[id];return `<button data-tool="${id}" title="${hint}" aria-label="${label}: ${hint}">${icon(svg)}<span>${label}</span></button>`;}).join('')+`<button id="moreMapTools" title="More map tools" aria-label="More map tools">${icon('menu')}<span>More</span></button>`;}
+  const selected=view==='world'||['link','linkTarget','portal','portalTarget'].includes(activeTool)&&core.includes('connections')?'connections':BRUSH_TOOLS.has(activeTool)?(core.includes('brushes')?'brushes':'brush'):['rect','fill','erase','pick'].includes(activeTool)&&!core.includes(activeTool)?'brush':['rulesRect','rulesFill','inspect'].includes(activeTool)?(core.includes(activeTool)?activeTool:'rules'):['scenePlace','sceneArea','scenePath','actorPlace'].includes(activeTool)?'event':activeTool,sig=core.join(',');
+  if(sig!==toolSignature){toolSignature=sig;$('#tools').innerHTML=core.map(id=>{const[svg,label,hint]=railInfo(id);return `<button data-tool="${id}" title="${hint}" aria-label="${label}: ${hint}">${icon(svg)}<span>${label}</span></button>`;}).join('')+`<button id="moreMapTools" title="More map tools" aria-label="More map tools">${icon('menu')}<span>More</span></button>`;}
   $$('#tools [data-tool]').forEach(b=>{const active=b.dataset.tool===selected;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});
   renderSubtools();
 }
 function renderSubtools(){
- const group=BRUSH_TOOLS.has(activeTool)?'brushes':['brush','rect','fill','erase','pick'].includes(activeTool)?'brush':['stamp','building','interior','door','gate'].includes(activeTool)?'stamp':['rules','rulesRect','rulesFill','inspect'].includes(activeTool)?'rules':['event','scenePlace','sceneArea','scenePath','actorPlace','field'].includes(activeTool)?'event':null,holder=$('#toolSubtools');
- if(!holder)return;holder.hidden=!group;if(!group)return;const list=SUBTOOLS[group],sig=group+':'+activeTool;
- if(holder.dataset.signature===sig)return;holder.dataset.signature=sig;holder.innerHTML=list.map(([id,label])=>`<button type="button" data-subtool="${id}" class="${id===activeTool?'active':''}">${label}</button>`).join('');
- holder.querySelectorAll('[data-subtool]').forEach(b=>b.onclick=()=>{const id=b.dataset.subtool;if(id==='story'){openWorkspace('story');return;}if(id==='scene'){sceneUI.open();return;}if(id==='actors'){authorTools.open('actors');return;}if(['objects','buildings','interiors','doors'].includes(id)){toolbox.state.scope=id==='objects'?'all':id;setTool('stamp');setPanel('objects',true);return;}if(id==='gates'){world.open('gates');return;}if(id==='terrain'||id==='paths'){toolbox.state.brushTab='paths';toolbox.state.brushQuery=id==='paths'?'path':'';setTool('terrain');setPanel('brushes',true);return;}activateTool(id);if(['texture','tree','wall','room','ledge'].includes(id))setPanel('brushes',true);else if(['rules','rulesRect','rulesFill','inspect'].includes(id))setPanel('movement',false);});
+ const group=view!=='map'?null:BRUSH_TOOLS.has(activeTool)||['brush','rect','fill','erase','pick'].includes(activeTool)?'paint':['stamp','building','interior','door','gate'].includes(activeTool)?'stamp':['rules','rulesRect','rulesFill','inspect'].includes(activeTool)?'rules':['event','scenePlace','sceneArea','scenePath','actorPlace','field'].includes(activeTool)?'event':null,holder=$('#toolSubtools');
+ if(!holder)return;holder.hidden=!group||!subtoolsOpen;if(!group)return;const sets=group==='paint'?[['Tiles',SUBTOOLS.brush],['Brushes',SUBTOOLS.brushes]]:[[{stamp:'Stamp',rules:'Walking rules',event:'Events'}[group],SUBTOOLS[group]]],sig=group+':'+activeTool;
+ holder.dataset.group=group;if(holder.dataset.signature===sig)return;holder.dataset.signature=sig;holder.innerHTML=sets.map(([title,list])=>`<div class="pop-set" role="group" aria-label="${title}"><small>${title}</small>${list.map(([id,label])=>`<button type="button" data-subtool="${id}" class="${id===activeTool?'active':''}">${label}</button>`).join('')}</div>`).join('');
+ holder.querySelectorAll('[data-subtool]').forEach(b=>b.onclick=()=>{const id=b.dataset.subtool;subtoolsOpen=false;holder.hidden=true;if(id==='story'){openWorkspace('story');return;}if(id==='scene'){sceneUI.open();return;}if(id==='actors'){authorTools.open('actors');return;}if(['objects','buildings','interiors','doors'].includes(id)){toolbox.state.scope=id==='objects'?'all':id;setTool('stamp');setPanel('objects',true);return;}if(id==='gates'){world.open('gates');return;}if(id==='terrain'||id==='paths'){toolbox.state.brushTab='paths';toolbox.state.brushQuery=id==='paths'?'path':'';setTool('terrain');setPanel('brushes',true);return;}activateTool(id);if(['texture','tree','wall','room','ledge'].includes(id))setPanel('brushes',true);else if(['rules','rulesRect','rulesFill','inspect'].includes(id))setPanel('movement',false);});
 }
-function customiseToolbar(){toolbarEditor({esc,modal,phone,name:id=>id==='brushes'?'Brushes':toolInfo[id]?.[1]||id,changed:()=>{toolSignature='';renderToolButtons();}});}
+function customiseToolbar(){toolbarEditor({esc,modal,phone,name:id=>railInfo(id)[1],changed:()=>{toolSignature='';renderToolButtons();}});}
 installToolbarDrag($('#tools'),()=>{toolSignature='';renderToolButtons();});
-$('#tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='moreMapTools')setPanel('maptools',!(!$('#panel').classList.contains('closed')&&activePanel==='maptools'));else if(b.dataset.tool)activateTool(b.dataset.tool);};
+$('#tools').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const open=!$('#panel').classList.contains('closed');
+ if(b.id==='moreMapTools'){closeSubtools();setPanel('maptools',!(open&&activePanel==='maptools'));return;}
+ const id=b.dataset.tool;if(!id)return;
+ if(id==='connections'){subtoolsOpen=false;const leave=view==='world';setView(leave?'map':'world');setPanel('connections',!leave);fit();return;}
+ const again=b.classList.contains('active');if(open&&activePanel==='connections')setPanel('connections',false);activateTool(id);subtoolsOpen=again?!subtoolsOpen:true;renderSubtools();
+};
+function closeSubtools(){if(subtoolsOpen){subtoolsOpen=false;renderSubtools();}}
+canvas.addEventListener('pointerdown',closeSubtools);
+$('#panel').addEventListener('click',closeSubtools);$('.mapbar').addEventListener('click',closeSubtools);
 renderToolButtons();
-$$('[data-panel]').forEach(b=>b.onclick=()=>{const name=b.dataset.panel==='toolbox'?toolContext:b.dataset.panel,open=!(activePanel===name&&!$('#panel').classList.contains('closed'));if(name==='connections')setView('world');setPanel(name,open);});
+$$('[data-panel]').forEach(b=>b.onclick=()=>{const name=b.dataset.panel==='toolbox'?toolboxPanel():b.dataset.panel,open=!(activePanel===name&&!$('#panel').classList.contains('closed'));if(name==='connections')setView('world');setPanel(name,open);});
 $('#closePanel').onclick=()=>setPanel(activePanel,false);
 function setDeskCollapsed(on,save=true){$('#app').classList.toggle('panel-collapsed',!!on);$('#panelReveal').hidden=!on;$('#panelCollapse').setAttribute('aria-expanded',String(!on));if(save)try{localStorage.setItem('pbPanelCollapsed',on?'1':'0');}catch{}requestDraw();}
 $('#panelCollapse').onclick=()=>setDeskCollapsed(true);$('#panelReveal').onclick=()=>setDeskCollapsed(false);
 try{if(localStorage.getItem('pbPanelCollapsed')==='1')setDeskCollapsed(true,false);}catch{}
 const SHEET_STATES=['peek','half','full'];function setSheet(state){const panel=$('#panel');SHEET_STATES.forEach(x=>panel.classList.toggle('sheet-'+x,x===state));panel.classList.toggle('expanded',state==='full');panel.dataset.sheet=state;$('#expandPanel').textContent=state==='full'?'Smaller':'Expand';$('#expandPanel').setAttribute('aria-expanded',String(state==='full'));}
+function openSheet(){setSheet('half');setPanel(activePanel,true);}
+if(window.ResizeObserver)new ResizeObserver(()=>{const p=$('#panel');$('.workbench').style.setProperty('--sheet-h',p.offsetHeight+'px');}).observe($('#panel'));
 $('#expandPanel').onclick=()=>setSheet($('#panel').dataset.sheet==='full'?'half':'full');
-$('#sheetGrabber').onclick=()=>setSheet(SHEET_STATES[(SHEET_STATES.indexOf($('#panel').dataset.sheet||'half')+1)%3]);
-{let y0=null;const g=$('#sheetGrabber');g.addEventListener('pointerdown',e=>{y0=e.clientY;});g.addEventListener('pointerup',e=>{if(y0===null)return;const d=e.clientY-y0;y0=null;if(Math.abs(d)<24)return;const i=SHEET_STATES.indexOf($('#panel').dataset.sheet||'half');if(d<0&&i<2){setSheet(SHEET_STATES[i+1]);e.preventDefault();g.dataset.swiped='1';}else if(d>0){if(i>0)setSheet(SHEET_STATES[i-1]);else setPanel(activePanel,false);g.dataset.swiped='1';}});g.addEventListener('click',e=>{if(g.dataset.swiped){delete g.dataset.swiped;e.stopImmediatePropagation();}},true);}
-$('#mapMore').onclick=()=>{modal('Map actions',`<div class="more-menu"><button data-more="newMapButton" type="button">${icon('plus')}<span>New map</span></button><button data-more="romButton" type="button">${icon('maps')}<span>${esc($('#romButton span').textContent)}</span></button><button data-more="referenceButton" type="button">${icon('image')}<span>Trace reference</span></button><button data-more="notes" type="button">${icon('note')}<span>Map notes</span></button></div>`);$$('#dialogBody [data-more]').forEach(b=>b.onclick=()=>{const id=b.dataset.more;$('#dialog').close();if(id==='notes')setPanel('notes');else $('#'+id).click();});};
-$('#workspaceButton').onclick=workspaceMenu;$('.topbar .brand').onclick=e=>{e.preventDefault();workspaceMenu();};$('#workspaceMenu').onclick=workspaceMenu;
+$('#sheetGrabber').onclick=()=>$('#panel').classList.contains('closed')?openSheet():setSheet(SHEET_STATES[(SHEET_STATES.indexOf($('#panel').dataset.sheet||'half')+1)%3]);
+{let y0=null;const g=$('#sheetGrabber');g.addEventListener('pointerdown',e=>{y0=e.clientY;});g.addEventListener('pointerup',e=>{if(y0===null)return;const d=e.clientY-y0;y0=null;if(Math.abs(d)<24)return;if($('#panel').classList.contains('closed')){if(d<0){openSheet();g.dataset.swiped='1';}return;}const i=SHEET_STATES.indexOf($('#panel').dataset.sheet||'half');if(d<0&&i<2){setSheet(SHEET_STATES[i+1]);e.preventDefault();g.dataset.swiped='1';}else if(d>0){if(i>0)setSheet(SHEET_STATES[i-1]);else setPanel(activePanel,false);g.dataset.swiped='1';}});g.addEventListener('click',e=>{if(g.dataset.swiped){delete g.dataset.swiped;e.stopImmediatePropagation();}},true);}
+$('#mapMore').onclick=()=>{
+ const item=(id,svg,label,on)=>`<button data-more="${id}" type="button" ${on===undefined?'':`aria-pressed="${on}" class="${on?'active':''}"`}>${icon(svg)}<span>${label}</span></button>`;
+ modal('Map actions',`<p class="hint-line">${esc($('#mapStatus').textContent)}</p><div class="more-menu">${item('mapTitle','maps','Map settings')}${item('newMapButton','plus','New map')}${item('romButton','maps',esc($('#romButton span').textContent))}${item('referenceButton','image','Trace reference')}${item('notes','note','Map notes')}${item('gridButton','grid','Grid',grid)}${item('eventOverlay','note','Event outlines',eventOverlay)}${item('quickHelp','help','Help')}</div>`);
+ $$('#dialogBody [data-more]').forEach(b=>b.onclick=()=>{const id=b.dataset.more;$('#dialog').close();if(id==='notes')setPanel('notes');else $('#'+id).click();});
+};
+$('#workspaceButton').onclick=workspaceMenu;$('.topbar .brand').onclick=e=>{e.preventDefault();workspaceMenu();};
 $('#activeLayerButton').onclick=()=>setPanel('layers',!(!$('#panel').classList.contains('closed')&&activePanel==='layers'));
 $('#footprintAction').onclick=()=>{const o=m().objects.find(o=>o.id===selection?.id);if(o)editFootprint({map:m,esc,modal,change,refresh,toast},o);};
 $('#eventOverlay').onclick=()=>{eventOverlay=!eventOverlay;$('#eventOverlay').classList.toggle('active',eventOverlay);requestDraw();};

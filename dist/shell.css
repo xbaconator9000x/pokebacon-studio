@@ -63,7 +63,7 @@ a{color:var(--accent)}
 @media(min-width:701px) and (min-height:541px){#app>.topbar{padding-left:14px;padding-right:14px;gap:var(--s-3)}}
 @media(max-width:370px){#app>.topbar{gap:4px;padding-left:6px;padding-right:4px}#app>.topbar #workspaceButton{padding:0 9px}#app>.topbar #exportButton{padding:0 9px}}
 
-/* map chrome in the new palette (layout is rebuilt in the next step) */
+/* map chrome palette (layout is in the map editor section at the end) */
 .mapbar,.contextbar,.toolrow,.tool-subtools,.statusbar{background:var(--bg);color:var(--ink);border-color:var(--line)}
 .contextbar,.contextbar #toolHint,.statusbar{color:var(--muted)}
 .contextbar #activeLayerButton,.contextbar #toolOptionsButton{background:var(--surface);border-color:var(--line);color:var(--ink);border-radius:var(--r-pill)}
@@ -200,3 +200,112 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .home .home-card{justify-content:flex-start;font-weight:400}
 .home-card b,.home-project-name b,.home-resume b{font-weight:700}
 .home-card small{font-weight:400}
+
+/* map editor: full-bleed canvas, floating header, one tool rail, pull-up sheet */
+#app .workbench{position:relative;--sheet-h:62px;--panel-edge:0px}
+#app .main{position:relative;min-height:0}
+#app .main>.viewport{position:absolute;inset:0;min-height:0}
+#app .main>.statusbar,#app .canvas-label,#app .quick-help,#app #toolOptionsButton{display:none!important}
+
+#app .main>.mapbar{position:absolute;z-index:6;top:8px;left:8px;right:8px;height:auto;min-height:0;padding:0;gap:6px;display:flex;align-items:center;background:transparent;border:0;pointer-events:none}
+#app .mapbar>*{pointer-events:auto}
+#app .mapbar button{min-height:36px;height:36px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.35);font-size:var(--fs-s)}
+#app .mapbar .map-title{display:block;order:-1;flex:0 1 auto;max-width:44%;min-width:0;padding:0 14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-m);font-weight:600;line-height:34px;margin:0}
+#app .mapbar .map-title::before{display:none}#app .mapbar .map-title::after{content:' ▾';color:var(--muted)}
+#app .mapbar .palette-meter{order:0;border:1px solid var(--line);border-radius:var(--r-pill);padding:4px 9px}
+#app .mapbar .palette-meter:empty{display:none}
+#app .mapbar .history{order:9;display:flex;gap:6px;margin:0 0 0 auto;padding:0;border:0}
+#app .mapbar .history button,#app .mapbar .map-more{min-width:36px;width:36px;padding:0;justify-content:center}
+#app .mapbar .history svg{width:17px;height:17px}
+#app .mapbar .map-more{display:inline-flex!important;align-items:center;order:8;margin-left:auto;font-size:18px}
+#app .mapbar .map-more+.history{margin-left:0}
+#app .mapbar .view-switch{height:36px;padding:2px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#app .mapbar .view-switch button{height:30px;min-height:30px;border:0;box-shadow:none;background:transparent}
+#app .mapbar .view-switch button.active{background:var(--accent);color:var(--accent-ink)}
+
+#app .main>.toolrow{position:absolute;z-index:5;left:8px;top:52px;width:62px;height:auto;min-height:0;max-height:calc(100% - var(--sheet-h) - 60px);display:flex;flex-direction:column;padding:4px;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+#app .toolrow>.tools{display:flex;flex-direction:column;flex:0 1 auto;gap:2px;width:100%;min-height:0;overflow-x:hidden;overflow-y:auto;padding:0;scrollbar-width:none}
+#app .tools>button{flex:0 0 auto;width:52px;min-width:0;height:50px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0;border-radius:var(--r-l);font-size:9px;letter-spacing:-.1px;line-height:1.1}
+#app .tools>button svg{width:19px;height:19px}
+
+#app .main>.tool-subtools{position:absolute;z-index:7;left:78px;top:52px;display:flex;flex-direction:row;align-items:flex-start;gap:8px;max-width:calc(100% - 86px);max-height:calc(100% - var(--sheet-h) - 60px);overflow:auto;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-l);box-shadow:0 12px 32px rgba(0,0,0,.5)}
+#app .main>.tool-subtools[hidden]{display:none}
+#app .pop-set{display:flex;flex-direction:column;gap:3px;min-width:104px}
+#app .pop-set>small{padding:2px 8px;font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--muted)}
+#app .pop-set>button{flex:0 0 auto;justify-content:flex-start;height:34px!important;min-height:34px!important;padding:0 12px;border:0;border-radius:var(--r-s);font-size:var(--fs-m);background:transparent;color:var(--ink)}
+#app .pop-set>button.active{background:var(--accent);color:var(--accent-ink)}
+
+#app .main>.map-flow{position:absolute;z-index:6;top:52px;left:78px;right:8px;min-height:0;border:1px solid var(--accent);border-radius:var(--r-m);background:var(--surface)}
+#app .main:has(>.map-flow:not([hidden]))>.tool-subtools{top:122px}
+
+#app .main>.contextbar{position:absolute;z-index:4;left:8px;right:auto;bottom:calc(var(--sheet-h) + 8px);display:flex;flex-wrap:wrap;gap:6px;max-width:calc(100% - 190px);height:auto!important;min-height:0;padding:0;background:transparent;border:0;pointer-events:none}
+#app .contextbar>button{pointer-events:auto;height:34px!important;min-height:34px!important;max-width:150px;padding:0 12px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:var(--fs-s);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#app .contextbar>#selectionAction{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+#app .contextbar>span{align-self:center;padding:4px 10px;border-radius:var(--r-pill);background:rgba(23,24,28,.82);font-size:var(--fs-xs);margin:0}
+#app .viewport .zoom-controls{right:8px;bottom:calc(var(--sheet-h) + 8px);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#app .viewport .zoom-controls button{min-height:32px;min-width:32px;height:32px}
+#app .viewport .zoom-controls span{min-width:34px}
+#app .viewport .play-dock{left:78px;bottom:calc(var(--sheet-h) + 50px)}
+
+/* sheet tabs are pills; a closed sheet leaves its grabber and pills on screen */
+#app .panel .panel-tabs{display:flex;flex:0 0 auto;gap:6px;padding:2px 12px 10px;border:0;justify-content:flex-start}
+#app .panel .panel-tabs>button{flex:0 1 auto;flex-direction:row;min-height:34px;height:34px;min-width:0;padding:0 13px;gap:0;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--field);color:var(--ink);font-size:var(--fs-m);white-space:nowrap}
+#app .panel .panel-tabs>button svg{display:none}
+#app .panel .panel-tabs>button.active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+#app .panel.closed{display:flex;position:absolute;z-index:10;left:8px;right:auto;top:auto;bottom:8px;width:auto;max-width:calc(100% - 16px);height:auto;min-height:0;max-height:none;border:1px solid var(--line);border-radius:var(--r-xl);background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.45);overflow:hidden}
+#app .panel.closed>.panel-content,#app .panel.closed>.panel-handle{display:none!important}
+#app .panel.closed .panel-tabs{padding:8px}
+
+@media(max-width:700px),(max-height:540px) and (max-width:1000px){
+#app .panel>.panel-handle{order:-1;position:relative;display:flex;min-height:30px;padding:10px 10px 0 16px;border:0;justify-content:flex-end}
+#app .panel>.panel-handle strong{font-size:var(--fs-m);margin-right:auto}
+#app .panel:is([data-current=tiles],[data-current=objects],[data-current=brushes],[data-current=maps],[data-current=layers],[data-current=connections])>.panel-handle strong{visibility:hidden}
+#app .panel>.panel-handle #expandPanel{display:none}
+#app .panel>.panel-handle #closePanel{min-height:26px;height:26px;min-width:36px;font-size:20px;line-height:1;color:var(--muted)}
+}
+@media(max-width:700px){
+#app .panel.closed{left:0;right:0;bottom:0;max-width:none;border-width:1px 0 0;border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+#app .panel.closed>.panel-handle{display:flex!important;position:relative;flex:0 0 auto;min-height:20px;padding:0}
+#app .panel.closed>.panel-handle>:not(.sheet-grabber){display:none}
+#app .panel.closed .panel-tabs{padding:4px 12px 10px}
+#app .panel:not(.closed){max-height:calc(100% - 52px)}
+#app .contextbar>#coordinate,#app .contextbar>#toolHint{display:none}
+#app .viewport .zoom-controls #zoomLabel{display:none}
+#app .workbench:has(>.panel.sheet-full:not(.closed)) :is(.toolrow,.tool-subtools,.contextbar,.zoom-controls){display:none}
+}
+@media(max-width:700px) and (max-height:700px){#app .tools>button{height:44px;min-height:44px}}
+@media(max-width:360px){#app .panel .panel-tabs>button{padding:0 9px;font-size:var(--fs-s)}#app .mapbar .palette-meter{display:none}}
+/* short landscape: the open sheet sits on the right, so controls keep clear of it */
+@media(max-height:540px) and (max-width:1000px){
+#app .workbench{--sheet-h:0px!important}
+#app .panel.closed{left:auto;right:8px}
+#app .panel:not(.closed){left:auto;right:0;top:0;bottom:0}
+#app .main>.toolrow{top:48px;max-height:calc(100% - 56px)}
+#app .tools>button{height:44px;min-height:44px}
+#app .main>.tool-subtools{top:48px;max-height:calc(100% - 56px)}
+#app .main>.contextbar{bottom:8px;left:78px;max-width:30%}
+#app .contextbar>#toolHint,#app .contextbar>#coordinate{display:none}
+#app .viewport .zoom-controls{bottom:66px}
+#app .workbench:has(>.panel:not(.closed)) .main>.mapbar{right:calc(min(42%,360px) + 8px)}
+#app .workbench:has(>.panel:not(.closed)) .viewport .zoom-controls{right:calc(min(42%,360px) + 8px);bottom:8px}
+#app .workbench:has(>.panel.expanded:not(.closed)) .main>.mapbar{right:calc(min(60%,500px) + 8px)}
+#app .workbench:has(>.panel.expanded:not(.closed)) .viewport .zoom-controls{display:none}
+#app .workbench:has(>.panel:not(.closed)) .mapbar .palette-meter{display:none}
+}
+@media(min-width:701px) and (min-height:541px){
+#app .workbench{--sheet-h:0px!important}
+#app .panel.closed{left:86px;bottom:8px}
+#app .main>.toolrow{top:60px;left:12px;max-height:calc(100% - 72px)}
+#app .main>.mapbar{top:12px;left:12px;right:12px}
+#app .main>.tool-subtools{left:82px;top:60px;max-height:calc(100% - 72px)}
+#app .main>.map-flow{top:60px;left:82px;right:12px}
+#app .main>.contextbar{left:86px;bottom:12px;max-width:calc(100% - 340px)}
+#app .viewport .zoom-controls{right:12px;bottom:12px}
+#app .workbench:has(>.panel.closed) .main>.contextbar{bottom:72px}
+#app .mapbar .new-map-button,#app .mapbar .rom-button,#app .mapbar .reference-button{display:inline-flex}
+#app .mapbar .reference-button{margin-left:0}
+.panel-collapsed .panel-reveal:not([hidden]){left:0;top:auto;bottom:64px;transform:none;z-index:8}
+}
+@media(min-width:701px) and (max-width:1100px) and (min-height:541px){#app .mapbar .new-map-button span,#app .mapbar .reference-button span,#app .mapbar .rom-button span{display:none}}
+#app .panel .layer-row>button{justify-content:flex-start;text-align:left}
+#app .panel .panel-handle>.sheet-grabber{height:20px;min-height:20px}

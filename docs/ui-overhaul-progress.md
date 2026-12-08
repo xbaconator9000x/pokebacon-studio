@@ -31,7 +31,7 @@ Steps 1 to 12 regrouped the app but it still looked like the old one. This list 
 
 - [x] 1. Design tokens in dist/shell.css (prototype palette, type scale, radii, spacing, Inter bundled for offline use) applied to every stylesheet, and a slim 44px top bar: brand mark, workspace name chip, edit counter, save dot, Export, menu (project name shows on wider screens)
 - [x] 2. Real workspace home screen (dist/home.js) shown on launch and from the brand mark or workspace chip: current project card with edit counter, Export and Continue; Open GBA ROM or Browse ROM maps, New project and Import project; grouped workspace cards; other recent projects; Projects & backups, Map notes and Trace reference. It replaces the pop-up list
-- [ ] 3. Map editor: full-bleed canvas with ONE floating vertical tool rail (Paint, Stamp, Select, Events, Connections, More), sub-tools in a small popover, pull-up sheet replacing the bottom dock
+- [x] 3. Map editor: full-bleed canvas with ONE floating vertical tool rail (Paint, Stamp, Select, Events, Connections, More), sub-tools in a small popover (Paint also holds the terrain brushes), pull-up sheet with Tiles, Maps, Layers and Connections tabs replacing the bottom dock, floating map name, map actions (⋯) and Undo/Redo. Grid, event outlines and Help moved into map actions. A customised toolbar is still honoured
 - [ ] 4. Same tokens, slim headers and sheets for Pokémon & sprites, Game data, Story, Game maker, Engine & source and Playtest
 - [ ] 5. Desktop layout polish
 - [ ] 6. Interface designer: layout first, then Bag, start menu, Trainer Card, Options and battle menu previews that match the real GBA screens (240x160, 8px tile grid, window frames, real font metrics, selection cursors)
