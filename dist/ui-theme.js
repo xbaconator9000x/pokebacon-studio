@@ -3,6 +3,9 @@ import { authoring } from "./authoring-model.js";
 import { makeZip } from "./zip.js";
 import { uiEngineSource } from "./ui-engine-source.js";
 import { readGameAssets } from "./ui-game-assets.js";
+import { readRomAssets } from "./ui-rom-assets.js";
+import { digestBytes } from "./playtest-core.js";
+import { editsFor } from "./game-edits.js";
 import { GAMES, GAME_SCREENS, SCENE_NAMES, STAND_IN_FONT, gameScreen, paintScene, projectGame } from "./ui-gba.js";
 import { CAPTURE_KINDS, backdropKind, captureLabel, readCapture, writeCapture, screenshotPNG, loadScreenImage } from "./ui-captures.js";
 const uid = () =>
@@ -144,6 +147,8 @@ export function uiThemeEditor(api) {
     view = "both",
     captures = {},
     gameAssets = null,
+    sourceArt = null,
+    romArt = null,
     useGameAssets = true,
     bagImage = null,
     game = "frlg",
@@ -182,12 +187,29 @@ export function uiThemeEditor(api) {
         api.error(err);
       }
     };
-  // Say exactly which parts of the preview come from the attached source.
-  const gameNote = () => {
-    if (!gameAssets) return "The preview font, window frame and backgrounds are PokéBacon stand-ins, not the game’s own graphics. Attach decomp source in Engine & source to use its font and window frame.";
-    const parts = [gameAssets.font && "font", gameAssets.frame && "window frame"].filter(Boolean).join(" and ");
-    return useGameAssets ? `Preview uses the ${parts} from your attached source. Everything else is a stand-in.` : "Game graphics are off, so the font, frame and backgrounds are stand-ins.";
+  // Attached source wins; the opened ROM fills whatever it lacks.
+  const mergeAssets = () => {
+    const font = sourceArt?.font || romArt?.font || null, frame = sourceArt?.frame || romArt?.frame || null;
+    gameAssets = font || frame ? { font, frame } : null;
   };
+  // Say exactly which parts of the preview are the game's own, and from where.
+  const gameNote = () => {
+    if (!gameAssets) return `The preview font, window frame and backgrounds are PokéBacon stand-ins, not the game’s own graphics. ${api.session?.() ? "They could not be identified in this ROM" : "Open a ROM"}, or attach decomp source in Engine & source, to use the game’s own.`;
+    if (!useGameAssets) return "Game graphics are off, so the font, frame and backgrounds are stand-ins.";
+    const from = (where, art) => [art?.font && gameAssets.font === art.font && "font", art?.frame && gameAssets.frame === art.frame && "window frame"].filter(Boolean).map((part) => `the ${part}`).join(" and ") + ` from ${where}`;
+    const parts = [from("your attached source", sourceArt), from("your ROM", romArt)].filter((text) => !text.startsWith(" "));
+    return `Preview uses ${parts.join(", and ")}. Everything else is a stand-in.`;
+  };
+  // The ROM's own font and frame, with any frame recolour saved in the project.
+  async function loadRomArt() {
+    const bytes = api.session?.()?.reader.bytes;
+    if (!bytes) return null;
+    // Searching a large ROM takes a moment, so the first draw goes ahead of it.
+    await new Promise((done) => setTimeout(done, 0));
+    if (!readRomAssets(bytes)) return null;
+    const colours = editsFor(api.project(), await digestBytes(bytes))?.startMenu?.frames?.[0];
+    return readRomAssets(bytes, colours);
+  }
   function render(first = false) {
     const s = active(),
       e = current(),
@@ -560,6 +582,8 @@ export function uiThemeEditor(api) {
       snap = false;
       captures = {};
       gameAssets = null;
+      sourceArt = null;
+      romArt = null;
       useGameAssets = true;
       bagImage = null;
       const run = ++opened;
@@ -569,7 +593,16 @@ export function uiThemeEditor(api) {
         .then(async (source) => ((await source?.attached()) ? readGameAssets(source.state.files) : null))
         .then((assets) => {
           if (run !== opened || !assets || !$("#preview")) return;
-          gameAssets = assets;
+          sourceArt = assets;
+          mergeAssets();
+          render();
+        })
+        .catch(api.error);
+      loadRomArt()
+        .then((assets) => {
+          if (run !== opened || !assets || !$("#preview")) return;
+          romArt = assets;
+          mergeAssets();
           render();
         })
         .catch(api.error);

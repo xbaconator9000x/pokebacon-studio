@@ -21,7 +21,8 @@ Wade wants to return to this specifically.
 - [x] Real game picture behind the preview: capture the current screen in Playtest (Saves sheet) or load a GBA screenshot; Game + design, Game only and Design only views; the Native source layouts canvas shows the same Bag, Start menu or Battle menu picture. Pictures stay on the device and are never part of the project or theme export
 - [x] Start menu, Bag and battle menu starting templates placed to match those real screens: measured from captures of Wade's Emerald-based Rocket Edition build run in the bundled mGBA core. Emerald layouts corrected, and a Rocket Edition choice added with all five screens including its own Trainer Card and Options. ROM, save and captures are not in the repository
 - [x] Preview text and window frames drawn with the game's own font and standard frame, read from attached pokefirered or pokeemerald style source (Game graphics on/off under More; with source attached, the preview is under More, Design preview). Tested with synthetic files only, not yet against Wade's source
-- [ ] The same font and frame read straight from a ROM when no source is attached (needs verified addresses per base game)
+- [x] The same font and frame read straight from a ROM when no source is attached: the Interface designer preview finds the normal font by its shape (FireRed, LeafGreen and Emerald based ROMs) and, on Emerald only, the first window frame, including a recolour saved in the Start menu editor. Attached source still wins; anything not identified stays a stand-in. Built with synthetic ROMs: NOT yet tried on a real ROM. The font's expected shape and the width-table-after-glyphs order are unconfirmed, and FireRed's frame is not read
+- [ ] Try the preview font and frame on a real FireRed ROM, a real Emerald ROM and Wade's build, and fix what it misses or draws differently
 
 Rules: parityStatus stays not_verified. Keep dist/ source, rehash qa/source-manifest.json, add new dist files to sw.js CORE.
 
@@ -43,7 +44,7 @@ Steps 1 to 12 regrouped the app but it still looked like the old one. This list 
 - Ruby and Sapphire differ from Emerald and have no layouts of their own yet; Monomyth, Odyssey and Unbound use custom menus
 - Text colours still come from the theme, so previews do not use each game's exact ink, red and orange
 - The Bag and Options screens use a narrower or coloured game font that the stand-in font only approximates
-- Font and window frame read straight from a ROM (needs verified addresses per base game)
+- FireRed window frame read from a ROM (needs a verified address)
 
 ## Real game graphics
 

@@ -286,15 +286,19 @@ const SPECIAL = { " ": 0, é: 0x1b, "!": 0xab, "?": 0xac, ".": 0xad, "-": 0xae, 
 export const glyphCode = (c) =>
   c >= "A" && c <= "Z" ? A + c.charCodeAt(0) - 65 : c >= "a" && c <= "z" ? a + c.charCodeAt(0) - 97 : c >= "0" && c <= "9" ? ZERO + +c : (SPECIAL[c] ?? 0);
 
-function glyphPixel(bytes, font, glyph, x, y) {
-  const at = font + 0x200 + glyph * 64 + (y >> 3) * 32 + (x >> 3) * 16 + (y & 7) * 2;
+function glyphPixel(bytes, glyphs, glyph, x, y) {
+  const at = glyphs + glyph * 64 + (y >> 3) * 32 + (x >> 3) * 16 + (y & 7) * 2;
   return (u16(bytes, at) >>> (14 - 2 * (x & 7))) & 3;
 }
 
-/** Fonts stored as a 512-entry width table followed by 16 x 16 glyphs. */
-export function findGameFonts(bytes) {
-  const found = [];
-  for (let at = 0; at + 0x200 + 0x200 * 64 <= bytes.length; at += 4) {
+/**
+ * Fonts stored as a 512-entry width table and 512 16 x 16 glyphs. `glyphsAt` is
+ * where the glyphs start counted from the width table: after it by default, or
+ * -0x8000 when the table follows its glyphs.
+ */
+export function findGameFonts(bytes, glyphsAt = 0x200) {
+  const found = [], size = 0x200 * 64;
+  for (let at = Math.max(0, -glyphsAt); at + 0x200 <= bytes.length && at + glyphsAt + size <= bytes.length; at += 4) {
     let ok = true;
     for (let g = A; g < A + 26 && ok; g++) ok = bytes[at + g] >= 3 && bytes[at + g] <= 12;
     if (!ok) continue;
@@ -303,7 +307,7 @@ export function findGameFonts(bytes) {
       let right = 0;
       for (let y = 0; y < 16; y++)
         for (let x = 0; x < 16; x++) {
-          const v = glyphPixel(bytes, at, g, x, y);
+          const v = glyphPixel(bytes, at + glyphsAt, g, x, y);
           if (v === 1 || v === 2) {
             right = Math.max(right, x + 1);
             if (g === A) (top = Math.min(top, y)), (bottom = Math.max(bottom, y + 1));
@@ -356,7 +360,7 @@ export function renderBagScreen(bytes, screen, edit, options = {}) {
         const glyph = glyphCode(c), width = bytes[font.address + glyph];
         for (let gy = 0; gy < 16; gy++)
           for (let gx = 0; gx < width; gx++) {
-            const v = glyphPixel(bytes, font.address, glyph, gx, gy);
+            const v = glyphPixel(bytes, font.address + 0x200, glyph, gx, gy);
             if ((v === 1 || v === 2) && x + gx < rect.width * 8 && y + gy < rect.height * 8) put(rect.left * 8 + x + gx, rect.top * 8 + y + gy, colours[16 + (v === 1 ? 1 : shadow)]);
           }
         x += width;
