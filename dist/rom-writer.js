@@ -54,6 +54,7 @@ import{installNativeSpriteEdits,readNativeSprite}from'./native-sprites.js';
 import{installBagArt}from'./bag-art.js';
 import{installBagScreen}from'./bag-screen.js';
 import{installStartMenu}from'./start-menu.js';
+import{installTrainerCard}from'./trainer-card.js';
 import{discoverFieldProfile,discoverFieldActions}from'./field-profile.js';
 import{discoverExecutableLayoutTable,isolateMapHeader}from'./native-layout-table.js';
 import{installFieldObjects}from'./field-rom.js';
@@ -354,6 +355,7 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  if(globalEdits){const e={...globalEdits,encounters:{}};for(const[key,value]of Object.entries(globalEdits.encounters||{})){const target=key.startsWith('map:')?byId.get(key.slice(4))?.native.key:key;if(!target)throw Error('An encounter table targets a map missing from this ROM export.');e.encounters[target]=value;}if(['species','moves','items','trainers','encounters'].some(k=>Object.keys(e[k]||{}).length)){if(!game.profile)throw Error('Global game data is not verified for this source ROM.');dataReports.push(...applyGameDataEdits(reader.bytes,game.profile,e,output));}if(e.forms?.length){if(!game.forms||!game.sprites)throw Error('New native forms are not verified for this exact source ROM. Export the creature design and sprites instead.');dataReports.push(...installCustomForms(output,reader.bytes,game.forms,e.forms));const art=formSpriteEdits(project,e.forms,choice=>readNativeSprite(output.bytes,game.sprites,choice)),r=installNativeSpriteEdits(output,reader.bytes,game.sprites,art);dataReports.push(...r.reports.map(r=>'New form artwork: '+r.name));warnings.push('New forms share their parent’s Pokédex number. Menu icons are mapped to the inherited native icon palette. Use the new species IDs in engine-specific encounter or gift tools.');}if(e.sprites?.length){if(!game.sprites)throw Error('Native sprite edits are not verified for this ROM.');const r=installNativeSpriteEdits(output,reader.bytes,game.sprites,e.sprites);dataReports.push(...r.reports.map(r=>'Sprite: '+r.name));}}
  if(globalEdits?.bag)dataReports.push(...installBagArt(output,reader.bytes,globalEdits.bag));if(globalEdits?.bagScreen)dataReports.push(...installBagScreen(output,reader.bytes,globalEdits.bagScreen));
  if(globalEdits?.startMenu)dataReports.push(...installStartMenu(output,reader.bytes,globalEdits.startMenu));
+ if(globalEdits?.trainerCard)dataReports.push(...installTrainerCard(output,reader.bytes,globalEdits.trainerCard));
  if(project.developer?.enabled)warnings.push('DEVELOPMENT BUILD: developer consoles are included. Disable Developer mode before release export.');
  dataReports.push(...installNativeAbilities(project,reader,game?.hash||sourceId,output,{speciesCount:game?.sprites?.count||0}).reports);customItems.finalize?.();
  const tilesetCopies=new Map();for(const compiler of compilers.values())if(compiler.installed){const header=compiler.atlas.primary.address;if(!tilesetCopies.has(header))tilesetCopies.set(header,[]);tilesetCopies.get(header).push(compiler.installed[0]);}
