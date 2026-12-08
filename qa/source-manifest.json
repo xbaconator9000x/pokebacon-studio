@@ -1861,7 +1861,7 @@
     "dist/story-ui.js": "3bc47d24efd3620209ea35db664ff82c09f79f47753af389e2a3316fdb07dd16",
     "dist/story.css": "49c948d1dbb82cbfcae6658633b28eb79e85eae0501e4c50d9d050e9136642d9",
     "dist/style.css": "7df0e0faf0dc3eef5aee3ede97cde10f657dac4faa9015a684469cb8c48797fb",
-    "dist/sw.js": "c33422ad8329ef9bc311aef805c82919691c92538d56d0ed432883c520fd7b90",
+    "dist/sw.js": "49ca14d716e5964c884affbc528afa180353e0c25c5d7429c9b4f0a214f51711",
     "dist/team-import.js": "ed2becdb414dc2d19919e42115bd31c318d8c494b0606397fff9e370c4a30df6",
     "dist/tile-grammar.js": "1b1b4f249c305f4f0f9e03a51928473a2069f37d4533bd4ca95809aba304a188",
     "dist/tileset-animation-ui.js": "299dc7ca85c01775b976ad07cb5a6721d5492695841e5610e000696364e15dd2",
@@ -1935,7 +1935,7 @@
     "dist/rom-constants.js": "1f52e8abdc52027c41ab60a138efdb07965d33a4a2a1a1631c730c3c3052e50d",
     "dist/dex-order.js": "696692e63ad4a4935405815c517a38b02ff6d259fb28bc8530d71e31fa1bae56",
     "dist/ui-preview.js": "4b5d17adc32a5d5fa84696787e75cca523a177867c4e60b86eaab2b00963a8d3",
-    "dist/shell.css": "2cb8a3b3b9c2711719c56044f83b937c6a0b69bb5d51eaf730850850fa0ea955",
+    "dist/shell.css": "7bb5b5fcf4b1f025e94c8de02a5cddd332e19c372f52df6146a397e1b2087f23",
     "dist/vendor/inter/LICENSE.txt": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345",
     "dist/vendor/inter/inter-latin-wght-normal.woff2": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62",
     "dist/home.js": "e6e154568f3d56954bc0126e1d3d9dd97a766182f7d350a9811afaf2c9aa16cb"
