@@ -280,6 +280,43 @@ try{
   await page.locator('.rom-play-more summary').click();await page.locator('#romPlayMenuResume').click();assert.equal(await page.locator('#romPlayMenu').isVisible(),false);
  }
  await page.locator('#romPlayClose').click();await page.locator('#romPlayForceClose').waitFor({state:'visible'});await page.locator('#romPlayForceClose').click();assert.equal(await page.locator('#romPlayer').count(),0);
+ // Interface designer: the preview is the canvas, one pull-up sheet, nothing sideways, no stacked Back history.
+ await page.evaluate(async()=>{document.querySelector('#closeDialog').click();const {uiThemeEditor}=await import('/ui-theme.js');
+  let project={};const d=document.querySelector('#dialog'),modal=(title,body)=>{document.querySelector('#dialogTitle').textContent=title;document.querySelector('#dialogBody').innerHTML=body;document.querySelector('#dialogFooter').hidden=true;if(!d.open)d.showModal();};
+  uiThemeEditor({esc:s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),modal,project:()=>project,change:fn=>fn(),error:e=>{throw e;},save(){}}).open();});
+ for(const [width,height] of [[360,800],[412,915],[640,360]]){
+  await page.setViewportSize({width,height});
+  const fit=()=>page.evaluate(()=>{const body=document.querySelector('#dialogBody'),r=s=>document.querySelector(s).getBoundingClientRect();return{overflow:body.scrollWidth-body.clientWidth,stage:r('.ui-stage').height,stageBottom:r('.ui-stage').bottom,stageRight:r('.ui-stage').right,left:r('#uiSheet').left,top:r('#uiSheet').top,bottom:r('#uiSheet').bottom,right:r('#uiSheet').right};});
+  let box=await fit();assert.ok(box.overflow<=1&&box.stage>=120&&(box.stageBottom<=box.top+1||box.stageRight<=box.left+1)&&box.bottom<=height+1&&box.right<=width+1,'designer '+width+' '+JSON.stringify(box));
+  await page.screenshot({path:path.join(screens,'interface-designer-'+width+'.png')});
+  await page.locator('#uiSheetToggle').click();
+  for(const tab of ['element','add','screen','colours']){await page.locator('[data-sheet-tab="'+tab+'"]').click();box=await fit();assert.ok(box.overflow<=1&&box.bottom<=height+1&&box.top>=0&&box.stage>=80&&(box.stageBottom<=box.top+1||box.stageRight<=box.left+1),'designer '+tab+' '+width+' '+JSON.stringify(box));}
+  await page.locator('[data-sheet-tab="element"]').click();await page.screenshot({path:path.join(screens,'interface-designer-sheet-'+width+'.png')});
+  await page.locator('#uiSheetToggle').click();
+  await page.locator('.ui-top summary').click();const menu=await page.locator('.ui-top .more-drop-list').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1,JSON.stringify(menu));await page.locator('.ui-top summary').click();
+ }
+ // Selecting an element is not an edit; changing one is, and Undo returns it.
+ await page.setViewportSize({width:412,height:915});
+ const art=await page.locator('#preview').boundingBox(),scale=Math.min(art.width/240,art.height/160);
+ await page.mouse.click(art.x+(art.width-240*scale)/2+20*scale,art.y+(art.height-160*scale)/2+125*scale);
+ assert.equal(await page.locator('#undo').isDisabled(),true);assert.match(await page.locator('#uiSheetTitle').innerText(),/Text/);
+ await page.locator('#clone').click();assert.equal(await page.locator('#undo').isDisabled(),false);await page.locator('#undo').click();assert.equal(await page.locator('#undo').isDisabled(),true);
+ // Native source layouts share the shape: dropdowns, canvas, one sheet of nudge icons.
+ await page.evaluate(async()=>{document.querySelector('#closeDialog').click();const {sourceUIEditor}=await import('/ui-source-editor.js');
+  const files=new Map([['src/window.c',new TextEncoder().encode('const struct WindowTemplate sWindows[] = {\n    { .tilemapLeft = 1, .tilemapTop = 2, .width = 10, .height = 8 },\n};\n')]]);
+  const project={sourceEngine:{engine:'pokefirered'}},d=document.querySelector('#dialog'),modal=(title,body)=>{document.querySelector('#dialogTitle').textContent=title;document.querySelector('#dialogBody').innerHTML=body;document.querySelector('#dialogFooter').hidden=true;if(!d.open)d.showModal();};
+  globalThis.__layoutQA=project;await sourceUIEditor({esc:s=>String(s),modal,project:()=>project,change:fn=>fn(),error:e=>{throw e;},save(){},source:()=>({attached:async()=>true,open(){},state:{files}})});});
+ for(const [width,height] of [[360,800],[640,360]]){
+  await page.setViewportSize({width,height});
+  const box=await page.evaluate(()=>{const body=document.querySelector('#dialogBody'),r=s=>document.querySelector(s).getBoundingClientRect(),stage=r('.ui-stage'),sheet=r('#uiSheet');return{overflow:body.scrollWidth-body.clientWidth,stage:stage.height,clear:stage.bottom<=sheet.top+1||stage.right<=sheet.left+1,bottom:sheet.bottom,right:sheet.right};});
+  assert.ok(box.overflow<=1&&box.stage>=120&&box.clear&&box.bottom<=height+1&&box.right<=width+1,'layouts '+width+' '+JSON.stringify(box));
+  await page.screenshot({path:path.join(screens,'native-layouts-'+width+'.png')});
+ }
+ // A drag on the letterboxed canvas moves the window by whole tiles.
+ await page.setViewportSize({width:360,height:800});
+ const layout=await page.locator('#uiSourceCanvas').boundingBox(),tile=Math.min(layout.width/240,layout.height/160)*8,ox=layout.x+(layout.width-tile*30)/2,oy=layout.y+(layout.height-tile*20)/2;
+ await page.mouse.move(ox+tile*3.5,oy+tile*4.5);await page.mouse.down();await page.mouse.move(ox+tile*5.5,oy+tile*5.5);await page.mouse.up();
+ assert.deepEqual(await page.evaluate(()=>{const w=__layoutQA.authoring.presentation.sourceWindows[0];return[w.tilemapLeft,w.tilemapTop];}),[3,3]);
  await page.setViewportSize({width:412,height:915});
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);

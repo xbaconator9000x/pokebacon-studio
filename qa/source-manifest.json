@@ -1880,9 +1880,9 @@
     "dist/ui-engine-source.js": "654a4ae803d623185ff72aac68aea920cdffd161fb2c364c6d06ff33c3364586",
     "dist/ui-native.js": "701ebf2358e1502c3a3402bff81ffaea4698ea24393dfe2bdb8bce622224e875",
     "dist/ui-screen-catalog.js": "00bd3c453f61b272a7d40ac8e91e938dbab4c6ffa352997f9cf53ae54923d382",
-    "dist/ui-source-editor.js": "04c410007cc497cbd9bd54bbf4680776b2eb32fe35d683ad999a6a0bda308844",
+    "dist/ui-source-editor.js": "603b278108dcc1d277a1c20235481a32c4211a142998dc1c38cd44aed696c181",
     "dist/ui-source-layouts.js": "4934f8b1027ad86eafc78d1ef968130ed980879683904a2cb19d5bad83a19f84",
-    "dist/ui-theme.js": "35c28bd4f2b7cb38183170df655fbbd1eb52a36feb9b60fc9ce53ec2d637694f",
+    "dist/ui-theme.js": "7089f87e567d21fea8b00487ccb53f87e6e7ea60aea0b07f1abece1acb0b5026",
     "dist/ups.js": "010a26011903d492c11548d9c26fe0e1f573c1567d655709edbb7adde60c2bd7",
     "dist/vendor/js-yaml/LICENSE": "a07bc24468b9654ce76a547d47a2db282d07733b715db4c73a98bd63961f9550",
     "dist/vendor/js-yaml/js-yaml.mjs": "efbc45850bf15f0c8ee3434983f512be656002d7507dc292c7ade4449b5d57fa",
@@ -1933,7 +1933,7 @@
     "dist/rom-constants.js": "1f52e8abdc52027c41ab60a138efdb07965d33a4a2a1a1631c730c3c3052e50d",
     "dist/dex-order.js": "696692e63ad4a4935405815c517a38b02ff6d259fb28bc8530d71e31fa1bae56",
     "dist/ui-preview.js": "0936b65dd5a35d71afe157372063425513dbba5dda824d5462ccfe3f3b763569",
-    "dist/shell.css": "bb84bda479b890165cce14ec76e9c6b4f923b9ffee094740b760924e1f3bc1e8"
+    "dist/shell.css": "aa2679b547a276c91025c22ede325da9bcc73b347deb855cff35d3a75661f54c"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",

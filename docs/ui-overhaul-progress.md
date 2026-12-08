@@ -12,6 +12,7 @@ Target: workspace hub home, full-screen canvas with ONE pull-up sheet per worksp
 - [x] Game maker: full screen on phones, wrapped chip bar with a More menu, tool actions in one bottom sheet, overview button grid replaced by four small counts, switching tabs no longer stacks Back history
 - [x] Engine & source: full screen on phones, Features, Sprites, Music and Review chips with a More menu, one bottom sheet holding the status and the current tab's actions, switching tabs no longer stacks Back history (ROM hex and Expanded FireRed screens are unchanged)
 - [x] Playtest: the game screen has small sound, pause and close icons in a slim header, a bottom bar with the status and one pull-up Saves sheet (rarely used actions under More); game buttons are unchanged
-- [ ] Interface designer (layout), then the later block: Bag, start menu and battle menu previews must match the real game screens accurately (Wade wants to return to this specifically)
+- [x] Interface designer layout: the preview is a full canvas with a screen dropdown, Undo/Redo icons and a More menu, one bottom sheet (Element, Add, Screen, Colours), selecting an element no longer counts as an edit, redraws no longer stack Back history; the native source layout screen follows the same shape
+- [ ] Later block: Bag, start menu and battle menu previews must match the real game screens accurately (Wade wants to return to this specifically)
 
 Rules: parityStatus stays not_verified. Keep dist/ source, rehash qa/source-manifest.json, add new dist files to sw.js CORE.
