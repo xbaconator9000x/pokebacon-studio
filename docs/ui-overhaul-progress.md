@@ -41,3 +41,11 @@ Steps 1 to 12 regrouped the app but it still looked like the old one. This list 
 - FireRed layouts, and the Emerald Trainer Card and Options, are still unmeasured
 - The Bag and Options screens use a narrower or coloured game font that the stand-in font only approximates
 - Font and window frame read straight from a ROM (needs verified addresses per base game)
+
+## Real game graphics
+
+Wade wants menus that match the game one to one and can be edited. Today the Interface designer layouts do not change a compiled ROM, so each screen needs its graphics and window positions read from and written to the ROM.
+
+- [x] Bag pictures: Bag art screen (home, and the Bag screen in the Interface designer) reads the ROM's own bag sheets, pocket order and pocket names; pixel editor, three templates, PNG import and export, palette; saved in the project, included in Export, and also "Save ROM copy". Checked in the emulator on Wade's build only
+- [ ] Bag screen background, window positions, text and window frame from the ROM, editable and written back
+- [ ] The same for the start menu, battle menu, Trainer Card and Options

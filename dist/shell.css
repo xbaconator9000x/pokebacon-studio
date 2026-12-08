@@ -446,3 +446,12 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #dialog[data-page]:has(#uiSheet) #dialogBody>.ui-stage{grid-column:1;grid-row:2;margin:8px 0 0}
 #dialog[data-page]:has(#uiSheet) #dialogBody>#uiSheet{position:static;grid-column:2;grid-row:2;align-self:start;width:auto;max-height:100%;min-height:0;margin:8px 0 0;padding:12px;border:1px solid var(--line);border-radius:var(--r-xl)}
 }
+
+/* Bag art editor */
+.bag-art{display:flex;flex-direction:column;gap:8px;width:100%;max-width:520px;margin:0 auto}.bag-art>*{flex:0 0 auto}.bag-art h4{margin:6px 0 0}.bag-art .chip-bar>select{width:auto;margin:0}
+.bag-stage{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+#bagCanvas{width:min(100%,384px,52dvh);aspect-ratio:1;image-rendering:pixelated;touch-action:none;border:1px solid var(--line);border-radius:8px}
+.bag-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.bag-tools button{min-height:38px;padding:0 12px;border-radius:var(--r-pill)}
+.bag-palette{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}.bag-palette>button{min-width:0;min-height:34px;padding:0;background:var(--swatch);border:2px solid var(--line);border-radius:8px}.bag-palette>button.clear{background:repeating-conic-gradient(#343640 0 25%,#282a32 0 50%) 0/12px 12px}.bag-palette>button.active{border-color:#fff;box-shadow:0 0 0 2px var(--accent)}
+.bag-colour{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0}.bag-colour input{width:56px;height:34px;padding:2px;margin:0}
+.ui-top>button.ui-bag-art{font-size:13px;padding:0 10px}

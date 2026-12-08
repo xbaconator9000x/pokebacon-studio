@@ -2,7 +2,7 @@
 export const HOME_GROUPS=[
  ['World',[['map','Map editor','Tiles, events, connections','maps','#c8f169'],['story','Story','Beats, scenes, prerequisites','link','#b9a6f0']]],
  ['Pokémon & items',[['creatures','Pokémon & sprites','Species, forms, sprite painting','brush','#f2b35c'],['game','Game data','Trainers, moves, encounters','grid','#c8f169']]],
- ['Rules & interface',[['authoring','Game maker','Scenes, NPCs, items, music','note','#8ab4ff'],['interface','Interface designer','Bag, menus, battle UI','layers','#6ee7d0'],['source','Engine & source','Decomp, switches, source art','fit','#bdbdc9']]],
+ ['Rules & interface',[['authoring','Game maker','Scenes, NPCs, items, music','note','#8ab4ff'],['interface','Interface designer','Bag, menus, battle UI','layers','#6ee7d0'],['bagart','Bag art','Draw each pocket’s bag','brush','#e9b08f'],['source','Engine & source','Decomp, switches, source art','fit','#bdbdc9']]],
  ['Test & ship',[['play','Playtest','Run your edited GBA game','move','#e98f8f']]]
 ];
 const plural=(n,word)=>n+' '+word+(n===1?'':'s');

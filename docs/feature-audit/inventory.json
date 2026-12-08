@@ -5215,6 +5215,53 @@
         "gameplayVerified": false
       },
       "backlogGroup": "UX"
+    },
+    {
+      "id": "ART12",
+      "category": "Sprites, animation and palettes",
+      "name": "Bag pocket pictures read from and written to the ROM",
+      "whatItDoes": [
+        "find bag sheets",
+        "per-pocket pixel editing",
+        "templates",
+        "PNG import and export",
+        "palette",
+        "export to ROM"
+      ],
+      "references": [
+        "hma",
+        "emerald"
+      ],
+      "whyNeeded": "Draw the bag shown for each pocket and see exactly that in game.",
+      "status": "engine_limited",
+      "sourceEvidence": [
+        "dist/bag-art.js",
+        "dist/bag-art-ui.js",
+        "dist/rom-writer.js",
+        "dist/game-edits.js"
+      ],
+      "testEvidence": [
+        "tests/bag-art.test.js"
+      ],
+      "dependencies": [
+        "REL"
+      ],
+      "reuseRecommendation": "hma",
+      "complexity": "M",
+      "priority": "P1",
+      "acceptanceCriteria": [
+        "Every pocket shows the picture drawn for it in the running game.",
+        "Original graphics and unrelated bytes are kept.",
+        "Check a stock FireRed and a stock Emerald ROM before claiming them."
+      ],
+      "verification": {
+        "implemented": true,
+        "tested": "Synthetic-ROM unit tests. On one private Emerald-based build (9 pictures, 8 pockets): import, edit, export through Save ROM copy and Export, mGBA display of all pockets. Stock FireRed and Emerald ROMs, the second bag sheet, project reopen on a device and BPS reapply are not checked.",
+        "integrated": "Web app source on main.",
+        "released": false,
+        "gameplayVerified": false
+      },
+      "backlogGroup": "REL"
     }
   ],
   "currentCandidate": "4.72.7 / Android code 147; existing native state names and guided conditions. See DELIVERY_4_72_7.md for bounded evidence and open gates."

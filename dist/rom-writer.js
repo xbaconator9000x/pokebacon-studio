@@ -51,6 +51,7 @@ import {installSafeTableRepoints} from './hma-pointer-navigation.js';
 import{editsFor,editCount}from'./game-edits.js';
 import{applyGameDataEdits}from'./game-data.js';
 import{installNativeSpriteEdits,readNativeSprite}from'./native-sprites.js';
+import{installBagArt}from'./bag-art.js';
 import{discoverFieldProfile,discoverFieldActions}from'./field-profile.js';
 import{discoverExecutableLayoutTable,isolateMapHeader}from'./native-layout-table.js';
 import{installFieldObjects}from'./field-rom.js';
@@ -211,6 +212,16 @@ function coord(x,y,script){const a=new Uint8Array(16),v=new DataView(a.buffer);v
 // Plain-language view of where an export placed new data. Totals only: it never
 // changes the plan, and identical exports give identical rows.
 export function summarizeAllocations(allocations=[]){const groups=new Map();let bytes=0;for(const a of allocations){const g=groups.get(a.reason)||{reason:a.reason,blocks:0,bytes:0};g.blocks++;g.bytes+=a.length;bytes+=a.length;groups.set(a.reason,g);}return{blocks:allocations.length,bytes,rows:[...groups.values()].sort((a,b)=>b.bytes-a.bytes||a.reason.localeCompare(b.reason))};}
+// Unaligned pointer fields in scripts and music. Free space is only trusted around these;
+// null (an incomplete index) makes allocation check every byte instead.
+export async function findPackedPointerSites(reader,progress=()=>{}){
+ const allocationGraph=await indexNativeStory(reader,{progress:n=>progress('Indexing packed script pointers: '+n+' commands…')}),packedPointerSites=new Set();
+ for(const root of allocationGraph.roots)if(Number.isInteger(root.reference))packedPointerSites.add(root.reference);
+ for(const node of Object.values(allocationGraph.nodes)){if(node.opaque){for(let at=node.at;at<Math.min(reader.size-3,node.at+256);at++)packedPointerSites.add(at);}else for(const arg of node.args||[])if(arg.width===4)packedPointerSites.add(arg.at);}
+ // Sappy pattern/loop addresses are unaligned bytecode operands as well.
+ for(let at=512;at+5<=reader.size;at++)if(reader.bytes[at]===0xb2||reader.bytes[at]===0xb3)packedPointerSites.add(at+1);
+ return allocationGraph.notices.some(n=>/limit reached|cancelled/i.test(n.message))?null:packedPointerSites;
+}
 export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],staticArtwork=false,gateRedrawSpecial=null,rasterTimeline=null,allowUnboundMaps=false,progress=()=>{}}={}){
  if(!supportsCapability(adapterForRomEngine(reader.engine),'romExport'))throw Error('This ROM has no verified map adapter. JSON edits were retained; no ROM was written.');
  assertProjectLayers(project);assertProjectPortals(project);if(auditNativeExits(project,reader,sourceId).length)throw Error('Resolve JSON/native exit behavior differences in the export review before compiling.');
@@ -221,12 +232,8 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  if(!project.developer?.enabled)project={...project,maps:project.maps.map(m=>({...m,markers:m.markers.filter(n=>!n.runtime?.debugOnly)}))};
  assertNativeSceneExportReady(project,project.maps.filter(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)));
 
- const allocationGraph=await indexNativeStory(reader,{progress:n=>progress('Indexing packed script pointers: '+n+' commands…')}),packedPointerSites=new Set();
- for(const root of allocationGraph.roots)if(Number.isInteger(root.reference))packedPointerSites.add(root.reference);
- for(const node of Object.values(allocationGraph.nodes)){if(node.opaque){for(let at=node.at;at<Math.min(reader.size-3,node.at+256);at++)packedPointerSites.add(at);}else for(const arg of node.args||[])if(arg.width===4)packedPointerSites.add(arg.at);}
- // Sappy pattern/loop addresses are unaligned bytecode operands as well.
- for(let at=512;at+5<=reader.size;at++)if(reader.bytes[at]===0xb2||reader.bytes[at]===0xb3)packedPointerSites.add(at+1);
- const limited=allocationGraph.notices.some(n=>/limit reached|cancelled/i.test(n.message)),output=new RomOutput(reader.bytes,{packedPointerSites:limited?null:packedPointerSites}),bound=project.maps.filter(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)),byId=new Map(),resolvedDoorBindings=new Map(),reports=[],warnings=[],verificationPlans=[],generated=bound.filter(m=>m.rom.generated),newSupport=generated.length?discoverNewMapSupport(reader):null;
+ const allocationSites=await findPackedPointerSites(reader,progress);
+ const output=new RomOutput(reader.bytes,{packedPointerSites:allocationSites}),bound=project.maps.filter(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)),byId=new Map(),resolvedDoorBindings=new Map(),reports=[],warnings=[],verificationPlans=[],generated=bound.filter(m=>m.rom.generated),newSupport=generated.length?discoverNewMapSupport(reader):null;
  const footer=reader.bytes.length-40,oldMetadata='PBCN-EDITOR-0001';if(footer>=512&&[...oldMetadata].every((c,i)=>reader.bytes[footer+i]===c.charCodeAt(0))){output.write(footer,new Uint8Array(40).fill(255));warnings.push('The old embedded editor footer was removed from the playable copy. Save its matching project or editable archive to retain the current editing data.');}
  const globalHM=hasHMRules(project);
  const nativeAbilityCount=abilityDefinitions(project).filter(a=>a.native?.enabled).length;const textChanges=nativeAbilityCount+nativeStoryEditCount(project,sourceId)+Object.keys(project.textEdits?.[sourceId]||{}).length+(project.regionMaps?.[sourceId]?1:0)+(project.travelEdits?.[sourceId]?1:0)+(project.tilesetAnimations?.[sourceId]?1:0)+(project.doorAnimations?.[sourceId]?1:0)+(Object.keys(project.cryEdits?.[sourceId]||{}).length)+(globalHM?1:0);
@@ -343,6 +350,7 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  if(newLayoutEntries.length){const data=new Uint8Array(tableData.length+newLayoutEntries.length*4);data.set(tableData);const v=new DataView(data.buffer);newLayoutEntries.forEach((at,i)=>v.setUint32((table.count+i)*4,BASE+at,true));const at=output.allocate(data,'Global layout table');for(const ref of table.refs)output.int(ref,BASE+at);}else if(table)output.write(table.address,tableData);
  if(generated.length){const bank=new Uint8Array((generated.length+1)*4),v=new DataView(bank.buffer);generated.forEach((map,i)=>v.setUint32(i*4,BASE+byId.get(map.id).native.address,true));const bankAt=output.allocate(bank,'New map bank'),groups=new Uint8Array((reader.bankCount+2)*4);groups.set(reader.bytes.slice(reader.mapTable,reader.mapTable+reader.bankCount*4));new DataView(groups.buffer).setUint32(reader.bankCount*4,BASE+bankAt,true);const at=output.allocate(groups,'Expanded map groups');for(const ref of newSupport.refs)output.int(ref,BASE+at);warnings.push(generated.length+' new maps added in bank '+newSupport.bank+'. Existing map slots are retained.');}
  if(globalEdits){const e={...globalEdits,encounters:{}};for(const[key,value]of Object.entries(globalEdits.encounters||{})){const target=key.startsWith('map:')?byId.get(key.slice(4))?.native.key:key;if(!target)throw Error('An encounter table targets a map missing from this ROM export.');e.encounters[target]=value;}if(['species','moves','items','trainers','encounters'].some(k=>Object.keys(e[k]||{}).length)){if(!game.profile)throw Error('Global game data is not verified for this source ROM.');dataReports.push(...applyGameDataEdits(reader.bytes,game.profile,e,output));}if(e.forms?.length){if(!game.forms||!game.sprites)throw Error('New native forms are not verified for this exact source ROM. Export the creature design and sprites instead.');dataReports.push(...installCustomForms(output,reader.bytes,game.forms,e.forms));const art=formSpriteEdits(project,e.forms,choice=>readNativeSprite(output.bytes,game.sprites,choice)),r=installNativeSpriteEdits(output,reader.bytes,game.sprites,art);dataReports.push(...r.reports.map(r=>'New form artwork: '+r.name));warnings.push('New forms share their parent’s Pokédex number. Menu icons are mapped to the inherited native icon palette. Use the new species IDs in engine-specific encounter or gift tools.');}if(e.sprites?.length){if(!game.sprites)throw Error('Native sprite edits are not verified for this ROM.');const r=installNativeSpriteEdits(output,reader.bytes,game.sprites,e.sprites);dataReports.push(...r.reports.map(r=>'Sprite: '+r.name));}}
+ if(globalEdits?.bag)dataReports.push(...installBagArt(output,reader.bytes,globalEdits.bag));
  if(project.developer?.enabled)warnings.push('DEVELOPMENT BUILD: developer consoles are included. Disable Developer mode before release export.');
  dataReports.push(...installNativeAbilities(project,reader,game?.hash||sourceId,output,{speciesCount:game?.sprites?.count||0}).reports);customItems.finalize?.();
  const tilesetCopies=new Map();for(const compiler of compilers.values())if(compiler.installed){const header=compiler.atlas.primary.address;if(!tilesetCopies.has(header))tilesetCopies.set(header,[]);tilesetCopies.get(header).push(compiler.installed[0]);}
