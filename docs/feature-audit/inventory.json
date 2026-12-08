@@ -5262,6 +5262,54 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL"
+    },
+    {
+      "id": "ART13",
+      "category": "Sprites, animation and palettes",
+      "name": "Bag screen read from and written to the ROM",
+      "whatItDoes": [
+        "find background, layout, colours, text windows and fonts",
+        "preview built like the game",
+        "pixel drawing, fill, PNG import and export",
+        "palette",
+        "move or shrink text windows",
+        "export to ROM"
+      ],
+      "references": [
+        "hma",
+        "emerald"
+      ],
+      "whyNeeded": "Edit the Bag screen and see exactly that in game.",
+      "status": "engine_limited",
+      "sourceEvidence": [
+        "dist/bag-screen.js",
+        "dist/bag-screen-ui.js",
+        "dist/rom-writer.js",
+        "dist/game-edits.js"
+      ],
+      "testEvidence": [
+        "tests/bag-screen.test.js"
+      ],
+      "dependencies": [
+        "REL"
+      ],
+      "reuseRecommendation": "hma",
+      "complexity": "M",
+      "priority": "P1",
+      "acceptanceCriteria": [
+        "The preview matches the running game apart from sprites the game adds.",
+        "Drawn pixels, colours and window positions appear in the running game.",
+        "Original data other than the repointed or rewritten Bag screen is kept.",
+        "Check a stock Emerald ROM before claiming it."
+      ],
+      "verification": {
+        "implemented": true,
+        "tested": "Synthetic-ROM unit tests. On one private Emerald-based build: preview matched an mGBA capture apart from the item icon and arrows; drawing, a colour change and a moved window from a saved ROM copy appeared in mGBA. Stock Emerald and FireRed ROMs, in-battle Bag, female palette, Export dialog route, project reopen on a device and BPS reapply are not checked.",
+        "integrated": "Web app source on main.",
+        "released": false,
+        "gameplayVerified": false
+      },
+      "backlogGroup": "REL"
     }
   ],
   "currentCandidate": "4.72.7 / Android code 147; existing native state names and guided conditions. See DELIVERY_4_72_7.md for bounded evidence and open gates."

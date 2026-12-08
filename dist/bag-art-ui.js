@@ -3,6 +3,7 @@ import { digestBytes } from "./playtest-core.js";
 import { editsFor } from "./game-edits.js";
 import { BAG_TEMPLATES, FRAME_PIXELS, arrangeByPocket, findBagArt, findPocketNames, readBagSheet, templateFrames, nearestIndex, installBagArt } from "./bag-art.js";
 import { fillPixels } from "./sprite-workbench.js";
+import { installBagScreen } from "./bag-screen.js";
 
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const toColour = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -149,6 +150,7 @@ export function bagArtEditor(api) {
     api.toast("Finding room in the ROM…");
     const output = new RomOutput(rom.bytes, { packedPointerSites: await findPackedPointerSites(rom.reader) });
     installBagArt(output, rom.bytes, edits());
+    installBagScreen(output, rom.bytes, editsFor(api.project(), rom.hash)?.bagScreen);
     const end = Math.max(rom.bytes.length, ...output.allocations.map((a) => a.address + a.length));
     await api.save(new Blob([output.bytes.slice(0, end)], { type: "application/octet-stream" }), rom.name.replace(/\.gba$/i, "") + " bag art.gba");
   }
@@ -160,7 +162,7 @@ export function bagArtEditor(api) {
     const tools = [["draw", "Draw"], ["erase", "Erase"], ["fill", "Fill"], ["pick", "Pick"]];
     api.modal.replace(
       "Bag art",
-      `<div class="bag-art">${rom.sheets.length > 1 ? `<select id="bagSheet" aria-label="Which bag">${rom.sheets.map((s, i) => `<option value="${s.row}" ${s === sheet ? "selected" : ""}>Bag ${i + 1} · ${s.frames - 1} pockets</option>`).join("")}</select>` : ""}
+      `<div class="bag-art">${api.bagScreen ? `<div class="chip-bar" role="group" aria-label="Bag editor"><button type="button" id="bagScreenTab" aria-pressed="false">Screen</button><button type="button" class="active" aria-pressed="true">Pocket pictures</button></div>` : ""}${rom.sheets.length > 1 ? `<select id="bagSheet" aria-label="Which bag">${rom.sheets.map((s, i) => `<option value="${s.row}" ${s === sheet ? "selected" : ""}>Bag ${i + 1} · ${s.frames - 1} pockets</option>`).join("")}</select>` : ""}
 <div class="chip-bar bag-pockets" role="group" aria-label="Picture">${[0, ...order()].map((i) => `<button type="button" data-frame="${i}" aria-pressed="${i === frame}" class="${i === frame ? "active" : ""}">${api.esc(label(i))}${changed[i] ? " •" : ""}</button>`).join("")}</div>
 <div class="bag-stage"><canvas id="bagCanvas" width="64" height="64" aria-label="Pixel editor for ${api.esc(label(frame))}"></canvas><span id="bagShowing">${api.esc(label(frame))}</span></div>
 <div class="bag-tools">${tools.map(([k, n]) => `<button type="button" data-bag-tool="${k}" aria-pressed="${tool === k}" class="${tool === k ? "active" : ""}">${n}</button>`).join("")}<button type="button" id="bagUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="bagRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="bagPlay">▶ Pockets</button></div>
@@ -246,6 +248,7 @@ export function bagArtEditor(api) {
       render();
     };
     const template = () => arrangeByPocket(templateFrames($("#bagTemplate").value, palette(), sheet.frames), sheet.pocketFrames);
+    click("#bagScreenTab", () => (stopPreview(), api.bagScreen()));
     click("#bagUndo", () => step(undo, redo, "before"));
     click("#bagRedo", () => step(redo, undo, "after"));
     click("#bagPlay", preview);
