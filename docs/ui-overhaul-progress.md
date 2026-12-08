@@ -51,4 +51,8 @@ Wade wants menus that match the game one to one and can be edited. Today the Int
 
 - [x] Bag pictures: Bag art screen (home, and the Bag screen in the Interface designer) reads the ROM's own bag sheets, pocket order and pocket names; pixel editor, three templates, PNG import and export, palette; saved in the project, included in Export, and also "Save ROM copy". Checked in the emulator on Wade's build only
 - [x] Bag screen: Bag (home, and Game Bag in the Interface designer) draws the ROM's own background, pocket dots, text windows and fonts; drawing, fill, colours, PNG import and export, moving or shrinking the three text windows; saved in the project, included in Export and "Save ROM copy". Checked in the emulator on Wade's build only. Not covered: the item icon, arrow sprites, the wording and spacing of text, and the pop-up window frame
-- [ ] The same for the start menu, battle menu, Trainer Card and Options
+- [x] Start menu: Start menu (More in the Interface designer, or Game menu on a start menu layout) reads the window position and width from the ROM's own code and, on Emerald, the twenty window frames. Move or narrow the window, recolour a frame; saved in the project, included in Export and "Save ROM copy". FireRed, LeafGreen and Emerald based ROMs only, and only when exactly one place in the ROM matches (Emerald must keep its stock tile position 0x139; FireRed accepts 0x100 to 0x1FF, which is unconfirmed). Built with synthetic ROMs and compiler output: NOT yet tried on a real FireRed, Emerald or Rocket Edition ROM, or in the emulator. Not covered: item order, text spacing inside the window, FireRed's frame and help bar
+- [ ] Try the Start menu editor on a real FireRed ROM, a real Emerald ROM and Wade's build, and fix what it refuses or draws differently
+- [ ] The same for the Trainer Card
+- [ ] The same for Options
+- [ ] The same for the battle menu and battle UI
