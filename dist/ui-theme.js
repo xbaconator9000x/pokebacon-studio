@@ -179,7 +179,9 @@ export function uiThemeEditor(api) {
     selected = 0,
     history = [],
     future = [],
-    drag;
+    drag,
+    sheetOpen = false,
+    sheetTab = "element";
   const $ = (s) => document.querySelector(s),
     esc = api.esc,
     active = () => theme.screens[screenIndex],
@@ -206,32 +208,41 @@ export function uiThemeEditor(api) {
         api.error(err);
       }
     };
-  function render() {
+  function render(first = false) {
     const s = active(),
-      e = current();
-    api.modal(
+      e = current(),
+      types = ["window", "text", "bar", "button", "image"],
+      tabs = [["element", "Element"], ["add", "Add"], ["screen", "Screen"], ["colours", "Colours"]],
+      label = (k) => (k === "dex" ? "Pokédex" : k[0].toUpperCase() + k.slice(1)),
+      adds = `<div class="chip-bar">${types.map((t) => `<button type="button" data-add="${t}">+ ${t}</button>`).join("")}</div>`;
+    const panels = {
+      element: () =>
+        e
+          ? `<label>Type<select id="type">${types.map((t) => `<option ${e.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label><div class="field-row">${["x", "y", "width", "height"].map((k) => `<label>${k}<input data-field="${k}" type="number" value="${e[k]}"></label>`).join("")}</div><label>Text<textarea id="text">${esc(e.text || "")}</textarea></label><label>Binding<input id="binding" value="${esc(e.binding || "")}" placeholder="player_hp, money, badge_count"></label>${e.type === "bar" ? `<div class="field-row"><label>Preview value<input id="value" type="number" value="${e.value || 0}"></label><label>Maximum<input id="max" type="number" value="${e.max || 100}"></label></div>` : ""}<button type="button" id="apply" class="primary">Apply</button>`
+          : "<p>This screen has no elements. Open Add to place one.</p>",
+      add: () =>
+        `<h4>Element</h4>${adds}<h4>New screen from a template</h4><div class="chip-bar">${Object.keys(UI_TEMPLATES).map((k) => `<button type="button" data-template="${k}">${esc(label(k))}</button>`).join("")}</div>`,
+      screen: () =>
+        `<label>Name<input id="name" value="${esc(s.name)}"></label><div class="chip-bar"><button type="button" id="rename">Rename</button><button type="button" id="copy">Duplicate screen</button><button type="button" id="remove" ${theme.screens.length === 1 ? "disabled" : ""}>Delete screen</button></div>`,
+      colours: () =>
+        `<div class="field-row">${Object.entries(theme.colours).map(([k, v]) => `<label>${esc(k)}<input type="color" data-colour="${k}" value="${v}"></label>`).join("")}</div>`,
+    };
+    ((!first && api.modal.replace) || api.modal)(
       "Interface designer",
-      `<p>Touch-first UI builder. Drag an element to move it; drag its pink lower-right corner to resize it.</p><div class="studio-tabs">${Object.keys(
-        UI_TEMPLATES,
-      )
-        .map(
-          (k) =>
-            `<button data-template="${k}">${esc(k === "dex" ? "Pokédex" : k[0].toUpperCase() + k.slice(1))}</button>`,
-        )
-        .join(
-          "",
-        )}</div><div class="studio-actions"><button id="undo" ${history.length ? "" : "disabled"}>Undo</button><button id="redo" ${future.length ? "" : "disabled"}>Redo</button><button id="export">Export theme</button><button id="import">Import theme</button><button id="source">Engine source</button></div><input hidden id="themeFile" type="file" accept="application/json,.json"><label>Screen<select id="screens">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select></label><canvas id="preview" width="240" height="160" style="width:100%;max-height:46dvh;object-fit:contain;image-rendering:pixelated;touch-action:none"></canvas><details open><summary>Selected element</summary>${e ? `<div class="studio-actions">${["window", "text", "bar", "button", "image"].map((t) => `<button data-add="${t}">+ ${t}</button>`).join("")}</div><label>Type<select id="type">${["window", "text", "bar", "button", "image"].map((t) => `<option ${e.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label><div class="field-row">${["x", "y", "width", "height"].map((k) => `<label>${k}<input data-field="${k}" type="number" value="${e[k]}"></label>`).join("")}</div><label>Text<textarea id="text">${esc(e.text || "")}</textarea></label><label>Binding<input id="binding" value="${esc(e.binding || "")}" placeholder="player_hp, money, badge_count"></label>${e.type === "bar" ? `<div class="field-row"><label>Preview value<input id="value" type="number" value="${e.value || 0}"></label><label>Maximum<input id="max" type="number" value="${e.max || 100}"></label></div>` : ""}<div class="studio-actions"><button id="apply">Apply</button><button id="clone">Duplicate</button><button id="delete">Delete</button><button id="front">Bring forward</button></div>` : `<button data-add="window">Add element</button>`}</details><details><summary>Screen & colours</summary><label>Name<input id="name" value="${esc(s.name)}"></label><div class="studio-actions"><button id="rename">Rename</button><button id="copy">Duplicate screen</button><button id="remove" ${theme.screens.length === 1 ? "disabled" : ""}>Delete screen</button></div>${Object.entries(
-        theme.colours,
-      )
-        .map(
-          ([k, v]) =>
-            `<label>${esc(k)}<input type="color" data-colour="${k}" value="${v}"></label>`,
-        )
-        .join(
-          "",
-        )}</details><details><summary>Help</summary><p>Templates add editable Bag, Trainer card, Options, Party, Pokédex, Battle HUD and menu screens without replacing your work. Theme packs can be imported/exported. Engine source is for a decomp integration, not a guessed compiled-ROM patch.</p></details>`,
-      save,
+      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select><button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch.</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : "")) : "No element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
+      null,
       "Done",
+    );
+    $("#uiSheetToggle").onclick = () => {
+      sheetOpen = !sheetOpen;
+      render();
+    };
+    document.querySelectorAll("[data-sheet-tab]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          sheetTab = b.dataset.sheetTab;
+          render();
+        }),
     );
     const c = $("#preview");
     paint(c);
@@ -270,7 +281,7 @@ export function uiThemeEditor(api) {
     $("#undo").onclick = () => {
       future.push(structuredClone(theme));
       theme = history.pop();
-      screenIndex = 0;
+      screenIndex = Math.min(screenIndex, theme.screens.length - 1);
       selected = 0;
       save();
       render();
@@ -278,13 +289,17 @@ export function uiThemeEditor(api) {
     $("#redo").onclick = () => {
       history.push(structuredClone(theme));
       theme = future.pop();
-      screenIndex = 0;
+      screenIndex = Math.min(screenIndex, theme.screens.length - 1);
       selected = 0;
       save();
       render();
     };
+    const on = (id, fn) => {
+      const node = $(id);
+      if (node) node.onclick = fn;
+    };
     if (e) {
-      $("#apply").onclick = () =>
+      on("#apply", () =>
         change(() => {
           for (const n of document.querySelectorAll("[data-field]"))
             e[n.dataset.field] = +n.value;
@@ -295,7 +310,7 @@ export function uiThemeEditor(api) {
             e.value = +$("#value").value;
             e.max = +$("#max").value;
           }
-        });
+        }));
       $("#clone").onclick = () =>
         change(() => {
           s.elements.push({
@@ -317,9 +332,9 @@ export function uiThemeEditor(api) {
           selected = s.elements.length - 1;
         });
     }
-    $("#rename").onclick = () =>
-      change(() => (s.name = $("#name").value.trim() || s.name));
-    $("#copy").onclick = () =>
+    on("#rename", () =>
+      change(() => (s.name = $("#name").value.trim() || s.name)));
+    on("#copy", () =>
       change(() => {
         theme.screens.push({
           ...structuredClone(s),
@@ -328,13 +343,13 @@ export function uiThemeEditor(api) {
         });
         screenIndex = theme.screens.length - 1;
         selected = 0;
-      });
-    $("#remove").onclick = () =>
+      }));
+    on("#remove", () =>
       change(() => {
         theme.screens.splice(screenIndex, 1);
         screenIndex = 0;
         selected = 0;
-      });
+      }));
     document
       .querySelectorAll("[data-colour]")
       .forEach(
@@ -439,9 +454,11 @@ export function uiThemeEditor(api) {
     };
     c.onpointerup = () => {
       if (drag) {
-        history.push(drag.before);
-        future = [];
-        save();
+        if (JSON.stringify(drag.before) !== JSON.stringify(theme)) {
+          history.push(drag.before);
+          future = [];
+          save();
+        }
         drag = null;
         render();
       }
@@ -458,7 +475,9 @@ export function uiThemeEditor(api) {
       selected = 0;
       history = [];
       future = [];
-      render();
+      sheetOpen = false;
+      sheetTab = "element";
+      render(true);
     },
   };
 }
