@@ -3,7 +3,7 @@ import { authoring } from "./authoring-model.js";
 import { makeZip } from "./zip.js";
 import { uiEngineSource } from "./ui-engine-source.js";
 import { readGameAssets } from "./ui-game-assets.js";
-import { GAME_SCREENS, SCENE_NAMES, STAND_IN_FONT, gameScreen, paintScene, projectGame } from "./ui-gba.js";
+import { GAMES, GAME_SCREENS, SCENE_NAMES, STAND_IN_FONT, gameScreen, paintScene, projectGame } from "./ui-gba.js";
 import { CAPTURE_KINDS, backdropKind, captureLabel, readCapture, writeCapture, screenshotPNG, loadScreenImage } from "./ui-captures.js";
 const uid = () =>
     globalThis.crypto?.randomUUID?.() ||
@@ -202,7 +202,7 @@ export function uiThemeEditor(api) {
           ? `<label>Type<select id="type">${types.map((t) => `<option ${e.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></label><div class="field-row">${["x", "y", "width", "height"].map((k) => `<label>${k}<input data-field="${k}" type="number" value="${e[k]}"></label>`).join("")}</div><label>Text<textarea id="text">${esc(e.text || "")}</textarea></label><label>Binding<input id="binding" value="${esc(e.binding || "")}" placeholder="player_hp, money, badge_count"></label>${e.type === "bar" ? `<div class="field-row"><label>Preview value<input id="value" type="number" value="${e.value || 0}"></label><label>Maximum<input id="max" type="number" value="${e.max || 100}"></label></div>` : ""}<button type="button" id="apply" class="primary">Apply</button>`
           : `<p>${s.elements.length ? "Tap something on the screen to edit it." : "This screen has no elements. Open Add to place one."}</p>`,
       add: () =>
-        `<h4>Game screens</h4><div class="chip-bar ui-game-pick" role="group" aria-label="Base game">${[["frlg", "FireRed"], ["rse", "Emerald"]].map(([k, name]) => `<button type="button" data-game="${k}" aria-pressed="${game === k}" class="${game === k ? "active" : ""}">${name}</button>`).join("")}</div>${templates(gameKinds, Object.fromEntries(GAME_SCREENS))}<p class="ui-note">Placed like the standard game screens, with stand-in art. Check against your own game with a captured picture.</p><h4>Other templates</h4>${templates(Object.keys(UI_TEMPLATES).filter((k) => !gameKinds.includes(k)), { pc: "PC", pokepedia: "PokéPedia" })}<h4>Element</h4>${adds}`,
+        `<h4>Game screens</h4><div class="chip-bar ui-game-pick" role="group" aria-label="Base game">${GAMES.map(([k, name]) => `<button type="button" data-game="${k}" aria-pressed="${game === k}" class="${game === k ? "active" : ""}">${name}</button>`).join("")}</div>${templates(gameKinds, Object.fromEntries(GAME_SCREENS))}<p class="ui-note">Placed like the standard game screens, with stand-in art. Check against your own game with a captured picture.</p><h4>Other templates</h4>${templates(Object.keys(UI_TEMPLATES).filter((k) => !gameKinds.includes(k)), { pc: "PC", pokepedia: "PokéPedia" })}<h4>Element</h4>${adds}`,
       screen: () => {
         const kind = backdropKind(s);
         return `<label>Name<input id="name" value="${esc(s.name)}"></label><div class="chip-bar"><button type="button" id="rename">Rename</button><button type="button" id="copy">Duplicate screen</button><button type="button" id="remove" ${theme.screens.length === 1 ? "disabled" : ""}>Delete screen</button></div><label>Stand-in background<select id="scene"><option value="">None</option>${SCENE_NAMES.map(([k, n]) => `<option value="${k}" ${k === s.scene ? "selected" : ""}>${n}</option>`).join("")}</select></label><label>Game screen behind preview<select id="backdrop"><option value="none">None</option>${CAPTURE_KINDS.map(([k, n]) => `<option value="${k}" ${k === kind ? "selected" : ""}>${n}</option>`).join("")}</select></label>${kind ? `<p id="backdropNote">${captures[kind] ? "Showing your captured picture. It is kept on this device only." : `No picture yet. In Playtest, open that screen in the game, tap Saves, then ${captureLabel(kind)}. You can also load a screenshot.`}</p><div class="chip-bar"><button type="button" id="shotLoad">Load screenshot</button>${captures[kind] ? `<button type="button" id="shotRemove">Remove picture</button>` : ""}</div><input hidden id="shotFile" type="file" accept="image/png,image/*">` : ""}`;
@@ -432,7 +432,7 @@ export function uiThemeEditor(api) {
       x.save();
       if (picture) x.globalAlpha = 0.55;
       const art = useGameAssets ? gameAssets : null;
-      const pitch = art?.font?.lineHeight || (s.scene?.endsWith("-rse") ? 16 : STAND_IN_FONT.lineHeight);
+      const pitch = art?.font?.lineHeight || (/-(rse|rocket)$/.test(s.scene || "") ? 16 : STAND_IN_FONT.lineHeight);
       paintUIDrawList(x, uiDrawList(theme, s, pitch), theme.colours.ink, art);
       x.restore();
       if (!picture) paintScene(x, s.scene, "over");
