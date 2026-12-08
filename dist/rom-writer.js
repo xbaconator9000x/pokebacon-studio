@@ -55,6 +55,7 @@ import{installBagArt}from'./bag-art.js';
 import{installBagScreen}from'./bag-screen.js';
 import{installStartMenu}from'./start-menu.js';
 import{installTrainerCard}from'./trainer-card.js';
+import{installOptionsScreen}from'./options-screen.js';
 import{discoverFieldProfile,discoverFieldActions}from'./field-profile.js';
 import{discoverExecutableLayoutTable,isolateMapHeader}from'./native-layout-table.js';
 import{installFieldObjects}from'./field-rom.js';
@@ -356,6 +357,7 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  if(globalEdits?.bag)dataReports.push(...installBagArt(output,reader.bytes,globalEdits.bag));if(globalEdits?.bagScreen)dataReports.push(...installBagScreen(output,reader.bytes,globalEdits.bagScreen));
  if(globalEdits?.startMenu)dataReports.push(...installStartMenu(output,reader.bytes,globalEdits.startMenu));
  if(globalEdits?.trainerCard)dataReports.push(...installTrainerCard(output,reader.bytes,globalEdits.trainerCard));
+ if(globalEdits?.options)dataReports.push(...installOptionsScreen(output,reader.bytes,globalEdits.options));
  if(project.developer?.enabled)warnings.push('DEVELOPMENT BUILD: developer consoles are included. Disable Developer mode before release export.');
  dataReports.push(...installNativeAbilities(project,reader,game?.hash||sourceId,output,{speciesCount:game?.sprites?.count||0}).reports);customItems.finalize?.();
  const tilesetCopies=new Map();for(const compiler of compilers.values())if(compiler.installed){const header=compiler.atlas.primary.address;if(!tilesetCopies.has(header))tilesetCopies.set(header,[]);tilesetCopies.get(header).push(compiler.installed[0]);}
