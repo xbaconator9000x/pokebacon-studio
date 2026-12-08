@@ -49,6 +49,8 @@ def wait_for_editor():
         rows = nodes();overlay = startup_action(rows)
         if overlay:click(overlay);continue
         text = ' '.join(n.get('text', '') for n in rows).casefold()
+        if control(rows, 'Open GBA ROM'):
+            capture('01-home');adb('shell', 'input', 'keyevent', '4');time.sleep(1);continue
         if control(rows, 'Project menu') and not any(t in text for t in ['preparing tiles', 'loading workshop', 'opening your workshop']):return
         time.sleep(1)
     raise RuntimeError('Studio did not become ready after startup overlays')
