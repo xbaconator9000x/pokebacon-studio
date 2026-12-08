@@ -3,7 +3,7 @@
 // never folded.
 const LIMIT = 150;
 export const foldable = (p, confirming) =>
-  !confirming && !p.id && !p.getAttribute("role") && !p.closest(".callout,details,[aria-live],.tutorial-steps,li") &&
+  !confirming && !p.id && !p.getAttribute("role") && !p.classList?.contains("no-fold") && !p.closest(".callout,details,[aria-live],.tutorial-steps,.no-fold,li") &&
   !p.querySelector("a,button,input,select") && p.textContent.trim().length > LIMIT;
 
 export function foldLongNotes(body, footer) {
