@@ -22,7 +22,7 @@ export async function saveStartMenuROM(api, reader, name, edit) {
 
 // The game's own glyphs when the ROM stores them in a form we read, otherwise
 // the stand-in pixel font.
-function glyphSource(bytes) {
+export function glyphSource(bytes) {
   const fonts = chooseFonts(findGameFonts(bytes));
   if (fonts) {
     const font = fonts.heading || fonts.body;
