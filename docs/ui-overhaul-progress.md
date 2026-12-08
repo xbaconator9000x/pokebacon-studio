@@ -30,7 +30,7 @@ Rules: parityStatus stays not_verified. Keep dist/ source, rehash qa/source-mani
 Steps 1 to 12 regrouped the app but it still looked like the old one. This list makes it look like the approved "Sheets everywhere" prototype. One item per run, in order.
 
 - [x] 1. Design tokens in dist/shell.css (prototype palette, type scale, radii, spacing, Inter bundled for offline use) applied to every stylesheet, and a slim 44px top bar: brand mark, workspace name chip, edit counter, save dot, Export, menu (project name shows on wider screens)
-- [ ] 2. Real workspace home screen shown on launch and from the brand mark (grouped cards, recent project, ROM open and create actions, edit counter), replacing the pop-up list
+- [x] 2. Real workspace home screen (dist/home.js) shown on launch and from the brand mark or workspace chip: current project card with edit counter, Export and Continue; Open GBA ROM or Browse ROM maps, New project and Import project; grouped workspace cards; other recent projects; Projects & backups, Map notes and Trace reference. It replaces the pop-up list
 - [ ] 3. Map editor: full-bleed canvas with ONE floating vertical tool rail (Paint, Stamp, Select, Events, Connections, More), sub-tools in a small popover, pull-up sheet replacing the bottom dock
 - [ ] 4. Same tokens, slim headers and sheets for Pokémon & sprites, Game data, Story, Game maker, Engine & source and Playtest
 - [ ] 5. Desktop layout polish

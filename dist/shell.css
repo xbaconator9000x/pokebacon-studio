@@ -155,3 +155,48 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .sprite-palette button.active{outline:2px solid var(--accent);outline-offset:1px;border-color:var(--bg)}
 @media(max-width:700px){#app>.topbar .edit-counter{order:0}}
 .zoom-controls #pinVisibilityButton{font-size:var(--fs-s)}
+
+/* workspace home: a full screen, not a pop-up */
+#dialog:has(#home){width:100vw;max-width:none;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:var(--bg)}
+#dialog:has(#home) form{display:flex;flex-direction:column;height:100dvh;max-height:none;background:var(--bg)}
+#dialog:has(#home) form>header{flex:0 0 auto;align-items:center;width:100%;max-width:880px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 12px) 18px 4px;border:0;background:transparent}
+#dialog:has(#home) .eyebrow{font-size:14px;font-weight:700;letter-spacing:2px;color:var(--accent);margin:0}
+#dialog:has(#home) #dialogTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#dialog:has(#home) #dialogBody{flex:1;min-height:0;max-height:none;overflow:auto;padding:8px 18px calc(env(safe-area-inset-bottom,0px) + 24px)}
+.home{display:flex;flex-direction:column;gap:var(--s-3);max-width:844px;margin:0 auto;outline:0}
+.home-notice{margin:0;padding:10px 14px;border-radius:var(--r-m);background:var(--warn-bg);color:var(--warn);font-size:var(--fs-s)}
+.home-project{display:flex;flex-direction:column;gap:12px;padding:16px 18px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-xl)}
+.home-project-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.home-project-name{display:flex;flex-direction:column;gap:2px;min-width:0}
+.home-project-name small,.home-project-name span{font-size:var(--fs-s);color:var(--muted)}
+.home-project-name b{font-size:var(--fs-xl);letter-spacing:-.4px;overflow-wrap:anywhere}
+.home #homeExport{flex:0 0 auto;min-height:40px;padding:0 18px;font-size:14px}
+.home .home-resume{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:0 14px;font-size:var(--fs-m);text-align:left}
+.home-resume>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.home-actions{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.home .home-actions>button{flex:1 1 auto;min-height:40px;padding:0 12px;font-size:var(--fs-m);font-weight:600;background:var(--surface);border-radius:var(--r-pill)}
+.home-rom{margin:0;font-size:var(--fs-xs);color:var(--muted);text-align:center;overflow-wrap:anywhere}
+.home-groups{display:grid;grid-template-columns:1fr;gap:0 18px}
+.home .hub-group{margin:6px 0 8px}
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.home-grid>:last-child:nth-child(odd){grid-column:1/-1}
+.home .home-card{display:flex;flex-direction:column;align-items:stretch;gap:7px;min-width:0;min-height:98px;padding:13px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:18px;color:var(--ink)}
+.home .home-card:hover{background:var(--surface-2)}
+.home .home-card.active{border-color:var(--accent)}
+.home-card-top{display:flex;justify-content:space-between;align-items:center}
+.home-card i{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--c);color:var(--accent-ink)}
+.home-card i svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}
+.home-card em{font-style:normal;font-size:var(--fs-xs);font-weight:700;color:var(--accent)}
+.home-card b{font-size:14px;line-height:1.2}
+.home-card small{font-size:var(--fs-xs);line-height:1.3;color:var(--muted)}
+.home-list{display:grid;gap:var(--s-2)}
+.home .home-list>button{margin:0;background:var(--surface)}
+.home-links{display:flex;flex-wrap:wrap;gap:var(--s-2);margin-top:8px}
+.home .home-links>button{flex:1 1 auto;min-height:36px;padding:0 10px;font-size:var(--fs-s);color:var(--muted);background:transparent}
+@media(min-width:701px){.home-groups{grid-template-columns:repeat(2,minmax(0,1fr))}.home-groups>section{display:flex;flex-direction:column}}
+#dialog:has(#home) form>header .eyebrow{display:block!important}
+#dialog:has(#home) .close-button,#dialog:has(#home) .dialog-back{min-height:36px;height:36px;min-width:36px;font-size:var(--fs-l)}
+#dialog:has(#home) .close-button{width:36px;padding:0;font-size:20px}
+.home .home-card{justify-content:flex-start;font-weight:400}
+.home-card b,.home-project-name b,.home-resume b{font-weight:700}
+.home-card small{font-weight:400}
