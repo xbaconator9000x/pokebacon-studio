@@ -58,4 +58,4 @@ CORE.push('./owned-free-space.js');
 // Transition controls and diagnostics must be available on first offline use.
 CORE.push('./door-transition-ui.js','./door-audit.js','./quick-player.js');
 CORE.push('./rom-render-snapshot.js');
-// Shell revision: desktop layout polish.
+// Shell revision: desktop chip overlap fix.

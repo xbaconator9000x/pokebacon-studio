@@ -369,7 +369,7 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #app .panel:not(.closed) .panel-tabs{gap:4px;padding:10px 10px 4px}
 #app .panel:not(.closed) .panel-tabs>button{flex:1 1 auto;padding:0 8px;font-size:var(--fs-s)}
 #app .panel>.panel-handle{padding:2px 8px 4px 14px}
-#app .panel .toolbox-tabs{flex-wrap:wrap;overflow:visible}
+#app .panel .toolbox-tabs:not(.asset-group-tabs){flex-wrap:wrap;overflow:visible}
 #app .workbench:has(>.panel:not(.closed)){--panel-edge:calc(var(--side-w) + 12px)}
 #app .workbench:has(>.panel.expanded:not(.closed)){--panel-edge:calc(min(500px,48vw) + 12px)}
 #app.panel-collapsed .workbench{--panel-edge:0px!important}
