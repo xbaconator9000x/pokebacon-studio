@@ -49,5 +49,5 @@ Steps 1 to 12 regrouped the app but it still looked like the old one. This list 
 Wade wants menus that match the game one to one and can be edited. Today the Interface designer layouts do not change a compiled ROM, so each screen needs its graphics and window positions read from and written to the ROM.
 
 - [x] Bag pictures: Bag art screen (home, and the Bag screen in the Interface designer) reads the ROM's own bag sheets, pocket order and pocket names; pixel editor, three templates, PNG import and export, palette; saved in the project, included in Export, and also "Save ROM copy". Checked in the emulator on Wade's build only
-- [ ] Bag screen background, window positions, text and window frame from the ROM, editable and written back
+- [x] Bag screen: Bag (home, and Game Bag in the Interface designer) draws the ROM's own background, pocket dots, text windows and fonts; drawing, fill, colours, PNG import and export, moving or shrinking the three text windows; saved in the project, included in Export and "Save ROM copy". Checked in the emulator on Wade's build only. Not covered: the item icon, arrow sprites, the wording and spacing of text, and the pop-up window frame
 - [ ] The same for the start menu, battle menu, Trainer Card and Options
