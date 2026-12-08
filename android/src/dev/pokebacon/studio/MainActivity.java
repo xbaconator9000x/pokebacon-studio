@@ -157,6 +157,7 @@ public class MainActivity extends Activity {
         if(name.endsWith(".svg"))return "image/svg+xml";
         if(name.endsWith(".jpg")||name.endsWith(".jpeg"))return "image/jpeg";
         if(name.endsWith(".webp"))return "image/webp";
+        if(name.endsWith(".woff2"))return "font/woff2";
         return "text/plain";
     }
     private String safeName(String value) {

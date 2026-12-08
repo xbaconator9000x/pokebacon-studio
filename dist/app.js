@@ -150,7 +150,7 @@ const allAssets = () => {const combined=[...project.assets,...(library?.value.as
 
 function toast(message, duration = 3400) {clearTimeout(toastTimer);$('#toast').textContent = message;$('#toast').classList.add('show');toastTimer = setTimeout(() => $('#toast').classList.remove('show'), duration);}
 function showError(error) {console.error(error);const message=error?.message||String(error),inline=$('#dialogError');if($('#dialog').open&&inline){inline.textContent=message;inline.hidden=false;inline.scrollIntoView({block:'nearest'});}else toast(message,6500);}
-function busy(on, text = 'Working…') {loadingCount += on ? 1 : -1;loadingCount=Math.max(0,loadingCount);$('#exportButton').disabled=loadingCount>0;if(on)$('#saveState').textContent=text;else updateChrome();}
+function busy(on, text = 'Working…') {loadingCount += on ? 1 : -1;loadingCount=Math.max(0,loadingCount);$('#exportButton').disabled=loadingCount>0;if(on){$('#saveState').textContent=text;$('#saveState').dataset.state='saving';}else updateChrome();}
 async function openDB() {
   const databaseName=await resolveDatabaseName();
   return new Promise((resolve, reject) => {const req=indexedDB.open(databaseName,4);req.onupgradeneeded=()=>{for(const name of ['projects','library','playtests','projectParts'])if(!req.result.objectStoreNames.contains(name))req.result.createObjectStore(name,{keyPath:'id'});};req.onsuccess=()=>{req.result.onversionchange=()=>req.result.close();resolve(req.result);};req.onerror=()=>reject(req.error);req.onblocked=()=>reject(new Error('Close other PokeBacon tabs, then reopen the editor to finish upgrading your saved library.'));});
@@ -188,7 +188,7 @@ function redo(){if(!future.length)return;const edit=future.pop();applyEdit(proje
 function updateChrome() {renderToolButtons();
   if(!project)return;
   $('#projectTitle').textContent=project.name;$('#mapTitle').textContent=m().name;
-  if(!$('#saveState').classList.contains('error')&&!loadingCount)$('#saveState').textContent=dirty?'Saving…':'Saved on device';
+  if(!$('#saveState').classList.contains('error')&&!loadingCount){$('#saveState').textContent=dirty?'Saving…':'Saved on device';$('#saveState').dataset.state=dirty?'saving':'saved';$('#saveState').title=$('#saveState').textContent;}
   $('#undoButton').disabled=!history.length;{const c=$('#editCounter');if(c){c.textContent=history.length;c.hidden=!history.length;}}$('#redoButton').disabled=!future.length;
   $('#mapStatus').textContent=`${m().width} × ${m().height} tiles · 16 px`;
   $('#mapView').classList.toggle('active',view==='map');$('#worldView').classList.toggle('active',view==='world');
