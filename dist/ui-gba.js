@@ -1,10 +1,12 @@
 /* Stand-in GBA graphics and game screen layouts for the Interface designer.
  * The pixel font, window frame and backgrounds here are drawn for PokéBacon; no
- * game artwork is included. Screens are 240 × 160 on 8 px tiles. The Emerald start
- * menu, Bag and battle menu and all five Rocket Edition screens were measured from a
- * running Emerald-based build; the FireRed screens and the Emerald Trainer Card and
- * Options follow the standard layouts and are not yet measured. Attached source swaps in the game's own font
- * and frame, and a captured screen replaces the stand-in background. */
+ * game artwork is included. Screens are 240 × 160 on 8 px tiles. The FireRed and
+ * Emerald start menu, Bag, Trainer Card and Options were measured from 240 × 160
+ * screenshots of the retail games, as were the Emerald battle menu and all five
+ * Rocket Edition screens from a running Emerald-based build. The FireRed battle
+ * menu follows the standard layout and is not yet measured. Attached source swaps
+ * in the game's own font and frame, and a captured screen replaces the stand-in
+ * background. */
 
 // Each glyph: [first row inside the 16 px cell, rows of 5 bits written in base 32, advance].
 const tall = (rows, advance = 6) => [3, rows, advance];
@@ -145,50 +147,77 @@ const ROCKET_SCENES = {
   },
   "options-rocket": (x) => { flat(x, "#8890f8"); flat(x, "#1070e8", 0, 0, 240, 16); },
 };
+// FireRed's start menu keeps a help bar under the map.
+function startFireRed(x) {
+  field(x);
+  flat(x, "#007bc6", 0, 120, 240, 40);
+  flat(x, "#005273", 0, 120, 240, 1); flat(x, "#10adde", 0, 121, 240, 1);
+  flat(x, "#005273", 0, 158, 240, 2);
+}
+const pinstripes = (x, a, b, pitch = 4) => { flat(x, a); for (let y = 0; y < 160; y += pitch) flat(x, b, 0, y, 240, pitch / 2); };
+const badges = (x, Y, fill, edge) => { for (let i = 0; i < 8; i++) box(x, 32 + i * 24, Y, 16, 16, fill, edge); };
 const emeraldBag = (x) => {
-  stripes(x, "#a8d0b0", "#98c0a0");
-  box(x, 25, 8, 78, 16, "#387860");
-  if (!x.realBag) { box(x, 46, 36, 46, 44, "#c85850", "#683030"); box(x, 58, 28, 22, 12, "#a8d0b0", "#683030"); }
-  box(x, 110, 6, 126, 150, "#f8f8e8", "#407058");
-  box(x, 4, 70, 32, 28, "#f8f8e8", "#407058");
-  box(x, 0, 100, 108, 56, "#f8f8e8", "#407058");
+  pinstripes(x, "#d66bff", "#4a84ff");
+  box(x, 8, 8, 96, 16, "#ffe78c", "#293942");
+  for (let i = 0; i < 5; i++) flat(x, i ? "#ffffff" : "#ff0000", 42 + i * 8, 28, i ? 2 : 4, i ? 2 : 4);
+  if (!x.realBag) { box(x, 44, 44, 48, 52, "#63de7b", "#3a8c4a"); box(x, 58, 36, 22, 12, "#63de7b", "#3a8c4a"); }
+  box(x, 108, 2, 130, 156, "#ffe78c", "#293942");
+  flat(x, "#ffffce", 112, 16, 120, 128);
+  box(x, 4, 70, 32, 28, "#ffffff", "#7b7b7b");
+  box(x, 0, 100, 108, 57, "#ffffff", "#7b7b7b");
 };
 const SCENES = {
-  "start-frlg": field,
+  "start-frlg": startFireRed,
   "start-rse": field,
   "battle-frlg": battle,
   "battle-rse": battleEmerald,
   "battlemenu-frlg": (x) => { battle(x); box(x, 120, 112, 120, 48, "#f8f8f8", "#607080"); },
   "battlemenu-rse": (x) => { battleEmerald(x); actionWindow(x); },
   "bag-frlg": (x) => {
-    stripes(x, "#f0c878", "#e8b868");
-    flat(x, "#c86848", 8, 8, 72, 16);
-    box(x, 86, 6, 148, 100, "#f8f8e8", "#a86840");
-    box(x, 18, 44, 48, 52, "#c85850", "#683030"); box(x, 30, 36, 24, 12, "#e8b868", "#683030");
-    flat(x, "#385878", 0, 112, 240, 48); flat(x, "#88a8c8", 0, 112, 240, 2);
+    pinstripes(x, "#6bd6c6", "#42b5a5");
+    box(x, 5, 2, 78, 28, "#f7ce73", "#6b6b6b");
+    flat(x, "#de8c4a", 8, 19, 72, 5);
+    box(x, 80, 2, 159, 108, "#f7ce73", "#6b6b6b");
+    box(x, 86, 6, 148, 100, "#ffffce", "#d6b552");
+    for (let y = 24; y < 100; y += 16) for (let X = 97; X < 225; X += 9) flat(x, "#efe7ad", X, y, 6, 2);
+    box(x, 20, 48, 46, 50, "#f7d66b", "#ad7b39"); box(x, 30, 40, 24, 12, "#f7d66b", "#ad7b39");
+    flat(x, "#007bc6", 0, 113, 240, 47);
+    flat(x, "#005273", 0, 113, 240, 2); flat(x, "#10adde", 0, 115, 240, 1);
+    box(x, 6, 122, 28, 28, "#ffffff", "#10adde");
   },
   "bag-rse": emeraldBag,
   "trainer-frlg": (x) => {
-    flat(x, "#486088");
-    box(x, 4, 4, 232, 152, "#b8d0f0", "#283858");
-    flat(x, "#7898c8", 8, 8, 224, 20);
-    for (let i = 0; i < 8; i++) box(x, 32 + i * 24, 128, 16, 16, "#90a8d0", "#586890");
+    pinstripes(x, "#4acebd", "#319c94", 8);
+    box(x, 6, 6, 228, 149, "#e7f7f7", "#636373");
+    flat(x, "#6ba5de", 8, 14, 224, 20);
+    box(x, 136, 16, 90, 17, "#d6e7f7");
+    flat(x, "#fff7bd", 16, 16, 96, 1); flat(x, "#fff7bd", 16, 31, 96, 1);
+    flat(x, "#84bde7", 8, 120, 224, 26);
+    flat(x, "#d6e7f7", 24, 52, 128, 2);
+    box(x, 168, 56, 62, 56, "#d6e7f7");
+    for (const y of [41, 69, 85, 101]) box(x, 16, y, 8, 8, "#d6e7f7", "#6ba5de");
+    badges(x, 128, "#84bde7", "#d6e7f7");
   },
   "trainer-rse": (x) => {
-    flat(x, "#487060");
-    box(x, 4, 4, 232, 152, "#c0e0c8", "#284838");
-    flat(x, "#80b898", 8, 8, 224, 20);
-    for (let i = 0; i < 8; i++) box(x, 32 + i * 24, 120, 16, 16, "#98c0a8", "#587860");
+    pinstripes(x, "#6bb5d6", "#2973a5");
+    box(x, 6, 6, 228, 141, "#e7ffde", "#636373");
+    flat(x, "#84de73", 8, 14, 224, 20);
+    box(x, 20, 19, 97, 12, "#6bbdff", "#428cc6");
+    flat(x, "#84de73", 8, 112, 224, 26);
+    flat(x, "#7b7b7b", 24, 55, 96, 2);
+    box(x, 152, 44, 64, 64, "#94ef84");
+    for (const y of [45, 69, 85, 101]) flat(x, "#84de73", 18, y, 4, 7);
+    badges(x, 120, "#94ef84", "#ffffff");
   },
-  "options-frlg": (x) => { flat(x, "#8898c0"); flat(x, "#284060", 0, 0, 240, 16); },
-  "options-rse": (x) => flat(x, "#6890a8"),
+  "options-frlg": (x) => { flat(x, "#000000"); flat(x, "#007bc6", 0, 0, 240, 16); },
+  "options-rse": (x) => flat(x, "#8c94ff"),
   ...ROCKET_SCENES,
 };
 // The options screens dim every row except the selected one.
-const dim = (x, X, Y, W, H) => flat(x, "rgba(16,24,40,0.22)", X, Y, W, H);
+const dim = (x, X, Y, W, H, alpha = 0.22) => flat(x, `rgba(16,24,40,${alpha})`, X, Y, W, H);
 const OVERLAYS = {
-  "options-frlg": (x) => { dim(x, 16, 72, 208, 80); },
-  "options-rse": (x) => { dim(x, 16, 57, 208, 95); },
+  "options-frlg": (x) => { dim(x, 16, 71, 208, 83, 0.13); },
+  "options-rse": (x) => { dim(x, 16, 56, 208, 98, 0.25); },
   "options-rocket": (x) => { dim(x, 16, 40, 208, 64); arrow(x, 120, 14); arrow(x, 120, 112, true); },
 };
 export const GAMES = [["frlg", "FireRed"], ["rse", "Emerald"], ["rocket", "Rocket Edition"]];
@@ -228,7 +257,7 @@ const ROCKET = {
     return ["Start menu", "start"];
   },
   bag(b) {
-    emeraldBagLayout(b, "Items", ["Potion", "Antidote", "Max Repel", "Black Flute", "Blue Flute", "Red Flute", "White Flute", "Rare Candy"], ["Restores the HP of", "a Pokémon."], "ink");
+    emeraldBagLayout(b, "Items", ["Potion", "Antidote", "Max Repel", "Black Flute", "Blue Flute", "Red Flute", "White Flute", "Rare Candy"], ["Restores the HP of", "a Pokémon."], [106, 12]);
     return ["Bag", "bag"];
   },
   trainer(b) {
@@ -264,8 +293,8 @@ const ROCKET = {
 };
 
 // Emerald's Bag: pocket name centred on x 64, up to eight 16 px rows, counts right aligned.
-function emeraldBagLayout(b, pocket, items, description, pocketColour) {
-  b.text(64 - Math.floor(textWidth(pocket) / 2), 10, pocket, pocketColour);
+function emeraldBagLayout(b, pocket, items, description, [top, pitch]) {
+  b.text(64 - Math.floor(textWidth(pocket) / 2), 10, pocket);
   items.forEach((item, i) => {
     const y = 17 + i * 16, count = String([3, 2, 78, 1, 1, 1, 1, 15][i] ?? 1);
     b.text(120, y, item);
@@ -275,7 +304,7 @@ function emeraldBagLayout(b, pocket, items, description, pocketColour) {
   });
   b.cursor(112, 17);
   b.add("image", 4, 70, 32, 28);
-  description.forEach((line, i) => b.text(3, 106 + i * 12, line));
+  description.forEach((line, i) => b.text(3, top + i * pitch, line));
 }
 
 function emeraldBattle(b, [foe, foeLevel], [mine, level, hp], question, actions) {
@@ -299,35 +328,37 @@ const LAYOUTS = {
     const top = rse ? 17 : 8, pitch = rse ? 16 : 15;
     items.forEach((item, i) => b.text(184, top + i * pitch, item));
     b.cursor(176, top);
+    if (!rse) ["Looks through the items you", "are carrying in your Bag."].forEach((line, i) => b.text(2, 125 + i * 15, line, "paper"));
     return ["Start menu", "start"];
   },
   bag(b, rse) {
     const items = ["POTION", "ANTIDOTE", "PARLYZ HEAL", "ESCAPE ROPE"];
     if (rse) {
-      emeraldBagLayout(b, "ITEMS", [...items, "CLOSE BAG"], ["Restores the HP", "of a POKéMON by", "20 points."], "paper");
+      emeraldBagLayout(b, "ITEMS", [...items, "CLOSE BAG"], ["Restores the HP", "of a POKéMON by", "20 points."], [105, 16]);
     } else {
-      b.text(29, 8, "ITEMS", "paper");
+      b.text(44 - Math.floor(textWidth("ITEMS") / 2), 9, "ITEMS", "paper");
       items.forEach((item, i) => {
         b.text(97, 10 + i * 16, item);
         b.text(204, 10 + i * 16, `× ${[3, 2, 1, 1][i]}`);
       });
       b.text(97, 10 + items.length * 16, "CANCEL");
       b.cursor(89, 10);
-      b.add("image", 6, 124, 32, 32);
-      ["Restores the HP of a", "POKéMON by 20 points."].forEach((line, i) => b.text(42, 115 + i * 16, line, "paper"));
+      b.add("image", 6, 122, 28, 28);
+      ["Restores the HP of a", "POKéMON by 20 points."].forEach((line, i) => b.text(40, 115 + i * 14, line, "paper"));
     }
     return ["Bag", "bag"];
   },
   trainer(b, rse) {
-    b.text(16, 11, "TRAINER CARD", "paper");
-    b.text(148, 11, "IDNo.00001", "paper");
-    const rows = rse ? [41, 65, 81, 97] : [37, 64, 80, 96];
-    b.text(28, rows[0], "NAME: WADE");
-    [["MONEY", "¥3000"], ["POKéDEX", "12"], ["TIME", "1:05"]].forEach(([label, value], i) => {
-      b.text(28, rows[i + 1], label);
-      b.text(128 - textWidth(value), rows[i + 1], value);
+    if (rse) b.text(26, 18, "TRAINER CARD");
+    else b.text(16, 17, "TRAINER CARD", "paper");
+    b.text(rse ? 147 : 150, rse ? 17 : 18, "IDNo.00001");
+    const rows = rse ? [41, 65, 81, 97] : [38, 64, 80, 96], right = rse ? 135 : 143;
+    b.text(rse ? 24 : 28, rows[0], "NAME: WADE");
+    [["MONEY", "₽3000"], ["POKéDEX", "12"], ["TIME", "1:05"]].forEach(([label, value], i) => {
+      b.text(rse ? 24 : 28, rows[i + 1], label);
+      b.text(right - textWidth(value), rows[i + 1], value);
     });
-    b.add("image", 152, 40, 64, 72);
+    b.add("image", rse ? 152 : 162, rse ? 44 : 48, 64, 64);
     return ["Trainer Card", "trainer"];
   },
   options(b, rse) {
@@ -339,19 +370,23 @@ const LAYOUTS = {
       const y = (i) => 41 + i * 16;
       labels.forEach((label, i) => b.text(24, y(i), label));
       // The chosen value in each row is red.
-      [["SLOW", "MID", "FAST"], ["ON", "OFF"], ["SHIFT", "SET"], ["MONO", "STEREO"], ["NORMAL", "LR", "L=A"], ["TYPE 1"]].forEach((choices, i) => {
+      [["SLOW", "MID", "FAST"], ["ON", "OFF"], ["SHIFT", "SET"], ["MONO", "STEREO"], ["NORMAL", "LR", "L=A"]].forEach((choices, i) => {
         const chosen = i === 0 ? 1 : 0, last = choices.length - 1;
         choices.forEach((value, j) => {
-          const x = j === 0 ? 120 : j === last ? 214 - textWidth(value) : 160;
+          const x = j === 0 ? 120 : j === last ? 214 - textWidth(value) : i === 0 ? 158 : 168;
           b.text(x, y(i), value, j === chosen ? "danger" : "ink");
         });
       });
+      // Emerald colours only the frame number.
+      b.text(120, y(5), "TYPE");
+      b.text(120 + textWidth("TYPE"), y(5), "1", "danger");
     } else {
-      b.text(150, 1, "A OK  B CANCEL", "paper");
+      const help = "+PICK +SWITCH AB CANCEL";
+      b.text(228 - textWidth(help), 1, help, "paper");
       b.add("window", 8, 16, 224, 32);
       b.add("window", 8, 48, 224, 112);
       b.text(24, 25, "OPTION");
-      const values = ["MID", "ON", "SHIFT", "MONO", "HELP", "TYPE1"];
+      const values = ["MID", "ON", "SHIFT", "MONO", "HELP", "TYPE 1"];
       labels.forEach((label, i) => {
         b.text(24, 58 + i * 13, label);
         if (values[i]) b.text(146, 58 + i * 13, values[i], "danger");

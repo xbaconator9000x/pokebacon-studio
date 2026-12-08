@@ -1882,7 +1882,7 @@
     "dist/ui-captures.js": "6ad4a1545c774fd9e7bfc66ef41c5c400e6b82d6a7d374e9c835a42efafaa180",
     "dist/ui-engine-source.js": "654a4ae803d623185ff72aac68aea920cdffd161fb2c364c6d06ff33c3364586",
     "dist/ui-game-assets.js": "5861d03d336c3409112427cd423ce38bb62ed47bd2ed07c2f83bb30b2fde4379",
-    "dist/ui-gba.js": "8029e67e52b882926180eb9f02d311a7575abfb3aecf3f198be60a60aa03c668",
+    "dist/ui-gba.js": "dddc2bc5d5dbc9e90db4a293e3c41b0435de759d9d47cb0aedef1b9e2cff785e",
     "dist/ui-native.js": "701ebf2358e1502c3a3402bff81ffaea4698ea24393dfe2bdb8bce622224e875",
     "dist/ui-screen-catalog.js": "00bd3c453f61b272a7d40ac8e91e938dbab4c6ffa352997f9cf53ae54923d382",
     "dist/ui-source-editor.js": "b69b613dcef23ff1cdf9820fac93280425a867595dbada2e04a4760ac6983877",

@@ -38,7 +38,9 @@ Steps 1 to 12 regrouped the app but it still looked like the old one. This list 
 
 ### Still open after the visual rebuild
 
-- FireRed layouts, and the Emerald Trainer Card and Options, are still unmeasured
+- FireRed and Emerald start menu, Bag, Trainer Card and Options are now measured from Wade's 240 × 160 screenshots (screenshots are not in the repository). FireRed 1.0, 1.1, LeafGreen and a pokefirered build match apart from the trainer ID. The FireRed battle menu is still unmeasured
+- Ruby and Sapphire differ from Emerald and have no layouts of their own yet; Monomyth, Odyssey and Unbound use custom menus
+- Text colours still come from the theme, so previews do not use each game's exact ink, red and orange
 - The Bag and Options screens use a narrower or coloured game font that the stand-in font only approximates
 - Font and window frame read straight from a ROM (needs verified addresses per base game)
 
