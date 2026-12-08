@@ -59,3 +59,17 @@ test("measured Emerald positions: menu rows, bag columns and battle actions", ()
   assert.equal(row("trainer", "rocket", "ROCKET IDENT.").x, 22);
   assert.equal(row("battlemenu", "frlg", "BULBASAUR").x, 134);
 });
+
+test("measured FireRed and Emerald positions: cards, help bar and options", () => {
+  const find = (kind, game, text) => UI_TEMPLATES[kind](game).elements.find((e) => e.text === text);
+  const at = (kind, game, text) => [find(kind, game, text).x, find(kind, game, text).y];
+  assert.deepEqual(at("trainer", "frlg", "MONEY"), [28, 64]);
+  assert.deepEqual(at("trainer", "rse", "MONEY"), [24, 65]);
+  const right = (e) => e.x + textWidth(e.text);
+  assert.equal(right(find("trainer", "frlg", "₽3000")), 143);
+  assert.equal(right(find("trainer", "rse", "₽3000")), 135);
+  assert.ok(UI_TEMPLATES.menu("frlg").elements.some((e) => e.y === 125));
+  assert.ok(!UI_TEMPLATES.menu("rse").elements.some((e) => e.y >= 120 && e.x < 100));
+  assert.deepEqual(at("options", "rse", "TYPE"), [120, 121]);
+  assert.deepEqual(at("options", "frlg", "TYPE 1"), [146, 123]);
+});
