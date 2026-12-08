@@ -4,7 +4,7 @@
  * The windows are rows of the battle window table. It is found by its shape, and
  * nothing is written unless the match is certain. The panel, its frames and the
  * selection arrow are drawn from other data at fixed places, so they stay put
- * when a window moves. Health boxes are not covered. */
+ * when a window moves. Health box pictures are edited in health-boxes.js. */
 import { gameOf } from "./start-menu.js";
 
 export const WIDTH = 240, HEIGHT = 160;
@@ -130,6 +130,8 @@ export function installBattleMenu(output, source, edit) {
   return reports;
 }
 
+// Top left corner of the standard single battle health boxes (pixels).
+const BOX_PLACES = { foe: [14, 17], player: [136, 75] };
 // Where the standard game draws its frames (pixels) and selection arrows. Fixed.
 const BOXES = {
   action: [[121, 113, 118, 46]],
@@ -140,10 +142,11 @@ const ARROWS = { action: [128, 121], moves: [8, 121], message: null };
 
 /**
  * Draw one view into `out` (240 x 160 RGBA). options: screen, edit, view,
- * glyphs(text) -> {width, pixels:[x, y, shade]}. The scene and panel are
- * stand-ins.
+ * glyphs(text) -> {width, pixels:[x, y, shade]}, boxes (the ROM's own health
+ * boxes: {foe, player} each {width, pixels, palette}). The scene and panel are
+ * stand-ins, and so are the health boxes when none are given.
  */
-export function drawBattleMenu(out, { screen, edit, view = "action", glyphs }) {
+export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, boxes }) {
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const fill = (x, y, w, h, hex) => {
     const colour = [...rgb(hex), 255];
@@ -156,10 +159,24 @@ export function drawBattleMenu(out, { screen, edit, view = "action", glyphs }) {
   };
   const panel = "#306870";
   fill(0, 0, WIDTH, HEIGHT, "#d8e8c8");
-  framed(13, 16, 100, 28, "#f8f8d8", "#405048");
-  framed(126, 74, 106, 36, "#f8f8d8", "#405048");
+  if (!boxes) {
+    framed(13, 16, 100, 28, "#f8f8d8", "#405048");
+    framed(126, 74, 106, 36, "#f8f8d8", "#405048");
+  }
   framed(152, 24, 48, 40, "#b0b8c0", "#586068");
   framed(40, 64, 56, 48, "#88b0a0", "#486860");
+  if (boxes)
+    for (const [name, at] of Object.entries(BOX_PLACES)) {
+      const { width, pixels, palette } = boxes[name];
+      // Placed by the first drawn pixel, where the standard box's corner sits.
+      let left = width, top = pixels.length / width;
+      pixels.forEach((v, i) => {
+        if (v) (left = Math.min(left, i % width)), (top = Math.min(top, (i / width) | 0));
+      });
+      pixels.forEach((v, i) => {
+        if (v) fill(at[0] + (i % width) - left, at[1] + ((i / width) | 0) - top, 1, 1, palette[v]);
+      });
+    }
   fill(0, 112, WIDTH, 48, "#283038");
   framed(0, 113, WIDTH, 46, panel, "#c8a850");
   for (const [x, y, w, h] of BOXES[view]) framed(x, y, w, h, "#ffffff", "#706880");
