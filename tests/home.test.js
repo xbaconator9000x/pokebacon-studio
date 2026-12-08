@@ -8,7 +8,7 @@ const project={id:'a',name:'<Opal>',maps:[{},{}]};
 
 test('home keeps every destination from the old workspace list',()=>{
   const ids=HOME_GROUPS.flatMap(([,items])=>items.map(i=>i[0]));
-  assert.deepEqual(ids,['map','story','creatures','game','authoring','interface','source','play']);
+  assert.deepEqual(ids,['map','story','creatures','game','authoring','interface','bagart','source','play']);
   const html=homeMarkup({esc,project,mapName:'Route <1>',edits:2});
   for(const id of ids)assert.ok(html.includes(`data-workspace="${id}"`),id);
   for(const id of ['homeExport','homeResume','homeOpenROM','homeNewProject','homeImport','workspaceProjects','workspaceNotes','workspaceReference'])assert.ok(html.includes(`id="${id}"`),id);

@@ -145,6 +145,7 @@ export function uiThemeEditor(api) {
     captures = {},
     gameAssets = null,
     useGameAssets = true,
+    bagImage = null,
     game = "frlg",
     grid = false,
     snap = false,
@@ -212,7 +213,7 @@ export function uiThemeEditor(api) {
     };
     ((!first && api.modal.replace) || api.modal)(
       "Interface designer",
-      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><button type="button" id="uiGrid" aria-pressed="${grid}">8 px grid: ${grid ? "on" : "off"}</button><button type="button" id="uiSnap" aria-pressed="${snap}">Snap to grid: ${snap ? "on" : "off"}</button>${gameAssets ? `<button type="button" id="uiGameArt" aria-pressed="${useGameAssets}">Game graphics: ${useGameAssets ? "on" : "off"}</button>` : ""}<p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. ${esc(gameNote())}</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? `${esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : ""))} <small>${e.x}, ${e.y}</small>` : "Tap an element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
+      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button>${api.bagArt && /^bag-/.test(s.scene || "") ? `<button type="button" id="uiBagArt" class="ui-bag-art">Bag art</button>` : ""}<details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list">${api.bagArt ? `<button type="button" id="uiBagArtMore">Bag art</button>` : ""}<button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><button type="button" id="uiGrid" aria-pressed="${grid}">8 px grid: ${grid ? "on" : "off"}</button><button type="button" id="uiSnap" aria-pressed="${snap}">Snap to grid: ${snap ? "on" : "off"}</button>${gameAssets ? `<button type="button" id="uiGameArt" aria-pressed="${useGameAssets}">Game graphics: ${useGameAssets ? "on" : "off"}</button>` : ""}<p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. ${esc(gameNote())}</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? `${esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : ""))} <small>${e.x}, ${e.y}</small>` : "Tap an element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
       null,
       "Done",
     );
@@ -269,6 +270,8 @@ export function uiThemeEditor(api) {
           render();
         }),
     );
+    on_("#uiBagArt", "onclick", () => api.bagArt().catch(api.error));
+    on_("#uiBagArtMore", "onclick", () => api.bagArt().catch(api.error));
     on_("#uiGrid", "onclick", () => {
       grid = !grid;
       render();
@@ -427,7 +430,13 @@ export function uiThemeEditor(api) {
     x.fillRect(0, 0, 240, 160);
     const picture = view === "design" ? null : backdrop();
     if (picture) x.drawImage(picture, 0, 0, 240, 160);
-    else paintScene(x, s.scene);
+    else {
+      // Emerald-style games show the 64 × 64 bag sprite at 36, 34.
+      const bag = /^bag-(rse|rocket)$/.test(s.scene || "") ? bagImage : null;
+      x.realBag = !!bag;
+      paintScene(x, s.scene);
+      if (bag) x.drawImage(bag, 36, 34);
+    }
     if (!gameOnly()) {
       x.save();
       if (picture) x.globalAlpha = 0.55;
@@ -544,6 +553,7 @@ export function uiThemeEditor(api) {
       captures = {};
       gameAssets = null;
       useGameAssets = true;
+      bagImage = null;
       const run = ++opened;
       render(true);
       // The attached source can be large, so its graphics arrive after the first draw.
@@ -555,6 +565,14 @@ export function uiThemeEditor(api) {
           render();
         })
         .catch(api.error);
+      // The opened ROM's own bag picture, when there is one.
+      Promise.resolve(api.bagPicture?.())
+        .then((image) => {
+          if (run !== opened || !image || !$("#preview")) return;
+          bagImage = image;
+          paint($("#preview"));
+        })
+        .catch(() => {});
       // Pictures load from device storage after the first draw.
       Promise.all(CAPTURE_KINDS.map(([kind]) => loadCapture(kind)))
         .then(() => {
