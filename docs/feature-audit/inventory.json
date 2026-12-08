@@ -3756,12 +3756,14 @@
         "dist/ui-source-layouts.js",
         "dist/ui-theme.js",
         "dist/ui-native.js",
-        "dist/ui-source-editor.js"
+        "dist/ui-source-editor.js",
+        "dist/ui-captures.js"
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
         "tests/source-project.test.js",
-        "tests/source-layout-runtime.test.js"
+        "tests/source-layout-runtime.test.js",
+        "tests/ui-captures.test.js"
       ],
       "dependencies": [
         "REL"
