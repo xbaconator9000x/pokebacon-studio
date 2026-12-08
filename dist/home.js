@@ -1,9 +1,9 @@
 // Workspace home screen: shown on launch and from the brand mark.
 export const HOME_GROUPS=[
- ['World',[['map','Map editor','Tiles, events, connections','maps','#c8f169'],['story','Story','Beats, scenes, prerequisites','link','#b9a6f0']]],
- ['Pokémon & items',[['creatures','Pokémon & sprites','Species, forms, sprite painting','brush','#f2b35c'],['game','Game data','Trainers, moves, encounters','grid','#c8f169']]],
- ['Rules & interface',[['authoring','Game maker','Scenes, NPCs, items, music','note','#8ab4ff'],['interface','Interface designer','Bag, menus, battle UI','layers','#6ee7d0'],['bagart','Bag','Screen and pocket pictures','brush','#e9b08f'],['source','Engine & source','Decomp, switches, source art','fit','#bdbdc9']]],
- ['Test & ship',[['play','Playtest','Run your edited GBA game','move','#e98f8f']]]
+ ['World',[['map','Map editor','Tiles, events, connections','maps','#c8f169'],['story','Story','Beats, scenes, prerequisites','story','#b9a6f0']]],
+ ['Pokémon & items',[['creatures','Pokémon & sprites','Species, forms, sprite painting','creature','#f2b35c'],['game','Game data','Trainers, moves, encounters','data','#c8f169']]],
+ ['Rules & interface',[['authoring','Game maker','Scenes, NPCs, items, music','wand','#8ab4ff'],['interface','Interface designer','Bag, menus, battle UI','screen','#6ee7d0'],['bagart','Bag','Screen and pocket pictures','bag','#e9b08f'],['source','Engine & source','Decomp, switches, source art','code','#bdbdc9']]],
+ ['Test & ship',[['play','Playtest','Run your edited GBA game','play','#e98f8f']]]
 ];
 const plural=(n,word)=>n+' '+word+(n===1?'':'s');
 export const editLine=n=>n?plural(n,'edit')+' to undo this session':'Nothing edited this session';
