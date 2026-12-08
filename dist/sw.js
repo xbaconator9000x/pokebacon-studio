@@ -28,6 +28,9 @@ CORE.push('./music-aftermath-treatment.js','./music-musigan-score.js','./music-m
 
 CORE.push('./map-border.js');
 
+// Offline type for the shell design tokens.
+CORE.push('./vendor/inter/inter-latin-wght-normal.woff2','./vendor/inter/LICENSE.txt');
+
 CORE.push('./format-upgrade.js','./storage-upgrade.js');
 
 CORE.push('./release-audit.js','./engine-install.js','./engine-install-ui.js','./assets/engines/manifest.json');
