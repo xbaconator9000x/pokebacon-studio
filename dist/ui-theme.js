@@ -2,6 +2,7 @@ import { uiDrawList, paintUIDrawList } from "./ui-preview.js";
 import { authoring } from "./authoring-model.js";
 import { makeZip } from "./zip.js";
 import { uiEngineSource } from "./ui-engine-source.js";
+import { readGameAssets } from "./ui-game-assets.js";
 import { CAPTURE_KINDS, backdropKind, captureLabel, readCapture, writeCapture, screenshotPNG, loadScreenImage } from "./ui-captures.js";
 const uid = () =>
     globalThis.crypto?.randomUUID?.() ||
@@ -184,7 +185,10 @@ export function uiThemeEditor(api) {
     sheetOpen = false,
     sheetTab = "element",
     view = "both",
-    captures = {};
+    captures = {},
+    gameAssets = null,
+    useGameAssets = true,
+    opened = 0;
   const VIEWS = { both: "Game + design", game: "Game only", design: "Design only" };
   const backdrop = () => captures[backdropKind(active())];
   const gameOnly = () => view === "game" && !!backdrop();
@@ -217,6 +221,12 @@ export function uiThemeEditor(api) {
         api.error(err);
       }
     };
+  // Say exactly which parts of the preview come from the attached source.
+  const gameNote = () => {
+    if (!gameAssets) return "Preview text and shapes are not the game’s own graphics. Attach decomp source in Engine & source to use its font and window frame.";
+    const parts = [gameAssets.font && "font", gameAssets.frame && "window frame"].filter(Boolean).join(" and ");
+    return useGameAssets ? `Preview uses the ${parts} from your attached source. Everything else is a plain stand-in.` : "Game graphics are off, so text and shapes are stand-ins.";
+  };
   function render(first = false) {
     const s = active(),
       e = current(),
@@ -240,7 +250,7 @@ export function uiThemeEditor(api) {
     };
     ((!first && api.modal.replace) || api.modal)(
       "Interface designer",
-      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. Preview text and shapes are not the game’s own graphics.</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : "")) : "No element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
+      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button><details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list"><button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button>${gameAssets ? `<button type="button" id="uiGameArt" aria-pressed="${useGameAssets}">Game graphics: ${useGameAssets ? "on" : "off"}</button>` : ""}<p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. ${esc(gameNote())}</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : "")) : "No element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
       null,
       "Done",
     );
@@ -284,6 +294,10 @@ export function uiThemeEditor(api) {
             selected = s.elements.length - 1;
           })),
     );
+    on_("#uiGameArt", "onclick", () => {
+      useGameAssets = !useGameAssets;
+      render();
+    });
     on_("#uiView", "onclick", () => {
       view = view === "both" ? "game" : view === "game" ? "design" : "both";
       render();
@@ -431,7 +445,8 @@ export function uiThemeEditor(api) {
     if (gameOnly()) return;
     x.save();
     if (game) x.globalAlpha = 0.55;
-    paintUIDrawList(x, uiDrawList(theme, active()), theme.colours.ink);
+    const art = useGameAssets ? gameAssets : null;
+    paintUIDrawList(x, uiDrawList(theme, active(), art?.font?.lineHeight), theme.colours.ink, art);
     x.restore();
     if (e) {
       x.strokeStyle = "#ff6090";
@@ -522,7 +537,19 @@ export function uiThemeEditor(api) {
       sheetTab = "element";
       view = "both";
       captures = {};
+      gameAssets = null;
+      useGameAssets = true;
+      const run = ++opened;
       render(true);
+      // The attached source can be large, so its graphics arrive after the first draw.
+      Promise.resolve(api.source?.())
+        .then(async (source) => ((await source?.attached()) ? readGameAssets(source.state.files) : null))
+        .then((assets) => {
+          if (run !== opened || !assets || !$("#preview")) return;
+          gameAssets = assets;
+          render();
+        })
+        .catch(api.error);
       // Pictures load from device storage after the first draw.
       Promise.all(CAPTURE_KINDS.map(([kind]) => loadCapture(kind)))
         .then(() => {

@@ -20,6 +20,7 @@ Wade wants to return to this specifically.
 
 - [x] Real game picture behind the preview: capture the current screen in Playtest (Saves sheet) or load a GBA screenshot; Game + design, Game only and Design only views; the Native source layouts canvas shows the same Bag, Start menu or Battle menu picture. Pictures stay on the device and are never part of the project or theme export
 - [ ] Start menu, Bag and battle menu starting templates placed to match those real screens (needs captures of Wade's own game to check against)
-- [ ] Preview text and window frames drawn with the game's own font and frame graphics, read from the ROM or attached source
+- [x] Preview text and window frames drawn with the game's own font and standard frame, read from attached pokefirered or pokeemerald style source (Game graphics on/off under More; with source attached, the preview is under More, Design preview). Tested with synthetic files only, not yet against Wade's source
+- [ ] The same font and frame read straight from a ROM when no source is attached (needs verified addresses per base game)
 
 Rules: parityStatus stays not_verified. Keep dist/ source, rehash qa/source-manifest.json, add new dist files to sw.js CORE.
