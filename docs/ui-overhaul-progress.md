@@ -19,7 +19,7 @@ Target: workspace hub home, full-screen canvas with ONE pull-up sheet per worksp
 Wade wants to return to this specifically.
 
 - [x] Real game picture behind the preview: capture the current screen in Playtest (Saves sheet) or load a GBA screenshot; Game + design, Game only and Design only views; the Native source layouts canvas shows the same Bag, Start menu or Battle menu picture. Pictures stay on the device and are never part of the project or theme export
-- [ ] Start menu, Bag and battle menu starting templates placed to match those real screens (needs captures of Wade's own game to check against)
+- [x] Start menu, Bag and battle menu starting templates placed to match those real screens: measured from captures of Wade's Emerald-based Rocket Edition build run in the bundled mGBA core. Emerald layouts corrected, and a Rocket Edition choice added with all five screens including its own Trainer Card and Options. ROM, save and captures are not in the repository
 - [x] Preview text and window frames drawn with the game's own font and standard frame, read from attached pokefirered or pokeemerald style source (Game graphics on/off under More; with source attached, the preview is under More, Design preview). Tested with synthetic files only, not yet against Wade's source
 - [ ] The same font and frame read straight from a ROM when no source is attached (needs verified addresses per base game)
 
@@ -38,5 +38,6 @@ Steps 1 to 12 regrouped the app but it still looked like the old one. This list 
 
 ### Still open after the visual rebuild
 
-- Compare the five layouts with captures from Wade's own game (Playtest, Saves, send this screen to the designer) and correct the positions
+- FireRed layouts, and the Emerald Trainer Card and Options, are still unmeasured
+- The Bag and Options screens use a narrower or coloured game font that the stand-in font only approximates
 - Font and window frame read straight from a ROM (needs verified addresses per base game)

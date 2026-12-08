@@ -1,7 +1,9 @@
 /* Stand-in GBA graphics and game screen layouts for the Interface designer.
  * The pixel font, window frame and backgrounds here are drawn for PokéBacon; no
- * game artwork is included. Positions follow the standard FireRed and Emerald
- * screens (240 × 160, 8 px tiles). Attached source swaps in the game's own font
+ * game artwork is included. Screens are 240 × 160 on 8 px tiles. The Emerald start
+ * menu, Bag and battle menu and all five Rocket Edition screens were measured from a
+ * running Emerald-based build; the FireRed screens and the Emerald Trainer Card and
+ * Options follow the standard layouts and are not yet measured. Attached source swaps in the game's own font
  * and frame, and a captured screen replaces the stand-in background. */
 
 // Each glyph: [first row inside the 16 px cell, rows of 5 bits written in base 32, advance].
@@ -29,7 +31,7 @@ const GLYPHS = {
   "(": tall("488ggg884", 4), ")": tall("g8844488g", 4), "+": at(5, "44v44"), "=": at(6, "v00v"),
   "×": at(6, "ha4ah"), "▶": at(4, "gosusog"), "¥": tall("uhhuguggg"), "₽": tall("uhhuguggg"),
   "#": at(4, "aavavaa"), "{": tall("688go8886", 5), "}": tall("o8846488o", 5), "_": at(11, "v"),
-  "…": at(10, "ll"),
+  "…": at(10, "ll"), "●": at(5, "evvve"),
 };
 
 function buildFont() {
@@ -106,13 +108,58 @@ function battle(x) {
   flat(x, "#283038", 0, 112, 240, 48);
   box(x, 2, 114, 236, 44, "#306870", "#c8a850");
 }
+// Emerald's health boxes: foe at 14,17 and the player's at 136,75.
+function battleEmerald(x) {
+  flat(x, "#e8f0f8", 0, 0, 240, 112);
+  box(x, 112, 48, 128, 28, "#90c8f0", "#80a8e8");
+  box(x, 8, 100, 112, 14, "#90c8f0", "#80a8e8");
+  box(x, 156, 20, 44, 48, "#b0b8c0", "#586068");
+  box(x, 48, 68, 48, 44, "#88b0a0", "#486860");
+  box(x, 14, 17, 90, 23, "#f8f8d8", "#304028");
+  box(x, 136, 75, 90, 31, "#f8f8d8", "#304028");
+  for (const [X, Y] of [[50, 32], [172, 90]]) box(x, X, Y, 52, 5, "#506858", "#405048");
+  flat(x, "#483850", 0, 112, 240, 48);
+  box(x, 1, 115, 124, 42, "#68a0a0", "#d05040");
+}
+const actionWindow = (x) => box(x, 121, 113, 118, 46, "#f8f8f8", "#706880");
+const arrow = (x, X, Y, down) => { for (let i = 0; i < 4; i++) flat(x, "#f85020", X - 1 - i * 2, down ? Y + 3 - i : Y + i, 2 + i * 4, 1); };
+const ROCKET_SCENES = {
+  "start-rocket": field,
+  "battle-rocket": battleEmerald,
+  "battlemenu-rocket": (x) => { battleEmerald(x); actionWindow(x); },
+  "bag-rocket": (x) => {
+    flat(x, "#181818"); for (let y = 0; y < 160; y += 4) flat(x, "#080808", 0, y, 240, 2);
+    box(x, 109, 5, 127, 151, "#ffe890", "#485060"); flat(x, "#ffffd0", 112, 16, 120, 128);
+    box(x, 25, 8, 78, 16, "#ffe890", "#303840");
+    box(x, 48, 38, 42, 54, "#787890", "#303048"); flat(x, "#c85048", 54, 40, 30, 22);
+    box(x, 4, 70, 32, 28, "#ffffff", "#808080");
+    box(x, 0, 100, 108, 56, "#ffffff", "#808080");
+  },
+  "trainer-rocket": (x) => {
+    flat(x, "#000000"); box(x, 8, 8, 224, 145, "#383838", "#101010");
+    for (let y = 10; y < 150; y += 2) flat(x, "#202020", 9, y, 222, 1);
+    flat(x, "#ff4820", 9, 14, 222, 20); flat(x, "#ff4820", 9, 120, 222, 26);
+    box(x, 136, 16, 88, 16, "#ff9c88");
+    flat(x, "#802000", 24, 51, 128, 2);
+    for (const y of [41, 69, 85, 101]) box(x, 16, y, 8, 7, "#ff4820");
+  },
+  "options-rocket": (x) => { flat(x, "#8890f8"); flat(x, "#1070e8", 0, 0, 240, 16); },
+};
+const emeraldBag = (x) => {
+  stripes(x, "#a8d0b0", "#98c0a0");
+  box(x, 25, 8, 78, 16, "#387860");
+  box(x, 46, 36, 46, 44, "#c85850", "#683030"); box(x, 58, 28, 22, 12, "#a8d0b0", "#683030");
+  box(x, 110, 6, 126, 150, "#f8f8e8", "#407058");
+  box(x, 4, 70, 32, 28, "#f8f8e8", "#407058");
+  box(x, 0, 100, 108, 56, "#f8f8e8", "#407058");
+};
 const SCENES = {
   "start-frlg": field,
   "start-rse": field,
   "battle-frlg": battle,
-  "battle-rse": battle,
+  "battle-rse": battleEmerald,
   "battlemenu-frlg": (x) => { battle(x); box(x, 120, 112, 120, 48, "#f8f8f8", "#607080"); },
-  "battlemenu-rse": (x) => { battle(x); box(x, 120, 112, 120, 48, "#f8f8f8", "#607080"); },
+  "battlemenu-rse": (x) => { battleEmerald(x); actionWindow(x); },
   "bag-frlg": (x) => {
     stripes(x, "#f0c878", "#e8b868");
     flat(x, "#c86848", 8, 8, 72, 16);
@@ -120,13 +167,7 @@ const SCENES = {
     box(x, 18, 44, 48, 52, "#c85850", "#683030"); box(x, 30, 36, 24, 12, "#e8b868", "#683030");
     flat(x, "#385878", 0, 112, 240, 48); flat(x, "#88a8c8", 0, 112, 240, 2);
   },
-  "bag-rse": (x) => {
-    stripes(x, "#a8d0b0", "#98c0a0");
-    flat(x, "#387860", 32, 8, 64, 16);
-    box(x, 46, 36, 46, 44, "#c85850", "#683030"); box(x, 58, 28, 22, 12, "#a8d0b0", "#683030");
-    box(x, 110, 14, 124, 132, "#f8f8e8", "#407058");
-    box(x, 0, 104, 112, 52, "#f8f8e8", "#407058");
-  },
+  "bag-rse": emeraldBag,
   "trainer-frlg": (x) => {
     flat(x, "#486088");
     box(x, 4, 4, 232, 152, "#b8d0f0", "#283858");
@@ -141,18 +182,21 @@ const SCENES = {
   },
   "options-frlg": (x) => { flat(x, "#8898c0"); flat(x, "#284060", 0, 0, 240, 16); },
   "options-rse": (x) => flat(x, "#6890a8"),
+  ...ROCKET_SCENES,
 };
 // The options screens dim every row except the selected one.
 const dim = (x, X, Y, W, H) => flat(x, "rgba(16,24,40,0.22)", X, Y, W, H);
 const OVERLAYS = {
   "options-frlg": (x) => { dim(x, 16, 72, 208, 80); },
   "options-rse": (x) => { dim(x, 16, 57, 208, 95); },
+  "options-rocket": (x) => { dim(x, 16, 40, 208, 64); arrow(x, 120, 14); arrow(x, 120, 112, true); },
 };
+export const GAMES = [["frlg", "FireRed"], ["rse", "Emerald"], ["rocket", "Rocket Edition"]];
 
 export const SCENE_NAMES = Object.keys(SCENES).map((id) => {
   const [screen, game] = id.split("-");
   const label = { start: "Overworld", battle: "Battle", battlemenu: "Battle menu", bag: "Bag", trainer: "Trainer Card", options: "Options" }[screen];
-  return [id, `${label} · ${game === "rse" ? "Emerald" : "FireRed"}`];
+  return [id, `${label} · ${GAMES.find(([k]) => k === game)[1]}`];
 });
 export function paintScene(ctx, scene, layer = "under") {
   const draw = (layer === "over" ? OVERLAYS : SCENES)[scene];
@@ -173,6 +217,80 @@ function builder(make) {
 
 export const GAME_SCREENS = [["menu", "Start menu"], ["bag", "Bag"], ["trainer", "Trainer Card"], ["options", "Options"], ["battlemenu", "Battle menu"]];
 
+// Screens that differ in Rocket Edition (an Emerald-based game). Names and values are placeholders.
+const ROCKET = {
+  menu(b) {
+    b.add("window", 168, 0, 72, 128);
+    ["Pokémon", "Bag", "WADE", "Save", "Options", "Exit"].forEach((item, i) => b.text(184, 17 + i * 16, item));
+    b.cursor(176, 17);
+    b.add("window", 0, 0, 56, 32);
+    b.text(8, 8, "v.3.0.6");
+    return ["Start menu", "start"];
+  },
+  bag(b) {
+    emeraldBagLayout(b, "Items", ["Potion", "Antidote", "Max Repel", "Black Flute", "Blue Flute", "Red Flute", "White Flute", "Rare Candy"], ["Restores the HP of", "a Pokémon."], "ink");
+    return ["Bag", "bag"];
+  },
+  trainer(b) {
+    b.text(22, 17, "ROCKET IDENT.", "paper");
+    b.text(146, 16, "IDNo.00001", "paper");
+    b.text(24, 36, "Name: WADE", "paper");
+    [["Money", "3000₽", 65], ["Play Time", "1 05", 97]].forEach(([label, value, y]) => {
+      b.text(24, y, label, "paper");
+      b.text(135 - textWidth(value), y, value, "paper");
+    });
+    b.add("image", 168, 48, 48, 56);
+    return ["Trainer Card", "trainer"];
+  },
+  options(b) {
+    b.add("window", 8, 16, 224, 96);
+    b.add("window", 8, 112, 224, 48);
+    b.text(105, 2, "GENERAL", "paper");
+    b.text(191, 2, "R OTHER", "paper");
+    const y = (i) => 25 + i * 16;
+    ["Text Speed", "Battle Scene", "Battle Style", "Sound", "Buttons"].forEach((label, i) => b.text(24, y(i), label));
+    [[120, "●"], [151, "●●"], [190, "●●●"]].forEach(([x, value], i) => b.text(x, y(0), value, i === 2 ? "danger" : "ink"));
+    [["On", "Off"], ["SWITCH", "Set"], ["Mono", "Stereo"], ["Normal", "LR", "L=A"]].forEach((choices, i) => {
+      const last = choices.length - 1;
+      choices.forEach((value, j) => b.text(j === 0 ? 120 : j === last ? 214 - textWidth(value) : 168, y(i + 1), value, j === 0 ? "danger" : "ink"));
+    });
+    ["Choose how quickly text", "appears on screen."].forEach((line, i) => b.text(24, 121 + i * 16, line));
+    return ["Options", "options"];
+  },
+  battlemenu(b) {
+    emeraldBattle(b, ["Magikarp", "Lv18"], ["Pikachu", "Lv100", "296/296"], ["What should", "Pikachu do?"], ["Fight", "Bag", "Pokémon", "Run"]);
+    return ["Battle menu", "battlemenu"];
+  },
+};
+
+// Emerald's Bag: pocket name centred on x 64, up to eight 16 px rows, counts right aligned.
+function emeraldBagLayout(b, pocket, items, description, pocketColour) {
+  b.text(64 - Math.floor(textWidth(pocket) / 2), 10, pocket, pocketColour);
+  items.forEach((item, i) => {
+    const y = 17 + i * 16, count = String([3, 2, 78, 1, 1, 1, 1, 15][i] ?? 1);
+    b.text(120, y, item);
+    if (item === "CLOSE BAG") return;
+    b.text(209, y, "×");
+    b.text(231 - textWidth(count), y, count);
+  });
+  b.cursor(112, 17);
+  b.add("image", 4, 70, 32, 28);
+  description.forEach((line, i) => b.text(3, 106 + i * 12, line));
+}
+
+function emeraldBattle(b, [foe, foeLevel], [mine, level, hp], question, actions) {
+  b.text(20, 18, foe);
+  b.text(99 - textWidth(foeLevel), 18, foeLevel);
+  b.add("bar", 52, 33, 48, 3, "", { fill: "accent", stroke: "accent", binding: "enemy_hp", value: 70 });
+  b.text(142, 76, mine);
+  b.text(220 - textWidth(level), 76, level);
+  b.add("bar", 174, 91, 48, 3, "", { fill: "accent", stroke: "accent", binding: "player_hp", value: 100 });
+  b.text(220 - textWidth(hp), 94, hp);
+  question.forEach((line, i) => b.text(9, 121 + i * 16, line, "paper"));
+  actions.forEach((label, i) => b.text(i % 2 ? 192 : 136, 121 + Math.floor(i / 2) * 16, label));
+  b.cursor(128, 121);
+}
+
 const LAYOUTS = {
   menu(b, rse) {
     const items = rse ? ["POKéDEX", "POKéMON", "BAG", "POKéNAV", "WADE", "SAVE", "OPTION", "EXIT"] : ["POKéDEX", "POKéMON", "BAG", "WADE", "SAVE", "OPTION", "EXIT"];
@@ -185,18 +303,16 @@ const LAYOUTS = {
   },
   bag(b, rse) {
     const items = ["POTION", "ANTIDOTE", "PARLYZ HEAL", "ESCAPE ROPE"];
-    const [listX, top, countX] = rse ? [120, 17, 206] : [97, 10, 204];
-    b.text(rse ? 49 : 29, 8, "ITEMS", "paper");
-    items.forEach((item, i) => {
-      b.text(listX, top + i * 16, item);
-      b.text(countX, top + i * 16, `× ${[3, 2, 1, 1][i]}`);
-    });
-    b.text(listX, top + items.length * 16, rse ? "CLOSE BAG" : "CANCEL");
-    b.cursor(listX - 8, top);
     if (rse) {
-      b.add("image", 8, 72, 32, 32);
-      ["Restores the HP", "of a POKéMON by", "20 points."].forEach((line, i) => b.text(4, 107 + i * 15, line));
+      emeraldBagLayout(b, "ITEMS", [...items, "CLOSE BAG"], ["Restores the HP", "of a POKéMON by", "20 points."], "paper");
     } else {
+      b.text(29, 8, "ITEMS", "paper");
+      items.forEach((item, i) => {
+        b.text(97, 10 + i * 16, item);
+        b.text(204, 10 + i * 16, `× ${[3, 2, 1, 1][i]}`);
+      });
+      b.text(97, 10 + items.length * 16, "CANCEL");
+      b.cursor(89, 10);
       b.add("image", 6, 124, 32, 32);
       ["Restores the HP of a", "POKéMON by 20 points."].forEach((line, i) => b.text(42, 115 + i * 16, line, "paper"));
     }
@@ -243,7 +359,11 @@ const LAYOUTS = {
     }
     return ["Options", "options"];
   },
-  battlemenu(b) {
+  battlemenu(b, rse) {
+    if (rse) {
+      emeraldBattle(b, ["PIDGEY", "Lv5"], ["BULBASAUR", "Lv12", "28/28"], ["What will", "BULBASAUR do?"], ["FIGHT", "BAG", "POKéMON", "RUN"]);
+      return ["Battle menu", "battlemenu"];
+    }
     // Action window at tile 17,15 (12 × 4); the cursor sits one tile to its left.
     b.text(20, 18, "PIDGEY");
     b.text(86, 18, "Lv5");
@@ -261,8 +381,9 @@ const LAYOUTS = {
 };
 
 export function gameScreen(kind, game, make) {
-  const rse = game === "rse", b = builder(make), [name, scene] = LAYOUTS[kind](b, rse);
-  return { name, scene: `${scene}-${rse ? "rse" : "frlg"}`, elements: b.out };
+  const id = GAMES.some(([k]) => k === game) ? game : "frlg", b = builder(make);
+  const [name, scene] = id === "rocket" ? ROCKET[kind](b) : LAYOUTS[kind](b, id === "rse");
+  return { name, scene: `${scene}-${id}`, elements: b.out };
 }
 
 // Which standard layouts to offer first for this project.
