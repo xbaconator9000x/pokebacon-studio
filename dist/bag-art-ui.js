@@ -1,7 +1,7 @@
 /* Bag art: draw the opened ROM's Bag pictures, one per pocket. */
 import { digestBytes } from "./playtest-core.js";
 import { editsFor } from "./game-edits.js";
-import { BAG_TEMPLATES, FRAME_PIXELS, arrangeByPocket, findBagArt, findPocketNames, readBagSheet, templateFrames, nearestIndex, installBagArt } from "./bag-art.js";
+import { BAG_SCHEMES, applyScheme, BAG_TEMPLATES, FRAME_PIXELS, arrangeByPocket, findBagArt, findPocketNames, readBagSheet, templateFrames, nearestIndex, installBagArt } from "./bag-art.js";
 import { fillPixels } from "./sprite-workbench.js";
 import { installBagScreen } from "./bag-screen.js";
 
@@ -167,7 +167,7 @@ export function bagArtEditor(api) {
 <div class="bag-stage"><canvas id="bagCanvas" width="64" height="64" aria-label="Pixel editor for ${api.esc(label(frame))}"></canvas><span id="bagShowing">${api.esc(label(frame))}</span></div>
 <div class="bag-tools">${tools.map(([k, n]) => `<button type="button" data-bag-tool="${k}" aria-pressed="${tool === k}" class="${tool === k ? "active" : ""}">${n}</button>`).join("")}<button type="button" id="bagUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="bagRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="bagPlay">▶ Pockets</button></div>
 <div class="bag-palette" role="group" aria-label="Colours">${colours.map((c, i) => `<button type="button" data-colour-index="${i}" aria-label="${i ? "Colour " + i : "Transparent"}" aria-pressed="${i === colour}" class="${i === colour ? "active" : ""}${i ? "" : " clear"}" style="--swatch:${i ? c : "transparent"}"></button>`).join("")}<label class="bag-colour">Change<input type="color" id="bagColour" value="${colours[colour] || "#000000"}" ${colour ? "" : "disabled"}></label></div>
-<h4>Start from a template</h4><div class="chip-bar"><select id="bagTemplate" aria-label="Template">${BAG_TEMPLATES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select><button type="button" id="bagTemplateAll">All pictures</button><button type="button" id="bagTemplateOne">This one</button></div>
+<h4>Start from a template</h4><div class="chip-bar"><select id="bagTemplate" aria-label="Template">${BAG_TEMPLATES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select><select id="bagScheme" aria-label="Template colours">${BAG_SCHEMES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select><button type="button" id="bagTemplateAll">All pictures</button><button type="button" id="bagTemplateOne">This one</button></div>
 <h4>This picture</h4><div class="chip-bar"><button type="button" id="bagCopyClosed" ${frame ? "" : "disabled"}>Copy closed bag</button><button type="button" id="bagReset" ${changed[frame] ? "" : "disabled"}>Restore original</button><button type="button" id="bagImport">Import PNG</button><button type="button" id="bagExport">Export PNG</button><input type="file" id="bagFile" accept="image/png" hidden></div>
 <button type="button" id="bagSaveROM" class="primary">Save ROM copy with this bag</button>
 <p class="ui-note">Each pocket in the game shows its own picture here. Changes are saved in your project and are also included in Export.${shared ? " Both bags share these colours." : ""} “Save ROM copy” contains only the bag changes.</p></div>`,
@@ -247,13 +247,29 @@ export function bagArtEditor(api) {
       });
       render();
     };
-    const template = () => arrangeByPocket(templateFrames($("#bagTemplate").value, palette(), sheet.frames), sheet.pocketFrames);
+    // A colour scheme puts its colours in the shared Bag palette first, then draws with them.
+    // The choices are read before saving, because saving redraws this panel.
+    const fill = (all) => {
+      const kind = $("#bagTemplate").value, name = $("#bagScheme").value;
+      if (name !== "game") {
+        const next = applyScheme(palette(), name);
+        store((bag) => {
+          for (const s of rom.sheets.filter((s) => s.paletteRow === sheet.paletteRow)) {
+            const edit = (bag[s.row] ??= {});
+            if (same(next, original(s).palette)) delete edit.palette;
+            else edit.palette = next.slice();
+          }
+        });
+      }
+      const pictures = arrangeByPocket(templateFrames(kind, palette(), sheet.frames, name), sheet.pocketFrames);
+      apply(all ? pictures.map((p, i) => [i, p]) : [[frame, pictures[frame]]]);
+    };
     click("#bagScreenTab", () => (stopPreview(), api.bagScreen()));
     click("#bagUndo", () => step(undo, redo, "before"));
     click("#bagRedo", () => step(redo, undo, "after"));
     click("#bagPlay", preview);
-    click("#bagTemplateAll", () => apply(template().map((p, i) => [i, p])));
-    click("#bagTemplateOne", () => apply([[frame, template()[frame]]]));
+    click("#bagTemplateAll", () => fill(true));
+    click("#bagTemplateOne", () => fill(false));
     click("#bagCopyClosed", () => apply([[frame, framePixels(0)]]));
     click("#bagReset", () => apply([[frame, original().frames[frame].slice()]]));
     click("#bagImport", () => $("#bagFile").click());
