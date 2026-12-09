@@ -6,7 +6,7 @@ import { glyphSource } from "./start-menu-ui.js";
 import { BOX_WIDTH, boxPixels, findHealthBoxes } from "./health-boxes.js";
 import { findBattlePanel } from "./battle-panel.js";
 import {
-  WIDTH, HEIGHT, GAMES, PARTS, VIEWS, battleMenuEditCount, battleRect, clampPosition, drawBattleMenu, findBattleMenu, installBattleMenu,
+  WIDTH, HEIGHT, GAMES, PARTS, VIEWS, battleMenuEditCount, battleRect, clampPosition, drawBattleMenu, findBattleMenu, installBattleMenu, messageInks,
 } from "./battle-menu.js";
 
 /** Save a ROM copy holding only the battle menu changes. */
@@ -120,7 +120,7 @@ export function battleMenuEditor(api) {
 <div class="screen-windows">${fields}<p class="ui-note">Numbers are in 8-pixel tiles. Only the text moves. The panel, its frames and the selection arrow stay where the game draws them, so moved text can cover them or leave the arrow behind.</p></div>
 <div class="chip-bar"><button type="button" id="battleReset" ${battleMenuEditCount(saved()) ? "" : "disabled"}>Restore original</button>${api.healthBoxes ? `<button type="button" id="battleBoxes">Health box pictures</button>` : ""}${api.battlePanel ? `<button type="button" id="battlePanel">Panel and arrow pictures</button>` : ""}</div>
 <button type="button" id="battleSaveROM" class="primary">Save ROM copy with my battle menu</button>
-<p class="ui-note">The window positions come from your ROM. ${art() ? "The panel and arrow are from your ROM. The scene and text colours are stand-ins for" : "The scene, panel, colours and arrow are stand-ins for"} the standard ${GAMES[screen.game].name} battle screen. ${boxes() ? "The health box pictures are from your ROM, placed roughly." : "The health boxes are stand-ins too."}${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Health boxes cannot be moved yet. Check the result in Playtest.</p></div>`,
+<p class="ui-note">The window positions come from your ROM. ${!art() ? "The scene, panel, colours and arrow are stand-ins for" : messageInks(screen, art()) ? "The panel, arrow and message lettering colours are from your ROM. The scene and the choice and move lettering colours are stand-ins for" : "The panel and arrow are from your ROM. The scene and text colours are stand-ins for"} the standard ${GAMES[screen.game].name} battle screen. ${boxes() ? "The health box pictures are from your ROM, placed roughly." : "The health boxes are stand-ins too."}${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Health boxes cannot be moved yet. Check the result in Playtest.</p></div>`,
       null,
       "Done",
     );

@@ -28,8 +28,23 @@ export const VIEWS = [["action", "Action menu"], ["moves", "Move menu"], ["messa
 // action menu (20 tiles) and again to the move menu (40 tiles).
 const SCROLL = { message: 0, action: 20, moves: 40 };
 
+// Standard letter and shadow places, in the panel's first colour set, for the
+// message and prompt windows. Assumed from the standard game, not read from the ROM.
+const MESSAGE_INK = 1, MESSAGE_SHADOW = 6;
+
+/**
+ * The message and prompt lettering as [letter, shadow] in the ROM's own colours,
+ * or null when there is no panel, a window uses another colour set, or the
+ * letters would be the same colour as the window behind them.
+ */
+export function messageInks(screen, art) {
+  if (!art || [0, 1].some((i) => screen.tables[0][i].palette !== 0)) return null;
+  const colours = panelPalette(art.panel, art.edit);
+  return colours[MESSAGE_INK] === colours[15] ? null : [colours[MESSAGE_INK], colours[MESSAGE_SHADOW]];
+}
+
 // Window rows are: layer, left, top, width, height, palette, first tile (2).
-const row = (bytes, a) => ({ address: a, layer: bytes[a], left: bytes[a + 1], top: bytes[a + 2], width: bytes[a + 3], height: bytes[a + 4], base: bytes[a + 6] | (bytes[a + 7] << 8) });
+const row = (bytes, a) => ({ address: a, layer: bytes[a], left: bytes[a + 1], top: bytes[a + 2], width: bytes[a + 3], height: bytes[a + 4], palette: bytes[a + 5], base: bytes[a + 6] | (bytes[a + 7] << 8) });
 
 /**
  * The rows of a table starting at `a`, or null if it has another shape. Only
@@ -187,6 +202,7 @@ export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, box
     framed(0, 113, WIDTH, 46, panel, "#c8a850");
     for (const [x, y, w, h] of BOXES[view]) framed(x, y, w, h, "#ffffff", "#706880");
   }
+  const inks = messageInks(screen, art) || ["#ffffff", "#303038"];
   // Each window paints over what is under it and cuts its text off at its edge.
   const open = (part, colour) => {
     const r = battleRect(screen, edit, part), x = r.left * 8, y = r.top * 8, right = x + r.width * 8, bottom = y + r.height * 8;
@@ -195,7 +211,7 @@ export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, box
     return (string, dx, dy) => {
       for (const [px, py, shade] of glyphs(string).pixels) {
         const sx = x + dx + px, sy = y + dy + py;
-        if (sx >= x && sy >= y && sx < right && sy < bottom) fill(sx, sy, 1, 1, shade === 1 ? (dark ? "#484848" : "#ffffff") : dark ? "#d0d0c8" : "#303038");
+        if (sx >= x && sy >= y && sx < right && sy < bottom) fill(sx, sy, 1, 1, (dark ? ["#484848", "#d0d0c8"] : inks)[shade === 1 ? 0 : 1]);
       }
     };
   };

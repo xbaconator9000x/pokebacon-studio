@@ -7,7 +7,7 @@ import {
 import { compressSpriteLZ, encodeSpritePalette } from "../dist/native-sprites.js";
 import { RomOutput } from "../dist/rom-writer.js";
 import { editCount, validateGameEdits } from "../dist/game-edits.js";
-import { drawBattleMenu, findBattleMenu } from "../dist/battle-menu.js";
+import { drawBattleMenu, findBattleMenu, messageInks } from "../dist/battle-menu.js";
 
 const BASE = 0x08000000;
 const CODE = 0x300, OTHER = 0x500, TILES = 0x1000, MAP = 0x2000, PAL = 0x3000;
@@ -110,4 +110,28 @@ test("saved edits are checked and counted", () => {
   assert.throws(() => validateBattlePanelEdits({ tiles: { 1: [1] } }));
   assert.throws(() => validateBattlePanelEdits({ palette: palette.slice(0, 16) }));
   assert.throws(() => validateGameEdits({ romEdits: { ["a".repeat(64)]: { battlePanel: [] } } }));
+});
+
+test("the message lettering follows the ROM's panel colours", () => {
+  const found = findBattlePanel(rom());
+  const table = [[0, 2, 15, 27, 4], [0, 1, 35, 14, 4], [0, 17, 35, 12, 4], [0, 2, 55, 8, 2], [0, 11, 55, 8, 2], [0, 2, 57, 8, 2], [0, 11, 57, 8, 2], [0, 21, 55, 4, 2], [0, 0, 0, 0, 0], [0, 25, 55, 4, 2], [0, 21, 57, 8, 2]];
+  const screenWith = (paletteNumber) => {
+    const bytes = rom();
+    table.forEach((row, i) => bytes.set([...row, i < 2 ? paletteNumber : 5, i >= 3 && i <= 6 ? (i - 3) * 16 : 0, 0], 0x3800 + i * 8));
+    return findBattleMenu(bytes);
+  };
+  const recoloured = [...found.palette];
+  recoloured[1] = "#102030";
+  const art = { panel: found, edit: { palette: recoloured } };
+  assert.deepEqual(messageInks(screenWith(0), art), ["#102030", found.palette[6]]);
+  const glyphs = () => ({ pixels: [[0, 0, 1], [1, 0, 2]] });
+  const frame = drawBattleMenu(new Uint8ClampedArray(240 * 160 * 4), { screen: screenWith(0), view: "message", glyphs, art });
+  const at = (x, y) => [...frame.slice((y * 240 + x) * 4, (y * 240 + x) * 4 + 3)];
+  assert.deepEqual(at(16, 121), [0x10, 0x20, 0x30]);
+  assert.deepEqual(at(17, 121), [1, 3, 5].map((i) => parseInt(found.palette[6].slice(i, i + 2), 16)));
+  // Stand-ins when there is no panel, another colour set, or unreadable letters.
+  assert.equal(messageInks(screenWith(0), null), null);
+  assert.equal(messageInks(screenWith(3), art), null);
+  recoloured[1] = recoloured[15];
+  assert.equal(messageInks(screenWith(0), art), null);
 });
