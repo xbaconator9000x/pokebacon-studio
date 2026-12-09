@@ -170,3 +170,48 @@ test("follows constants through real compiler output", () => {
   assert.deepEqual([shared.window.left, shared.window.top, shared.window.width], [22, 1, 7]);
   assert.deepEqual(shared.window.sites, { left: null, top: null, width: null });
 });
+
+// The inlined form modern compilers give AddStartMenuWindow (as described in
+// docs/ROM_CHECK_REAL_BUILDS.md): layer, left, top and width are ONE literal word.
+// Synthetic code only; not compared with a real build.
+function poolRom({ game = "BPEE", word = 0x07011600, second = false, palette = 15, withBase = true } = {}) {
+  const bytes = new Uint8Array(0x40000).fill(255);
+  bytes.fill(0, 0, 0xa000);
+  bytes.set([...game].map((c) => c.charCodeAt(0)), 0xac);
+  const view = new DataView(bytes.buffer), pool = CODE + 0x40;
+  const code = [
+    0xb530, 0xb085,
+    0x4800 | ((pool - ((CODE + 4 + 4) & ~3)) / 4), // ldr r0, =word (at CODE + 4)
+    strSp(0, 0),
+    0x0060, 0x3002, strSp(0, 4),
+    movs(1, palette), strSp(1, 8),
+    ...(withBase ? [movs(2, 58), 0x32ff, strSp(2, 12)] : []),
+    0xbd30,
+  ];
+  code.forEach((op, i) => view.setUint16(CODE + i * 2, op, true));
+  view.setUint32(pool, word, true);
+  if (second) view.setUint16(CODE + 0x20, 0x4800 | ((pool - ((CODE + 0x20 + 4) & ~3)) / 4), true);
+  view.setUint32(TABLE, 0, true);
+  return bytes;
+}
+
+test("reads the inlined literal word form of the start menu window", () => {
+  const source = poolRom(), menu = findStartMenu(source);
+  assert.deepEqual([menu.window.left, menu.window.top, menu.window.width], [22, 1, 7]);
+  assert.deepEqual(menu.window.sites, { left: CODE + 0x41, top: CODE + 0x42, width: CODE + 0x43 });
+  const output = new RomOutput(source);
+  installStartMenu(output, source, { window: { left: 2, top: 1, width: 6 } });
+  const changed = [...source.keys()].filter((i) => source[i] !== output.bytes[i]);
+  assert.deepEqual(changed, [CODE + 0x41, CODE + 0x43]);
+  const again = findStartMenu(output.bytes.slice(0, source.length));
+  assert.deepEqual([again.window.left, again.window.top, again.window.width], [2, 1, 6]);
+});
+
+test("refuses the literal word form when it is shared or lacks the rest of the call", () => {
+  assert.equal(findStartMenu(poolRom({ second: true })), null); // read twice: not safe to rewrite
+  assert.equal(findStartMenu(poolRom({ palette: 14 })), null);
+  assert.equal(findStartMenu(poolRom({ withBase: false })), null);
+  assert.equal(findStartMenu(poolRom({ word: 0x0a011600 })), null); // too wide
+  assert.equal(findStartMenu(poolRom({ word: 0x07011601 })), null); // not layer 0
+  assert.equal(findStartMenu(poolRom({ game: "AXVE" })), null);
+});

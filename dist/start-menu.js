@@ -122,6 +122,51 @@ function windowCalls(bytes, game) {
   return found;
 }
 
+/**
+ * The form modern compilers give AddStartMenuWindow once it is inlined: the layer,
+ * left, top and width bytes arrive together as ONE literal word (layer 0, left,
+ * top, width), loaded once and stored into the window record. The palette (15) and
+ * the base tile are built nearby. The three position bytes are edited by rewriting
+ * that word, so it is only offered when a single instruction in the whole ROM reads
+ * it. Never read as a call when the plain form is present in the same ROM.
+ */
+function poolWordCalls(bytes, game) {
+  const [first, last] = GAMES[game].tiles;
+  const loads = new Map(); // pool address -> [instruction address, register]
+  for (let a = 0x200; a + 2 <= bytes.length; a += 2) {
+    const op = u16(bytes, a);
+    if (op >>> 11 !== 9) continue;
+    const at = ((a + 4) & ~3) + (op & 255) * 4;
+    if (at + 4 > bytes.length) continue;
+    (loads.get(at) || loads.set(at, []).get(at)).push([a, (op >> 8) & 7]);
+  }
+  const found = [];
+  for (const [at, readers] of loads) {
+    const word = u32(bytes, at), left = (word >>> 8) & 255, top = (word >>> 16) & 255, width = word >>> 24;
+    if ((word & 255) !== 0 || width < 5 || width > 7 || left < 1 || left + width > 29 || top < 1 || top > 6) continue;
+    if (readers.length !== 1) continue;
+    const [from, reg] = readers[0];
+    // Within a short run after the load: the word is stored straight into the
+    // record, palette 15 is set and the base tile is built (58 + 255, or a literal).
+    let stored = false, palette = false, base = false;
+    for (let a = from + 2, n = 0; n < 48 && a + 2 <= bytes.length; a += 2, n++) {
+      const op = u16(bytes, a);
+      if (op === 0xbd10 || (op & 0xff00) === 0xbd00) break;
+      if (op >>> 11 === 12 && (op & 7) === reg) stored = true; // str rX, [rN, #n]
+      if (op >>> 11 === 18 && ((op >> 8) & 7) === reg) stored = true; // str rX, [sp, #n]
+      if ((op & 0xf8ff) === 0x200f) palette = true;
+      if ((op & 0xf8ff) === 0x203a && u16(bytes, a + 2) >>> 8 === (0x30 | ((op >> 8) & 7)) && (u16(bytes, a + 2) & 255) === 255) base = 0x139 >= first && 0x139 <= last;
+      if (op >>> 11 === 9) {
+        const v = u32(bytes, ((a + 4) & ~3) + (op & 255) * 4) & 0xffff;
+        if (v === (v & 0xfff) && v >= first && v <= last && v >= 0x100) base = true;
+      }
+    }
+    if (!stored || !palette || !base) continue;
+    found.push({ left, top, width, sites: { left: at + 1, top: at + 2, width: at + 3 } });
+  }
+  return found;
+}
+
 /** Emerald's twenty selectable window frames, or null. */
 export function findWindowFrames(bytes) {
   const isPalette = (a) => {
@@ -154,7 +199,8 @@ export function findWindowFrames(bytes) {
 }
 
 /** How many places have the shape of the start menu code. */
-export const startMenuMatches = (bytes) => (gameOf(bytes) ? windowCalls(bytes, gameOf(bytes)).length : 0);
+const allCalls = (bytes, game) => [...windowCalls(bytes, game), ...poolWordCalls(bytes, game)];
+export const startMenuMatches = (bytes) => (gameOf(bytes) ? allCalls(bytes, gameOf(bytes)).length : 0);
 
 const cache = new WeakMap();
 
@@ -164,7 +210,7 @@ export function findStartMenu(bytes) {
   const game = gameOf(bytes);
   let menu = null;
   if (game) {
-    const calls = windowCalls(bytes, game);
+    const calls = allCalls(bytes, game);
     if (calls.length === 1) menu = { game, window: calls[0], frames: game === "emerald" ? findWindowFrames(bytes) : null };
   }
   cache.set(bytes, menu);
