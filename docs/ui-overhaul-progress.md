@@ -43,7 +43,7 @@ Steps 1 to 12 regrouped the app but it still looked like the old one. This list 
 
 - FireRed and Emerald start menu, Bag, Trainer Card and Options are now measured from Wade's 240 × 160 screenshots (screenshots are not in the repository). FireRed 1.0, 1.1, LeafGreen and a pokefirered build match apart from the trainer ID. The FireRed battle menu is still unmeasured
 - Ruby and Sapphire differ from Emerald and have no layouts of their own yet; Monomyth, Odyssey and Unbound use custom menus
-- Text colours still come from the theme, so previews do not use each game's exact ink, red and orange
+- Battle windows still preview with stand-in text colours (their colours live in the battle palette), and the Battle menu editor and Bag, Trainer Card artwork colours are unchanged
 - The Bag and Options screens use a narrower or coloured game font that the stand-in font only approximates
 - FireRed window frame read from a ROM (needs a verified address)
 
@@ -68,3 +68,5 @@ Wade wants menus that match the game one to one and can be edited. Today the Int
 - [x] HP and EXP bar pictures: on the Health boxes screen, reads the ROM's own green, yellow and red HP bars, the EXP bar and the HP bar colours; draw the empty and full pieces (the in-between steps are rebuilt), PNG import and export; saved in the project, included in Export and "Save ROM copy". Only when exactly one block of tiles has the four filling bars in the expected places and the HP bar colour row follows the health box one; otherwise the boxes are still offered without the bars. Built with synthetic ROMs: NOT yet tried on a real ROM or in the emulator, and the expected block layout and colour row order are unconfirmed. The Battle menu preview does not draw the bars
 - [ ] Try the HP and EXP bar editor on a real FireRed ROM, a real Emerald ROM and Wade's build, and fix what it refuses or draws differently
 - [ ] Health box places on the battle screen (set in the game's code, so they need a real ROM to confirm)
+- [x] Text colours per game: game screen previews in the Interface designer and the Start menu, Trainer Card and Options editors print letters with the game's own pairs (dark grey on light grey, red on orange, white on dark grey) and white windows. The standard FireRed and Emerald values are built in; when the opened ROM or attached source has text palettes of that layout and they all agree, those are used instead. A theme colour you changed still wins, and More has Game text colours on/off. Built from known standard values and synthetic ROMs: NOT compared with a real ROM, source tree, screenshot or the emulator, and no palette address is verified
+- [ ] Compare the preview text colours with a real FireRed ROM, a real Emerald ROM and Wade's build, and fix what differs

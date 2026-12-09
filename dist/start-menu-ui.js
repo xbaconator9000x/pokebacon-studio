@@ -4,6 +4,7 @@ import { digestBytes } from "./playtest-core.js";
 import { editsFor } from "./game-edits.js";
 import { findGameFonts, chooseFonts, glyphCode } from "./bag-screen.js";
 import { STAND_IN_FONT, STAND_IN_FRAME } from "./ui-gba.js";
+import { findTextColours } from "./ui-text-colours.js";
 import {
   WIDTH, HEIGHT, GAMES, clampRect, drawStartMenu, findStartMenu, frameColours, framePixels, gameOf,
   installStartMenu, limits, startMenuEditCount, windowRect,
@@ -100,7 +101,7 @@ export function startMenuEditor(api) {
     } catch {
       /* the stock wording is shown instead */
     }
-    return { ...base, hash: await digestBytes(bytes), name: session.reader.filename || "game.gba", items, font: glyphSource(bytes) };
+    return { ...base, hash: await digestBytes(bytes), name: session.reader.filename || "game.gba", items, font: glyphSource(bytes), text: findTextColours(bytes) };
   }
 
   function frameFor(e) {
@@ -113,7 +114,7 @@ export function startMenuEditor(api) {
     const canvas = $("#startCanvas");
     if (!canvas) return;
     const { game } = rom.menu, rect = windowRect(rom.menu, e);
-    const picture = drawStartMenu(backdrop(game), game, { rect, items: rom.items, frame: frameFor(e), glyphs: rom.font.glyphs });
+    const picture = drawStartMenu(backdrop(game), game, { rect, items: rom.items, frame: frameFor(e), glyphs: rom.font.glyphs, ...rom.text && { ink: rom.text.ink, shadow: rom.text.shadow } });
     canvas.getContext("2d").putImageData(new ImageData(picture, WIDTH, HEIGHT), 0, 0);
     const overlay = $("#startOverlay"), o = overlay.getContext("2d"), s = overlay.width / WIDTH;
     o.clearRect(0, 0, overlay.width, overlay.height);
@@ -185,7 +186,7 @@ ${
 }
 <div class="chip-bar"><button type="button" id="startReset" ${startMenuEditCount(saved()) ? "" : "disabled"}>Restore original</button></div>
 <button type="button" id="startSaveROM" class="primary">Save ROM copy with my menu</button>
-<p class="ui-note">The position comes from your ROM’s own code. The map behind is a stand-in, and text colours are close but not exact.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${menu.frames ? "" : " The window border is a stand-in."} Check the result in Playtest.</p></div>`,
+<p class="ui-note">The position comes from your ROM’s own code. The map behind is a stand-in, and ${rom.text ? "the text colours are from your ROM" : "the text colours are the standard ones"}.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${menu.frames ? "" : " The window border is a stand-in."} Check the result in Playtest.</p></div>`,
       null,
       "Done",
     );

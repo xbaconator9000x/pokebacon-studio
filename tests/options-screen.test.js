@@ -82,7 +82,7 @@ test("the preview moves the text but not the frames", () => {
   const frame = { pixels: new Uint8Array(576).fill(1), colours: ["#000000", "#102030"] };
   const picture = (edit) => drawOptionsScreen(new Uint8ClampedArray(240 * 160 * 4), { screen, edit, glyphs, frame });
   const at = (p, x, y) => [...p.subarray((y * 240 + x) * 4, (y * 240 + x) * 4 + 3)];
-  const ink = [98, 98, 98], border = [16, 32, 48];
+  const ink = [99, 99, 99], border = [16, 32, 48];
   assert.deepEqual(at(picture(), 24, 9), ink); // heading, where the stock game prints it
   assert.deepEqual(at(picture({ title: { left: 4, top: 1 } }), 40, 9), ink);
   assert.deepEqual(at(picture(), 12, 4), border);

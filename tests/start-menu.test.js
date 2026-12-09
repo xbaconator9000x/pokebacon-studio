@@ -131,7 +131,7 @@ test("writes frame colours in place and draws the menu", () => {
   const at = (x, y) => [...picture.subarray((y * 240 + x) * 4, (y * 240 + x) * 4 + 4)];
   assert.deepEqual(at(168, 0), [255, 0, 0, 255]); // frame, one tile outside the window
   assert.deepEqual(at(200, 40), [255, 255, 255, 255]);
-  assert.deepEqual(at(184, 17), [98, 98, 98, 255]); // first row of text
+  assert.deepEqual(at(184, 17), [99, 99, 99, 255]); // first row of text
   assert.deepEqual(at(167, 0), [0, 0, 0, 0]);
   const clear = drawStartMenu(new Uint8ClampedArray(240 * 160 * 4), "firered", {
     rect: { left: 22, top: 1, width: 7 },

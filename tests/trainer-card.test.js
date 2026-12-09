@@ -74,7 +74,7 @@ test("the preview moves with each window", () => {
   const glyphs = () => ({ width: 6, pixels: [[0, 0, 1]] });
   const picture = (edit) => drawTrainerCard(new Uint8ClampedArray(240 * 160 * 4), { card, edit, glyphs });
   const at = (p, x, y) => [...p.subarray((y * 240 + x) * 4, (y * 240 + x) * 4 + 3)];
-  const ink = [98, 98, 98], figure = [120, 136, 156];
+  const ink = [99, 99, 99], figure = [120, 136, 156];
   assert.deepEqual(at(picture(), 24, 41), ink); // name, where the stock game prints it
   assert.deepEqual(at(picture({ text: { left: 2, top: 2 } }), 32, 49), ink);
   assert.deepEqual(at(picture(), 175, 53), figure);

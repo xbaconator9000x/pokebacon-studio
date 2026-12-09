@@ -4,6 +4,7 @@ import { makeZip } from "./zip.js";
 import { uiEngineSource } from "./ui-engine-source.js";
 import { readGameAssets } from "./ui-game-assets.js";
 import { readRomAssets } from "./ui-rom-assets.js";
+import { findTextColours, sourceTextColours, previewInks } from "./ui-text-colours.js";
 import { digestBytes } from "./playtest-core.js";
 import { editsFor } from "./game-edits.js";
 import { GAMES, GAME_SCREENS, SCENE_NAMES, STAND_IN_FONT, gameScreen, paintScene, projectGame } from "./ui-gba.js";
@@ -150,6 +151,9 @@ export function uiThemeEditor(api) {
     sourceArt = null,
     romArt = null,
     useGameAssets = true,
+    useGameColours = true,
+    sourceColours = null,
+    romColours = null,
     bagImage = null,
     game = "frlg",
     grid = false,
@@ -200,13 +204,19 @@ export function uiThemeEditor(api) {
     const parts = [from("your attached source", sourceArt), from("your ROM", romArt)].filter((text) => !text.startsWith(" "));
     return `Preview uses ${parts.join(", and ")}. Everything else is a stand-in.`;
   };
+  const colourNote = () => {
+    if (!useGameColours) return "Game text colours are off, so this screen uses your theme colours.";
+    const where = sourceColours ? "your attached source" : romColours ? "your ROM" : null;
+    return `Game screens print in ${where ? `the text colours from ${where}` : "the standard FireRed and Emerald text colours"}; a theme colour you change wins. Battle windows use stand-in colours.`;
+  };
   // The ROM's own font and frame, with any frame recolour saved in the project.
   async function loadRomArt() {
     const bytes = api.session?.()?.reader.bytes;
     if (!bytes) return null;
     // Searching a large ROM takes a moment, so the first draw goes ahead of it.
     await new Promise((done) => setTimeout(done, 0));
-    if (!readRomAssets(bytes)) return null;
+    romColours = findTextColours(bytes);
+    if (!readRomAssets(bytes)) return romColours ? { font: null, frame: null } : null;
     const colours = editsFor(api.project(), await digestBytes(bytes))?.startMenu?.frames?.[0];
     return readRomAssets(bytes, colours);
   }
@@ -235,7 +245,7 @@ export function uiThemeEditor(api) {
     };
     ((!first && api.modal.replace) || api.modal)(
       "Interface designer",
-      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button>${api.bagArt && /^bag-/.test(s.scene || "") ? `<button type="button" id="uiBagArt" class="ui-bag-art">Game Bag</button>` : ""}${api.startMenu && /^start-/.test(s.scene || "") ? `<button type="button" id="uiStartMenu" class="ui-bag-art">Game menu</button>` : ""}${api.trainerCard && /^trainer-/.test(s.scene || "") ? `<button type="button" id="uiTrainerCard" class="ui-bag-art">Game card</button>` : ""}${api.optionsScreen && /^options-/.test(s.scene || "") ? `<button type="button" id="uiOptionsScreen" class="ui-bag-art">Game options</button>` : ""}${api.battleMenu && /^battle/.test(s.scene || "") ? `<button type="button" id="uiBattleMenu" class="ui-bag-art">Game battle</button>` : ""}<details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list">${api.bagArt ? `<button type="button" id="uiBagArtMore">Edit the game’s Bag</button>` : ""}${api.startMenu ? `<button type="button" id="uiStartMenuMore">Edit the game’s Start menu</button>` : ""}${api.trainerCard ? `<button type="button" id="uiTrainerCardMore">Edit the game’s Trainer Card</button>` : ""}${api.optionsScreen ? `<button type="button" id="uiOptionsScreenMore">Edit the game’s Options screen</button>` : ""}${api.battleMenu ? `<button type="button" id="uiBattleMenuMore">Edit the game’s Battle menu</button>` : ""}${api.healthBoxes ? `<button type="button" id="uiHealthBoxesMore">Edit the game’s health boxes</button>` : ""}${api.battlePanel ? `<button type="button" id="uiBattlePanelMore">Edit the game’s battle panel</button>` : ""}<button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><button type="button" id="uiGrid" aria-pressed="${grid}">8 px grid: ${grid ? "on" : "off"}</button><button type="button" id="uiSnap" aria-pressed="${snap}">Snap to grid: ${snap ? "on" : "off"}</button>${gameAssets ? `<button type="button" id="uiGameArt" aria-pressed="${useGameAssets}">Game graphics: ${useGameAssets ? "on" : "off"}</button>` : ""}<p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. ${esc(gameNote())}</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? `${esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : ""))} <small>${e.x}, ${e.y}</small>` : "Tap an element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
+      `<div class="ui-top"><select id="screens" aria-label="Screen">${theme.screens.map((v, i) => `<option value="${i}" ${i === screenIndex ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>${backdrop() ? `<button type="button" id="uiView" aria-label="Preview shows ${VIEWS[view]}. Change view" title="${VIEWS[view]}">${view === "both" ? "◩" : view === "game" ? "■" : "□"}</button>` : ""}<button type="button" id="undo" aria-label="Undo" title="Undo" ${history.length ? "" : "disabled"}>↶</button><button type="button" id="redo" aria-label="Redo" title="Redo" ${future.length ? "" : "disabled"}>↷</button>${api.bagArt && /^bag-/.test(s.scene || "") ? `<button type="button" id="uiBagArt" class="ui-bag-art">Game Bag</button>` : ""}${api.startMenu && /^start-/.test(s.scene || "") ? `<button type="button" id="uiStartMenu" class="ui-bag-art">Game menu</button>` : ""}${api.trainerCard && /^trainer-/.test(s.scene || "") ? `<button type="button" id="uiTrainerCard" class="ui-bag-art">Game card</button>` : ""}${api.optionsScreen && /^options-/.test(s.scene || "") ? `<button type="button" id="uiOptionsScreen" class="ui-bag-art">Game options</button>` : ""}${api.battleMenu && /^battle/.test(s.scene || "") ? `<button type="button" id="uiBattleMenu" class="ui-bag-art">Game battle</button>` : ""}<details class="more-drop"><summary aria-label="More interface designer actions">More ▾</summary><div class="more-drop-list">${api.bagArt ? `<button type="button" id="uiBagArtMore">Edit the game’s Bag</button>` : ""}${api.startMenu ? `<button type="button" id="uiStartMenuMore">Edit the game’s Start menu</button>` : ""}${api.trainerCard ? `<button type="button" id="uiTrainerCardMore">Edit the game’s Trainer Card</button>` : ""}${api.optionsScreen ? `<button type="button" id="uiOptionsScreenMore">Edit the game’s Options screen</button>` : ""}${api.battleMenu ? `<button type="button" id="uiBattleMenuMore">Edit the game’s Battle menu</button>` : ""}${api.healthBoxes ? `<button type="button" id="uiHealthBoxesMore">Edit the game’s health boxes</button>` : ""}${api.battlePanel ? `<button type="button" id="uiBattlePanelMore">Edit the game’s battle panel</button>` : ""}<button type="button" id="export">Export theme</button><button type="button" id="import">Import theme</button><button type="button" id="source">Engine source</button><button type="button" id="uiGrid" aria-pressed="${grid}">8 px grid: ${grid ? "on" : "off"}</button><button type="button" id="uiSnap" aria-pressed="${snap}">Snap to grid: ${snap ? "on" : "off"}</button>${gameAssets ? `<button type="button" id="uiGameArt" aria-pressed="${useGameAssets}">Game graphics: ${useGameAssets ? "on" : "off"}</button>` : ""}${s.scene ? `<button type="button" id="uiGameColours" aria-pressed="${useGameColours}">Game text colours: ${useGameColours ? "on" : "off"}</button>` : ""}<p>Drag an element to move it, or drag its pink corner to resize. Templates add new screens without replacing your work. Engine source is for a decomp integration, not a compiled-ROM patch. To compare with the real game, capture a screen in Playtest, or load a screenshot from the Screen tab. ${esc(gameNote())}${s.scene ? ` ${esc(colourNote())}` : ""}</p></div></details></div><input hidden id="themeFile" type="file" accept="application/json,.json"><div class="ui-stage"><canvas id="preview" width="240" height="160"></canvas></div><div id="uiSheet" class="author-sheet ui-sheet"><div class="ui-sheet-row"><button type="button" id="uiSheetToggle" aria-label="${sheetOpen ? "Close" : "Open"} element sheet" aria-expanded="${sheetOpen}">${sheetOpen ? "▾" : "▴"}</button><span id="uiSheetTitle">${e ? `${esc(label(e.type) + (e.text ? " · " + e.text.split("\n")[0] : ""))} <small>${e.x}, ${e.y}</small>` : "Tap an element"}</span>${e ? `<button type="button" id="clone" aria-label="Duplicate element" title="Duplicate">⧉</button><button type="button" id="front" aria-label="Bring element forward" title="Bring forward">⤒</button><button type="button" id="delete" aria-label="Delete element" title="Delete">✕</button>` : ""}</div>${sheetOpen ? `<div class="chip-bar">${tabs.map(([k, name]) => `<button type="button" data-sheet-tab="${k}" class="${sheetTab === k ? "active" : ""}">${name}</button>`).join("")}</div><div class="ui-sheet-body">${panels[sheetTab]()}</div>` : ""}</div>`,
       null,
       "Done",
     );
@@ -292,6 +302,10 @@ export function uiThemeEditor(api) {
           render();
         }),
     );
+    on_("#uiGameColours", "onclick", () => {
+      useGameColours = !useGameColours;
+      render();
+    });
     on_("#uiBagArt", "onclick", () => api.bagArt().catch(api.error));
     on_("#uiBagArtMore", "onclick", () => api.bagArt().catch(api.error));
     on_("#uiStartMenu", "onclick", () => api.startMenu().catch(api.error));
@@ -474,7 +488,8 @@ export function uiThemeEditor(api) {
       if (picture) x.globalAlpha = 0.55;
       const art = useGameAssets ? gameAssets : null;
       const pitch = art?.font?.lineHeight || (/-(rse|rocket)$/.test(s.scene || "") ? 16 : STAND_IN_FONT.lineHeight);
-      paintUIDrawList(x, uiDrawList(theme, s, pitch), theme.colours.ink, art);
+      const inks = useGameColours ? previewInks(s.scene, theme.colours, newUITheme().colours, sourceColours || romColours) : null;
+      paintUIDrawList(x, uiDrawList(theme, s, pitch), theme.colours.ink, art, inks);
       x.restore();
       if (!picture) paintScene(x, s.scene, "over");
     }
@@ -587,12 +602,20 @@ export function uiThemeEditor(api) {
       sourceArt = null;
       romArt = null;
       useGameAssets = true;
+      useGameColours = true;
+      sourceColours = null;
+      romColours = null;
       bagImage = null;
       const run = ++opened;
       render(true);
       // The attached source can be large, so its graphics arrive after the first draw.
       Promise.resolve(api.source?.())
-        .then(async (source) => ((await source?.attached()) ? readGameAssets(source.state.files) : null))
+        .then(async (source) => {
+          if (!(await source?.attached())) return null;
+          const colours = sourceTextColours(source.state.files), assets = await readGameAssets(source.state.files);
+          if (run === opened) sourceColours = colours;
+          return assets || (colours && { font: null, frame: null });
+        })
         .then((assets) => {
           if (run !== opened || !assets || !$("#preview")) return;
           sourceArt = assets;

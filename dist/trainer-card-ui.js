@@ -3,6 +3,7 @@ import { digestBytes } from "./playtest-core.js";
 import { editsFor } from "./game-edits.js";
 import { gameOf } from "./start-menu.js";
 import { glyphSource } from "./start-menu-ui.js";
+import { findTextColours } from "./ui-text-colours.js";
 import {
   WIDTH, HEIGHT, GAMES, PARTS, cardRect, clampPosition, drawTrainerCard, findTrainerCard, installTrainerCard, trainerCardEditCount,
 } from "./trainer-card.js";
@@ -31,13 +32,13 @@ export function trainerCardEditor(api) {
     const bytes = session.reader.bytes, card = findTrainerCard(bytes);
     const base = { reader: session.reader, game: gameOf(bytes), card };
     if (!card) return base;
-    return { ...base, hash: await digestBytes(bytes), name: session.reader.filename || "game.gba", font: glyphSource(bytes) };
+    return { ...base, hash: await digestBytes(bytes), name: session.reader.filename || "game.gba", font: glyphSource(bytes), text: findTextColours(bytes) };
   }
 
   function draw(e = saved()) {
     const canvas = $("#cardCanvas");
     if (!canvas) return;
-    const picture = drawTrainerCard(new Uint8ClampedArray(WIDTH * HEIGHT * 4), { card: rom.card, edit: e, glyphs: rom.font.glyphs });
+    const picture = drawTrainerCard(new Uint8ClampedArray(WIDTH * HEIGHT * 4), { card: rom.card, edit: e, glyphs: rom.font.glyphs, ...rom.text && { ink: rom.text.ink, shadow: rom.text.shadow } });
     canvas.getContext("2d").putImageData(new ImageData(picture, WIDTH, HEIGHT), 0, 0);
     const overlay = $("#cardOverlay"), o = overlay.getContext("2d"), s = overlay.width / WIDTH;
     o.clearRect(0, 0, overlay.width, overlay.height);
@@ -99,7 +100,7 @@ export function trainerCardEditor(api) {
 <div class="screen-windows">${fields}<p class="ui-note">Numbers are in 8-pixel tiles. The card text moves as one block and has very little room to move.</p></div>
 <div class="chip-bar"><button type="button" id="cardReset" ${trainerCardEditCount(saved()) ? "" : "disabled"}>Restore original</button></div>
 <button type="button" id="cardSaveROM" class="primary">Save ROM copy with my card</button>
-<p class="ui-note">The two positions come from your ROM. The card artwork, heading and player picture are stand-ins, and the words are placed as on the standard ${GAMES[card.game].name} card.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Check the result in Playtest.</p></div>`,
+<p class="ui-note">The two positions come from your ROM. The card artwork, heading and player picture are stand-ins, and the words are placed as on the standard ${GAMES[card.game].name} card, in ${rom.text ? "your ROM’s" : "the standard"} text colours.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Check the result in Playtest.</p></div>`,
       null,
       "Done",
     );

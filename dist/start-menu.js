@@ -259,7 +259,7 @@ export function installStartMenu(output, source, edit) {
  * Draw the menu over `out` (240 x 160 RGBA). options: rect, items, frame
  * {pixels, colours, pad: white to paint inside a see-through border}, glyphs(text) -> {width, pixels:[x, y, shade]}.
  */
-export function drawStartMenu(out, game, { rect, items, frame, glyphs, ink = "#626262", shadow = "#d6d6ce" }) {
+export function drawStartMenu(out, game, { rect, items, frame, glyphs, ink = "#636363", shadow = "#d6d6ce" }) {
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const put = (x, y, hex) => {
     if (x >= 0 && y >= 0 && x < WIDTH && y < HEIGHT) out.set([...rgb(hex), 255], (y * WIDTH + x) * 4);
