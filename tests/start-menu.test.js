@@ -170,3 +170,34 @@ test("follows constants through real compiler output", () => {
   assert.deepEqual([shared.window.left, shared.window.top, shared.window.width], [22, 1, 7]);
   assert.deepEqual(shared.window.sites, { left: null, top: null, width: null });
 });
+
+// Thumb from arm-none-eabi-gcc (modern) for pokeemerald's AddStartMenuWindow:
+// the layer, left, top and width are one literal pool word, and the window
+// record is built on the stack.
+function poolRom(copies = 1) {
+  const bytes = new Uint8Array(0x40000).fill(255);
+  bytes.fill(0, 0, 0xa000);
+  bytes.set([..."BPEE"].map((c) => c.charCodeAt(0)), 0xac);
+  const code = [0x3301, 0x0058, 0x466b, 0x4a09, 0x7118, 0x9200, 0x230f, 0x466a, 0x7153, 0x233a, 0x4668, 0x33ff, 0x80d3, 0xf0b3, 0xfa83, 0x4770];
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < copies; i++) {
+    const at = CODE + i * 0x100;
+    code.forEach((op, n) => view.setUint16(at + n * 2, op, true));
+    // ldr r2, [pc, #36] at +6 reads the word at +0x2c.
+    view.setUint32(at + 0x2c, 0x07011600, true);
+  }
+  return bytes;
+}
+
+test("reads the packed literal form modern compilers make", () => {
+  const menu = findStartMenu(poolRom());
+  assert.deepEqual([menu.window.left, menu.window.top, menu.window.width], [22, 1, 7]);
+  const output = new RomOutput(poolRom());
+  installStartMenu(output, poolRom(), { window: { left: 20, top: 1, width: 6 } });
+  const patched = findStartMenu(output.bytes);
+  assert.deepEqual([patched.window.left, patched.window.top, patched.window.width], [20, 1, 6]);
+});
+
+test("two copies of the packed form are not trusted", () => {
+  assert.equal(findStartMenu(poolRom(2)), null);
+});

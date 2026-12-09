@@ -154,7 +154,38 @@ export function findWindowFrames(bytes) {
 }
 
 /** How many places have the shape of the start menu code. */
-export const startMenuMatches = (bytes) => (gameOf(bytes) ? windowCalls(bytes, gameOf(bytes)).length : 0);
+export const startMenuMatches = (bytes) => (gameOf(bytes) ? (windowCalls(bytes, gameOf(bytes)).length || poolCalls(bytes, gameOf(bytes)).length) : 0);
+
+/**
+ * The other shape modern compilers make: the layer, left, top and width arrive
+ * as one packed word from the literal pool, and palette 15 is stored a few
+ * instructions later. Each value is one byte of that word, so a position change
+ * is a single byte write, and only when that word is read in exactly one place.
+ */
+function poolCalls(bytes, game) {
+  const found = [], uses = new Map(), loads = [];
+  for (let a = 0x200; a + 2 <= bytes.length; a += 2) {
+    const op = u16(bytes, a);
+    if (op >>> 11 !== 9) continue;
+    const at = ((a + 4) & ~3) + (op & 255) * 4;
+    if (at + 4 > bytes.length) continue;
+    uses.set(at, (uses.get(at) || 0) + 1);
+    loads.push({ a, at });
+  }
+  for (const { a, at } of loads) {
+    const bg = bytes[at], left = bytes[at + 1], top = bytes[at + 2], width = bytes[at + 3];
+    if (bg !== 0 || width < 5 || width > 7 || left < 1 || left + width > 29 || top < 1 || top > 6 || uses.get(at) !== 1) continue;
+    // Palette 15 is put in a register within the next few instructions.
+    let palette = false;
+    for (let i = 2; i <= 24 && a + i + 2 <= bytes.length; i += 2) {
+      const next = u16(bytes, a + i);
+      if (next >>> 11 === 4 && (next & 255) === 15) palette = true;
+    }
+    // The menu hugs the right edge of the screen in both games.
+    if (palette && left + width >= 26) found.push({ left, top, width, sites: { left: at + 1, top: at + 2, width: at + 3 } });
+  }
+  return found;
+}
 
 const cache = new WeakMap();
 
@@ -164,7 +195,8 @@ export function findStartMenu(bytes) {
   const game = gameOf(bytes);
   let menu = null;
   if (game) {
-    const calls = windowCalls(bytes, game);
+    let calls = windowCalls(bytes, game);
+    if (!calls.length) calls = poolCalls(bytes, game);
     if (calls.length === 1) menu = { game, window: calls[0], frames: game === "emerald" ? findWindowFrames(bytes) : null };
   }
   cache.set(bytes, menu);
