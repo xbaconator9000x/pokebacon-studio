@@ -151,14 +151,14 @@ export function installBagArt(output, source, bag) {
 
 /* ---------- starting templates, drawn for PokéBacon ---------- */
 // Roles map to the nearest colours already in the game's Bag palette.
-const ROLES = { o: [24, 24, 40], d: [88, 56, 48], m: [168, 96, 56], l: [224, 160, 96], a: [232, 200, 72], w: [240, 240, 240] };
+const ROLES = { o: [24, 24, 40], d: [88, 56, 48], m: [168, 96, 56], l: [224, 160, 96], a: [232, 200, 72], w: [240, 240, 240], z: [56, 32, 32], h: [248, 224, 176], b: [176, 128, 32] };
 export const BAG_TEMPLATES = [["backpack", "Backpack"], ["satchel", "Satchel"], ["duffel", "Duffel"], ["briefcase", "Briefcase"], ["messenger", "Messenger bag"]];
 
 /**
- * Colour schemes for the templates. Each gives the six roles the drawings use:
- * outline, shadow, body, highlight, accent and shine. "game" keeps the colours the
+ * Colour schemes for the templates. Each gives the nine roles the drawings use:
+ * outline, shadow, body, light, accent, shine, deep shadow, highlight and accent shade. "game" keeps the colours the
  * game's Bag palette already has; any other scheme writes its six colours into
- * palette slots 1 to 6 (slot 0 stays see-through).
+ * palette slots 1 to 9 (slot 0 stays see-through).
  */
 export const BAG_SCHEMES = [
   ["game", "Game colours"],
@@ -170,17 +170,17 @@ export const BAG_SCHEMES = [
   ["snow", "Snow"],
 ];
 const SCHEME_COLOURS = {
-  rocket: ["#101014", "#2a2a31", "#44444d", "#6c6c78", "#c8141c", "#dcdce2"],
-  leather: ["#2a1810", "#5a3828", "#a86038", "#e0a060", "#e8c848", "#f0f0f0"],
-  sky: ["#142850", "#2a58a0", "#4a90d8", "#98ccf0", "#f0c840", "#f8f8f8"],
-  forest: ["#102810", "#2a5028", "#48803a", "#90c070", "#d8b040", "#f0f0e0"],
-  sunset: ["#381018", "#7a2a38", "#d05a48", "#f0a070", "#f8d850", "#fff0e0"],
-  snow: ["#2a3a50", "#6080a8", "#a8c8e8", "#e0f0fa", "#e85868", "#ffffff"],
+  rocket: ["#101014", "#2a2a31", "#44444d", "#6c6c78", "#c8141c", "#dcdce2", "#08080a", "#9ca0ac", "#7a0c12"],
+  leather: ["#2a1810", "#5a3828", "#a86038", "#e0a060", "#e8c848", "#f0f0f0", "#1a0e08", "#f8d8a0", "#b08818"],
+  sky: ["#142850", "#2a58a0", "#4a90d8", "#98ccf0", "#f0c840", "#f8f8f8", "#0a1830", "#d0eeff", "#b89020"],
+  forest: ["#102810", "#2a5028", "#48803a", "#90c070", "#d8b040", "#f0f0e0", "#081808", "#c8e8a0", "#a07820"],
+  sunset: ["#381018", "#7a2a38", "#d05a48", "#f0a070", "#f8d850", "#fff0e0", "#240810", "#ffd0a8", "#c09020"],
+  snow: ["#2a3a50", "#6080a8", "#a8c8e8", "#e0f0fa", "#e85868", "#ffffff", "#1a2638", "#f0f8ff", "#a82838"],
 };
-/** The Bag palette with a scheme's six colours in slots 1 to 6; the rest is kept. */
+/** The Bag palette with a scheme's nine colours in slots 1 to 9; the rest is kept. */
 export function applyScheme(palette, scheme) {
   if (scheme === "game" || !SCHEME_COLOURS[scheme]) return palette.slice();
-  return palette.map((c, i) => (i >= 1 && i <= 6 ? SCHEME_COLOURS[scheme][i - 1] : c));
+  return palette.map((c, i) => (i >= 1 && i <= 9 ? SCHEME_COLOURS[scheme][i - 1] : c));
 }
 
 export function nearestIndex(palette, [r, g, b]) {
@@ -203,9 +203,9 @@ const POCKETS = {
 
 export function templateFrames(kind, palette, count, scheme = "game") {
   if (!POCKETS[kind]) throw Error("Choose a Bag template.");
-  // A scheme has already put its colours in slots 1 to 6 (see applyScheme).
+  // A scheme has already put its colours in slots 1 to 9 (see applyScheme).
   const fixed = scheme !== "game" && SCHEME_COLOURS[scheme];
-  const colour = fixed ? { o: 1, d: 2, m: 3, l: 4, a: 5, w: 6 } : Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, nearestIndex(palette, v)]));
+  const colour = fixed ? { o: 1, d: 2, m: 3, l: 4, a: 5, w: 6, z: 7, h: 8, b: 9 } : Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, nearestIndex(palette, v)]));
   const draw = (open) => {
     const p = new Array(FRAME_PIXELS).fill(0);
     const rect = (x, y, w, h, fill, round = 0) => {
@@ -215,10 +215,31 @@ export function templateFrames(kind, palette, count, scheme = "game") {
           if (x + X >= 0 && x + X < 64 && y + Y >= 0 && y + Y < 64) p[(y + Y) * 64 + x + X] = colour[fill];
         }
     };
+    // Light comes from the top left: a lit rim on the left and top, a shadowed rim on the
+    // right and bottom, and a four step gradient between with an ordered dither so the
+    // steps blend. Darker fills (shadow parts such as straps) use the lower steps only.
+    const RAMPS = { m: ["l", "m", "d", "z"], d: ["m", "d", "d", "z"], l: ["h", "l", "m", "d"] };
+    const BAYER = [[0, 2], [3, 1]];
     const panel = (x, y, w, h, fill, round = 2) => {
       rect(x, y, w, h, "o", round);
-      rect(x + 1, y + 1, w - 2, h - 2, fill, Math.max(0, round - 1));
-      rect(x + 3, y + 2, w - 6, 1, "l");
+      const ramp = RAMPS[fill] || RAMPS.m, r = Math.max(0, round - 1);
+      for (let Y = 1; Y < h - 1; Y++)
+        for (let X = 1; X < w - 1; X++) {
+          if (Math.min(X - 1, w - 2 - X) + Math.min(Y - 1, h - 2 - Y) < r) continue;
+          const f = (Y - 1 + 0.5) / Math.max(1, h - 2), v = f + ((BAYER[(y + Y) & 1][(x + X) & 1] + 0.5) / 4 - 0.5) * 0.22;
+          let role = ramp[Math.max(0, Math.min(3, Math.floor(v * 4)))];
+          if (X === 1 && w > 8) role = ramp[0]; // lit left rim
+          if (X === w - 2 && w > 8) role = ramp[3]; // shadowed right rim
+          if (Y === h - 2 && h > 6) role = ramp[3]; // shadowed bottom rim
+          if (x + X < 64 && y + Y < 64) p[(y + Y) * 64 + x + X] = colour[role];
+        }
+      if (w > 10 && h > 6) rect(x + 3, y + 1, w - 6, 1, "h"); // sheen on the top edge
+    };
+    // A metal fitting: shine on top, accent shade underneath.
+    const gem = (x, y, w, h) => {
+      rect(x, y, w, h, "a");
+      rect(x, y, w, 1, "w");
+      rect(x, y + h - 1, w, 1, "b");
     };
     if (kind === "backpack") {
       panel(18, 6, 28, 12, "d", 5);
@@ -226,32 +247,32 @@ export function templateFrames(kind, palette, count, scheme = "game") {
       panel(8, 28, 10, 24, "d", 3);
       panel(46, 28, 10, 24, "d", 3);
       panel(20, 34, 24, 20, "m", 4);
-      rect(29, 35, 6, 3, "a");
+      gem(29, 35, 6, 3);
     } else if (kind === "satchel") {
       rect(12, 8, 40, 3, "d"); rect(12, 8, 3, 20, "d"); rect(49, 8, 3, 20, "d");
       panel(8, 22, 48, 34, "m", 6);
       panel(8, 20, 48, 18, "d", 5);
-      rect(29, 34, 6, 7, "a");
+      gem(29, 34, 6, 7);
     } else if (kind === "briefcase") {
       rect(24, 15, 16, 3, "d"); rect(24, 15, 3, 10, "d"); rect(37, 15, 3, 10, "d");
       panel(6, 24, 52, 32, "m", 4);
       panel(6, 24, 52, 11, "d", 4);
-      rect(14, 31, 5, 6, "a"); rect(45, 31, 5, 6, "a");
+      gem(14, 31, 5, 6); gem(45, 31, 5, 6);
     } else if (kind === "messenger") {
       rect(10, 5, 44, 3, "d"); rect(10, 5, 3, 22, "d"); rect(51, 5, 3, 22, "d");
       panel(8, 24, 48, 31, "m", 5);
       panel(8, 24, 48, 17, "d", 5);
-      rect(29, 36, 6, 7, "a");
+      gem(29, 36, 6, 7);
     } else {
       rect(22, 16, 20, 3, "d"); rect(22, 16, 3, 12, "d"); rect(39, 16, 3, 12, "d");
       panel(6, 24, 52, 28, "m", 11);
       rect(18, 25, 3, 26, "d"); rect(43, 25, 3, 26, "d");
-      rect(30, 32, 4, 3, "a");
+      gem(30, 32, 4, 3);
     }
     if (open >= 0) {
       const [x, y, w, h] = POCKETS[kind][open % POCKETS[kind].length];
       rect(x, y, w, h, "o", 1);
-      rect(x + 1, y + 1, w - 2, h - 2, "d");
+      rect(x + 1, y + 1, w - 2, h - 2, "z");
       // The flap is lifted above the opening.
       const top = y - Math.min(5, h - 1);
       rect(x, top, w, y - top + 1, "o", 1);
