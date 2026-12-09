@@ -486,3 +486,30 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .link-list>button span{display:grid;gap:2px;min-width:0}.link-list>button small{color:var(--muted);font-weight:400;font-size:var(--fs-s)}.link-list>button i{font-style:normal;color:var(--muted);font-size:18px}
 #dialogBody .chip-bar .more-drop:last-child>.more-drop-list{left:auto;right:0;max-width:calc(100vw - 32px)}
 .screen-frame.panel-frame{aspect-ratio:5/1}.screen-frame.panel-frame.arrow{aspect-ratio:1/2;width:160px;margin:0 auto}#panelOverlay{touch-action:none;cursor:crosshair}#panelOverlay[data-tool="hand"]{touch-action:pan-x pan-y;cursor:grab}
+/* Menu rebuild: tall buttons keep soft corners, never circles */
+#dialogBody .button-row>button,#dialogBody .studio-actions>button,#dialogBody .smart-actions>button,#dialogBody .wide-action{border-radius:var(--r-m)}
+#dialogBody .studio-actions{align-items:flex-end}
+/* Export */
+.export-hero{display:grid;gap:10px;padding:14px;margin:4px 0 14px;border:1px solid var(--accent);border-radius:var(--r-l);background:var(--accent-soft)}
+.export-hero>div>strong{display:block;font-size:var(--fs-l)}.export-hero small{color:var(--muted);font-size:var(--fs-s)}
+.export-group{margin:0 0 14px}.export-group h4{margin:0 0 6px;font-size:var(--fs-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.export-rows{display:grid;gap:6px}
+.export-rows .export-option{min-height:52px;text-align:left}
+.export-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.export-tile{display:grid!important;justify-items:center;align-content:start;gap:4px;padding:12px 6px!important;text-align:center;min-height:96px}
+.export-tile small{font-size:var(--fs-xs);color:var(--muted)}
+.export-primary{background:var(--accent)!important;color:var(--accent-ink)!important;border-color:transparent!important;min-height:48px;justify-content:center}
+.export-primary small{color:inherit!important;opacity:.75}
+/* Map settings */
+.settings-card{padding:12px 14px;margin:0 0 10px;border:1px solid var(--line);border-radius:var(--r-l);background:var(--surface)}
+.settings-card h4{margin:0 0 8px;font-size:var(--fs-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.settings-card .link-list{margin:0 0 8px}.danger-card{border-color:#5a2a2a}
+.size-row{display:flex;gap:14px;align-items:center}.size-fields{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.size-preview{flex:0 0 100px;height:76px;display:grid;place-items:center;border:1px dashed var(--grab);border-radius:var(--r-m);background:var(--field)}
+.size-preview i{display:block;background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:2px}
+.look-row input[type=color]{width:100%;height:40px;padding:2px;border-radius:var(--r-m)}
+/* Item maker */
+.item-hero{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 14px;margin:0 0 10px;border-radius:var(--r-l);background:linear-gradient(135deg,var(--accent-soft),var(--surface))}
+.item-hero b{flex:1 1 100%;font-size:var(--fs-xl)}
+.chip-pill{padding:3px 10px;border-radius:var(--r-pill);background:var(--field);border:1px solid var(--line);font-size:var(--fs-xs);color:var(--muted)}
+.list-title{margin:14px 0 6px;font-size:var(--fs-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
