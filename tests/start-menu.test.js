@@ -215,3 +215,33 @@ test("refuses the literal word form when it is shared or lacks the rest of the c
   assert.equal(findStartMenu(poolRom({ word: 0x07011601 })), null); // not layer 0
   assert.equal(findStartMenu(poolRom({ game: "AXVE" })), null);
 });
+
+// The exact Thumb arm-none-eabi-gcc (modern) made for pokeemerald's inlined
+// AddStartMenuWindow: an unrelated `mov r0, sp` sits between `movs r3, #58` and
+// `adds r3, #255`. Earlier tests used a tidier stand-in and missed this.
+function realBuildRom(copies = 1) {
+  const bytes = new Uint8Array(0x40000).fill(255);
+  bytes.fill(0, 0, 0xa000);
+  bytes.set([..."BPEE"].map((c) => c.charCodeAt(0)), 0xac);
+  const code = [0x3301, 0x0058, 0x466b, 0x4a09, 0x7118, 0x9200, 0x230f, 0x466a, 0x7153, 0x233a, 0x4668, 0x33ff, 0x80d3, 0xf0b3, 0xfa83, 0x4770];
+  const view = new DataView(bytes.buffer);
+  for (let i = 0; i < copies; i++) {
+    const at = CODE + i * 0x100;
+    code.forEach((op, n) => view.setUint16(at + n * 2, op, true));
+    view.setUint32(at + 0x2c, 0x07011600, true);
+  }
+  return bytes;
+}
+
+test("reads the inlined window call exactly as the real compiler wrote it", () => {
+  const bytes = realBuildRom();
+  const menu = findStartMenu(bytes);
+  assert.deepEqual([menu.window.left, menu.window.top, menu.window.width], [22, 1, 7]);
+  const output = new RomOutput(bytes);
+  installStartMenu(output, bytes, { window: { left: 20, top: 1, width: 7 } });
+  assert.equal(findStartMenu(output.bytes).window.left, 20);
+});
+
+test("two copies of the real shape are not trusted", () => {
+  assert.equal(findStartMenu(realBuildRom(2)), null);
+});

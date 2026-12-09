@@ -155,7 +155,10 @@ function poolWordCalls(bytes, game) {
       if (op >>> 11 === 12 && (op & 7) === reg) stored = true; // str rX, [rN, #n]
       if (op >>> 11 === 18 && ((op >> 8) & 7) === reg) stored = true; // str rX, [sp, #n]
       if ((op & 0xf8ff) === 0x200f) palette = true;
-      if ((op & 0xf8ff) === 0x203a && u16(bytes, a + 2) >>> 8 === (0x30 | ((op >> 8) & 7)) && (u16(bytes, a + 2) & 255) === 255) base = 0x139 >= first && 0x139 <= last;
+      // 58 then add 255 on the same register, which the compiler may separate by
+      // an unrelated instruction (real pokeemerald builds do).
+      if ((op & 0xf8ff) === 0x203a)
+        for (let k = 2; k <= 8; k += 2) if (u16(bytes, a + k) === (0x3000 | (((op >> 8) & 7) << 8) | 255)) base = 0x139 >= first && 0x139 <= last;
       if (op >>> 11 === 9) {
         const v = u32(bytes, ((a + 4) & ~3) + (op & 255) * 4) & 0xffff;
         if (v === (v & 0xfff) && v >= first && v <= last && v >= 0x100) base = true;
