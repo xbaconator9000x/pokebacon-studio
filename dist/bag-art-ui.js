@@ -4,6 +4,7 @@ import { editsFor } from "./game-edits.js";
 import { BAG_SCHEMES, applyScheme, BAG_TEMPLATES, FRAME_PIXELS, arrangeByPocket, findBagArt, findPocketNames, readBagSheet, templateFrames, nearestIndex, installBagArt } from "./bag-art.js";
 import { fillPixels } from "./sprite-workbench.js";
 import { installBagScreen } from "./bag-screen.js";
+import { addToLibrary, bagFromROM, libraryFor, loadLibrary, removeFromLibrary } from "./bag-library.js";
 
 const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 const toColour = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -35,6 +36,7 @@ export function bagArtEditor(api) {
     return sheet.pocketFrames ? rom.names.get(sheet.row)?.[pocket] || "Pocket " + (pocket + 1) : "Picture " + picture;
   };
 
+  const library = () => loadLibrary();
   function store(mutate) {
     api.change(() => {
       const all = editsFor(api.project(), rom.hash, true);
@@ -167,7 +169,8 @@ export function bagArtEditor(api) {
 <div class="bag-stage"><canvas id="bagCanvas" width="64" height="64" aria-label="Pixel editor for ${api.esc(label(frame))}"></canvas><span id="bagShowing">${api.esc(label(frame))}</span></div>
 <div class="bag-tools">${tools.map(([k, n]) => `<button type="button" data-bag-tool="${k}" aria-pressed="${tool === k}" class="${tool === k ? "active" : ""}">${n}</button>`).join("")}<button type="button" id="bagUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="bagRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="bagPlay">▶ Pockets</button></div>
 <div class="bag-palette" role="group" aria-label="Colours">${colours.map((c, i) => `<button type="button" data-colour-index="${i}" aria-label="${i ? "Colour " + i : "Transparent"}" aria-pressed="${i === colour}" class="${i === colour ? "active" : ""}${i ? "" : " clear"}" style="--swatch:${i ? c : "transparent"}"></button>`).join("")}<label class="bag-colour">Change<input type="color" id="bagColour" value="${colours[colour] || "#000000"}" ${colour ? "" : "disabled"}></label></div>
-<h4>Start from a template</h4><div class="chip-bar"><select id="bagTemplate" aria-label="Template">${BAG_TEMPLATES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select><select id="bagScheme" aria-label="Template colours">${BAG_SCHEMES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select><button type="button" id="bagTemplateAll">All pictures</button><button type="button" id="bagTemplateOne">This one</button></div>
+<h4>Start from a template</h4><div class="chip-bar"><select id="bagTemplate" aria-label="Template"><optgroup label="Drawn for PokéBacon">${BAG_TEMPLATES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</optgroup>${library().length ? `<optgroup label="From my ROMs">${library().map((e) => `<option value="lib:${api.esc(e.id)}">${api.esc(e.label)}</option>`).join("")}</optgroup>` : ""}</select><select id="bagScheme" aria-label="Template colours">${BAG_SCHEMES.map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select><button type="button" id="bagTemplateAll">All pictures</button><button type="button" id="bagTemplateOne">This one</button></div>
+<div class="chip-bar"><button type="button" id="bagLibAdd">Add this ROM's bag to my library</button><button type="button" id="bagLibImport">Add from another ROM…</button><button type="button" id="bagLibRemove" ${library().length ? "" : "disabled"}>Remove picked bag</button><input type="file" id="bagLibFile" accept=".gba,.bin" hidden></div>
 <h4>This picture</h4><div class="chip-bar"><button type="button" id="bagCopyClosed" ${frame ? "" : "disabled"}>Copy closed bag</button><button type="button" id="bagReset" ${changed[frame] ? "" : "disabled"}>Restore original</button><button type="button" id="bagImport">Import PNG</button><button type="button" id="bagExport">Export PNG</button><input type="file" id="bagFile" accept="image/png" hidden></div>
 <button type="button" id="bagSaveROM" class="primary">Save ROM copy with this bag</button>
 <p class="ui-note">Each pocket in the game shows its own picture here. Changes are saved in your project and are also included in Export.${shared ? " Both bags share these colours." : ""} “Save ROM copy” contains only the bag changes.</p></div>`,
@@ -251,6 +254,7 @@ export function bagArtEditor(api) {
     // The choices are read before saving, because saving redraws this panel.
     const fill = (all) => {
       const kind = $("#bagTemplate").value, name = $("#bagScheme").value;
+      if (kind.startsWith("lib:")) return fillFromLibrary(kind.slice(4), all);
       if (name !== "game") {
         const next = applyScheme(palette(), name);
         store((bag) => {
@@ -264,6 +268,33 @@ export function bagArtEditor(api) {
       const pictures = arrangeByPocket(templateFrames(kind, palette(), sheet.frames, name), sheet.pocketFrames);
       apply(all ? pictures.map((p, i) => [i, p]) : [[frame, pictures[frame]]]);
     };
+    // A bag from the library brings its own colours, so the pictures show exactly as drawn.
+    const fillFromLibrary = (id, all) => {
+      const entry = library().find((e) => e.id === id);
+      if (!entry) return api.error(new Error("That bag is no longer in your library."));
+      const out = libraryFor(entry, rom.sheets.indexOf(sheet), order(), sheet.frames);
+      store((bag) => {
+        for (const s of rom.sheets.filter((s) => s.paletteRow === sheet.paletteRow)) {
+          const edit = (bag[s.row] ??= {});
+          if (same(out.palette, original(s).palette)) delete edit.palette;
+          else edit.palette = out.palette.slice();
+        }
+      });
+      apply(all ? out.frames.map((p, i) => [i, p]) : [[frame, out.frames[frame]]]);
+      if (out.matched < out.pockets) api.toast(`${entry.label} has ${out.matched} pocket pictures; the other ${out.pockets - out.matched} repeat them.`);
+    };
+    const addBag = (bytes, label) => {
+      addToLibrary(bagFromROM(bytes, label));
+      render();
+    };
+    click("#bagLibAdd", () => { try { addBag(rom.bytes, (rom.name || "This ROM").replace(/\.[^.]+$/, "")); } catch (e) { api.error(e); } });
+    click("#bagLibImport", () => $("#bagLibFile").click());
+    $("#bagLibFile").onchange = async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try { addBag(new Uint8Array(await file.arrayBuffer()), file.name.replace(/\.[^.]+$/, "")); } catch (e) { api.error(e); }
+    };
+    click("#bagLibRemove", () => { const v = $("#bagTemplate").value; if (v.startsWith("lib:")) { removeFromLibrary(v.slice(4)); render(); } });
     click("#bagScreenTab", () => (stopPreview(), api.bagScreen()));
     click("#bagUndo", () => step(undo, redo, "before"));
     click("#bagRedo", () => step(redo, undo, "after"));
