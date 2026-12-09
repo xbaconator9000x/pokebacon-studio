@@ -19,3 +19,7 @@ Checked against source: the Emerald battle window table found at 0x5DC780 matche
 
 - FireRed Bag screen: `gBagBg_Gfx` is at 0x420318, the Bag pictures are at 0x420878. `findBagScreen` only looks within 40 bytes of a pointer to the bag sheets, which is not where FireRed keeps its background.
 - FireRed Battle menu windows and the Emerald Battle panel: not yet traced.
+
+## Fixed: Emerald Start menu (9 Dec 2026)
+
+The packed literal form is now read (dist/start-menu.js, `poolCalls`). Found on all five pokeemerald builds above plus the two Emerald based ROMs, at left 22, top 1, width 7 as in the source. Position edits write one byte of the packed word, only when that word is read in one place. In the game (headless mGBA, Emerald based ROM): moving left from 22 to 18 moved the menu four tiles left. The older call form is tried first, so FireRed is unchanged.
