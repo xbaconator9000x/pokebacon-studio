@@ -77,7 +77,7 @@ function paletteAt(bytes, address) {
   }
   if (bytes[address] === 0x10) {
     const data = unpack(bytes, address, 0x200);
-    if (data?.length === 64) return { data, compressed: true };
+    if (data?.length === 64 || data?.length === 96) return { data, compressed: true };
   }
   return null;
 }
@@ -129,6 +129,52 @@ export function findBagScreen(bytes) {
     const count = tiles.data.length / 32;
     let ok = true;
     for (let i = 0; i < CELLS && ok; i++) ok = (u16(map.data, ((i / 30) | 0) * 64 + (i % 30) * 2) & 1023) < count;
+    if (ok) return { tiles, map, palette, windows: findWindows(bytes) };
+  }
+  return findBagScreenByLayout(bytes, [...rows]);
+}
+
+/**
+ * FireRed keeps the Bag background's pictures just before the bag sheets in the ROM
+ * (tiles, then the map, then the palette) and loads them from separate places in the
+ * code, so there is no one nearby pointer to follow. Look for that run: compressed
+ * tiles, a compressed 32x32 map that only uses those tiles, and a palette, each named
+ * by exactly one pointer in the ROM.
+ */
+function findBagScreenByLayout(bytes, rows) {
+  const first = Math.min(...rows) - ROM;
+  const refsTo = (address, any) => {
+    let found = null;
+    for (let a = 0; a + 4 <= bytes.length; a += 4)
+      if (u32(bytes, a) === ROM + address) {
+        if (any) return a; // the code comes before the data, so the first is the code's
+        if (found !== null) return null;
+        found = a;
+      }
+    return found;
+  };
+  // Every pointed-to picture in the run, in order. Stray bytes that happen to look like a
+  // compressed block are dropped because nothing points at them.
+  const found = [];
+  for (let a = Math.max(0, first - 0x1200); a < first; a += 4) {
+    let part = null;
+    const data = bytes[a] === 0x10 ? unpack(bytes, a, 0x4000) : null;
+    if (data?.length === 0x800) part = { kind: "map", address: a, data };
+    else if (data && data.length > 32 * DOT_ON && data.length <= MAX_TILES * 32 && !(data.length % 32)) part = { kind: "tiles", address: a, data };
+    else {
+      const p = paletteAt(bytes, a);
+      if (p) part = { kind: "palette", address: a, ...p };
+    }
+    if (!part) continue;
+    part.ref = refsTo(part.address, part.kind === "palette");
+    if (part.ref !== null) found.push(part);
+  }
+  for (let i = 0; i + 2 < found.length; i++) {
+    const [tiles, map, palette] = [found[i], found[i + 1], found[i + 2]];
+    if (tiles.kind !== "tiles" || map.kind !== "map" || palette.kind !== "palette") continue;
+    const count = tiles.data.length / 32;
+    let ok = true;
+    for (let c = 0; c < CELLS && ok; c++) ok = (u16(map.data, ((c / 30) | 0) * 64 + (c % 30) * 2) & 1023) < count;
     if (ok) return { tiles, map, palette, windows: findWindows(bytes) };
   }
   return null;
@@ -258,7 +304,8 @@ export function installBagScreen(output, source, edit) {
     reports.push("Bag screen background");
   }
   if (edit.palette) {
-    const data = new Uint8Array(64);
+    // FireRed's is three palettes long; only the first two are shown here, the rest is kept.
+    const data = new Uint8Array(screen.palette.data.length >= 64 ? screen.palette.data : 64);
     edit.palette.forEach((c, i) => {
       const v = valueOf(c);
       data[i * 2] = v & 255;

@@ -138,3 +138,38 @@ test("the preview draws the background, the pocket dots and any moved text", () 
   assert.deepEqual(findGameFonts(new Uint8Array(0x10000)), []);
   assert.equal(chooseFonts([]), null);
 });
+
+test("FireRed layout: pictures sit just before the bag sheets and are loaded from separate places", () => {
+  const bytes = rom(), view = new DataView(bytes.buffer);
+  const tiles = new Uint8Array(53 * 32);
+  for (let t = 1; t < 53; t++) tiles.fill((t % 15) * 0x11 + 1, t * 32, t * 32 + 32);
+  const map = new Uint16Array(1024);
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 30; x++) map[y * 32 + x] = x >= 14 && y >= 2 && y < 18 ? 17 : 2;
+  const colours = new Uint8Array(96);
+  colours.set(encodeSpritePalette(palette.slice(0, 16)), 0);
+  colours.set(encodeSpritePalette(palette.slice(16)), 32);
+  bytes.fill(255, 0x3000, 0x6000);
+  // The sheet tables live after the pictures here.
+  bytes.copyWithin(0x1800, 0x300, 0x310);
+  view.setUint32(0x600, BASE + 0x1808, true);
+  view.setUint32(0x614, BASE + 0x1800, true);
+  bytes.fill(255, 0x300, 0x310);
+  bytes.set(compressSpriteLZ(tiles), 0x800);
+  bytes.set(compressSpriteLZ(new Uint8Array(map.buffer)), 0xa00);
+  bytes.set(compressSpriteLZ(colours), 0xe00);
+  [0x608, 0x60c, 0x610].forEach((at) => view.setUint32(at, 0xffffffff, true));
+  view.setUint32(0x2000, BASE + 0x800, true);
+  view.setUint32(0x2400, BASE + 0xa00, true);
+  view.setUint32(0x2800, BASE + 0xe00, true);
+  view.setUint32(0x2c00, BASE + 0xe00, true); // a second table also names the palette
+  const screen = findBagScreen(bytes);
+  assert.ok(screen);
+  assert.deepEqual([screen.tiles.address, screen.map.address, screen.palette.address, screen.palette.ref], [0x800, 0xa00, 0xe00, 0x2800]);
+  // Saving keeps the third palette, which this screen does not show.
+  const output = new RomOutput(bytes);
+  installBagScreen(output, bytes, { palette: palette.map((c) => c) });
+  assert.ok(findBagScreen(output.bytes));
+  // Two pointers to the tiles are not trusted.
+  view.setUint32(0x3000, BASE + 0x800, true);
+  assert.equal(findBagScreen(bytes), null);
+});
