@@ -4,8 +4,10 @@
  * The windows are rows of the battle window table. It is found by its shape, and
  * nothing is written unless the match is certain. The panel, its frames and the
  * selection arrow are drawn from other data at fixed places, so they stay put
- * when a window moves. Health box pictures are edited in health-boxes.js. */
+ * when a window moves. Health box pictures are edited in health-boxes.js, and the
+ * panel and arrow pictures in battle-panel.js. */
 import { gameOf } from "./start-menu.js";
+import { arrowPixels, drawPanel, panelPalette } from "./battle-panel.js";
 
 export const WIDTH = 240, HEIGHT = 160;
 export const GAMES = { emerald: { name: "Emerald" }, firered: { name: "FireRed / LeafGreen" } };
@@ -143,10 +145,11 @@ const ARROWS = { action: [128, 121], moves: [8, 121], message: null };
 /**
  * Draw one view into `out` (240 x 160 RGBA). options: screen, edit, view,
  * glyphs(text) -> {width, pixels:[x, y, shade]}, boxes (the ROM's own health
- * boxes: {foe, player} each {width, pixels, palette}). The scene and panel are
- * stand-ins, and so are the health boxes when none are given.
+ * boxes: {foe, player} each {width, pixels, palette}), art (the ROM's own panel:
+ * {panel, edit}). The scene is a stand-in, and so are the health boxes, panel and
+ * arrow when none are given.
  */
-export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, boxes }) {
+export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, boxes, art }) {
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const fill = (x, y, w, h, hex) => {
     const colour = [...rgb(hex), 255];
@@ -157,7 +160,8 @@ export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, box
     fill(x, y, w, h, edge);
     fill(x + 2, y + 2, w - 4, h - 4, inside);
   };
-  const panel = "#306870";
+  // The game fills the message and prompt windows with the panel's last colour.
+  const panel = art ? panelPalette(art.panel, art.edit)[15] : "#306870";
   fill(0, 0, WIDTH, HEIGHT, "#d8e8c8");
   if (!boxes) {
     framed(13, 16, 100, 28, "#f8f8d8", "#405048");
@@ -177,14 +181,17 @@ export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, box
         if (v) fill(at[0] + (i % width) - left, at[1] + ((i / width) | 0) - top, 1, 1, palette[v]);
       });
     }
-  fill(0, 112, WIDTH, 48, "#283038");
-  framed(0, 113, WIDTH, 46, panel, "#c8a850");
-  for (const [x, y, w, h] of BOXES[view]) framed(x, y, w, h, "#ffffff", "#706880");
+  if (art) drawPanel(out, art.panel, art.edit, view, 112);
+  else {
+    fill(0, 112, WIDTH, 48, "#283038");
+    framed(0, 113, WIDTH, 46, panel, "#c8a850");
+    for (const [x, y, w, h] of BOXES[view]) framed(x, y, w, h, "#ffffff", "#706880");
+  }
   // Each window paints over what is under it and cuts its text off at its edge.
   const open = (part, colour) => {
     const r = battleRect(screen, edit, part), x = r.left * 8, y = r.top * 8, right = x + r.width * 8, bottom = y + r.height * 8;
     fill(x, y, right - x, bottom - y, colour);
-    const dark = colour !== panel;
+    const dark = part !== "message" && part !== "prompt";
     return (string, dx, dy) => {
       for (const [px, py, shade] of glyphs(string).pixels) {
         const sx = x + dx + px, sy = y + dy + py;
@@ -215,6 +222,11 @@ export function drawBattleMenu(out, { screen, edit, view = "action", glyphs, box
     open("type", "#ffffff")("TYPE/NORMAL", 0, 1);
   }
   const arrow = ARROWS[view];
-  if (arrow) for (let i = 0; i < 9; i++) fill(arrow[0] + 1, arrow[1] + 2 + i, 5 - Math.abs(4 - i), 1, "#383838");
+  if (arrow && art) {
+    const colours = panelPalette(art.panel, art.edit);
+    arrowPixels(art.panel, art.edit).forEach((v, i) => {
+      if (v) fill(arrow[0] + (i % 8), arrow[1] - 1 + (i >> 3), 1, 1, colours[v]);
+    });
+  } else if (arrow) for (let i = 0; i < 9; i++) fill(arrow[0] + 1, arrow[1] + 2 + i, 5 - Math.abs(4 - i), 1, "#383838");
   return out;
 }

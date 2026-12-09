@@ -483,3 +483,4 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .link-list>button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:8px 14px;text-align:left;border-radius:var(--r-m)}
 .link-list>button span{display:grid;gap:2px;min-width:0}.link-list>button small{color:var(--muted);font-weight:400;font-size:var(--fs-s)}.link-list>button i{font-style:normal;color:var(--muted);font-size:18px}
 #dialogBody .chip-bar .more-drop:last-child>.more-drop-list{left:auto;right:0;max-width:calc(100vw - 32px)}
+.screen-frame.panel-frame{aspect-ratio:5/1}.screen-frame.panel-frame.arrow{aspect-ratio:1/2;width:160px;margin:0 auto}#panelOverlay{touch-action:none;cursor:crosshair}#panelOverlay[data-tool="hand"]{touch-action:pan-x pan-y;cursor:grab}
