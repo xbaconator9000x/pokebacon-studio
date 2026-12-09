@@ -8,10 +8,12 @@
  *  2. The sprite templates that use your box's tag, which name its palette tag.
  *  3. The palette row { 16 colours, u16 tag } with that tag.
  * Pictures may be GBA LZ77 or pokeemerald-expansion Smol; edits are written back
- * as LZ77, which both decompressors accept. */
+ * as LZ77, which both decompressors accept. The HP and EXP bars are found by
+ * battle-bars.js and saved in the same edit. */
 import { gameOf } from "./start-menu.js";
 import { decompressSmol, smolInfo } from "./smol-sprites.js";
 import { compressSpriteLZ, decodeSpritePalette, encodeSpritePalette } from "./native-sprites.js";
+import { BARS, BAR_WIDTH, barGrows, findBattleBars, installBattleBars } from "./battle-bars.js";
 
 const BASE = 0x08000000;
 export const BOX_WIDTH = 128; // two 64 px sprites side by side
@@ -125,7 +127,7 @@ export function findHealthBoxes(bytes) {
           });
         });
       }
-      found = { pictures, palette: decodeSpritePalette(bytes.slice(palette.address, palette.address + 32)), paletteRows: palette.rows };
+      found = { pictures, palette: decodeSpritePalette(bytes.slice(palette.address, palette.address + 32)), paletteRows: palette.rows, bars: findBattleBars(bytes, palette.rows) };
     }
   }
   cache.set(bytes, found);
@@ -159,23 +161,30 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const IDS = BOXES.flatMap(([id, , indexes]) => (indexes.length > 1 ? [id, id + "2"] : [id]));
 const heightOf = (id) => BOXES.find((b) => b[0] === id.replace(/2$/, ""))[3];
 
-/** Saved shape: { pictures?: { [id]: pixels }, palette?: 16 colours }. */
+/** Saved shape: { pictures?: { [id]: pixels }, palette?: 16 colours,
+ * bars?: { [id]: 16 x 8 pixels }, barPalette?: 16 colours }. */
 export function validateHealthBoxEdits(edit) {
   if (edit === undefined) return;
   const bad = () => {
     throw Error("A health box edit is invalid.");
   };
   const object = (v) => v && typeof v === "object" && !Array.isArray(v);
-  if (!object(edit) || Object.keys(edit).some((k) => k !== "pictures" && k !== "palette")) bad();
+  if (!object(edit) || Object.keys(edit).some((k) => !["pictures", "palette", "bars", "barPalette"].includes(k))) bad();
   if (edit.pictures !== undefined) {
     if (!object(edit.pictures)) bad();
     for (const [id, pixels] of Object.entries(edit.pictures))
       if (!IDS.includes(id) || !Array.isArray(pixels) || pixels.length !== BOX_WIDTH * heightOf(id) || !pixels.every((v) => Number.isInteger(v) && v >= 0 && v < 16)) bad();
   }
-  if (edit.palette !== undefined && (!Array.isArray(edit.palette) || edit.palette.length !== 16 || !edit.palette.every((c) => HEX.test(c)))) bad();
+  if (edit.bars !== undefined) {
+    if (!object(edit.bars)) bad();
+    for (const [id, pixels] of Object.entries(edit.bars))
+      if (!BARS.some((b) => b[0] === id) || !Array.isArray(pixels) || pixels.length !== BAR_WIDTH * 8 || !pixels.every((v) => Number.isInteger(v) && v >= 0 && v < 16) || !barGrows(pixels)) bad();
+  }
+  for (const colours of [edit.palette, edit.barPalette])
+    if (colours !== undefined && (!Array.isArray(colours) || colours.length !== 16 || !colours.every((c) => HEX.test(c)))) bad();
 }
 
-export const healthBoxEditCount = (edit) => Object.keys(edit?.pictures || {}).length + (edit?.palette ? 1 : 0);
+export const healthBoxEditCount = (edit) => Object.keys(edit?.pictures || {}).length + Object.keys(edit?.bars || {}).length + (edit?.palette ? 1 : 0) + (edit?.barPalette ? 1 : 0);
 
 /** Write saved health box changes into a RomOutput. Source pictures stay where they are. */
 export function installHealthBoxes(output, source, edit) {
@@ -196,5 +205,6 @@ export function installHealthBoxes(output, source, edit) {
     for (const row of found.paletteRows) output.int(row, BASE + at);
     reports.push("Health box colours");
   }
+  reports.push(...installBattleBars(output, found.bars, edit));
   return reports;
 }
