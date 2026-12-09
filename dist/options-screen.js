@@ -30,7 +30,7 @@ const row = (bytes, a) => ({ address: a, layer: bytes[a], left: bytes[a + 1], to
 const onScreen = (w) => w.width && w.height && w.left + w.width <= 30 && w.top + w.height <= 20;
 
 /** Title window, list window, on FireRed the help bar, then the end marker. */
-export function findOptionWindows(bytes, game) {
+export function optionWindowMatches(bytes, game) {
   const rows = GAMES[game].parts.length, found = [];
   for (let a = 0x200; a + (rows + 1) * 8 <= bytes.length; a += 4) {
     // Cheap tests first: layers 1 and 0, palette 1 twice, then the table's end.
@@ -48,6 +48,11 @@ export function findOptionWindows(bytes, game) {
     }
     found.push(windows);
   }
+  return found;
+}
+
+export function findOptionWindows(bytes, game) {
+  const found = optionWindowMatches(bytes, game);
   return found.length === 1 ? found[0] : null;
 }
 

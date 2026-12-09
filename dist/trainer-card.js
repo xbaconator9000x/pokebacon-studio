@@ -20,7 +20,7 @@ const row = (bytes, a) => ({ address: a, layer: bytes[a], left: bytes[a + 1], to
 const onScreen = (w) => w.width && w.height && w.left + w.width <= 30 && w.top + w.height <= 20;
 
 /** Message window, card text window, trainer picture window, end marker. */
-export function findCardWindows(bytes) {
+export function cardWindowMatches(bytes) {
   const found = [];
   for (let a = 0x200; a + 32 <= bytes.length; a += 4) {
     // Cheap tests first: palettes 15, 15 and 8, then the end of the table.
@@ -32,6 +32,11 @@ export function findCardWindows(bytes) {
     if (picture.layer !== 3 || picture.width < 8 || picture.width > 11 || picture.height < 8 || picture.height > 12) continue;
     found.push({ text, picture });
   }
+  return found;
+}
+
+export function findCardWindows(bytes) {
+  const found = cardWindowMatches(bytes);
   return found.length === 1 ? found[0] : null;
 }
 
