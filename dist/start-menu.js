@@ -153,6 +153,9 @@ export function findWindowFrames(bytes) {
   return tables.length === 1 ? tables[0] : null;
 }
 
+/** How many places have the shape of the start menu code. */
+export const startMenuMatches = (bytes) => (gameOf(bytes) ? windowCalls(bytes, gameOf(bytes)).length : 0);
+
 const cache = new WeakMap();
 
 /** Where the start menu lives, or null when it cannot be identified for certain. */
