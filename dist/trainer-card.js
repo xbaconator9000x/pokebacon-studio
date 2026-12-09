@@ -90,7 +90,7 @@ export function installTrainerCard(output, source, edit) {
  * Draw the card into `out` (240 x 160 RGBA). The card itself is a stand-in; the
  * words and picture follow the two windows. options: card, edit, glyphs.
  */
-export function drawTrainerCard(out, { card, edit, glyphs, ink = "#626262", shadow = "#d6d6ce" }) {
+export function drawTrainerCard(out, { card, edit, glyphs, ink = "#636363", shadow = "#d6d6ce" }) {
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const fill = (x, y, w, h, hex) => {
     const colour = [...rgb(hex), 255];

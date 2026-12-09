@@ -4,6 +4,7 @@ import { editsFor } from "./game-edits.js";
 import { findStartMenu, findWindowFrames, frameColours, framePixels, gameOf } from "./start-menu.js";
 import { glyphSource } from "./start-menu-ui.js";
 import { STAND_IN_FRAME } from "./ui-gba.js";
+import { STANDARD, findTextColours } from "./ui-text-colours.js";
 import {
   WIDTH, HEIGHT, GAMES, clampPosition, drawOptionsScreen, findOptionsScreen, installOptionsScreen, optionsEditCount, optionsRect,
 } from "./options-screen.js";
@@ -44,7 +45,7 @@ export function optionsScreenEditor(api) {
     }
     // Emerald's first selectable frame is the one a new game uses.
     const frames = screen.game === "emerald" ? findStartMenu(bytes)?.frames || findWindowFrames(bytes) : null;
-    return { ...base, hash: await digestBytes(bytes), name: session.reader.filename || "game.gba", labels, frame: frames?.[0], font: glyphSource(bytes) };
+    return { ...base, hash: await digestBytes(bytes), name: session.reader.filename || "game.gba", labels, frame: frames?.[0], font: glyphSource(bytes), text: findTextColours(bytes) };
   }
 
   function frameFor() {
@@ -54,10 +55,15 @@ export function optionsScreenEditor(api) {
     return { pixels: framePixels(rom.reader.bytes, rom.frame), colours: changed || frameColours(rom.reader.bytes, rom.frame) };
   }
 
+  function colours() {
+    const c = rom.text || STANDARD;
+    return { ink: c.ink, shadow: c.shadow, chosen: c.red, chosenShadow: c.redShadow };
+  }
+
   function draw(e = saved()) {
     const canvas = $("#optionsCanvas");
     if (!canvas) return;
-    const picture = drawOptionsScreen(new Uint8ClampedArray(WIDTH * HEIGHT * 4), { screen: rom.screen, edit: e, labels: rom.labels, frame: frameFor(), glyphs: rom.font.glyphs });
+    const picture = drawOptionsScreen(new Uint8ClampedArray(WIDTH * HEIGHT * 4), { screen: rom.screen, edit: e, labels: rom.labels, frame: frameFor(), glyphs: rom.font.glyphs, ...colours() });
     canvas.getContext("2d").putImageData(new ImageData(picture, WIDTH, HEIGHT), 0, 0);
     const overlay = $("#optionsOverlay"), o = overlay.getContext("2d"), s = overlay.width / WIDTH;
     o.clearRect(0, 0, overlay.width, overlay.height);
@@ -119,7 +125,7 @@ export function optionsScreenEditor(api) {
 <div class="screen-windows">${fields}<p class="ui-note">Numbers are in 8-pixel tiles. Only the text windows move. The game draws the frames around them from its code, so a moved window can cover part of a frame.</p></div>
 <div class="chip-bar"><button type="button" id="optionsReset" ${optionsEditCount(saved()) ? "" : "disabled"}>Restore original</button></div>
 <button type="button" id="optionsSaveROM" class="primary">Save ROM copy with my Options screen</button>
-<p class="ui-note">The window positions come from your ROM. The background, frame places and choices are as on the standard ${GAMES[screen.game].name} screen, and text colours are close but not exact.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${rom.frame ? "" : " The frame border is a stand-in."} Check the result in Playtest.</p></div>`,
+<p class="ui-note">The window positions come from your ROM. The background, frame places and choices are as on the standard ${GAMES[screen.game].name} screen, with ${rom.text ? "text colours from your ROM" : "the standard text colours"}.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${rom.frame ? "" : " The frame border is a stand-in."} Check the result in Playtest.</p></div>`,
       null,
       "Done",
     );

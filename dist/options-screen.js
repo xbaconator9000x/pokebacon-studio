@@ -112,7 +112,7 @@ const FIRERED_VALUES = ["MID", "ON", "SHIFT", "MONO", "HELP", "TYPE 1"];
  * Draw the screen into `out` (240 x 160 RGBA). options: screen, edit, labels,
  * frame {pixels, colours, pad}, glyphs(text) -> {width, pixels:[x, y, shade]}.
  */
-export function drawOptionsScreen(out, { screen, edit, labels = LABELS, frame, glyphs, ink = "#626262", shadow = "#d6d6ce", chosen = "#e70808" }) {
+export function drawOptionsScreen(out, { screen, edit, labels = LABELS, frame, glyphs, ink = "#636363", shadow = "#d6d6ce", chosen = "#e60808", chosenShadow = "#ffbd73" }) {
   const g = GAMES[screen.game], emerald = screen.game === "emerald";
   const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const fill = (x, y, w, h, hex) => {
@@ -159,16 +159,16 @@ export function drawOptionsScreen(out, { screen, edit, labels = LABELS, frame, g
       const choices = EMERALD_VALUES[i], last = choices.length - 1, pick = i === 0 ? 1 : 0;
       choices.forEach((value, j) => {
         const x = j === 0 ? g.values : j === last ? 198 - glyphs(value).width : i === 0 ? 142 : 152;
-        list.print(value, x, y, j === pick ? chosen : ink);
+        list.print(value, x, y, ...(j === pick ? [chosen, chosenShadow] : [ink, shadow]));
       });
     } else if (emerald && i === 5) {
       list.print("TYPE", g.values, y);
-      list.print("1", g.values + glyphs("TYPE").width, y, chosen);
-    } else if (!emerald && FIRERED_VALUES[i]) list.print(FIRERED_VALUES[i], g.values, y, chosen);
+      list.print("1", g.values + glyphs("TYPE").width, y, chosen, chosenShadow);
+    } else if (!emerald && FIRERED_VALUES[i]) list.print(FIRERED_VALUES[i], g.values, y, chosen, chosenShadow);
   });
   if (screen.windows.help) {
     const help = open("help", "#007bc6"), text = "+PICK +SWITCH AB CANCEL";
-    help.print(text, help.width - 12 - glyphs(text).width, 1, "#ffffff", "#626262");
+    help.print(text, help.width - 12 - glyphs(text).width, 1, "#ffffff", ink);
   }
   // The game darkens every row but the selected one, at a fixed place.
   const [dx, dy, dw, dh, alpha] = g.dim;
