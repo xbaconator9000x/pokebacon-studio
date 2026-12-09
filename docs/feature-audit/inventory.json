@@ -3790,7 +3790,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "See DELIVERY_4_72_6.md for exact bounded fixture/browser/private-ROM claims. Start menu, Trainer Card, Options and battle menu window editing, and battle health box and battle panel picture editing, of compiled ROMs is tested with synthetic ROMs only, as is the preview font and window frame read from a ROM (docs/ui-overhaul-progress.md).",
+        "tested": "See DELIVERY_4_72_6.md for exact bounded fixture/browser/private-ROM claims. Start menu, Trainer Card, Options and battle menu window editing, and battle health box, HP and EXP bar and battle panel picture editing, of compiled ROMs is tested with synthetic ROMs only, as is the preview font and window frame read from a ROM (docs/ui-overhaul-progress.md).",
         "integrated": "Included in signed 4.72.6 test candidate on PR #19; physical and gameplay acceptance remain open.",
         "released": false,
         "gameplayVerified": false
