@@ -72,3 +72,11 @@ Wade wants menus that match the game one to one and can be edited. Today the Int
 - [x] Text colours per game: game screen previews in the Interface designer and the Start menu, Trainer Card and Options editors print letters with the game's own pairs (dark grey on light grey, red on orange, white on dark grey) and white windows. The standard FireRed and Emerald values are built in; when the opened ROM or attached source has text palettes of that layout and they all agree, those are used instead. A theme colour you changed still wins, and More has Game text colours on/off. Built from known standard values and synthetic ROMs: NOT compared with a real ROM, source tree, screenshot or the emulator, and no palette address is verified
 - [ ] Compare the preview text colours with a real FireRed ROM, a real Emerald ROM and Wade's build, and fix what differs
 - [x] Check my ROM: More in the Interface designer runs every screen reader on the opened ROM and lists what each editor found or refused (with match counts and addresses), with Copy report and Save report. Changes nothing; the report holds no pictures or text from the game. Built with synthetic ROMs: NOT yet run on a real ROM. Found means the editor accepts the ROM, not that the screen looks right, so the real ROM items above stay open
+
+### Menu rebuild (screens that were only recoloured)
+
+- [x] ROM hex buttons: tall buttons were turned into circles by the pill radius rule; now soft rounded rectangles
+- [x] Export: hero action for the playable ROM, grouped rows (check and patch, keep or share), three picture tiles
+- [x] Map settings: cards for name, size (live size preview and pixel count), look, game link and danger zone
+- [x] Item maker and item editor: link list, preview header, cards for basics, game record, held effect, icon, use effects and include
+- [ ] Still recoloured: Playtest start, Expanded FireRed, Asset usage, new blank project, Create town, Layers/Maps/Connections sheet contents, Game data item list, character and NPC editors, dialogue writing, Visual scenes, Test game state, World map
