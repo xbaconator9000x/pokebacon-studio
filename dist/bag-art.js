@@ -152,7 +152,36 @@ export function installBagArt(output, source, bag) {
 /* ---------- starting templates, drawn for PokéBacon ---------- */
 // Roles map to the nearest colours already in the game's Bag palette.
 const ROLES = { o: [24, 24, 40], d: [88, 56, 48], m: [168, 96, 56], l: [224, 160, 96], a: [232, 200, 72], w: [240, 240, 240] };
-export const BAG_TEMPLATES = [["backpack", "Backpack"], ["satchel", "Satchel"], ["duffel", "Duffel"]];
+export const BAG_TEMPLATES = [["backpack", "Backpack"], ["satchel", "Satchel"], ["duffel", "Duffel"], ["briefcase", "Briefcase"], ["messenger", "Messenger bag"]];
+
+/**
+ * Colour schemes for the templates. Each gives the six roles the drawings use:
+ * outline, shadow, body, highlight, accent and shine. "game" keeps the colours the
+ * game's Bag palette already has; any other scheme writes its six colours into
+ * palette slots 1 to 6 (slot 0 stays see-through).
+ */
+export const BAG_SCHEMES = [
+  ["game", "Game colours"],
+  ["rocket", "Rocket Edition"],
+  ["leather", "Classic leather"],
+  ["sky", "Sky"],
+  ["forest", "Forest"],
+  ["sunset", "Sunset"],
+  ["snow", "Snow"],
+];
+const SCHEME_COLOURS = {
+  rocket: ["#101014", "#2a2a31", "#44444d", "#6c6c78", "#c8141c", "#dcdce2"],
+  leather: ["#2a1810", "#5a3828", "#a86038", "#e0a060", "#e8c848", "#f0f0f0"],
+  sky: ["#142850", "#2a58a0", "#4a90d8", "#98ccf0", "#f0c840", "#f8f8f8"],
+  forest: ["#102810", "#2a5028", "#48803a", "#90c070", "#d8b040", "#f0f0e0"],
+  sunset: ["#381018", "#7a2a38", "#d05a48", "#f0a070", "#f8d850", "#fff0e0"],
+  snow: ["#2a3a50", "#6080a8", "#a8c8e8", "#e0f0fa", "#e85868", "#ffffff"],
+};
+/** The Bag palette with a scheme's six colours in slots 1 to 6; the rest is kept. */
+export function applyScheme(palette, scheme) {
+  if (scheme === "game" || !SCHEME_COLOURS[scheme]) return palette.slice();
+  return palette.map((c, i) => (i >= 1 && i <= 6 ? SCHEME_COLOURS[scheme][i - 1] : c));
+}
 
 export function nearestIndex(palette, [r, g, b]) {
   let best = 1, score = Infinity;
@@ -167,12 +196,16 @@ export function nearestIndex(palette, [r, g, b]) {
 const POCKETS = {
   backpack: [[20, 14, 24, 9], [20, 36, 24, 8], [9, 30, 8, 7], [47, 30, 8, 7], [22, 47, 20, 6], [9, 43, 8, 7], [47, 43, 8, 7], [26, 24, 12, 6]],
   satchel: [[14, 20, 36, 8], [15, 36, 16, 7], [33, 36, 16, 7], [5, 30, 7, 9], [52, 30, 7, 9], [22, 46, 20, 6], [18, 28, 12, 6], [34, 28, 12, 6]],
+  briefcase: [[10, 36, 10, 7], [24, 36, 16, 7], [44, 36, 10, 7], [8, 46, 12, 6], [44, 46, 12, 6], [26, 46, 12, 5], [12, 28, 10, 5], [42, 28, 10, 5]],
+  messenger: [[12, 40, 14, 8], [38, 40, 14, 8], [24, 44, 16, 7], [8, 30, 8, 8], [48, 30, 8, 8], [16, 28, 12, 6], [36, 28, 12, 6], [26, 48, 12, 5]],
   duffel: [[16, 24, 32, 7], [8, 34, 10, 8], [46, 34, 10, 8], [20, 36, 11, 7], [33, 36, 11, 7], [20, 45, 24, 5], [10, 25, 8, 6], [46, 25, 8, 6]],
 };
 
-export function templateFrames(kind, palette, count) {
+export function templateFrames(kind, palette, count, scheme = "game") {
   if (!POCKETS[kind]) throw Error("Choose a Bag template.");
-  const colour = Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, nearestIndex(palette, v)]));
+  // A scheme has already put its colours in slots 1 to 6 (see applyScheme).
+  const fixed = scheme !== "game" && SCHEME_COLOURS[scheme];
+  const colour = fixed ? { o: 1, d: 2, m: 3, l: 4, a: 5, w: 6 } : Object.fromEntries(Object.entries(ROLES).map(([k, v]) => [k, nearestIndex(palette, v)]));
   const draw = (open) => {
     const p = new Array(FRAME_PIXELS).fill(0);
     const rect = (x, y, w, h, fill, round = 0) => {
@@ -199,6 +232,16 @@ export function templateFrames(kind, palette, count) {
       panel(8, 22, 48, 34, "m", 6);
       panel(8, 20, 48, 18, "d", 5);
       rect(29, 34, 6, 7, "a");
+    } else if (kind === "briefcase") {
+      rect(24, 15, 16, 3, "d"); rect(24, 15, 3, 10, "d"); rect(37, 15, 3, 10, "d");
+      panel(6, 24, 52, 32, "m", 4);
+      panel(6, 24, 52, 11, "d", 4);
+      rect(14, 31, 5, 6, "a"); rect(45, 31, 5, 6, "a");
+    } else if (kind === "messenger") {
+      rect(10, 5, 44, 3, "d"); rect(10, 5, 3, 22, "d"); rect(51, 5, 3, 22, "d");
+      panel(8, 24, 48, 31, "m", 5);
+      panel(8, 24, 48, 17, "d", 5);
+      rect(29, 36, 6, 7, "a");
     } else {
       rect(22, 16, 20, 3, "d"); rect(22, 16, 3, 12, "d"); rect(39, 16, 3, 12, "d");
       panel(6, 24, 52, 28, "m", 11);

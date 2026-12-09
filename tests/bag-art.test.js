@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { findBagArt, readBagSheet, installBagArt, validateBagEdits, bagEditCount, templateFrames, findPocketNames, arrangeByPocket, BAG_TEMPLATES } from "../dist/bag-art.js";
+import { findBagArt, readBagSheet, installBagArt, validateBagEdits, bagEditCount, templateFrames, findPocketNames, arrangeByPocket, BAG_TEMPLATES, BAG_SCHEMES, applyScheme } from "../dist/bag-art.js";
 import { compressSpriteLZ, encodeSpritePalette } from "../dist/native-sprites.js";
 import { RomOutput } from "../dist/rom-writer.js";
 import { editCount, validateGameEdits } from "../dist/game-edits.js";
@@ -114,4 +114,25 @@ test("pocket order follows the sprite's animation table, closed bag first or las
   }
   assert.equal(findBagArt(rom())[0].pocketFrames, null);
   assert.deepEqual(arrangeByPocket(["closed", "p1", "p2"], [2, 1]), ["closed", "p2", "p1"]);
+});
+
+test("colour schemes put six colours in slots 1 to 6 and templates draw only with them", () => {
+  const palette = Array.from({ length: 16 }, (_, i) => "#" + (i * 0x101010).toString(16).padStart(6, "0").slice(-6));
+  for (const [name] of BAG_SCHEMES) {
+    const next = applyScheme(palette, name);
+    assert.equal(next.length, 16);
+    assert.equal(next[0], palette[0]);
+    if (name === "game") assert.deepEqual(next, palette);
+    else {
+      assert.deepEqual(next.slice(7), palette.slice(7));
+      assert.equal(new Set(next.slice(1, 7)).size, 6);
+    }
+  }
+  assert.equal(applyScheme(palette, "rocket")[5], "#c8141c");
+  for (const [kind] of BAG_TEMPLATES) {
+    const frames = templateFrames(kind, applyScheme(palette, "rocket"), 4, "rocket");
+    assert.equal(frames.length, 4);
+    for (const f of frames) assert.ok(f.every((v) => v >= 0 && v <= 6));
+    assert.ok(frames[1].some((v, i) => v !== frames[0][i]), kind + " shows an open pocket");
+  }
 });
