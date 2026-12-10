@@ -513,3 +513,5 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .item-hero b{flex:1 1 100%;font-size:var(--fs-xl)}
 .chip-pill{padding:3px 10px;border-radius:var(--r-pill);background:var(--field);border:1px solid var(--line);font-size:var(--fs-xs);color:var(--muted)}
 .list-title{margin:14px 0 6px;font-size:var(--fs-xs);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+.rom-species h3{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 8px}.rom-species h3 small{opacity:.6;font-weight:400}.rom-species input{width:100%;margin-bottom:8px}.species-rows{display:grid;gap:6px}.species-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:44px;padding:8px 12px;border-radius:12px}.species-row b{flex:1}.species-no{opacity:.55;min-width:38px;font-variant-numeric:tabular-nums}.species-go{opacity:.6;font-size:.85em}
