@@ -1,6 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';
 import{newProject,snapshot,restore,validateProject,usedAssetIds}from'../dist/model.js';
-import{makeSpriteGroup,mergeLayers,drawPixelLine,fillPixels,indexRGBA,quantColour,readPaletteFile,paletteGPL,studioData}from'../dist/sprite-workbench.js';
+import{makeSpriteGroup,mergeLayers,drawPixelLine,fillPixels,indexRGBA,quantColour,readPaletteFile,paletteGPL,studioData,validateSpriteStudio}from'../dist/sprite-workbench.js';
 import{creatureDefaults,formRecord,validateCreature}from'../dist/creature-model.js';
 import{gateBounds,gateInteractsAt,gateInteractionCells,validateGateMasks}from'../dist/gate-cells.js';
 import{movementAt,setMovement}from'../dist/world-model.js';
@@ -10,3 +10,13 @@ test('saved RGB5 palettes roundtrip without replacing indexed pixel art',()=>{co
 test('sprite groups, layers, references and paired palettes survive project export and history',()=>{const p=newProject('Sprites'),g=makeSpriteGroup('Clothed');studioData(p).groups.push(g);p.assets.push({id:'trace',name:'Guide',width:16,height:16,tileSize:16,data:'data:image/png;base64,iVBORw0KGgo='});p.spriteStudio.drafts['custom:'+g.id+':front:0']={width:64,height:64,layers:[{name:'Base',pixels:[...g.views.front.frames[0]]}],reference:{assetId:'trace',x:0,y:0,w:16,h:16,opacity:.4}};const before=snapshot(p);g.normal[2]='#ff0000';restore(p,before);assert.notEqual(p.spriteStudio.groups[0].normal[2],'#ff0000');assert.ok(usedAssetIds(p).has('trace'));validateProject(JSON.parse(JSON.stringify(p)),[]);});
 test('a custom native form needs explicit parent, valid statistics, evolution targets and ability rules',()=>{const g=makeSpriteGroup('Regional'),c=creatureDefaults(g);assert.throws(()=>formRecord(g,906),/parent/);c.parent=1;c.category='regional';c.evolutions=[{method:'level',param:16,target:907}];c.learnset=[{move:33,level:150}];assert.equal(formRecord(g,906).evolutions[0].target,907);c.abilityDesigns=[{id:'a',name:'Night veil',description:'Heal in moonlight',rules:[{when:'turn_end',condition:'weather',effect:'heal_percent',value:6,parameter:'moonlight'}]}];validateCreature(c);c.stats[0]=0;assert.throws(()=>validateCreature(c),/stats/);});
 test('vertical gates open only their middle and interact there while both supports stay solid',()=>{const p=newProject('Gate'),m=p.maps[0],g={id:'vertical',x:5,y:6,w:1,h:3,closedMask:[[1],[1],[1]],openMask:[[1],[0],[1]],interactionMask:[[0],[1],[0]],behindMask:[[0],[0],[0]]};validateGateMasks(g);m.gates=[g];for(let y=4;y<=6;y++)setMovement(m,5,y,{mode:'walk'});assert.deepEqual(gateBounds(g),{x:5,y:4,w:1,h:3});assert.deepEqual(gateInteractionCells(g),[{x:5,y:5}]);assert.equal(gateInteractsAt(g,5,6),false);for(let y=4;y<=6;y++)assert.equal(movementAt(m,5,y).collision,1);const openGates=new Set(['vertical']);assert.equal(movementAt(m,5,5,{openGates}).collision,0);assert.equal(movementAt(m,5,4,{openGates}).collision,1);assert.equal(movementAt(m,5,6,{openGates}).collision,1);});
+
+test('tile groups are one free-size view and pass validation',()=>{
+  const g=makeSpriteGroup('Grass',{tile:[16,32]});
+  assert.equal(g.kind,'tile');
+  assert.deepEqual(Object.keys(g.views),['tile']);
+  assert.equal(g.views.tile.width,16);assert.equal(g.views.tile.height,32);
+  assert.equal(g.views.tile.frames[0].length,16*32);
+  const project={spriteStudio:{version:1,groups:[g],palettes:[],drafts:{}}};
+  validateSpriteStudio(project);
+});
