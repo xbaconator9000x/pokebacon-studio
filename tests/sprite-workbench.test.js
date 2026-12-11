@@ -20,3 +20,11 @@ test('tile groups are one free-size view and pass validation',()=>{
   const project={spriteStudio:{version:1,groups:[g],palettes:[],drafts:{}}};
   validateSpriteStudio(project);
 });
+
+test('wrapped strokes continue across tile edges',()=>{
+  const w=8,h=8,px=Array(w*h).fill(0);
+  drawPixelLine(px,w,h,{x:6,y:3},{x:9,y:3},1,{wrap:true});
+  assert.deepEqual([6,7,0,1].map(x=>px[3*w+x]),[1,1,1,1]);
+  const plain=Array(w*h).fill(0);drawPixelLine(plain,w,h,{x:6,y:3},{x:9,y:3},1);
+  assert.equal(plain[3*w],0);
+});
