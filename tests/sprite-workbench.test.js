@@ -28,3 +28,9 @@ test('wrapped strokes continue across tile edges',()=>{
   const plain=Array(w*h).fill(0);drawPixelLine(plain,w,h,{x:6,y:3},{x:9,y:3},1);
   assert.equal(plain[3*w],0);
 });
+
+test('tile groups can hold several tiles and still validate',()=>{
+  const g=makeSpriteGroup('Set',{tile:[8,8,6]});
+  assert.equal(g.views.tile.frames.length,6);
+  validateSpriteStudio({spriteStudio:{version:1,groups:[g],palettes:[],drafts:{}}});
+});
