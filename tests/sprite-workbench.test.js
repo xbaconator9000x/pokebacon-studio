@@ -1,6 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';
 import{newProject,snapshot,restore,validateProject,usedAssetIds}from'../dist/model.js';
-import{makeSpriteGroup,mergeLayers,drawPixelLine,fillPixels,indexRGBA,quantColour,readPaletteFile,paletteGPL,studioData,validateSpriteStudio}from'../dist/sprite-workbench.js';
+import{makeSpriteGroup,mergeLayers,drawPixelLine,fillPixels,indexRGBA,quantColour,readPaletteFile,paletteGPL,studioData,validateSpriteStudio,checkHnSSet}from'../dist/sprite-workbench.js';
 import{creatureDefaults,formRecord,validateCreature}from'../dist/creature-model.js';
 import{gateBounds,gateInteractsAt,gateInteractionCells,validateGateMasks}from'../dist/gate-cells.js';
 import{movementAt,setMovement}from'../dist/world-model.js';
@@ -33,4 +33,17 @@ test('tile groups can hold several tiles and still validate',()=>{
   const g=makeSpriteGroup('Set',{tile:[8,8,6]});
   assert.equal(g.views.tile.frames.length,6);
   validateSpriteStudio({spriteStudio:{version:1,groups:[g],palettes:[],drafts:{}}});
+});
+
+test('Heart & Soul sets have the engine layout and the checker flags gaps',()=>{
+  const g=makeSpriteGroup('Fakemon',{hns:true});
+  assert.deepEqual(Object.keys(g.views),['front','back','icon','follower']);
+  assert.equal(g.views.follower.frames.length,6);assert.equal(g.views.follower.width,32);
+  assert.equal(g.views.icon.frames.length,2);
+  validateSpriteStudio({spriteStudio:{version:1,groups:[g],palettes:[],drafts:{}}});
+  assert.ok(checkHnSSet(g).length>=10);
+  for(const v of Object.values(g.views))v.frames.forEach(f=>{f[0]=1;});
+  assert.equal(checkHnSSet(g).length,0);
+  g.views.follower.frames.pop();
+  assert.match(checkHnSSet(g)[0].fix,/needs 6 frames/);
 });
