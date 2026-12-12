@@ -14,6 +14,8 @@ Read in order:
 7. [Verification and unfinished audit](VERIFICATION.md)
 8. [Recovered delivered-source reconciliation](DELIVERED_SOURCE_RECONCILIATION.md)
 
+**Sprite Workbench:** [Pixel Studio parity, phone UI and game-template overhaul](SPRITE_WORKBENCH_OVERHAUL.md) extends ART01–ART11 with a sequenced plan and release gates.
+
 ## Baseline and status discipline
 
 Audited implementation starts at PR #19 commit 57fde6d. The original 4.70.5 branch has now been reconciled with the delivered 4.72.5 web assets for the **4.72.6 signed test update**. Both recovered work and later Git fixes are retained. The APK preserves the exact delivered native shell; physical update/gameplay acceptance remains open. See [delivery evidence and limitations](DELIVERY_4_72_6.md).
