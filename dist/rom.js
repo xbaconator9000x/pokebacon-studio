@@ -189,16 +189,20 @@ export class GbaMaps {
     const candidates=[];
     for(let phase=0;phase<8;phase+=4){let run=[],start=0,zeros=0;
       const finish=()=>{while(run.length&&!run[run.length-1])run.pop();if(run.filter(Boolean).length>=30&&new Set(run.filter(Boolean)).size>=20)candidates.push({start,names:run});run=[];zeros=0;};
-      for(let at=phase;at<this.size-8;at+=8){const p=this.ptr(at+4),dims=[this.u8(at),this.u8(at+1),this.u8(at+2),this.u8(at+3)],empty=dims.every(v=>v===0)&&(this.u32(at+4)===0||p>=0);
+      for(let at=phase;at<this.size-8;at+=8){const p=this.ptr(at+4),dims=[this.u8(at),this.u8(at+1),this.u8(at+2),this.u8(at+3)],fill=dims.every(v=>v===215)&&this.u32(at+4)===0xd7d7d7d7,empty=fill||dims.every(v=>v===0)&&(this.u32(at+4)===0||p>=0);
         const text=p>=0&&dims.every(v=>v<=64)&&dims[2]>0&&dims[3]>0?decodeText(this.bytes,p,64):null;
-        if(text&&text.length>=2&&text.length<=48){if(!run.length)start=at;run.push(text);zeros=0;}
-        else if(empty&&zeros<8){if(!run.length)start=at;run.push(null);zeros++;}else finish();
+        if(text&&text.length>=2&&text.length<=48){if(!run.length)start=at;run.push(text);zeros=0;}else if(text===''){if(!run.length)start=at;run.push(null);zeros=0;}
+        else if(empty&&zeros<(fill||run.length-zeros>=20?160:8)){if(!run.length)start=at;run.push(null);zeros++;}else finish();
       }finish();
     }
-    const refs=new Map(candidates.map(c=>[c.start,0]));for(let at=0;at<this.size-4;at+=4){const p=this.ptr(at);if(refs.has(p))refs.set(p,refs.get(p)+1);}
-    candidates.forEach(c=>c.score=c.names.filter(Boolean).length+(refs.get(c.start)||0)*100);
+    for(const c of candidates){c.lead=0;while(c.lead<c.names.length&&!c.names[c.lead])c.lead++;}
+    const refs=new Map();for(const c of candidates)for(let k=0;k<=Math.min(c.lead,16);k++)refs.set(c.start+k*8,0);
+    for(let at=0;at<this.size-4;at+=4){const p=this.ptr(at);if(refs.has(p))refs.set(p,refs.get(p)+1);}
+    // A run can swallow blank rows that sit before the real table. Prefer the shift that something points to.
+    for(const c of candidates){let k=0;if(!refs.get(c.start)){for(let j=1;j<=Math.min(c.lead,16);j++)if(refs.get(c.start+j*8)){k=j;break;}}if(k){c.start+=k*8;c.names=c.names.slice(k);}c.refCount=refs.get(c.start)||0;}
+    candidates.forEach(c=>c.score=c.names.filter(Boolean).length+c.refCount*100);
     candidates.sort((a,b)=>b.score-a.score);const best=candidates[0];
-    if(best&&refs.get(best.start)){this.names=best.names.slice(0,256);this.nameOffset=0;this.nameTable=best.start;}
+    if(best&&best.refCount){this.names=best.names.slice(0,256);this.nameOffset=0;this.nameTable=best.start;}
   }
 
   byKey(key){return this.maps.find(m=>m.key===key);}

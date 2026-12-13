@@ -1821,7 +1821,7 @@
     "dist/rom-text.js": "6760adc366de1806872bf821fc36d8c9c3e321a4957d1ad8f5fc7116a103898c",
     "dist/rom-world.js": "bf5ee0dcb4df760710bf17b23af0c05a545ca6fd070c4095bcf145a02cb2d79b",
     "dist/rom-writer.js": "8c3fda069c958b798a279b29f3bb32bd363f4cf1fb5f9ace211a322d67f4655f",
-    "dist/rom.js": "011bd37ae1f4ab28ea61d4d2bbd9efce72469fb73051836020324c4d45924313",
+    "dist/rom.js": "6cfc22d366c058efea8bcb266e5b932bf33db006c285a0db3c1311c6d8554767",
     "dist/rse-game-data.js": "122599cfec5ffa02cd3c55bad79fe21b292a0f4e85a3dd28482f40c15d5a7569",
     "dist/save-profiles.js": "832d32d22f994d56162644d42980fe6acfcbc796cf5d1c52c01ea23df510dc29",
     "dist/save-worker.js": "af6ca816ee483ff37da6b2db825ba54daa9bf3e87ec3ee394f171c4d9e7af0dc",
