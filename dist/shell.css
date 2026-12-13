@@ -522,3 +522,18 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 
 .sprite-viewport,.sprite-mobile-stage .sprite-viewport,#spriteMini,.sprite-mobile-stage #spriteMini,.sprite-preview-line canvas{background:conic-gradient(#d9d9d9 25%,#fff 0 50%,#d9d9d9 0 75%,#fff 0) 0/16px 16px}
 #spriteMini,.sprite-mobile-stage #spriteMini,.sprite-preview-line canvas{background-size:8px 8px}
+
+/* Tiles sheet: compact toolbar, the grid comes first */
+.tile-library-tabs{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--surface-2,#1f2127);margin-bottom:8px}
+.tile-library-tabs button{min-height:36px;padding:6px 8px;border-radius:9px;border:0;background:transparent;font-size:.9em}
+.tile-library-tabs button.active,.tile-library-tabs button[aria-selected="true"]{background:var(--accent,#c8f560);color:#10130c}
+.tile-bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.tile-bar input{flex:1;min-width:0}
+.tile-bar .compact{white-space:nowrap}
+#sourceTileLibrary .palette-options{margin-bottom:8px}
+#sourceTileLibrary .palette-options summary{display:flex;flex-direction:column;gap:2px;min-height:0;padding:8px 12px}
+.sheet-now{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sourceTileLibrary .palette-controls{position:sticky;top:0;z-index:2;background:var(--sheet-bg,var(--surface,#16181d));padding:6px 0;margin:0 0 6px}
+#sourceTileLibrary .tile-footer{margin-top:10px}
+.tile-library-tabs button{white-space:nowrap}#sourceTileLibrary .palette-options summary::after{content:'Change sheet or filter ›';font-size:.8em;opacity:.6}#sourceTileLibrary .palette-options summary small{display:none}
+.toolbox-search-rows{display:flex;flex-wrap:wrap;gap:6px}.toolbox-search-rows input{flex:1 1 100%}.toolbox-search-rows select{flex:1 1 calc(50% - 3px);min-width:0}
