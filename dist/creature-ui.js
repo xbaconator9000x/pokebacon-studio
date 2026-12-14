@@ -6,6 +6,7 @@ import{gateLocal}from'./gate-cells.js';
 import{gameContext}from'./game-runtime.js';
 import{editsFor}from'./game-edits.js';
 import{studioData,spriteId,makeSpriteGroup}from'./sprite-workbench.js';
+import{decodeText}from'./rom.js';
 import{creatureDefaults,validateCreature,formRecord,importCreatureDesign,ABILITY_TRIGGERS,ABILITY_CONDITIONS,ABILITY_EFFECTS}from'./creature-model.js';
 import{readFormDonor,encodeCreatureText,EXPANDED_TYPE_NAMES}from'./expanded-form-native.js';
 export function creatureWorkshop(api){
@@ -14,7 +15,9 @@ export function creatureWorkshop(api){
  const group=()=>groups().find(g=>g.id===state.groupId);
  const edits=()=>state.context?editsFor(api.project(),state.context.hash):null;
  const profile=()=>state.context?.forms;
- const names=()=>[...(profile()?.species||state.context?.data?.species||[]),...(edits()?.forms||[]).map(f=>({id:f.slot,name:f.name}))];
+ let headerNames=null,headerFor=null;
+ const fromHeader=()=>{const c=state.context;if(!c)return[];if(headerFor===c)return headerNames;headerFor=c;headerNames=[];try{const b=c.reader.bytes,v=new DataView(b.buffer,b.byteOffset,b.byteLength),at=v.getUint32(0x144,true)-0x8000000,n=Math.min(c.sprites?.count||0,2000);if(!(at>0)||at+n*11>b.length||!n)return headerNames;const rows=[];for(let i=0;i<n;i++){const t=decodeText(b,at+i*11,11);rows.push({id:i,name:/^[A-Za-z0-9 .'\-♀♂é]{2,10}$/.test(t)?t:''});}if(rows.filter(r=>r.name).length>=n*.8)headerNames=rows;}catch(e){}return headerNames;};
+ const names=()=>[...(profile()?.species||(state.context?.data?.species?.length?state.context.data.species:fromHeader())),...(edits()?.forms||[]).map(f=>({id:f.slot,name:f.name}))];
  const textChoice=(id,label,list,value)=>`<label>${esc(label)}<input id="${id}" list="${id}Options" value="${esc(list.find(n=>n.id===value)?.name||'')} (#${value||0})"><datalist id="${id}Options">${list.map(n=>`<option value="${esc(n.name)} (#${n.id})"></option>`).join('')}</datalist></label>`;
  const parse=(id,list)=>{const t=$('#'+id).value,m=t.match(/\(#(\d+)\)$/),n=m?+m[1]:/^\d+$/.test(t)?+t:list.find(n=>n.name.toLowerCase()===t.toLowerCase())?.id;if(!list.some(e=>e.id===n))throw Error('Choose a named Pokémon from the list.');return n;};
  const number=(id,label,value,min,max)=>`<label>${esc(label)}<input id="${id}" type="number" min="${min}" max="${max}" value="${value}"></label>`;
