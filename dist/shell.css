@@ -540,3 +540,13 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 
 .rom-more{margin:0 0 10px;border-radius:12px;background:var(--surface-2,#1f2127)}.rom-more summary{padding:10px 12px;opacity:.75;cursor:pointer}.rom-more[open] summary{opacity:1}.rom-more>*:not(summary){margin:0 12px 10px}.rom-more button{display:block;width:calc(100% - 24px)}.rom-filter{display:flex;gap:8px}.rom-filter input{flex:1 1 55%;min-width:0}.rom-filter select{flex:1 1 40%;min-width:0}.rom-selection-line{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rom-selection-line button{min-height:34px;padding:4px 10px;font-size:.9em}
 .rom-filter{display:flex!important;flex-direction:row!important}.rom-filter input,.rom-filter select{width:auto!important;margin:0!important}
+
+#readyTileLibrary .toolbox-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding-bottom:2px}
+#readyTileLibrary .toolbox-tabs::-webkit-scrollbar{display:none}
+#readyTileLibrary .toolbox-tabs button{flex:0 0 auto;min-height:34px;padding:4px 12px;font-size:.92em}
+#readyTileLibrary .toolbox-result-line{display:flex;justify-content:space-between;align-items:center;margin:4px 0}
+#readyTileLibrary .toolbox-result-line button{min-height:32px;padding:2px 10px;font-size:.85em}
+#readyTileLibrary .objects-filters{margin:6px 0}
+#readyTileLibrary .toolbox-search input{min-height:40px}
+#readyTileLibrary .asset-group-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important}
+#readyTileLibrary .asset-group-tabs button{flex:0 0 auto!important;width:auto!important}
