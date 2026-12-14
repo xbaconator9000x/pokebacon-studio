@@ -1,10 +1,21 @@
 const words=v=>Array.isArray(v)?v.join(' '):String(v||'');
+const small=/^(and|of|the|in|a|at|on|to)$/i;
+const title=t=>t.split(' ').map((w,i)=>i&&small.test(w)?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+export function tidyPackName(raw){
+ let n=String(raw||'').trim();
+ if(/^source-profile$/i.test(n))return'Built-in objects';
+ const m=/(?:^|\/)ekat-s-public-tiles-(.+?)(?:\.png)?$/i.exec(n);
+ if(m)return'Ekat · '+title(m[1].replace(/-(aligned|normal-pallet)$/,'').replace(/^revisions-of-old-sets-/,'').replace(/[-_]+/g,' '));
+ if(/\.(png|gba|json)$/i.test(n)||/^[^ ]*[\\/]/.test(n))return title(n.split(/[\\/]/).pop().replace(/\.(png|gba|json)$/i,'').replace(/[-_]+/g,' '));
+ const e=/^Ekat · ([a-z].*)$/.exec(n);
+ return e?'Ekat · '+title(e[1]):n;
+}
 export function packInfo(p,lookup=()=>null){
- if(p.packId||p.packName)return{id:p.packId||p.packName,name:p.packName||p.packId};
+ if(p.packId||p.packName)return{id:p.packId||p.packName,name:tidyPackName(p.packName||p.packId)};
  const a=lookup(p.assetId||p.a||p.id)||p,original=lookup(a.sourceId),file=p.provenance?.filename||p.provenance?.file;
  const source=p.source||original?.name||a.packName;
  let name=file?/heart.*soul/i.test(file)?'Heart & Soul · Johto':/fire.*red/i.test(file)?'FireRed · Kanto':file.replace(/\.gba$/i,''):source||(/^creator-/.test(a.id||'')?(p.region?'ROM · '+p.region:'Creator collection'):a.rom?'Imported ROM · '+(a.rom.sourceId||'').slice(0,8):a.data?'My imported artwork':a.name||'Other');
- name=String(name).replace(/\s+/g,' ').trim();return{id:name.toLowerCase(),name};
+ name=tidyPackName(String(name).replace(/\s+/g,' ').trim());return{id:name.toLowerCase(),name};
 }
 export function packOptions(items,lookup){const packs=new Map();for(const p of items){const info=packInfo(p,lookup);if(!packs.has(info.id))packs.set(info.id,{...info,count:0});packs.get(info.id).count++;}return[...packs.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));}
 export function assetSearchText(p,lookup){return[p.name,p.category,words(p.tags),p.source,p.region,packInfo(p,lookup).name].filter(Boolean).join(' ').toLowerCase();}
