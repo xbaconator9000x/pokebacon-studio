@@ -537,3 +537,6 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #sourceTileLibrary .tile-footer{margin-top:10px}
 .tile-library-tabs button{white-space:nowrap}#sourceTileLibrary .palette-options summary::after{content:'Change sheet or filter ›';font-size:.8em;opacity:.6}#sourceTileLibrary .palette-options summary small{display:none}
 .toolbox-search-rows{display:flex;flex-wrap:wrap;gap:6px}.toolbox-search-rows input{flex:1 1 100%}.toolbox-search-rows select{flex:1 1 calc(50% - 3px);min-width:0}
+
+.rom-more{margin:0 0 10px;border-radius:12px;background:var(--surface-2,#1f2127)}.rom-more summary{padding:10px 12px;opacity:.75;cursor:pointer}.rom-more[open] summary{opacity:1}.rom-more>*:not(summary){margin:0 12px 10px}.rom-more button{display:block;width:calc(100% - 24px)}.rom-filter{display:flex;gap:8px}.rom-filter input{flex:1 1 55%;min-width:0}.rom-filter select{flex:1 1 40%;min-width:0}.rom-selection-line{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.rom-selection-line button{min-height:34px;padding:4px 10px;font-size:.9em}
+.rom-filter{display:flex!important;flex-direction:row!important}.rom-filter input,.rom-filter select{width:auto!important;margin:0!important}
