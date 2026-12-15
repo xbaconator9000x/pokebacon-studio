@@ -1,1 +1,4 @@
-preproc.wasm
+*.wasm
+browser-bench/cc1-arm.mjs
+browser-bench/input.i
+cc1-arm.wasm

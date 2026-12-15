@@ -1,0 +1,3 @@
+<!doctype html><script type=module>
+const w=new Worker('worker.js',{type:'module'});w.onmessage=e=>{console.log(JSON.stringify(e.data));if(!e.data.stage)window.result=e.data};w.onerror=e=>{window.result={error:e.message}};w.postMessage(1);
+</script>

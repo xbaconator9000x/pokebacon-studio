@@ -47,6 +47,22 @@ The link used the ARM `libc`, `libnosys` and `libgcc` archives from the system t
 
 Still native: the C preprocessor (cpp), gbafix and the graphics, map, script and sound tools. Nothing has run in a browser or on a phone yet.
 
+### Every build tool in WebAssembly (cloud workspace, Node)
+
+`scripts/wasm-tools/build-tools.sh` builds the decomp helper tools as WebAssembly (WASI): preproc, scaninc, gbagfx (with libpng 1.6.43 and zlib 1.3 built in), gbafix, mapjson, jsonproc, mid2agb, aif2pcm and ramscrgen. Changes are listed at the top of the script; the main ones are no C++ exceptions (errors still stop the tool) and a small `ifstream`/`ofstream` shim. `wasi-tool.mjs` runs them. The C preprocessor is the WebAssembly cc1 run with `-E` and the same target flags and include folders the native `arm-none-eabi-cpp` uses; on `src/pokemon.c` its output matches the native one apart from line markers.
+
+Spot checks against the native tools: preproc, mapjson, gbagfx, mid2agb and jsonproc give byte-identical output.
+
+Clean build of Heart & Soul (`make mostlyclean`, then one uninterrupted `make -j2` with cpp, cc1, preproc, as, ld, objcopy and all helper tools in WebAssembly): exit 0, 40 min 27 s on two cores. The ROM is identical to an earlier all-WebAssembly run and shows the same screens as the native build after 30 and 120 A presses (`evidence-hns-all-wasm-tools.png`).
+
+Rebuild after editing one C file: 21 s including the link (a no-change run is 15 s, mostly the link). `make -n` lists hundreds of steps in both the native and WebAssembly trees because of empty-recipe rules for generated headers, so it does not reflect what a real run rebuilds.
+
+Still native: `make` and the shell running the recipes, and `arm-none-eabi-ar` once for `libagbsyscall.a` (the package has an `ar` packer in JavaScript to replace it). The link still uses the system ARM `libc`, `libnosys` and `libgcc` archives.
+
+### First browser run
+
+`scripts/wasm-tools/browser-bench/` runs the WebAssembly cc1 in a module Web Worker. In headless Chromium on the cloud workspace it compiled the preprocessed `src/pokemon.c` (2 MB, the largest file) in 17.6 s, exit 0, with 0.1 s to fetch and 0.1 s to instantiate. The glue file is built for Node, so the page uses a copy with its environment switched to Web Worker; nothing else changed. Memory inside the worker was not measured, and DevTools CPU throttling did not slow the worker in a meaningful way, so there is still no phone figure.
+
 Verdict so far: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
