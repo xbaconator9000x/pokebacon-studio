@@ -28,7 +28,16 @@ Run on the cloud workspace with Node 22, not yet on a phone.
 
 Not measured: the full 312-file Heart & Soul build, linking, memory inside a mobile browser, and phone speed. Missing pieces for a full build: a `preproc` replacement (C++ tool, about 2,500 lines), `gbagfx`, `mapjson`, `jsonproc`, `mid2agb`, `aif2pcm`, `scaninc`, a `make` replacement, the linker script and the `agbcc` path for older games.
 
-Verdict so far: not ruled out. Go or no-go still needs a full build and a phone measurement.
+### Full build with WebAssembly compiler and preproc (cloud workspace)
+
+- `preproc` built to WebAssembly (WASI, 530 KB) with `scripts/wasm-tools/build-preproc.sh`. On `src/pokemon.c` its output is byte-identical to the native tool (92 ms).
+- The WebAssembly cc1 compiled the preprocessed `src/pokemon.c` in about 20 s.
+- Full Heart & Soul build (commit 751823a) with `make -j2 MODERN=1 CC1=<wasm cc1 wrapper> PREPROC=<wasm preproc wrapper>`: all 312 C files compiled, exit 0, 25 min 21 s wall time on two cores. Output is a 32 MB ROM.
+- The ROM differs in bytes from the native build (the WebAssembly GCC is 14.2, the native one 13.2.1), but it boots: after the same 30 A presses in the headless emulator its screen is identical to the native build's (Oak's intro, `evidence-hns-wasm-build-boot.png`).
+
+Still native in that build: the C preprocessor (cpp), the assembler, the linker, objcopy, gbafix and the graphics, map, script and sound tools. The WebAssembly package has as, ld and objcopy, so those are next, then cpp via `cc1 -E`, then the helper tools. Nothing has run in a browser or on a phone yet, and the 25 minutes is a full cold build: a phone build needs cached objects so edits only rebuild changed files.
+
+Verdict so far: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
 
