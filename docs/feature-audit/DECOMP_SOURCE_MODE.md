@@ -71,6 +71,21 @@ Headless Chromium on the cloud workspace, one worker: finished in 11 min 44 s, e
 
 Limits: the plan is recorded, not worked out by the runner, so it cannot yet rebuild only what changed; one worker only; worker memory was not measured; the system ARM headers and C libraries are served from the host; and this was a desktop-class cloud machine, not a phone.
 
+### Rebuilding only what changed, in the browser
+
+The runner now records, for every step, which files it read (with their version at the time) and wrote. For cpp the inputs come from the line markers in its output, so a C file depends on the headers it actually includes. A file's version only changes when its bytes change, so a step whose output comes out identical does not trigger the steps after it. An edit is sent to the worker as new file text and only dirty steps rerun.
+
+Same browser session, after a full build (12 min 22 s):
+
+| Change | Steps run | Time |
+| --- | --- | --- |
+| Same bytes written back | 0 of 20,094 | 0.02 s |
+| Oak's intro text in `data/text/birch_speech.inc` | 5 (event scripts, link, gbafix, objcopy, gbafix) | 2.5 s |
+| Comment added to `src/field_control_avatar.c` | 5 (that file, link and the three fix-up steps) | 2.8 s |
+| Both reverted | 6 | 4.3 s |
+
+The edited ROM shows the new line in the emulator (`evidence-browser-edit-rebuild.png`), and after reverting both files the ROM is byte-identical to the full build's. Nothing is kept between page loads yet: a reload starts with a full build until the build state is saved to browser storage.
+
 Verdict so far: a complete Heart & Soul build runs inside a browser with no server-side tools. Phone speed and memory, a dependency-aware planner and bundling the C library are what is left before it can ship. Earlier verdict: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next

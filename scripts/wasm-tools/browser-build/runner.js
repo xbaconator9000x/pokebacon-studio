@@ -4,6 +4,9 @@
 const enc = new TextEncoder(), dec = new TextDecoder();
 let M; // manifest
 const files = new Map();       // project-relative path -> Uint8Array (written or fetched)
+const version = new Map();     // path -> change counter (bumped only when bytes differ)
+let curReads = null;           // Set of paths read by the step being run
+const same = (a, b) => { if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
 const missing = new Set();
 const projSet = new Set();
 const stats = { fetched: 0, fetchedBytes: 0, byTool: {} };
@@ -29,13 +32,15 @@ function getSync(url) {
 }
 function readFile(rel) {
   rel = norm(rel);
+  if (curReads && !curReads.has(rel)) curReads.set(rel, version.get(rel) || 0);
   if (files.has(rel)) return files.get(rel);
   if (missing.has(rel) || !projSet.has(rel)) return null;
   const b = getSync('/proj/' + rel);
   if (b) files.set(rel, b); else missing.add(rel);
   return b;
 }
-function writeFile(rel, bytes) { files.set(norm(rel), bytes); }
+function writeFile(rel, bytes) { rel = norm(rel); const old = files.get(rel); if (!same(old, bytes)) version.set(rel, (version.get(rel) || 0) + 1); files.set(rel, bytes); if (curWrites) curWrites.add(rel); }
+let curWrites = null;
 function exists(rel) { rel = norm(rel); return files.has(rel) || projSet.has(rel); }
 function isDir(rel) {
   rel = norm(rel); if (!rel) return true;
@@ -174,6 +179,7 @@ async function loadGlue(name) {
   return glueCache.get(name);
 }
 const SYS_PREFIX = '/usr/';
+let emBroad = false;
 async function runEm(name, argv, cwd, mounts, outputs, stdin) {
   const { factory, module } = await loadGlue(name);
   let log = '', code = null;
@@ -186,6 +192,7 @@ async function runEm(name, argv, cwd, mounts, outputs, stdin) {
   const mk = d => { let c = ''; for (const p of d.split('/').filter(Boolean)) { c += '/' + p; try { FS.mkdir(c); } catch { } } };
   const P = '/proj';
   for (const m of mounts) {
+    if (curReads && !m.startsWith('/') && m !== '' && !emBroad && !curReads.has(m)) curReads.set(m, version.get(m) || 0);
     if (m.startsWith('/')) {
       // system file, absolute path served under the same path
       const dir = m.slice(0, m.lastIndexOf('/')); mk(dir);
@@ -300,7 +307,14 @@ async function runStage(argv, cwd, stdin) {
     const mounts = listUnder([...dirs].map(d => d ? d + '/' : ''));
     for (const s of M.sys) if (SYS_CPP.some(d => s.startsWith(d))) mounts.add(s);
     if (input === '-') user.push('/proj/.stdin/in');
+    emBroad = true;
     const r = await runEm('cc1-arm', ['-E', '-quiet', '-D__USES_INITFINI__', '-nostdinc', ...SYS_CPP.flatMap(d => ['-isystem', d]), ...user, '-mcpu=arm7tdmi', '-mfloat-abi=soft', '-marm', '-mlibarch=armv4t', '-march=armv4t', '-o', '.cpp-out'], cwd, mounts, ['.cpp-out'], input === '-' ? stdin : null);
+    emBroad = false;
+    if (r.code === 0 && curReads) {
+      const t = dec.decode(r.res['.cpp-out']);
+      for (const m of t.matchAll(/^# \d+ "([^"]+)"/gm)) { let p = m[1]; if (p.startsWith('/proj/')) p = p.slice(6); else if (p.startsWith('/') || p.startsWith('<')) continue; else p = norm(cwd + '/' + p); if (exists(p) && !curReads.has(p)) curReads.set(p, version.get(p) || 0); }
+      if (input && input !== '-') { const q = norm(cwd + '/' + input); if (!curReads.has(q)) curReads.set(q, version.get(q) || 0); }
+    }
     return done({ code: r.code, stdout: r.res['.cpp-out'] || new Uint8Array(0), stderr: r.log }, 'CPP');
   }
   if (cmd === 'CC1') {
@@ -382,7 +396,32 @@ async function runLine(cmd, cwd0) {
   return { code: 0, log };
 }
 
+const stepDeps = [];
+function record(i, reads, writes) {
+  // A file read before the step wrote it (in-place tools like gbafix) is recorded at its
+  // version after the step, so the step reruns only when something else changes it.
+  const ins = new Map(); for (const [p, v] of reads) ins.set(p, writes.has(p) ? (version.get(p) || 0) : v);
+  stepDeps[i] = { ins, outs: [...writes] };
+}
+async function rebuild(t0) {
+  let ran = 0, skipped = 0; const ranCmds = [];
+  for (let i = 0; i < M.plan.length; i++) {
+    const d = stepDeps[i];
+    let dirty = !d;
+    if (d) { for (const [p, v] of d.ins) if ((version.get(p) || 0) !== v) { dirty = true; break; } if (!dirty) for (const o of d.outs) if (!files.has(o)) { dirty = true; break; } }
+    if (!dirty) { skipped++; continue; }
+    const step = M.plan[i];
+    curReads = new Map(); curWrites = new Set();
+    const r = await runLine(step.cmd, step.cwd);
+    record(i, curReads, curWrites); curReads = curWrites = null;
+    ran++; ranCmds.push(step.cmd.slice(0, 120));
+    if (r.code) return { ok: false, step: i, cmd: step.cmd.slice(0, 300), log: r.log.slice(-1500) };
+  }
+  return { ok: true, ran, skipped, ranCmds: ranCmds.slice(0, 40), ms: performance.now() - t0 };
+}
 onmessage = async e => {
+  if (e.data && e.data.edit) { const t0 = performance.now(); for (const [p, text] of Object.entries(e.data.edit)) writeFile(p, enc.encode(text)); const r = await rebuild(t0); const rom = files.get('pokemonHnS.gba'); postMessage({ rebuilt: true, ...r, romSize: rom?.length }); if (rom) postMessage({ rom: rom.slice() }); return; }
+  if (e.data && e.data.read) { const b = readFile(e.data.read); postMessage({ readResult: b ? dec.decode(b) : null }); return; }
   const { limit } = e.data || {};
   const t0 = performance.now();
   M = await (await fetch('manifest.json')).json();
@@ -390,7 +429,9 @@ onmessage = async e => {
   const plan = limit ? M.plan.slice(0, limit) : M.plan;
   let i = 0, lastPost = 0;
   for (const step of plan) {
+    curReads = new Map(); curWrites = new Set();
     const r = await runLine(step.cmd, step.cwd);
+    record(i, curReads, curWrites); curReads = curWrites = null;
     i++;
     if (r.code) { postMessage({ done: true, ok: false, step: i, cmd: step.cmd.slice(0, 300), log: r.log.slice(-2000), ms: performance.now() - t0, stats }); return; }
     if (performance.now() - lastPost > 5000) { lastPost = performance.now(); postMessage({ progress: i, of: plan.length, ms: performance.now() - t0, files: files.size }); }
@@ -398,5 +439,5 @@ onmessage = async e => {
   const rom = files.get('pokemonHnS.gba');
   let mem = null; try { mem = performance.memory ? performance.memory.usedJSHeapSize : null; } catch { }
   postMessage({ done: true, ok: !!rom, steps: i, ms: performance.now() - t0, stats, romSize: rom?.length, jsHeap: mem, files: files.size });
-  if (rom) postMessage({ rom }, [rom.buffer]);
+  if (rom) postMessage({ rom: rom.slice() });
 };
