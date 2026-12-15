@@ -17,12 +17,21 @@ Related issues: #18 (adapters), #15 (feature delivery).
 
 Unit tests use a small synthetic project (`tests/decomp-project.test.js`). Unit success is not game execution. Parity status stays `not_verified`.
 
-## Compile question (open)
+## Compile spike (first measurements)
 
-Compiling a decomp on the device is not started. The plan is a go or no-go spike first: a WebAssembly build of the helper tools and an ARM GCC in a worker, measured for size, memory and time on a real phone. A build was done on a cloud workspace only (about four minutes, two cores, extra system package). Paid hosting stays at zero.
+Run on the cloud workspace with Node 22, not yet on a phone.
+
+- The npm package `romdev-platform-gba` 0.14.1 ships arm-none-eabi GCC 14.2 and binutils 2.42 as WebAssembly (cc1, as, ld, objcopy). Its build code accepts an injected tool runner so the same pipeline runs in a browser Web Worker. Size: about 33 MB unpacked, cc1 alone 28 MB (8 MB gzipped). Licence is GPL-3.0-or-later for the compiler parts, so any use needs the notices.
+- A trivial C file builds to a ROM in about one second.
+- One real file from the public Heart & Soul source (`src/field_control_avatar.c`, with the include tree mounted) compiled to ARM assembly in about 6.3 s, exit 0, parent process about 130 MB (the WebAssembly worker memory was not measured separately).
+- `src/main.c`, `src/pokemon.c` and `src/battle_main.c` fail, as expected: decomp builds run `preproc` (text charmap and `INCBIN`) and use generated headers before cc1. Those steps are not done yet.
+
+Not measured: the full 312-file Heart & Soul build, linking, memory inside a mobile browser, and phone speed. Missing pieces for a full build: a `preproc` replacement (C++ tool, about 2,500 lines), `gbagfx`, `mapjson`, `jsonproc`, `mid2agb`, `aif2pcm`, `scaninc`, a `make` replacement, the linker script and the `agbcc` path for older games.
+
+Verdict so far: not ruled out. Go or no-go still needs a full build and a phone measurement.
 
 ## Next
 
 1. Wire the reader into the Source workshop (maps and species lists for a source project).
 2. Species and map edits written back as source text and JSON.
-3. Compile spike.
+3. Build `preproc` and the other helper tools for the browser, then a full-project build with object caching.
