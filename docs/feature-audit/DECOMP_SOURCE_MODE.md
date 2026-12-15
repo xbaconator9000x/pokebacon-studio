@@ -37,6 +37,16 @@ Not measured: the full 312-file Heart & Soul build, linking, memory inside a mob
 
 Still native in that build: the C preprocessor (cpp), the assembler, the linker, objcopy, gbafix and the graphics, map, script and sound tools. The WebAssembly package has as, ld and objcopy, so those are next, then cpp via `cc1 -E`, then the helper tools. Nothing has run in a browser or on a phone yet, and the 25 minutes is a full cold build: a phone build needs cached objects so edits only rebuild changed files.
 
+### Assembler, linker and objcopy in WebAssembly too
+
+`scripts/wasm-tools/binutils-wrapper.mjs` runs the package's WebAssembly `as`, `ld` and `objcopy` as drop-ins: it copies the files a call needs (inputs, `.include` and `.incbin` targets, the build folder and named libraries for `ld`) into the tool's in-memory file system at the same paths, matches the working directory, and copies outputs back.
+
+Clean rebuild of every object with cc1, preproc, as, ld and objcopy all WebAssembly (`make -j2 MODERN=1 CC1=... PREPROC=... AS=... LD=... OBJCOPY=...`): 916 wrapper calls, exit 0. The first run stopped at `data/battle_ai_scripts.o` after about 29 minutes because the wrapper did not read standard input when `as` was given no file; after the fix, make resumed and finished the remaining objects plus the link in 46 s. The ROM matches the native build's screen after 30 and after 120 A presses (Heart & Soul game mode menu, `evidence-hns-wasm-full-binutils.png`).
+
+The link used the ARM `libc`, `libnosys` and `libgcc` archives from the system toolchain and the project's `libagbsyscall`. A browser build would have to ship those archives (newlib and libgcc licences apply).
+
+Still native: the C preprocessor (cpp), gbafix and the graphics, map, script and sound tools. Nothing has run in a browser or on a phone yet.
+
 Verdict so far: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
