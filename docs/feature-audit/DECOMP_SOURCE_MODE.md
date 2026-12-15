@@ -63,7 +63,15 @@ Still native: `make` and the shell running the recipes, and `arm-none-eabi-ar` o
 
 `scripts/wasm-tools/browser-bench/` runs the WebAssembly cc1 in a module Web Worker. In headless Chromium on the cloud workspace it compiled the preprocessed `src/pokemon.c` (2 MB, the largest file) in 17.6 s, exit 0, with 0.1 s to fetch and 0.1 s to instantiate. The glue file is built for Node, so the page uses a copy with its environment switched to Web Worker; nothing else changed. Memory inside the worker was not measured, and DevTools CPU throttling did not slow the worker in a meaningful way, so there is still no phone figure.
 
-Verdict so far: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
+### Full build inside a browser
+
+`scripts/wasm-tools/browser-build/` builds the whole project inside one Chromium Web Worker: no `make`, no shell and no native tool. A JavaScript runner replays the recorded clean build plan (20,094 steps from `make -n -B`) with a small shell, its own WASI layer for the helper tools, the Emscripten glue for cc1, as, ld and objcopy, and a JavaScript `ar`. Source files are fetched on demand (14,749 files, 35 MB) and outputs stay in memory.
+
+Headless Chromium on the cloud workspace, one worker: finished in 11 min 44 s, exit 0. The ROM is byte-identical to the Node all-WebAssembly build and shows the same screens as the native build after 30 and 120 A presses. Time by tool: cc1 472 s (322 files), cpp 131 s, gbagfx 43 s (16,089 images), as 18 s, mid2agb 18 s, preproc 10 s, mapjson 5 s, aif2pcm 4 s, ld 1 s. It is faster than the Node harness because tools are compiled once and no process is started per step.
+
+Limits: the plan is recorded, not worked out by the runner, so it cannot yet rebuild only what changed; one worker only; worker memory was not measured; the system ARM headers and C libraries are served from the host; and this was a desktop-class cloud machine, not a phone.
+
+Verdict so far: a complete Heart & Soul build runs inside a browser with no server-side tools. Phone speed and memory, a dependency-aware planner and bundling the C library are what is left before it can ship. Earlier verdict: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
 

@@ -1,0 +1,4 @@
+<!doctype html><script type=module>
+window.msgs=[];
+window.start=limit=>{const w=new Worker('runner.js',{type:'module'});w.onmessage=e=>{const d=e.data;if(d.rom){let s='';const b=d.rom;for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));window.romB64=btoa(s);return}window.msgs.push(d);if(d.done)window.final=d};w.onerror=e=>{window.final={error:e.message}}; w.postMessage({limit});};
+</script>

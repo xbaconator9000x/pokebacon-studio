@@ -1,0 +1,402 @@
+// In-browser decomp build runner (Web Worker). Replays a recorded build plan with
+// every tool in WebAssembly over an in-memory file system. Source files are read
+// on demand from the page's server with synchronous requests (allowed in workers).
+const enc = new TextEncoder(), dec = new TextDecoder();
+let M; // manifest
+const files = new Map();       // project-relative path -> Uint8Array (written or fetched)
+const missing = new Set();
+const projSet = new Set();
+const stats = { fetched: 0, fetchedBytes: 0, byTool: {} };
+
+function norm(p) {
+  const out = [];
+  for (const part of p.split('/')) {
+    if (!part || part === '.') continue;
+    if (part === '..') out.pop(); else out.push(part);
+  }
+  return out.join('/');
+}
+function getSync(url) {
+  const x = new XMLHttpRequest();
+  x.open('GET', url, false);
+  x.overrideMimeType('text/plain; charset=x-user-defined');
+  x.send();
+  if (x.status !== 200) return null;
+  const s = x.responseText, b = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255;
+  stats.fetched++; stats.fetchedBytes += b.length;
+  return b;
+}
+function readFile(rel) {
+  rel = norm(rel);
+  if (files.has(rel)) return files.get(rel);
+  if (missing.has(rel) || !projSet.has(rel)) return null;
+  const b = getSync('/proj/' + rel);
+  if (b) files.set(rel, b); else missing.add(rel);
+  return b;
+}
+function writeFile(rel, bytes) { files.set(norm(rel), bytes); }
+function exists(rel) { rel = norm(rel); return files.has(rel) || projSet.has(rel); }
+function isDir(rel) {
+  rel = norm(rel); if (!rel) return true;
+  const pre = rel + '/';
+  for (const k of files.keys()) if (k.startsWith(pre)) return true;
+  for (const k of projSet) if (k.startsWith(pre)) return true;
+  return false;
+}
+function listUnder(prefixes) {
+  const out = new Set();
+  for (const k of projSet) if (prefixes.some(p => k.startsWith(p))) out.add(k);
+  for (const k of files.keys()) if (prefixes.some(p => k.startsWith(p))) out.add(k);
+  return out;
+}
+
+// ---------- WASI (preview1) for the helper tools ----------
+const wasmCache = new Map();
+async function loadWasm(name) {
+  if (!wasmCache.has(name)) wasmCache.set(name, await WebAssembly.compileStreaming(fetch(name + '.wasm')));
+  return wasmCache.get(name);
+}
+class Exit { constructor(c) { this.code = c; } }
+function runWasi(mod, argv, cwd, stdin) {
+  let mem; const fds = new Map();
+  let stdout = [], stderr = '';
+  let stdinPos = 0;
+  fds.set(3, { dir: true, path: '' });
+  let nextFd = 4;
+  const v = () => new DataView(mem.buffer), u8 = () => new Uint8Array(mem.buffer);
+  const str = (p, l) => dec.decode(u8().slice(p, p + l));
+  const resolve = p => norm((cwd ? cwd + '/' : '') + p);
+  const args = argv.map(a => enc.encode(a + '\0'));
+  const W = {
+    args_sizes_get(c, s) { v().setUint32(c, args.length, true); v().setUint32(s, args.reduce((a, b) => a + b.length, 0), true); return 0; },
+    args_get(pp, bp) { let o = bp; args.forEach((a, i) => { v().setUint32(pp + i * 4, o, true); u8().set(a, o); o += a.length; }); return 0; },
+    environ_sizes_get(c, s) { v().setUint32(c, 0, true); v().setUint32(s, 0, true); return 0; },
+    environ_get() { return 0; },
+    clock_time_get(id, prec, out) { v().setBigUint64(out, BigInt(Math.round(performance.now() * 1e6)), true); return 0; },
+    clock_res_get(id, out) { v().setBigUint64(out, 1000n, true); return 0; },
+    random_get(p, l) { crypto.getRandomValues(u8().subarray(p, p + l)); return 0; },
+    fd_prestat_get(fd, p) { if (fd !== 3) return 8; v().setUint8(p, 0); v().setUint32(p + 4, 1, true); return 0; },
+    fd_prestat_dir_name(fd, p, l) { if (fd !== 3) return 8; u8()[p] = 47; return 0; },
+    fd_fdstat_get(fd, p) {
+      const f = fd <= 2 ? { tty: true } : fds.get(fd); if (!f) return 8;
+      v().setUint8(p, f.dir ? 3 : fd <= 2 ? 2 : 4); v().setUint16(p + 2, 0, true);
+      v().setBigUint64(p + 8, 0xffffffffn, true); v().setBigUint64(p + 16, 0xffffffffn, true); return 0;
+    },
+    fd_fdstat_set_flags() { return 0; },
+    fd_filestat_get(fd, p) {
+      const f = fds.get(fd); if (!f && fd > 2) return 8;
+      const d = v(); for (let i = 0; i < 64; i += 8) d.setBigUint64(p + i, 0n, true);
+      d.setUint8(p + 16, f?.dir ? 3 : fd <= 2 ? 2 : 4);
+      d.setBigUint64(p + 32, BigInt(f && !f.dir ? f.data.length : 0), true); return 0;
+    },
+    path_filestat_get(fd, flags, pp, pl, out) {
+      const rel = resolve(str(pp, pl)); const d = v();
+      for (let i = 0; i < 64; i += 8) d.setBigUint64(out + i, 0n, true);
+      if (exists(rel)) { d.setUint8(out + 16, 4); d.setBigUint64(out + 32, BigInt(readFile(rel)?.length || 0), true); return 0; }
+      if (isDir(rel)) { d.setUint8(out + 16, 3); return 0; }
+      return 44;
+    },
+    path_open(dirfd, df, pp, pl, oflags, rb, ri, fdflags, outfd) {
+      const rel = resolve(str(pp, pl));
+      const creat = oflags & 1, dir = oflags & 2, trunc = oflags & 8;
+      const write = (rb & 64n) !== 0n;
+      if (dir) { if (!isDir(rel)) return 54; fds.set(nextFd, { dir: true, path: rel }); v().setUint32(outfd, nextFd++, true); return 0; }
+      let data = trunc ? null : readFile(rel);
+      if (!data) { if (!creat && !trunc) return isDir(rel) ? 31 : 44; data = new Uint8Array(0); }
+      const f = { path: rel, data: data, len: data.length, pos: 0, write, append: (fdflags & 1) !== 0, dirty: !!(creat || trunc) };
+      if (write) f.data = new Uint8Array(Math.max(16, data.length)), f.data.set(data);
+      fds.set(nextFd, f); v().setUint32(outfd, nextFd++, true); return 0;
+    },
+    fd_read(fd, iovs, n, outp) {
+      let total = 0;
+      for (let i = 0; i < n; i++) {
+        const p = v().getUint32(iovs + i * 8, true), l = v().getUint32(iovs + i * 8 + 4, true);
+        let chunk;
+        if (fd === 0) { chunk = stdin ? stdin.subarray(stdinPos, stdinPos + l) : new Uint8Array(0); stdinPos += chunk.length; }
+        else { const f = fds.get(fd); if (!f) return 8; chunk = f.data.subarray(f.pos, Math.min(f.len, f.pos + l)); f.pos += chunk.length; }
+        u8().set(chunk, p); total += chunk.length; if (chunk.length < l) break;
+      }
+      v().setUint32(outp, total, true); return 0;
+    },
+    fd_pread(fd, iovs, n, off, outp) { const f = fds.get(fd); if (!f) return 8; const save = f.pos; f.pos = Number(off); const r = W.fd_read(fd, iovs, n, outp); f.pos = save; return r; },
+    fd_write(fd, iovs, n, outp) {
+      let total = 0;
+      for (let i = 0; i < n; i++) {
+        const p = v().getUint32(iovs + i * 8, true), l = v().getUint32(iovs + i * 8 + 4, true);
+        const chunk = u8().slice(p, p + l);
+        if (fd === 1) stdout.push(chunk);
+        else if (fd === 2) stderr += dec.decode(chunk);
+        else {
+          const f = fds.get(fd); if (!f) return 8;
+          if (f.append) f.pos = f.len;
+          const need = f.pos + l;
+          if (need > f.data.length) { const nb = new Uint8Array(Math.max(need, f.data.length * 2)); nb.set(f.data.subarray(0, f.len)); f.data = nb; }
+          f.data.set(chunk, f.pos); f.pos += l; f.len = Math.max(f.len, f.pos); f.dirty = true;
+        }
+        total += l;
+      }
+      v().setUint32(outp, total, true); return 0;
+    },
+    fd_seek(fd, off, whence, outp) {
+      const f = fds.get(fd); if (!f || f.dir) return 70;
+      const o = Number(off); f.pos = whence === 0 ? o : whence === 1 ? f.pos + o : f.len + o;
+      v().setBigUint64(outp, BigInt(f.pos), true); return 0;
+    },
+    fd_tell(fd, outp) { const f = fds.get(fd); if (!f) return 8; v().setBigUint64(outp, BigInt(f.pos), true); return 0; },
+    fd_close(fd) { const f = fds.get(fd); if (f && f.dirty) writeFile(f.path, f.data.slice(0, f.len)); fds.delete(fd); return 0; },
+    fd_sync() { return 0; }, fd_datasync() { return 0; },
+    fd_readdir() { return 52; },
+    path_create_directory() { return 0; },
+    path_unlink_file(fd, pp, pl) { const rel = resolve(str(pp, pl)); files.delete(rel); missing.add(rel); return 0; },
+    path_remove_directory() { return 0; },
+    path_rename(fd, op, ol, nfd, np, nl) { const a = resolve(str(op, ol)), b = resolve(str(np, nl)); const d = readFile(a); if (!d) return 44; writeFile(b, d); files.delete(a); missing.add(a); return 0; },
+    poll_oneoff() { return 52; }, sched_yield() { return 0; },
+    proc_exit(c) { throw new Exit(c); },
+  };
+  const inst = new WebAssembly.Instance(mod, { wasi_snapshot_preview1: W });
+  mem = inst.exports.memory;
+  let code = 0;
+  try { inst.exports._start(); } catch (e) { if (e instanceof Exit) code = e.code; else { stderr += '\n' + e; code = 134; } }
+  for (const [fd, f] of fds) if (f.dirty) writeFile(f.path, f.data.slice(0, f.len));
+  const outLen = stdout.reduce((a, b) => a + b.length, 0), out = new Uint8Array(outLen);
+  let o = 0; for (const c of stdout) { out.set(c, o); o += c.length; }
+  return { code, stdout: out, stderr };
+}
+
+// ---------- Emscripten binutils and cc1 ----------
+const glueCache = new Map();
+async function loadGlue(name) {
+  if (!glueCache.has(name)) {
+    const [factory, module] = await Promise.all([import('./' + name + '.mjs').then(m => m.default), WebAssembly.compileStreaming(fetch(name + '.wasm'))]);
+    glueCache.set(name, { factory, module });
+  }
+  return glueCache.get(name);
+}
+const SYS_PREFIX = '/usr/';
+async function runEm(name, argv, cwd, mounts, outputs, stdin) {
+  const { factory, module } = await loadGlue(name);
+  let log = '', code = null;
+  const mod = await factory({
+    noInitialRun: true, print: m => log += m + '\n', printErr: m => log += m + '\n',
+    quit: (s, e) => { code = s; throw e ?? new Error('exit'); }, onExit: s => { code = s; },
+    instantiateWasm: (imports, cb) => { WebAssembly.instantiate(module, imports).then(i => cb(i)); return {}; },
+  });
+  const FS = mod.FS;
+  const mk = d => { let c = ''; for (const p of d.split('/').filter(Boolean)) { c += '/' + p; try { FS.mkdir(c); } catch { } } };
+  const P = '/proj';
+  for (const m of mounts) {
+    if (m.startsWith('/')) {
+      // system file, absolute path served under the same path
+      const dir = m.slice(0, m.lastIndexOf('/')); mk(dir);
+      try { FS.createLazyFile(dir, m.slice(m.lastIndexOf('/') + 1), m, true, false); } catch { }
+    } else if (files.has(m)) {
+      const d = P + '/' + m; mk(d.slice(0, d.lastIndexOf('/'))); FS.writeFile(d, files.get(m));
+    } else if (projSet.has(m) && !missing.has(m)) {
+      const d = P + '/' + m; const dir = d.slice(0, d.lastIndexOf('/')); mk(dir);
+      try { FS.createLazyFile(dir, d.slice(d.lastIndexOf('/') + 1), '/proj/' + m, true, false); } catch { }
+    }
+  }
+  mk(P + '/' + cwd); for (const o of outputs) { const d = P + '/' + norm(cwd + '/' + o); mk(d.slice(0, d.lastIndexOf('/'))); }
+  if (stdin) { mk(P + '/.stdin'); FS.writeFile(P + '/.stdin/in', stdin); }
+  FS.chdir(P + (cwd ? '/' + cwd : ''));
+  try { mod.callMain(argv); } catch (e) { if (code == null) code = e?.status ?? 1; }
+  if (code == null) code = 0;
+  const res = {};
+  if (code === 0) for (const o of outputs) { const rel = norm(cwd + '/' + o); try { res[o] = FS.readFile(P + '/' + rel); writeFile(rel, res[o]); } catch { log += 'missing output ' + o + '\n'; code = 1; } }
+  return { code, log, res };
+}
+const SYS_CPP = ['/usr/lib/gcc/arm-none-eabi/13.2.1/include', '/usr/lib/gcc/arm-none-eabi/13.2.1/include-fixed', '/usr/include/newlib'];
+function scanAsIncludes(text, cwd, incDirs, mounts, depth = 0) {
+  if (depth > 20) return;
+  for (const m of text.matchAll(/^\s*\.(include|incbin)\s+"([^"]+)"/gm)) {
+    for (const d of [cwd, ...incDirs]) {
+      const p = norm(d + '/' + m[2]);
+      if (mounts.has(p)) break;
+      if (exists(p)) { mounts.add(p); if (m[1] === 'include') { const b = readFile(p); if (b) scanAsIncludes(dec.decode(b), p.slice(0, p.lastIndexOf('/')), incDirs, mounts, depth + 1); } break; }
+    }
+  }
+}
+
+// ---------- tiny shell for recipe lines ----------
+function tokenize(s) {
+  const toks = []; let cur = null, i = 0;
+  const push = () => { if (cur !== null) toks.push(cur); cur = null; };
+  while (i < s.length) {
+    const c = s[i];
+    if (c === ' ' || c === '\t') { push(); i++; continue; }
+    if (s.startsWith('&&', i)) { push(); toks.push({ op: '&&' }); i += 2; continue; }
+    if (s.startsWith('<(', i)) { push(); let depth = 1, j = i + 2; while (j < s.length && depth) { if (s[j] === '(') depth++; else if (s[j] === ')') depth--; j++; } toks.push({ proc: s.slice(i + 2, j - 1) }); i = j; continue; }
+    if (s.startsWith('>>', i)) { push(); toks.push({ op: '>>' }); i += 2; continue; }
+    if (c === '>') { push(); toks.push({ op: '>' }); i++; continue; }
+    if (c === '|') { push(); toks.push({ op: '|' }); i++; continue; }
+    if (c === '"' || c === "'") { const j = s.indexOf(c, i + 1); cur = (cur ?? '') + s.slice(i + 1, j); i = j + 1; continue; }
+    cur = (cur ?? '') + c; i++;
+  }
+  push(); return toks;
+}
+function echoE(s) { return s.replace(/\\n/g, '\n').replace(/\\t/g, '\t'); }
+function concat(list) { const n = list.reduce((a, b) => a + b.length, 0), o = new Uint8Array(n); let k = 0; for (const b of list) { o.set(b, k); k += b.length; } return o; }
+
+function arPack(members) {
+  const syms = [];
+  const names = Object.keys(members);
+  const globals = n => {
+    const obj = members[n], dv = new DataView(obj.buffer, obj.byteOffset, obj.byteLength), out = [];
+    const shoff = dv.getUint32(0x20, true), shentsize = dv.getUint16(0x2e, true), shnum = dv.getUint16(0x30, true);
+    for (let i = 0; i < shnum; i++) {
+      const sh = shoff + i * shentsize; if (dv.getUint32(sh + 4, true) !== 2) continue;
+      const so = dv.getUint32(sh + 16, true), ss = dv.getUint32(sh + 20, true), link = dv.getUint32(sh + 24, true), ent = dv.getUint32(sh + 36, true) || 16;
+      const str = dv.getUint32(shoff + link * shentsize + 16, true);
+      for (let k = 0; k < ss / ent; k++) {
+        const s = so + k * ent, nm = dv.getUint32(s, true), info = obj[s + 12], shndx = dv.getUint16(s + 14, true), bind = info >> 4;
+        if ((bind === 1 || bind === 2) && shndx !== 0 && nm) { let e = str + nm; while (obj[e]) e++; out.push(dec.decode(obj.subarray(str + nm, e))); }
+      }
+    }
+    return out;
+  };
+  names.forEach((n, i) => globals(n).forEach(s => syms.push([s, i])));
+  const hdr = (name, size) => enc.encode(name.padEnd(16) + '0'.padEnd(12) + '0'.padEnd(6) + '0'.padEnd(6) + '644'.padEnd(8) + String(size).padEnd(10) + '`\n');
+  const blob = enc.encode(syms.map(s => s[0]).join('\0') + (syms.length ? '\0' : ''));
+  let idxLen = 4 + syms.length * 4 + blob.length; if (idxLen & 1) idxLen++;
+  const arName = {}; let longStr = '';
+  for (const n of names) { if (n.length < 16) arName[n] = n + '/'; else { arName[n] = '/' + longStr.length; longStr += n + '/\n'; } }
+  const longTab = enc.encode(longStr);
+  let pos = 8 + 60 + idxLen + (longTab.length ? 60 + longTab.length + (longTab.length & 1) : 0); const offs = [];
+  for (const n of names) { offs.push(pos); pos += 60 + members[n].length + (members[n].length & 1); }
+  const idx = new Uint8Array(idxLen), dv = new DataView(idx.buffer);
+  dv.setUint32(0, syms.length); syms.forEach((s, i) => dv.setUint32(4 + i * 4, offs[s[1]])); idx.set(blob, 4 + syms.length * 4);
+  const parts = [enc.encode('!<arch>\n'), hdr('/', idxLen), idx];
+  if (longTab.length) { parts.push(hdr('//', longTab.length), longTab); if (longTab.length & 1) parts.push(enc.encode('\n')); }
+  for (const n of names) { parts.push(hdr(arName[n], members[n].length), members[n]); if (members[n].length & 1) parts.push(enc.encode('\n')); }
+  return concat(parts);
+}
+
+const WASI_TOOLS = { GFX: 'gbagfx', AIF: 'aif2pcm', MID: 'mid2agb', MAPJSON: 'mapjson', JSONPROC: 'jsonproc', FIX: 'gbafix', PREPROC: 'preproc', RAMSCRGEN: 'ramscrgen' };
+
+async function runStage(argv, cwd, stdin) {
+  const [cmd, ...a] = argv;
+  const t0 = performance.now();
+  const done = (r, tool) => { const s = stats.byTool[tool] ??= { n: 0, ms: 0 }; s.n++; s.ms += performance.now() - t0; return r; };
+  if (WASI_TOOLS[cmd]) return done(runWasi(await loadWasm(WASI_TOOLS[cmd]), [WASI_TOOLS[cmd], ...a], cwd, stdin), cmd);
+  if (cmd === 'cat') {
+    const parts = a.map(x => x === '-' ? stdin : x.startsWith('\u0000proc:') ? enc.encode(x.slice(6)) : readFile(cwd + '/' + x));
+    if (parts.some(p => !p)) return { code: 1, stdout: new Uint8Array(0), stderr: 'cat: missing input' };
+    return done({ code: 0, stdout: concat(parts), stderr: '' }, 'cat');
+  }
+  if (cmd === 'cp') { const d = readFile(cwd + '/' + a[0]); if (!d) return { code: 1, stderr: 'cp: missing ' + a[0], stdout: new Uint8Array(0) }; writeFile(cwd + '/' + a[1], d.slice()); return { code: 0, stdout: new Uint8Array(0), stderr: '' }; }
+  if (cmd === 'head' && a[0] === '-c' && a[2] === '/dev/zero') return { code: 0, stdout: new Uint8Array(Number(a[1])), stderr: '' };
+  if (cmd === 'sed') { const m = /^s#(.*)#(.*)#g$/.exec(a[0]); const t = dec.decode(readFile(cwd + '/' + a[1])); return { code: 0, stdout: enc.encode(t.split(m[1]).join(m[2])), stderr: '' }; }
+  if (cmd === 'arm-none-eabi-ar') { const out = a[1], mem = {}; for (const o of a.slice(2)) mem[o] = readFile(cwd + '/' + o); writeFile(cwd + '/' + out, arPack(mem)); return done({ code: 0, stdout: new Uint8Array(0), stderr: '' }, 'ar'); }
+  if (cmd === 'CPP') {
+    const user = [], dirs = new Set(); let input = null;
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i];
+      if (x === '-I' || x === '-iquote') { dirs.add(norm(cwd + '/' + a[i + 1])); user.push(x, a[++i]); continue; }
+      if (x === '-') { input = '-'; continue; }
+      if (!x.startsWith('-')) { input = x; dirs.add(norm(cwd + '/' + x).replace(/\/[^/]*$/, '')); user.push(x); continue; }
+      user.push(x);
+    }
+    const mounts = listUnder([...dirs].map(d => d ? d + '/' : ''));
+    for (const s of M.sys) if (SYS_CPP.some(d => s.startsWith(d))) mounts.add(s);
+    if (input === '-') user.push('/proj/.stdin/in');
+    const r = await runEm('cc1-arm', ['-E', '-quiet', '-D__USES_INITFINI__', '-nostdinc', ...SYS_CPP.flatMap(d => ['-isystem', d]), ...user, '-mcpu=arm7tdmi', '-mfloat-abi=soft', '-marm', '-mlibarch=armv4t', '-march=armv4t', '-o', '.cpp-out'], cwd, mounts, ['.cpp-out'], input === '-' ? stdin : null);
+    return done({ code: r.code, stdout: r.res['.cpp-out'] || new Uint8Array(0), stderr: r.log }, 'CPP');
+  }
+  if (cmd === 'CC1') {
+    const opts = ['-quiet', '-fpreprocessed']; let out = '-';
+    for (let i = 0; i < a.length; i++) { if (a[i] === '-o') { out = a[++i]; continue; } if (a[i] === '-') continue; opts.push(a[i]); }
+    const r = await runEm('cc1-arm', [...opts, '/proj/.stdin/in', '-o', '.cc1-out'], cwd, new Set(), ['.cc1-out'], stdin);
+    return done({ code: r.code, stdout: r.res['.cc1-out'] || new Uint8Array(0), stderr: r.log }, 'CC1');
+  }
+  if (cmd === 'AS') {
+    const args = [], incDirs = [cwd]; let out = null, input = null;
+    for (let i = 0; i < a.length; i++) {
+      const x = a[i];
+      if (x === '-o') { out = a[++i]; continue; }
+      if (x === '-I') { incDirs.push(norm(cwd + '/' + a[i + 1])); args.push(x, a[++i]); continue; }
+      if (x === '--defsym') { args.push(x, a[++i]); continue; }
+      if (x === '-') { input = '-'; continue; }
+      if (!x.startsWith('-')) { input = x; args.push(x); continue; }
+      args.push(x);
+    }
+    const mounts = new Set();
+    let text;
+    if (input && input !== '-') { mounts.add(norm(cwd + '/' + input)); text = readFile(cwd + '/' + input); } else { text = stdin; args.push('/proj/.stdin/in'); }
+    scanAsIncludes(dec.decode(text || new Uint8Array(0)), cwd, incDirs, mounts);
+    const r = await runEm('arm-none-eabi-as', [...args, '-o', out], cwd, mounts, [out], input && input !== '-' ? null : stdin);
+    return done({ code: r.code, stdout: new Uint8Array(0), stderr: r.log }, 'AS');
+  }
+  if (cmd === 'LD') {
+    const outs = [], mounts = new Set(), L = [];
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === '-o') outs.push(a[i + 1]);
+      if (a[i] === '-Map') outs.push(a[i + 1]);
+      if (a[i] === '-L') L.push(a[i + 1]); else if (a[i].startsWith('-L') && a[i].length > 2) L.push(a[i].slice(2));
+    }
+    for (const k of listUnder([cwd + '/'])) mounts.add(k);
+    for (const x of a) if (!x.startsWith('-') && !x.startsWith('/')) { const p = norm(cwd + '/' + x); if (exists(p)) mounts.add(p); }
+    for (const x of a) if (x.startsWith('-l')) {
+      for (const d of L) {
+        const lib = 'lib' + x.slice(2) + '.a';
+        if (d.startsWith('/')) { const p = norm(d) ; const full = '/' + p + '/' + lib; if (M.sys.includes(full)) { mounts.add(full); break; } }
+        else { const p = norm(cwd + '/' + d + '/' + lib); if (exists(p)) { mounts.add(p); break; } }
+      }
+    }
+    const r = await runEm('arm-none-eabi-ld', a, cwd, mounts, outs, null);
+    return done({ code: r.code, stdout: new Uint8Array(0), stderr: r.log }, 'LD');
+  }
+  if (cmd === 'OBJCOPY') {
+    const pos = a.filter((x, i) => !x.startsWith('-') && a[i - 1] !== '-O');
+    const r = await runEm('arm-none-eabi-objcopy', a, cwd, new Set([norm(cwd + '/' + pos[0])]), [pos[1]], null);
+    return done({ code: r.code, stdout: new Uint8Array(0), stderr: r.log }, 'OBJCOPY');
+  }
+  return { code: 127, stdout: new Uint8Array(0), stderr: 'unknown command ' + cmd };
+}
+
+async function runLine(cmd, cwd0) {
+  let cwd = cwd0;
+  const toks = tokenize(cmd);
+  const lists = [[]]; for (const t of toks) { if (t.op === '&&') lists.push([]); else lists[lists.length - 1].push(t); }
+  let log = '';
+  for (const list of lists) {
+    if (list[0] === 'cd') { cwd = norm(cwd + '/' + list[1]); continue; }
+    const stages = [[]]; for (const t of list) { if (t.op === '|') stages.push([]); else stages[stages.length - 1].push(t); }
+    let data = null, last = null;
+    for (const st of stages) {
+      const argv = []; let redir = null;
+      for (let i = 0; i < st.length; i++) {
+        const t = st[i];
+        if (t.op === '>' || t.op === '>>') { redir = { op: t.op, path: st[++i] }; continue; }
+        if (typeof t === 'string' && t.startsWith('>') && t.length > 1) { redir = { op: '>', path: t.slice(1) }; continue; }
+        if (t.proc) { const pt = tokenize(t.proc); const ea = pt.slice(1).filter(x => x !== '-e'); argv.push('\u0000proc:' + echoE(ea.join(' ')) + '\n'); continue; }
+        argv.push(t);
+      }
+      const r = await runStage(argv, cwd, data);
+      log += r.stderr || '';
+      if (r.code) return { code: r.code, log: log + `\n[stage failed: ${argv[0]} exit ${r.code}]` };
+      data = r.stdout; last = r;
+      if (redir) { const p = norm(cwd + '/' + redir.path); writeFile(p, redir.op === '>>' ? concat([readFile(p) || new Uint8Array(0), data]) : data); data = null; }
+    }
+  }
+  return { code: 0, log };
+}
+
+onmessage = async e => {
+  const { limit } = e.data || {};
+  const t0 = performance.now();
+  M = await (await fetch('manifest.json')).json();
+  for (const p of M.proj) projSet.add(p);
+  const plan = limit ? M.plan.slice(0, limit) : M.plan;
+  let i = 0, lastPost = 0;
+  for (const step of plan) {
+    const r = await runLine(step.cmd, step.cwd);
+    i++;
+    if (r.code) { postMessage({ done: true, ok: false, step: i, cmd: step.cmd.slice(0, 300), log: r.log.slice(-2000), ms: performance.now() - t0, stats }); return; }
+    if (performance.now() - lastPost > 5000) { lastPost = performance.now(); postMessage({ progress: i, of: plan.length, ms: performance.now() - t0, files: files.size }); }
+  }
+  const rom = files.get('pokemonHnS.gba');
+  let mem = null; try { mem = performance.memory ? performance.memory.usedJSHeapSize : null; } catch { }
+  postMessage({ done: true, ok: !!rom, steps: i, ms: performance.now() - t0, stats, romSize: rom?.length, jsHeap: mem, files: files.size });
+  if (rom) postMessage({ rom }, [rom.buffer]);
+};
