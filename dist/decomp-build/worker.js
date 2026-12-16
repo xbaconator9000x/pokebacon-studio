@@ -614,7 +614,9 @@ onmessage = async e => {
   const post = (type, extra) => postMessage({ type, ...extra });
   try {
     if (d.toolchain && !sysFiles.size) {
-      for (const base of [].concat(d.toolchain)) { const u = new URL(base, self.location.href).href; try { const r = await fetch(new URL('files.json', u)); if (r.ok) { TOOLCHAIN = u; break; } } catch { } }
+      let found = false;
+      for (const base of [].concat(d.toolchain)) { const u = new URL(base, self.location.href).href; try { const r = await fetch(new URL('files.json', u)); if (r.ok) { TOOLCHAIN = u; found = true; break; } } catch { } }
+      if (!found) throw new Error('Could not download the compiler. Check your internet connection and try again. It is a one-off download of about 41 MB.');
     }
     if (d.projectKey && d.projectKey !== projectKey) { projectKey = d.projectKey; files.clear(); mtimes.clear(); version.clear(); sources.clear(); prints.clear(); }
     const t0 = performance.now();

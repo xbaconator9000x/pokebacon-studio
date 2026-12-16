@@ -32,6 +32,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -39,6 +41,9 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
     private static final String ORIGIN = "appassets.androidplatform.net";
+    // The only outside address the app may read: the compiler and prebuilt starters for Build ROM here.
+    private static final String TOOLS_HOST = "xbaconator9000x.github.io";
+    private static final String TOOLS_PATH = "/pokebacon-studio/decomp-build/";
     private static final int PICK_FILE = 110, SAVE_FILE = 111;
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -126,6 +131,8 @@ public class MainActivity extends Activity {
 
     private WebResourceResponse serveAsset(WebResourceRequest request){
                 Uri uri=request.getUrl();
+                if ("https".equals(uri.getScheme()) && TOOLS_HOST.equals(uri.getHost()) && "GET".equals(request.getMethod())
+                        && uri.getPath()!=null && uri.getPath().startsWith(TOOLS_PATH) && !uri.getPath().contains("..")) return fetchTools(uri);
                 if (!"https".equals(uri.getScheme()) || !ORIGIN.equals(uri.getHost())) {
                     if ("data".equals(uri.getScheme()) || "blob".equals(uri.getScheme())) return null;
                     return missing();
@@ -141,6 +148,21 @@ public class MainActivity extends Activity {
                     return new WebResourceResponse(mime,mime.startsWith("text/")||mime.contains("json")||mime.contains("javascript")?"UTF-8":null,200,"OK",headers,getAssets().open(path));
                 } catch(IOException error) { return missing(); }
 
+    }
+
+    private WebResourceResponse fetchTools(Uri uri){
+        try {
+            HttpURLConnection c=(HttpURLConnection)new URL(uri.toString()).openConnection();
+            c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setInstanceFollowRedirects(false);
+            int code=c.getResponseCode();
+            if(code!=200)return new WebResourceResponse("text/plain","UTF-8",code,"Error",new HashMap<>(),new ByteArrayInputStream(new byte[0]));
+            String type=c.getContentType();
+            String mime=type==null?mime(uri.getPath()):type.split(";")[0].trim();
+            HashMap<String,String> headers=new HashMap<>();
+            headers.put("Access-Control-Allow-Origin","*");
+            headers.put("X-Content-Type-Options","nosniff");
+            return new WebResourceResponse(mime,mime.startsWith("text/")||mime.contains("json")||mime.contains("javascript")?"UTF-8":null,200,"OK",headers,c.getInputStream());
+        } catch(IOException error) { return missing(); }
     }
 
     private static WebResourceResponse missing() {
