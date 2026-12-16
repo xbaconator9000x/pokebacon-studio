@@ -91,8 +91,8 @@ jobs:
       - name: Build the decomp toolchain pack
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang lld wasi-libc libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev-wasm32
-          scripts/wasm-tools/build-toolchain-pack.sh /tmp/pack
+          sudo apt-get install -y -q clang-18 lld-18 wasi-libc libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev-wasm32
+          CLANG=clang-18 CLANGXX=clang++-18 scripts/wasm-tools/build-toolchain-pack.sh /tmp/pack
       - name: Check the pack
         run: |
           node -e "const j=require('/tmp/pack/files.json');const need=['cc1-arm.wasm','arm-none-eabi-ld.mjs','gbagfx.wasm','preproc.wasm','lib/libc.a','sysinclude/stdio.h','NOTICE.md'];for(const f of need)if(!j.files.includes(f))throw new Error('missing '+f);console.log(j.files.length,'files')"
