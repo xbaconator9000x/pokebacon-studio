@@ -26,3 +26,5 @@ test('make: command-line variables win, recursive make and errors',async()=>{
  assert.deepEqual(runs,['wasm-cc x > o1','sub 2 wasm-cc > s1']);
  const bad=new Make(h,{cwd:'bad'});bad.include('Makefile');await assert.rejects(bad.build([]),/no rule to make target 'missing.c'/);
 });
+test('make: substitution references expand variables in the replacement',async()=>{const files=new Map([['Makefile','D := gfx\nT := a b\nall:\n\techo $(T:%=$(D)/%.4bpp) $(T:=.o) > o\n']]);const{h,runs}=host(files);const mk=new Make(h);mk.include('Makefile');await mk.build([]);assert.deepEqual(runs,['echo gfx/a.4bpp gfx/b.4bpp a.o b.o > o']);});
+test('make: with a bare .SECONDARY an existing target keeps a missing prerequisite',async()=>{const files=new Map([['Makefile','.SECONDARY:\nall: out.lz\nout.lz: out.bin\n\tlz $< > $@\nout.bin: gone.bin\n\tcat $^ > $@\n'],['out.bin','x']]);const{h,runs}=host(files);const mk=new Make(h);mk.include('Makefile');await mk.build([]);assert.deepEqual(runs,['lz out.bin > out.lz']);files.delete('out.bin');const mk2=new Make(h);mk2.include('Makefile');await assert.rejects(mk2.build(['out.bin']),/no rule to make target 'gone.bin'/);});

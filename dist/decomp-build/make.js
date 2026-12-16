@@ -25,6 +25,7 @@ export class Make {
     this.targetVars = new Map();  // target -> [{name, op, value}]
     this.phony = new Set(); this.secondExpansion = false; this.defaultGoal = null;
     this.ran = 0; this.updated = new Map(); this.stats = { recipes: 0 };
+    this.includes = []; this.deferMissing = true;
   }
   set(name, value, origin = 'file', flavor = 'simple') { this.vars.set(name, { flavor, value, origin }); }
   p(path) { // path relative to project root from this make's cwd
@@ -66,7 +67,7 @@ export class Make {
     if (m && m[1] === 'call') return this.call(m[2], ctx);
     // substitution reference $(VAR:a=b)
     const sr = /^([^:]+):([^=]*)=(.*)$/.exec(inner);
-    if (sr && !/[$(]/.test(sr[1])) { const val = this.lookup(sr[1], ctx); const from = sr[2].includes('%') ? sr[2] : '%' + sr[2], to = sr[3].includes('%') ? sr[3] : '%' + sr[3]; return words(val).map(w => patsubstWord(from, to, w)).join(' '); }
+    if (sr && !/[$(]/.test(sr[1])) { const val = this.lookup(sr[1], ctx), f = this.expand(sr[2], ctx), r = this.expand(sr[3], ctx); const from = f.includes('%') ? f : '%' + f, to = r.includes('%') ? r : '%' + r; return words(val).map(w => patsubstWord(from, to, w)).join(' '); }
     const name = this.expand(inner, ctx);
     if (ctx && ctx.auto && /^[@<^*?|+][DF]$/.test(name)) { const v = ctx.auto[name[0]] ?? ''; return words(v).map(w => name[1] === 'D' ? (w.includes('/') ? w.slice(0, w.lastIndexOf('/')) : '.') : w.slice(w.lastIndexOf('/') + 1)).join(' '); }
     return this.lookup(name, ctx);
@@ -133,7 +134,7 @@ export class Make {
       const def = /^(override\s+)?define\s+(\S+)\s*(=|:=|::=|\+=|\?=)?\s*$/.exec(t);
       if (def) { define = { name: def[2], op: def[3] || '=', override: !!def[1], lines: [] }; continue; }
       const inc = /^(-|s)?include\s+(.+)$/.exec(t);
-      if (inc) { for (const f of words(this.expand(inc[2]))) { try { this.include(f); } catch (e) { if (!inc[1]) throw e; } } lastRule = null; continue; }
+      if (inc) { for (const f of words(this.expand(inc[2]))) { this.includes.push({ path: f, optional: !!inc[1] }); try { this.include(f); } catch (e) { if (!inc[1] && !this.deferMissing) throw e; } } lastRule = null; continue; }
       if (/^(export|unexport|vpath)\b/.test(t) && !/^export\s+\S+\s*(=|:=|\+=|\?=)/.test(t)) continue;
       const asg = /^(override\s+|export\s+)?([^\s:#=+?!]+)\s*(=|:=|::=|\+=|\?=|!=)\s*(.*)$/.exec(stripped.replace(/^\s+/, ''));
       if (asg) {
@@ -193,6 +194,7 @@ export class Make {
       if (t === '.PHONY') { words(pre).forEach(x => this.phony.add(x)); continue; }
       if (t === '.SECONDEXPANSION') { this.secondExpansion = true; continue; }
       if (t === '.SUFFIXES' && !words(pre).length) { this.noSuffixes = true; continue; }
+      if (t === '.SECONDARY' && !words(pre).length) { this.allSecondary = true; continue; }
       if (t.startsWith('.') && /^\.[A-Z_]+$/.test(t)) continue;
       if (!this.defaultGoal && !t.includes('%') && !t.startsWith('.')) this.defaultGoal = t;
       if (staticPat) {
@@ -210,9 +212,14 @@ export class Make {
   }
   addRule(t, prereqs, orderOnly, shared, stem) {
     let r = this.rules.get(t);
-    if (!r) { r = { prereqs: [], orderOnly: [], shared: null, stem: null }; this.rules.set(t, r); }
+    if (!r) {
+      // a target can be named by several rules; the recipe comes from whichever has one, and
+      // recipe lines arrive after the rule line, so keep every candidate and decide later
+      r = { prereqs: [], orderOnly: [], cands: [], stem: null, get shared() { let last = null; for (const c of this.cands) if (c.hasRecipe || c.recipe.length) last = c; return last || this.cands[this.cands.length - 1] || null; } };
+      this.rules.set(t, r);
+    }
     r.prereqs.push(...prereqs); r.orderOnly.push(...orderOnly);
-    if (shared.hasRecipe || shared.recipe.length || !r.shared) { if (!r.shared || !(r.shared.hasRecipe || r.shared.recipe.length) || shared.hasRecipe || shared.recipe.length) r.shared = shared; }
+    if (!r.cands.includes(shared)) r.cands.push(shared);
     if (stem != null) r.stem = stem;
   }
 
@@ -237,7 +244,8 @@ export class Make {
     const r = this.rules.get(t);
     if (r && r.shared && (r.shared.hasRecipe || r.shared.recipe.length)) return r;
     const pat = this.findPattern(t);
-    if (pat) return { prereqs: [...(r?.prereqs || []), ...pat.prereqs], orderOnly: [...(r?.orderOnly || []), ...pat.orderOnly], shared: pat.shared, stem: pat.stem };
+    // the pattern rule's prerequisites come first, so $< is the source the pattern matched
+    if (pat) return { prereqs: [...pat.prereqs, ...(r?.prereqs || [])], orderOnly: [...pat.orderOnly, ...(r?.orderOnly || [])], shared: pat.shared, stem: pat.stem };
     return r || null;
   }
   async update(t, stack = new Set()) {
@@ -247,7 +255,9 @@ export class Make {
     const r = this.ruleFor(t);
     const exists = this.h.exists(this.p(t));
     if (!r) {
-      if (!exists && !this.phony.has(t)) throw new Error(`make: no rule to make target '${t}'`);
+      // with a bare .SECONDARY:, GNU make lets an existing target keep a prerequisite that is
+      // gone and has no rule (pokefirered's graphics/unused frames)
+      if (!exists && !this.phony.has(t)) { if (this.allSecondary && stack.size > 1 && this.h.exists(this.p([...stack][stack.size - 2]))) { this.updated.set(t, -1); stack.delete(t); return -1; } throw new Error(`make: no rule to make target '${t}'`); }
       const m = this.h.mtime(this.p(t)) ?? 0; this.updated.set(t, m); return m;
     }
     let prereqs = r.prereqs, orderOnly = r.orderOnly;
@@ -304,6 +314,18 @@ export class Make {
       return { code: 0 };
     }
     return this.h.run(l, this.cwd);
+  }
+  // GNU make "remaking makefiles": included files that have rules (dependency .d files) are
+  // brought up to date first; when any of them changed, the caller reads everything again.
+  async remakeMakefiles() {
+    let remade = false;
+    for (const { path, optional } of this.includes) {
+      if (this.phony.has(path) || !this.ruleFor(path)) { if (!optional && !this.h.exists(this.p(path))) throw new Error(`make: ${path}: No such file or directory`); continue; }
+      const before = this.h.mtime(this.p(path));
+      try { await this.update(path); } catch (e) { if (!optional) throw e; continue; }
+      if (this.h.mtime(this.p(path)) !== before) remade = true;
+    }
+    return remade;
   }
   async build(goals = this.goals) {
     const list = goals.length ? goals : [this.vars.get('.DEFAULT_GOAL')?.value || this.defaultGoal];

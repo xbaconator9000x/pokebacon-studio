@@ -7,6 +7,18 @@
 #include <ostream>
 #include <streambuf>
 #include <string>
+#include <exception>
+#include <stdexcept>
+#include <cstdlib>
+#include <type_traits>
+// `throw x;` in the tools becomes wasm_fail(x): print what it says and exit with status 1.
+template <class E> [[noreturn]] inline void wasm_fail(const E& e) {
+  if constexpr (std::is_base_of_v<std::exception, E>) std::fprintf(stderr, "%s\n", e.what());
+  else if constexpr (std::is_convertible_v<E, const char*>) std::fprintf(stderr, "%s\n", (const char*)e);
+  else if constexpr (std::is_same_v<E, std::string>) std::fprintf(stderr, "%s\n", e.c_str());
+  else std::fprintf(stderr, "error\n");
+  std::exit(1);
+}
 namespace wasi_shim {
 class filebuf : public std::streambuf {
   FILE* f = nullptr; char ib[4096]; char ob[4096];

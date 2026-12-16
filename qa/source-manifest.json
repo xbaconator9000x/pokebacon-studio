@@ -1965,8 +1965,8 @@
     "dist/rom-screen-check-ui.js": "cbfd69d37678de24d4e3d81983814b98f8ff979375244b64133d7fe5c904cd24",
     "dist/bag-library.js": "d5d94bbc25fd906ececee41a0b2d2243ed45d0fcc404d8c253bffb6ceb62465f",
     "dist/decomp-project.js": "718933dd5a3f792fe1f5281ac89e7ca640df4154741a6fb255563f58e56569f0",
-    "dist/decomp-build/worker.js": "0cc3c7e69978d1e0c96435a983fa9d8da4d8ddc8cb0e2344ef90b99bc93e383c",
-    "dist/decomp-build/make.js": "4273d2b98b4241fa1df6ff1c51b8f254760ff4e4f80bff025f9a6b0989e49eff"
+    "dist/decomp-build/worker.js": "aceecdd06e160eca8a8f181a2c645a977403f187faf5c32218b50202170d207d",
+    "dist/decomp-build/make.js": "ea9894a2a18b983e67b8d65027e2c02c46cdc4bde32dbc3704ff85d2fb74d067"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",

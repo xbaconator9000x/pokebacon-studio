@@ -112,6 +112,23 @@ Checked in headless Chromium on the cloud workspace with a phone-sized window, t
 
 Import fix found on the way: source import dropped every `.gba` file, including pokeemerald's multiboot images in `data/` (`data/mb_berry_fix.gba` and others), which the build needs. Only `.gba` files outside a `data/` folder are dropped now.
 
+### pret pokeemerald and pokefirered
+
+Both build in the browser worker with no changes to their source: pret/pokeemerald at 6794a61 and pret/pokefirered at ce6406d, each a fresh clone, through the same path as the app (`dist/decomp-build/worker.js` with the files handed over by the page).
+
+| Project | Result | Time | Recipes |
+| --- | --- | --- | --- |
+| pokeemerald (`pokeemerald_modern.gba`, 16 MB) | boots to Birch's intro (`evidence-browser-pokeemerald.png`) | 9 min 42 s | 22,571 |
+| pokefirered (`pokefirered_modern.gba`, 16 MB) | boots to Oak's intro (`evidence-browser-pokefirered.png`) | 7 min 22 s | 12,417 |
+
+There is no native build of these two to compare bytes against yet; the check is that each boots and talks in the emulator after 40 A presses.
+
+What getting there needed:
+
+- Helper tools are not interchangeable between projects (pokeemerald's mapjson takes different arguments from Heart & Soul's). The pack now carries three tool sets, built from tools/ of Heart & Soul, pokeemerald and pokefirered (`build-tools.sh` now builds every tool folder and makes the exception and file stream changes generically). `tools.json` holds each tool's source fingerprint; the worker gives each tool the set whose source is identical to the project's own `tools/<name>/`, or the set for the project's family when none is.
+- make.js: GNU "remaking makefiles" (pokeemerald `-include`s scaninc `.d` files that carry rules, then reads everything again); `$(MAKE) generated` while reading the Makefile; the pattern rule's prerequisite comes first so `$<` is the source; a target named by several rules takes the recipe from the one that has it; substitution references expand variables in the replacement; with a bare `.SECONDARY:` an existing target keeps a prerequisite that is gone (pokefirered's unused frames).
+- Worker: `dd`, `rm`, `grep`, `sort`, `dirname`, `basename`, a port of `tools/cpp-toplevel-only.awk`, driver-only preprocessor options dropped, ld's printed output passed on as standard output, objcopy options that take values.
+
 Verdict so far: a complete Heart & Soul build runs inside a browser with no server-side tools. Phone speed and memory, bundling the C library and the Studio screen are what is left before it can ship. Earlier verdict: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
