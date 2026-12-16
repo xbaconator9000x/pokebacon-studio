@@ -86,7 +86,23 @@ Same browser session, after a full build (12 min 22 s):
 
 The edited ROM shows the new line in the emulator (`evidence-browser-edit-rebuild.png`), and after reverting both files the ROM is byte-identical to the full build's. Nothing is kept between page loads yet: a reload starts with a full build until the build state is saved to browser storage.
 
-Verdict so far: a complete Heart & Soul build runs inside a browser with no server-side tools. Phone speed and memory, a dependency-aware planner and bundling the C library are what is left before it can ship. Earlier verdict: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
+### Make in the browser, and saving the build
+
+The recorded plan is gone. `scripts/wasm-tools/browser-build/make.js` is a small GNU make that reads the project's own Makefile, so the browser works out what to build itself, including new files and rules. On Heart & Soul it produces the same 20,093 commands as GNU make for a clean build. Unit tests: `tests/browser-make.test.js`.
+
+The worker saves every output and its file time to IndexedDB after each build. Headless Chromium on the cloud workspace, with a fresh browser process for each reload:
+
+| Step | Result |
+| --- | --- |
+| Full build with make.js | 13 min 18 s, 21,054 recipes; ROM identical to the earlier full build |
+| Save after the full build | 22,011 files, 177 MB, 2.3 s |
+| Reload, restore and check | 1.1 s to load, 10.3 s to read the Makefiles (8.5 s of that is 339 scaninc runs) and relink; ROM unchanged |
+| Edit Oak's line | 7.2 s (3.8 s reading Makefiles, then 6 recipes); ROM identical to the earlier edited build |
+| Reload after the edit | the edited ROM comes back |
+
+A run with no changes still relinks, as GNU make does here, because the link depends on the phony `libagbsyscall` target. Reading the Makefiles on every build costs 4 to 9 s; caching the scaninc results would cut most of it.
+
+Verdict so far: a complete Heart & Soul build runs inside a browser with no server-side tools. Phone speed and memory, bundling the C library and the Studio screen are what is left before it can ship. Earlier verdict: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
 
