@@ -37,3 +37,4 @@ DerivedData/
 *.pokebacon.json
 dist/assets/private-sprite-library.json
 recovered/
+dist/decomp-build/toolchain

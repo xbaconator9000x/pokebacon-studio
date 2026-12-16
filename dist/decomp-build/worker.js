@@ -1,9 +1,11 @@
 import { Make } from './make.js';
-// In-browser decomp build runner (Web Worker). Replays a recorded build plan with
-// every tool in WebAssembly over an in-memory file system. Source files are read
-// on demand from the page's server with synchronous requests (allowed in workers).
+// Decomp build worker: builds a pret-style decomp project in the browser with every tool
+// in WebAssembly. make.js reads the project's Makefile; recipes run through a small shell.
+// Project files come from the page; the toolchain (compiler, binutils, helper tools,
+// C library headers and archives) is fetched from TOOLCHAIN and cached by the browser.
 const enc = new TextEncoder(), dec = new TextDecoder();
-let M; // manifest
+let TOOLCHAIN = './toolchain/', projectKey = 'default';
+const sysFiles = new Map(); // '/toolchain/...' -> bytes
 const files = new Map();       // project-relative path -> Uint8Array (written or fetched)
 const version = new Map();     // path -> change counter (bumped only when bytes differ)
 let curReads = null;           // Set of paths read by the step being run
@@ -20,41 +22,25 @@ function norm(p) {
   }
   return out.join('/');
 }
-function getSync(url) {
-  const x = new XMLHttpRequest();
-  x.open('GET', url, false);
-  x.overrideMimeType('text/plain; charset=x-user-defined');
-  x.send();
-  if (x.status !== 200) return null;
-  const s = x.responseText, b = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i) & 255;
-  stats.fetched++; stats.fetchedBytes += b.length;
-  return b;
-}
 function readFile(rel) {
   rel = norm(rel);
   if (curReads && !curReads.has(rel)) curReads.set(rel, version.get(rel) || 0);
   if (files.has(rel)) return files.get(rel);
-  if (missing.has(rel) || !projSet.has(rel)) return null;
-  const b = getSync('/proj/' + rel);
-  if (b) files.set(rel, b); else missing.add(rel);
-  return b;
+  return null;
 }
 const unsaved = new Set();
 const mtimes = new Map(); let clock = 1;
 function writeFile(rel, bytes) { rel = norm(rel); const old = files.get(rel); mtimes.set(rel, ++clock); unsaved.add(rel); if (!same(old, bytes)) { version.set(rel, (version.get(rel) || 0) + 1); } files.set(rel, bytes); if (curWrites) curWrites.add(rel); }
 let curWrites = null;
-function exists(rel) { rel = norm(rel); return files.has(rel) || projSet.has(rel); }
+function exists(rel) { return files.has(norm(rel)); }
 function isDir(rel) {
   rel = norm(rel); if (!rel) return true;
   const pre = rel + '/';
   for (const k of files.keys()) if (k.startsWith(pre)) return true;
-  for (const k of projSet) if (k.startsWith(pre)) return true;
   return false;
 }
 function listUnder(prefixes) {
   const out = new Set();
-  for (const k of projSet) if (prefixes.some(p => k.startsWith(p))) out.add(k);
   for (const k of files.keys()) if (prefixes.some(p => k.startsWith(p))) out.add(k);
   return out;
 }
@@ -62,7 +48,7 @@ function listUnder(prefixes) {
 // ---------- WASI (preview1) for the helper tools ----------
 const wasmCache = new Map();
 async function loadWasm(name) {
-  if (!wasmCache.has(name)) wasmCache.set(name, await WebAssembly.compileStreaming(fetch(name + '.wasm')));
+  if (!wasmCache.has(name)) wasmCache.set(name, await WebAssembly.compile(await fetchTool(name + '.wasm')));
   return wasmCache.get(name);
 }
 class Exit { constructor(c) { this.code = c; } }
@@ -176,7 +162,7 @@ function runWasi(mod, argv, cwd, stdin) {
 const glueCache = new Map();
 async function loadGlue(name) {
   if (!glueCache.has(name)) {
-    const [factory, module] = await Promise.all([import('./' + name + '.mjs').then(m => m.default), WebAssembly.compileStreaming(fetch(name + '.wasm'))]);
+    const [factory, module] = await Promise.all([import(new URL(name + '.mjs', TOOLCHAIN).href).then(m => m.default), fetchTool(name + '.wasm').then(b => WebAssembly.compile(b))]);
     glueCache.set(name, { factory, module });
   }
   return glueCache.get(name);
@@ -195,17 +181,10 @@ async function runEm(name, argv, cwd, mounts, outputs, stdin) {
   const mk = d => { let c = ''; for (const p of d.split('/').filter(Boolean)) { c += '/' + p; try { FS.mkdir(c); } catch { } } };
   const P = '/proj';
   for (const m of mounts) {
-    if (curReads && !m.startsWith('/') && m !== '' && !emBroad && !curReads.has(m)) curReads.set(m, version.get(m) || 0);
-    if (m.startsWith('/')) {
-      // system file, absolute path served under the same path
-      const dir = m.slice(0, m.lastIndexOf('/')); mk(dir);
-      try { FS.createLazyFile(dir, m.slice(m.lastIndexOf('/') + 1), m, true, false); } catch { }
-    } else if (files.has(m)) {
-      const d = P + '/' + m; mk(d.slice(0, d.lastIndexOf('/'))); FS.writeFile(d, files.get(m));
-    } else if (projSet.has(m) && !missing.has(m)) {
-      const d = P + '/' + m; const dir = d.slice(0, d.lastIndexOf('/')); mk(dir);
-      try { FS.createLazyFile(dir, d.slice(d.lastIndexOf('/') + 1), '/proj/' + m, true, false); } catch { }
-    }
+    if (curReads && !m.startsWith('/') && !emBroad && !curReads.has(m)) curReads.set(m, version.get(m) || 0);
+    const b = m.startsWith('/') ? sysFiles.get(m) : files.get(m);
+    if (!b) continue;
+    const d = m.startsWith('/') ? m : P + '/' + m; mk(d.slice(0, d.lastIndexOf('/'))); FS.writeFile(d, b);
   }
   mk(P + '/' + cwd); for (const o of outputs) { const d = P + '/' + norm(cwd + '/' + o); mk(d.slice(0, d.lastIndexOf('/'))); }
   if (stdin) { mk(P + '/.stdin'); FS.writeFile(P + '/.stdin/in', stdin); }
@@ -216,7 +195,7 @@ async function runEm(name, argv, cwd, mounts, outputs, stdin) {
   if (code === 0) for (const o of outputs) { const rel = norm(cwd + '/' + o); try { res[o] = FS.readFile(P + '/' + rel); writeFile(rel, res[o]); } catch { log += 'missing output ' + o + '\n'; code = 1; } }
   return { code, log, res };
 }
-const SYS_CPP = ['/usr/lib/gcc/arm-none-eabi/13.2.1/include', '/usr/lib/gcc/arm-none-eabi/13.2.1/include-fixed', '/usr/include/newlib'];
+const SYS_CPP = ['/toolchain/sysinclude'];
 function scanAsIncludes(text, cwd, incDirs, mounts, depth = 0) {
   if (depth > 20) return;
   for (const m of text.matchAll(/^\s*\.(include|incbin)\s+"([^"]+)"/gm)) {
@@ -311,7 +290,7 @@ async function runStage(argv, cwd, stdin) {
       user.push(x);
     }
     const mounts = listUnder([...dirs].map(d => d ? d + '/' : ''));
-    for (const s of M.sys) if (SYS_CPP.some(d => s.startsWith(d))) mounts.add(s);
+    for (const s of sysFiles.keys()) if (SYS_CPP.some(d => s.startsWith(d + '/'))) mounts.add(s);
     if (input === '-') user.push('/proj/.stdin/in');
     emBroad = true;
     const r = await runEm('cc1-arm', ['-E', '-quiet', '-D__USES_INITFINI__', '-nostdinc', ...SYS_CPP.flatMap(d => ['-isystem', d]), ...user, '-mcpu=arm7tdmi', '-mfloat-abi=soft', '-marm', '-mlibarch=armv4t', '-march=armv4t', '-o', '.cpp-out'], cwd, mounts, ['.cpp-out'], input === '-' ? stdin : null);
@@ -359,7 +338,7 @@ async function runStage(argv, cwd, stdin) {
     for (const x of a) if (x.startsWith('-l')) {
       for (const d of L) {
         const lib = 'lib' + x.slice(2) + '.a';
-        if (d.startsWith('/')) { const p = norm(d) ; const full = '/' + p + '/' + lib; if (M.sys.includes(full)) { mounts.add(full); break; } }
+        if (d.startsWith('/')) { const p = norm(d) ; const full = '/' + p + '/' + lib; if (sysFiles.has(full)) { mounts.add(full); break; } }
         else { const p = norm(cwd + '/' + d + '/' + lib); if (exists(p)) { mounts.add(p); break; } }
       }
     }
@@ -405,16 +384,14 @@ async function runLine(cmd, cwd0) {
 
 // ---------- make host ----------
 const PRINT_FILE = {
-  'libgcc.a': '/usr/lib/gcc/arm-none-eabi/13.2.1/thumb/nofp/libgcc.a',
-  'libnosys.a': '/usr/lib/gcc/arm-none-eabi/13.2.1/../../../arm-none-eabi/lib/thumb/nofp/libnosys.a',
-  'libc.a': '/usr/lib/gcc/arm-none-eabi/13.2.1/../../../arm-none-eabi/lib/thumb/nofp/libc.a',
+  'libgcc.a': '/toolchain/lib/libgcc.a', 'libnosys.a': '/toolchain/lib/libnosys.a', 'libc.a': '/toolchain/lib/libc.a',
 };
 let scanincMod = null; const makeLog = [];
 const host = {
-  exists: p => exists(p) && !missing.has(norm(p)) && (files.has(norm(p)) || projSet.has(norm(p))),
+  exists: p => files.has(norm(p)),
   mtime: p => { p = norm(p); if (mtimes.has(p)) return mtimes.get(p); return host.exists(p) ? 0 : undefined; },
   now: () => ++clock,
-  list: () => { const s = new Set(projSet); for (const k of files.keys()) s.add(k); for (const k of missing) s.delete(k); return s; },
+  list: () => files.keys(),
   readText: p => { const b = readFile(p); return b ? dec.decode(b) : null; },
   shell(cmd, cwd) {
     if (/uname/.test(cmd)) return 'Linux';
@@ -443,14 +420,14 @@ async function makeBuild() {
 }
 
 // ---------- saving build state in IndexedDB ----------
-const idb = () => new Promise((ok, no) => { const r = indexedDB.open('decomp-build', 2); r.onupgradeneeded = () => { for (const n of ['files', 'meta']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open('decomp-build-' + projectKey, 1); r.onupgradeneeded = () => { for (const n of ['files', 'meta']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const txDone = tx => new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); });
 async function saveState() {
   const t0 = performance.now(), db = await idb();
   const tx = db.transaction(['files', 'meta'], 'readwrite'), st = tx.objectStore('files');
   let bytes = 0, n = 0;
   for (const p of unsaved) { const b = files.get(p); if (b) { st.put(b, p); bytes += b.length; n++; } else st.delete(p); }
-  tx.objectStore('meta').put({ mtimes: [...mtimes], clock, missing: [...missing].filter(p => projSet.has(p)) }, 'state');
+  tx.objectStore('meta').put({ mtimes: [...mtimes], clock, prints: [...prints] }, 'state');
   await txDone(tx); db.close(); unsaved.clear();
   return { savedFiles: n, savedBytes: bytes, ms: performance.now() - t0 };
 }
@@ -462,19 +439,78 @@ async function loadState() {
   let n = 0, bytes = 0;
   await new Promise(ok => { const r = tx.objectStore('files').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return ok(); files.set(c.key, c.value); n++; bytes += c.value.length; c.continue(); }; });
   db.close();
-  for (const [p, m] of meta.mtimes) mtimes.set(p, m); clock = meta.clock; for (const p of meta.missing || []) missing.add(p);
+  for (const [p, m] of meta.mtimes) mtimes.set(p, m); clock = meta.clock; for (const [p, f] of meta.prints || []) prints.set(p, f);
   return { loadedFiles: n, loadedBytes: bytes, ms: performance.now() - t0 };
 }
 
-async function init() { if (!M) { M = await (await fetch('manifest.json')).json(); for (const p of M.proj) projSet.add(p); } }
-function sendRom() { const rom = files.get('pokemonHnS.gba'); if (rom) postMessage({ rom: rom.slice() }); return rom?.length; }
+// ---------- toolchain ----------
+let toolCache = null;
+async function fetchTool(name) {
+  const url = new URL(name, TOOLCHAIN).href;
+  toolCache ??= await caches.open('decomp-toolchain-v1').catch(() => null);
+  let r = toolCache && await toolCache.match(url);
+  if (!r) { r = await fetch(url); if (!r.ok) throw new Error('Toolchain file missing: ' + name); if (toolCache) await toolCache.put(url, r.clone()); }
+  return new Uint8Array(await r.arrayBuffer());
+}
+async function loadToolchain(progress) {
+  if (sysFiles.size) return;
+  const list = JSON.parse(dec.decode(await fetchTool('files.json'))).files;
+  const need = list.filter(f => f.startsWith('sysinclude/') || f.startsWith('lib/'));
+  let n = 0;
+  await Promise.all(need.map(async f => { sysFiles.set('/toolchain/' + f, await fetchTool(f)); if (++n % 40 === 0) progress(n, need.length); }));
+  // warm the big tools so the first build step is not the one that waits
+  await Promise.all(['cc1-arm.wasm', 'arm-none-eabi-as.wasm', 'arm-none-eabi-ld.wasm', 'arm-none-eabi-objcopy.wasm'].map(fetchTool));
+}
+
+// ---------- project files from the page ----------
+function syncProject(entries) {
+  // A changed or new file gets a new time; a removed one is dropped. Build outputs stay.
+  let changed = 0;
+  const incoming = new Set();
+  for (const [p0, b] of entries) {
+    const p = norm(p0); incoming.add(p);
+    const cur = files.get(p);
+    if (cur ? !same(cur, b) : prints.get(p) !== fp(b)) { mtimes.set(p, ++clock); version.set(p, (version.get(p) || 0) + 1); changed++; }
+    else if (!mtimes.has(p)) mtimes.set(p, 0);
+    files.set(p, b); prints.set(p, fp(b));
+  }
+  for (const p of [...sources, ...prints.keys()]) if (!incoming.has(p) && prints.has(p)) { files.delete(p); mtimes.delete(p); sources.delete(p); prints.delete(p); changed++; }
+  for (const p of incoming) sources.add(p);
+  return changed;
+}
+const sources = new Set();
+const prints = new Map(); // source path -> fingerprint, saved with the build
+function fp(b) { let h = 0x811c9dc5; for (let i = 0; i < b.length; i++) { h ^= b[i]; h = Math.imul(h, 16777619); } return b.length + ':' + (h >>> 0); }
+function findRom(since) {
+  let best = null;
+  for (const [p, b] of files) if (!p.includes('/') && p.endsWith('.gba') && (mtimes.get(p) || 0) > since && (!best || b.length > best[1].length)) best = [p, b];
+  return best;
+}
+let busy = false;
 onmessage = async e => {
   const d = e.data || {};
-  await init();
-  if (d.restore) { const t0 = performance.now(); const l = await loadState(); if (!l) { postMessage({ restored: false }); return; } const r = await makeBuild(); const sv = await saveState(); postMessage({ restored: true, load: l, build: r, save: sv, stats, totalMs: performance.now() - t0, romSize: files.get('pokemonHnS.gba')?.length }); sendRom(); return; }
-  if (d.edit) { const t0 = performance.now(); for (const [p, text] of Object.entries(d.edit)) writeFile(p, enc.encode(text)); const r = await makeBuild(); const sv = await saveState(); postMessage({ rebuilt: true, ...r, save: sv, totalMs: performance.now() - t0, romSize: files.get('pokemonHnS.gba')?.length }); sendRom(); return; }
-  const r = await makeBuild();
-  const sv = await saveState();
-  postMessage({ done: true, ok: r.ok && files.has('pokemonHnS.gba'), ...r, stats, files: files.size, save: sv, romSize: files.get('pokemonHnS.gba')?.length });
-  sendRom();
+  if (busy) { postMessage({ type: 'error', message: 'A build is already running.' }); return; }
+  busy = true;
+  const post = (type, extra) => postMessage({ type, ...extra });
+  try {
+    if (d.toolchain && !sysFiles.size) {
+      for (const base of [].concat(d.toolchain)) { const u = new URL(base, self.location.href).href; try { const r = await fetch(new URL('files.json', u)); if (r.ok) { TOOLCHAIN = u; break; } } catch { } }
+    }
+    if (d.projectKey && d.projectKey !== projectKey) { projectKey = d.projectKey; files.clear(); mtimes.clear(); version.clear(); sources.clear(); prints.clear(); }
+    const t0 = performance.now();
+    post('status', { message: 'Loading the toolchain…' });
+    await loadToolchain((n, of) => post('status', { message: `Loading the toolchain… ${n} of ${of} files` }));
+    if (!sources.size && !d.fresh) { const l = await loadState().catch(() => null); if (l) post('status', { message: `Restored the last build (${l.loadedFiles.toLocaleString()} files).` }); }
+    const startClock = clock;
+    const changed = syncProject(d.files || []);
+    post('status', { message: changed ? `${changed.toLocaleString()} source files changed. Building…` : 'Checking the build…' });
+    let last = 0;
+    host.run = async (line, cwd) => { const now = performance.now(); if (now - last > 700) { last = now; const m = /-o\s+(\S+)|>\s*(\S+)\s*$/.exec(line); const shown = m ? (m[1] || m[2]) : (line.split(/\s+/).filter(w => w.includes('/') || w.includes('.')).pop() || line); post('progress', { recipes: recipeCount, line: shown.slice(0, 120), ms: now - t0 }); } recipeCount++; return runLine(line, cwd); };
+    let recipeCount = 0;
+    const r = await makeBuild();
+    const sv = await saveState().catch(err => ({ error: String(err) }));
+    const rom = findRom(startClock);
+    post('done', { ok: r.ok, error: r.error, recipes: recipeCount, ms: performance.now() - t0, parseMs: r.parseMs, save: sv, stats, rom: rom ? { name: rom[0], bytes: rom[1].slice() } : null, makeLog: r.makeLog });
+  } catch (err) { post('done', { ok: false, error: String(err && err.stack || err) }); }
+  finally { busy = false; }
 };

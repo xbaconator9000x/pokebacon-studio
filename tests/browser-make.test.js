@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import{Make}from'../scripts/wasm-tools/browser-build/make.js';
+import{Make}from'../dist/decomp-build/make.js';
 function host(files){const t=new Map();let clock=10;const runs=[];
  const h={exists:p=>files.has(p),mtime:p=>files.has(p)?(t.get(p)??0):undefined,now:()=>++clock,list:()=>files.keys(),readText:p=>files.get(p)??null,
   shell:c=>c==='echo hi'?'hi\n':'',log:()=>{},
