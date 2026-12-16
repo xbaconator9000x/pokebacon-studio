@@ -1,5 +1,5 @@
 import {ENGINE_SAVE_PROFILES,identifyEngineProfile} from './engine-profiles.js';
-import{patchNativeItems}from'./rom-items.js';
+import{isVerifiedNativeItemTable,patchNativeItems}from'./rom-items.js';
 import{findTrainerMoneyTable,writeTrainerMoney}from'./trainer-money.js';
 import{findTmhmLearnsets,encodeTmhm}from'./tmhm-data.js';
 import{findTutors,encodeTutor}from'./tutor-data.js';
@@ -259,6 +259,16 @@ function decodeText(bytes, start, limit = 100) {
 
 // game-data-research/game-data-candidate.ts
 const trustedGameProfiles=new WeakMap();
+const trustedItemOnlyProfiles=new WeakMap();
+
+export function createItemOnlyGameProfile(source, table, sourceSha256, speciesCount) {
+  if (!isVerifiedNativeItemTable(source, table))
+    throw Error('Discover this ROM’s item table before writing.');
+  const p = {sourceSha256,itemTable:table,speciesCount,moveCount:0,itemCount:table.count,trainerCount:0,
+    capabilities:{species:false,moves:false,items:true,trainers:false,encounters:false}};
+  trustedItemOnlyProfiles.set(p, source);
+  return p;
+}
 var TYPE_NAMES = ["Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel", "???", "Fire", "Water", "Grass", "Electric", "Psychic", "Ice", "Dragon", "Dark"];
 var EVOLUTION_METHODS = ["None", "Friendship", "Friendship (day)", "Friendship (night)", "Level", "Trade", "Trade holding item", "Use item", "Level: Attack > Defense", "Level: Attack = Defense", "Level: Attack < Defense", "Level: Silcoon personality", "Level: Cascoon personality", "Level: Ninjask", "Level: Shedinja", "Beauty"];
 var ENCOUNTER_KINDS = [{ id: "land", name: "Grass / cave", count: 12, weights: [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1] }, { id: "water", name: "Surfing", count: 5, weights: [60, 30, 5, 4, 1] }, { id: "rock", name: "Rock Smash", count: 5, weights: [60, 30, 5, 4, 1] }, { id: "fishing", name: "Fishing", count: 10, weights: [70, 30, 60, 20, 20, 40, 40, 15, 4, 1] }];
@@ -746,8 +756,19 @@ function patchFields(b, patch, fields) {
 function applyGameDataEdits(source, p, edits, output) {
   if (!edits)
     return [];
-  if(p.itemTable){if(['species','moves','trainers','encounters'].some(k=>Object.keys(edits[k]||{}).length))throw Error('Only the verified item table is editable for this layout.');return patchNativeItems(source,p.itemTable,edits.items,output,text=>{const b=new Uint8Array(14).fill(255);writeName(b,0,14,text);return b.slice(0,b.indexOf(255)+1);});}
-  if(trustedGameProfiles.get(p)!==source)throw Error('Discover game tables from the opened ROM before writing.');
+  const itemOnly = trustedItemOnlyProfiles.get(p) === source;
+  if (!itemOnly && trustedGameProfiles.get(p) !== source)
+    throw Error('Discover game tables from the opened ROM before writing.');
+  if ((p.itemTable || itemOnly) && !isVerifiedNativeItemTable(source, p.itemTable))
+    throw Error('Discover this ROM’s item table before writing.');
+  const nativeItems = () => patchNativeItems(source,p.itemTable,edits.items,output,text=>{
+    const b=new Uint8Array(14).fill(255);writeName(b,0,14,text);return b.slice(0,b.indexOf(255)+1);
+  });
+  if (itemOnly) {
+    if (['species','moves','trainers','encounters','trainerMoney','dexOrder','romConstants','tutors','tmhm'].some(k=>Object.keys(edits[k]||{}).length))
+      throw Error('Only the verified item table is editable for this layout.');
+    return nativeItems();
+  }
   for(const key of ['species','moves','items','trainers','encounters'])if(Object.keys(edits[key]||{}).length&&p.capabilities?.[key]===false)throw Error('The '+key+' table format is not supported in this ROM.');
   const report = [];
   if(Object.keys(edits.trainerMoney||{}).length){const t=findTrainerMoneyTable(source);if(!t)throw Error('The trainer payout table was not found in this ROM.');const w=writeTrainerMoney(source,t,edits.trainerMoney);for(const id of Object.keys(edits.trainerMoney)){{const st=t.stride||4;for(let i=0;i<t.count;i++)if(source[t.offset+i*st]===Number(id))output.write(t.offset+i*st+1,Uint8Array.of(w[t.offset+i*st+1]));}}report.push('Trainer payouts: '+Object.keys(edits.trainerMoney).length+' class(es)');}
@@ -828,7 +849,9 @@ function applyGameDataEdits(source, p, edits, output) {
     output.write(at, b);
     report.push("Move " + id);
   }
-  for (const [idText, patch] of Object.entries(edits.items || {})) {
+  if (p.itemTable) {
+    for (const line of nativeItems()) report.push(line);
+  } else for (const [idText, patch] of Object.entries(edits.items || {})) {
     if (p.rse) {
       applyRseItem(source, output, p, Number(idText), patch, report);
       continue;
