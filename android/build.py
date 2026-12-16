@@ -27,7 +27,7 @@ version_code=metadata.attrib[android+'versionCode']
 version_name=metadata.attrib[android+'versionName']
 shutil.rmtree(BUILD,ignore_errors=True);BUILD.mkdir()
 shutil.rmtree(ASSETS,ignore_errors=True)
-shutil.copytree(ROOT/'dist',ASSETS,ignore=shutil.ignore_patterns('*.apk','*.idsig','examples'))
+shutil.copytree(ROOT/'dist',ASSETS,ignore=shutil.ignore_patterns('*.apk','*.idsig','examples','toolchain'))
 
 def run(*args):
     subprocess.run([str(x) for x in args],check=True)

@@ -14,10 +14,11 @@
 set -e
 SRC="$1"; PNG="$2"; Z="$3"; OUT="$(cd "$(dirname "$0")" && pwd)"
 W="--target=wasm32-wasi --sysroot=/usr -O2 -Wno-everything"
+CC="${CLANG:-clang}"; CXXC="${CLANGXX:-clang++}"  # the wasm32 libc++ packages match clang 18
 T=$(mktemp -d); cp -r "$SRC/tools" "$T/tools"; mkdir -p "$T/gflib"; cp "$SRC/gflib/characters.h" "$T/gflib/"
 cd "$T"
-clang $W -c "$OUT/cxa-stubs.c" -o stubs.o
-CXX="clang++ $W -std=c++17 -fno-exceptions -include $OUT/wasi_fstream.h"
+$CC $W -c "$OUT/cxa-stubs.c" -o stubs.o
+CXX="$CXXC $W -std=c++17 -fno-exceptions -include $OUT/wasi_fstream.h"
 python3 - <<'P'
 import re
 p='tools/preproc/string_parser.cpp';s=open(p).read()
@@ -37,10 +38,10 @@ $CXX -DJSON_NOEXCEPTION -DINJA_NOEXCEPTION -Itools/jsonproc -o "$OUT/jsonproc.wa
 $CXX -o "$OUT/scaninc.wasm" tools/scaninc/*.cpp stubs.o -lc++abi
 $CXX -o "$OUT/mid2agb.wasm" tools/mid2agb/*.cpp stubs.o -lc++abi
 $CXX -o "$OUT/ramscrgen.wasm" tools/ramscrgen/*.cpp stubs.o -lc++abi
-clang $W -o "$OUT/aif2pcm.wasm" tools/aif2pcm/*.c
-clang $W -o "$OUT/gbafix.wasm" tools/gbafix/*.c
+$CC $W -o "$OUT/aif2pcm.wasm" tools/aif2pcm/*.c
+$CC $W -o "$OUT/gbafix.wasm" tools/gbafix/*.c
 mkdir -p png; grep -v "PNG_SETJMP_SUPPORTED\|SIMPLIFIED" "$PNG/scripts/pnglibconf.h.prebuilt" > png/pnglibconf.h
-for f in adler32 compress crc32 deflate infback inffast inflate inftrees trees uncompr zutil; do clang $W -c "$Z/$f.c" -o png/z_$f.o; done
-for f in png pngerror pngget pngmem pngpread pngread pngrio pngrtran pngrutil pngset pngtrans pngwio pngwrite pngwtran pngwutil; do clang $W -DPNG_ARM_NEON_OPT=0 -Ipng -I"$Z" -I"$PNG" -c "$PNG/$f.c" -o png/p_$f.o; done
-clang $W -Ipng -I"$PNG" -I"$Z" -o "$OUT/gbagfx.wasm" tools/gbagfx/*.c png/*.o
+for f in adler32 compress crc32 deflate infback inffast inflate inftrees trees uncompr zutil; do $CC $W -c "$Z/$f.c" -o png/z_$f.o; done
+for f in png pngerror pngget pngmem pngpread pngread pngrio pngrtran pngrutil pngset pngtrans pngwio pngwrite pngwtran pngwutil; do $CC $W -DPNG_ARM_NEON_OPT=0 -Ipng -I"$Z" -I"$PNG" -c "$PNG/$f.c" -o png/p_$f.o; done
+$CC $W -Ipng -I"$PNG" -I"$Z" -o "$OUT/gbagfx.wasm" tools/gbagfx/*.c png/*.o
 echo "built tools in $OUT"

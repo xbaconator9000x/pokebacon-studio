@@ -550,3 +550,4 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #readyTileLibrary .toolbox-search input{min-height:40px}
 #readyTileLibrary .asset-group-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important}
 #readyTileLibrary .asset-group-tabs button{flex:0 0 auto!important;width:auto!important}
+.source-build-panel{margin:8px 0}.source-build-panel progress{width:100%}.source-build-log{max-height:40vh;overflow:auto;white-space:pre-wrap;font-size:.8em;background:var(--surface-2,#1f2127);padding:8px;border-radius:8px}

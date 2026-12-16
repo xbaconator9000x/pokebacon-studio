@@ -1,12 +1,10 @@
-# Browser build runner (experiment)
+# Browser build notes
 
-Builds a pret-style decomp inside a browser Web Worker, with every tool in WebAssembly and no native tools.
+The in-app build lives in `dist/decomp-build/`: `make.js` (a small GNU make for pret-style
+Makefiles) and `worker.js` (runs make and every tool as WebAssembly in a Web Worker). The
+toolchain pack it loads is built by `../build-toolchain-pack.sh` into
+`dist/decomp-build/toolchain/` when the editor page is published; it is not in git and not in
+the Android package, which fetches it from the published page.
 
-- `make.js`: a small GNU make. It reads the project's own Makefile and `.mk` files and covers what pret-style projects use: recursive and simple variables, `+=` `?=` `:=`, `define`, conditionals, `include`, `$(eval)`, `$(call)`, `$(foreach)`, `$(wildcard)`, `$(shell)` (answered by the host), the text functions, explicit, pattern and static pattern rules, order-only prerequisites, target-specific variables, `.PHONY`, `.SECONDEXPANSION` and `$(MAKE) -C`. File times are a logical clock. Checked against GNU make on Heart & Soul: the same 20,093 commands for a clean build (`make -n -B` also lists one file that already exists in the checkout).
-- `runner.js`: the worker. Runs make and its recipes with a small shell (pipes, `&&`, `cd`, redirects, `cat`, `cp`, `sed`, `head`, `echo`, process substitution). The WASI helper tools run through its own WASI layer; cc1 (also the C preprocessor), as, ld and objcopy through their Emscripten glue; `ar` is JavaScript. Outputs and file times are saved to IndexedDB so a reload picks up where it left off.
-- `make-manifest.py`: writes the list of project and system files the page serves.
-- `drive-persist.py`: Playwright script: full build, reload and restore, edit, reload and restore.
-
-To serve: a folder with `proj` linked to the decomp checkout, `usr` linked to `/usr` (system ARM headers and libraries), and `app` holding this folder, `manifest.json`, the tool `.wasm` files and the four Emscripten glue files switched to Web Worker mode (see `../browser-bench/prepare.sh`).
-
-The system ARM C library headers and archives come from the host here; a shipped version has to bundle them.
+`make-manifest.py` lists a checkout's files; it was used by the earlier server-backed
+experiments recorded in `docs/feature-audit/DECOMP_SOURCE_MODE.md`.

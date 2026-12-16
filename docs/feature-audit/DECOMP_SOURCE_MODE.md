@@ -102,6 +102,16 @@ The worker saves every output and its file time to IndexedDB after each build. H
 
 A run with no changes still relinks, as GNU make does here, because the link depends on the phony `libagbsyscall` target. Reading the Makefiles on every build costs 4 to 9 s; caching the scaninc results would cut most of it.
 
+### Build ROM here, in the app
+
+Engine & source now has a **Build ROM here** tab when the attached source is a pret-style decomp. It runs `dist/decomp-build/worker.js` (make.js plus every tool as WebAssembly) on the attached files, with queued source changes (features, sprites, music) applied first. Progress shows in the sheet; when it finishes the ROM can be opened in the editor or saved.
+
+The toolchain is self-contained: the romdev package's GCC 14.2 / binutils 2.42 / newlib 4.4.0 with its own C library headers and v4T archives, plus the helper tools. `scripts/wasm-tools/build-toolchain-pack.sh` builds the pack (41 MB, 164 files); the Pages workflow builds it into `dist/decomp-build/toolchain/` when the editor page is published, and a QA job builds and checks it on every pull request. It is not in git and not in the Android package; the app looks for it next to itself and otherwise fetches it from the published editor page, then keeps it in browser storage.
+
+Checked in headless Chromium on the cloud workspace with a phone-sized window, through the real UI: import the Heart & Soul source as a ZIP (18,205 files), open Build ROM here, build (688 s, 20,418 steps), open the built ROM: the map list shows NEW BARK TOWN, CHERRYGROVE CITY and the rest (`evidence-app-build-rom.png`). With the same worker driven directly: a reload with no changes 7.7 s, an edit to Oak's line 9.4 s, and the ROM shows the same screens as the native build after 30 and 120 A presses and the edited line after the edit.
+
+Import fix found on the way: source import dropped every `.gba` file, including pokeemerald's multiboot images in `data/` (`data/mb_berry_fix.gba` and others), which the build needs. Only `.gba` files outside a `data/` folder are dropped now.
+
 Verdict so far: a complete Heart & Soul build runs inside a browser with no server-side tools. Phone speed and memory, bundling the C library and the Studio screen are what is left before it can ship. Earlier verdict: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
