@@ -9,7 +9,7 @@ set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$HERE/../.."
 OUT="${1:-$ROOT/dist/decomp-build/toolchain}"
 ROMDEV=0.14.1
-HNS_COMMIT=751823a
+HNS_COMMIT=751823abaf677020bcd72c45fe3e7cb2b8a576e4
 PE_COMMIT=6794a61d4d2d1efdc5a8002bd0fd05ac2a06f516
 PF_COMMIT=ce6406d8c2eaf46d543c8a2606de0c3cb1951982
 TMP=$(mktemp -d)

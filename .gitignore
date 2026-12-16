@@ -38,3 +38,4 @@ DerivedData/
 dist/assets/private-sprite-library.json
 recovered/
 dist/decomp-build/toolchain
+dist/decomp-build/starters

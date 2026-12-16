@@ -487,6 +487,49 @@ async function loadState() {
   return { loadedFiles: n, loadedBytes: bytes, ms: performance.now() - t0 };
 }
 
+// ---------- starter builds ----------
+// A starter is a finished build of a known upstream (pokeemerald, pokefirered, Heart & Soul),
+// made by the same toolchain when the editor page is published. A project with no saved build
+// of its own starts from the closest starter, so only the files it changed are compiled.
+const MAGIC = 'PBSTARTER1\n';
+async function gunzip(b) { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
+async function gzip(b) { return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); }
+async function toolchainId() { const a = await fetchTool('files.json'), b = await fetchTool('tools.json'); const h = new Uint8Array(await crypto.subtle.digest('SHA-256', concat([a, b]))); return [...h.slice(0, 8)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+async function exportStarter() {
+  const outs = [...files.keys()].filter(p => !sources.has(p)).sort();
+  const header = enc.encode(JSON.stringify({ toolchain: await toolchainId(), clock, mtimes: [...mtimes].filter(([p]) => !sources.has(p) || prints.has(p)), prints: [...prints], files: outs.map(p => [p, files.get(p).length]) }));
+  const len = new Uint8Array(4); new DataView(len.buffer).setUint32(0, header.length, true);
+  return gzip(concat([enc.encode(MAGIC), len, header, ...outs.map(p => files.get(p))]));
+}
+async function loadStarter(base, incoming, post) {
+  let index; try { const r = await fetch(new URL('index.json', base)); if (!r.ok) return null; index = await r.json(); } catch { return null; }
+  const tid = await toolchainId();
+  const mine = new Map(incoming.map(([p, b]) => [norm(p), fp(b)]));
+  let best = null;
+  for (const st of index.starters || []) {
+    if (st.toolchain !== tid) continue;
+    let sp; try { sp = JSON.parse(dec.decode(await gunzip(new Uint8Array(await (await fetch(new URL(st.prints, base))).arrayBuffer())))); } catch { continue; }
+    let same = 0; for (const [p, f] of sp) if (mine.get(p) === f) same++;
+    const score = same / Math.max(sp.length, 1);
+    if (score >= 0.5 && (!best || score > best.score)) best = { st, score };
+  }
+  if (!best) return null;
+  const parts = [];
+  for (let i = 0; i < best.st.parts.length; i++) {
+    post('status', { message: `Downloading the ${best.st.name} starter build (${i + 1} of ${best.st.parts.length})…` });
+    const r = await fetch(new URL(best.st.parts[i], base)); if (!r.ok) return null; parts.push(new Uint8Array(await r.arrayBuffer()));
+  }
+  post('status', { message: `Unpacking the ${best.st.name} starter build…` });
+  const raw = await gunzip(concat(parts));
+  if (dec.decode(raw.subarray(0, MAGIC.length)) !== MAGIC) return null;
+  const hl = new DataView(raw.buffer, raw.byteOffset + MAGIC.length, 4).getUint32(0, true);
+  const h = JSON.parse(dec.decode(raw.subarray(MAGIC.length + 4, MAGIC.length + 4 + hl)));
+  let o = MAGIC.length + 4 + hl;
+  for (const [p, n] of h.files) { files.set(p, raw.slice(o, o + n)); unsaved.add(p); o += n; }
+  for (const [p, m] of h.mtimes) mtimes.set(p, m); for (const [p, f] of h.prints) prints.set(p, f); clock = h.clock;
+  return { name: best.st.name, match: Math.round(best.score * 100), files: h.files.length };
+}
+
 // ---------- toolchain ----------
 let toolCache = null;
 // Helper tools come in sets built from known upstreams (Heart & Soul / expansion, pokeemerald,
@@ -565,6 +608,7 @@ function findRom(since) {
 let busy = false;
 onmessage = async e => {
   const d = e.data || {};
+  if (d.exportStarter) { const b = await exportStarter(); postMessage({ type: 'starter', bytes: b }, [b.buffer]); return; }
   if (busy) { postMessage({ type: 'error', message: 'A build is already running.' }); return; }
   busy = true;
   const post = (type, extra) => postMessage({ type, ...extra });
@@ -576,7 +620,16 @@ onmessage = async e => {
     const t0 = performance.now();
     post('status', { message: 'Loading the toolchain…' });
     await loadToolchain((n, of) => post('status', { message: `Loading the toolchain… ${n} of ${of} files` }));
-    if (!sources.size && !d.fresh) { const l = await loadState().catch(() => null); if (l) post('status', { message: `Restored the last build (${l.loadedFiles.toLocaleString()} files).` }); }
+    let starter = null;
+    if (!sources.size && !d.fresh) {
+      const l = await loadState().catch(() => null);
+      if (l) post('status', { message: `Restored the last build (${l.loadedFiles.toLocaleString()} files).` });
+      else if (d.starters && !d.noStarter) {
+        post('status', { message: 'Looking for a starter build…' });
+        for (const base of [].concat(d.starters)) { starter = await loadStarter(new URL(base, self.location.href).href, d.files || [], post).catch(() => null); if (starter) break; }
+        if (starter) post('status', { message: `Starting from the ${starter.name} build (${starter.match}% of files match).` });
+      }
+    }
     const startClock = clock;
     const changed = syncProject(d.files || []);
     post('status', { message: changed ? `${changed.toLocaleString()} source files changed. Building…` : 'Checking the build…' });
@@ -585,8 +638,8 @@ onmessage = async e => {
     let recipeCount = 0;
     const r = await makeBuild();
     const sv = await saveState().catch(err => ({ error: String(err) }));
-    const rom = findRom(startClock);
-    post('done', { ok: r.ok, error: r.error, tools: r.tools, recipes: recipeCount, ms: performance.now() - t0, parseMs: r.parseMs, save: sv, stats, rom: rom ? { name: rom[0], bytes: rom[1].slice() } : null, makeLog: r.makeLog });
+    const rom = findRom(startClock) || findRom(-1); // nothing to rebuild: hand back the ROM that is already there
+    post('done', { ok: r.ok, error: r.error, tools: r.tools, starter, recipes: recipeCount, ms: performance.now() - t0, parseMs: r.parseMs, save: sv, stats, rom: rom ? { name: rom[0], bytes: rom[1].slice() } : null, makeLog: r.makeLog });
   } catch (err) { post('done', { ok: false, error: String(err && err.stack || err) }); }
   finally { busy = false; }
 };

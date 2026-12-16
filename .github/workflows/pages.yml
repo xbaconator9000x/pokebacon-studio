@@ -28,6 +28,20 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q clang-18 lld-18 wasi-libc libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev-wasm32
           CLANG=clang-18 CLANGXX=clang++-18 scripts/wasm-tools/build-toolchain-pack.sh dist/decomp-build/toolchain
+      # Starter builds take about half an hour, so they are kept between runs and only rebuilt
+      # when the toolchain, the build worker or the pinned upstreams change.
+      - name: Restore starter builds
+        id: starters
+        uses: actions/cache@v4
+        with:
+          path: dist/decomp-build/starters
+          key: starters-${{ hashFiles('scripts/wasm-tools/*.sh', 'scripts/wasm-tools/*.py', 'scripts/wasm-tools/*.h', 'scripts/wasm-tools/*.c', 'dist/decomp-build/*.js') }}
+      - name: Build starter builds
+        if: steps.starters.outputs.cache-hit != 'true'
+        run: |
+          python3 -m pip install --quiet --break-system-packages playwright
+          python3 -m playwright install --with-deps chromium
+          python3 scripts/wasm-tools/make-starters.py dist/decomp-build/starters
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
