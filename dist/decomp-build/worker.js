@@ -171,9 +171,9 @@ const SYS_PREFIX = '/usr/';
 let emBroad = false;
 async function runEm(name, argv, cwd, mounts, outputs, stdin) {
   const { factory, module } = await loadGlue(name);
-  let log = '', code = null;
+  let log = '', out = '', code = null;
   const mod = await factory({
-    noInitialRun: true, print: m => log += m + '\n', printErr: m => log += m + '\n',
+    noInitialRun: true, print: m => out += m + '\n', printErr: m => log += m + '\n',
     quit: (s, e) => { code = s; throw e ?? new Error('exit'); }, onExit: s => { code = s; },
     instantiateWasm: (imports, cb) => { WebAssembly.instantiate(module, imports).then(i => cb(i)); return {}; },
   });
@@ -193,7 +193,7 @@ async function runEm(name, argv, cwd, mounts, outputs, stdin) {
   if (code == null) code = 0;
   const res = {};
   if (code === 0) for (const o of outputs) { const rel = norm(cwd + '/' + o); try { res[o] = FS.readFile(P + '/' + rel); writeFile(rel, res[o]); } catch { log += 'missing output ' + o + '\n'; code = 1; } }
-  return { code, log, res };
+  return { code, log, res, out };
 }
 const SYS_CPP = ['/toolchain/sysinclude'];
 function scanAsIncludes(text, cwd, incDirs, mounts, depth = 0) {
@@ -223,6 +223,16 @@ function tokenize(s) {
     cur = (cur ?? '') + c; i++;
   }
   push(); return toks;
+}
+// JavaScript port of pret's tools/cpp-toplevel-only.awk: keep only lines from the top-level file.
+function cppToplevelOnly(text) {
+  const lines = text.split('\n'); if (lines[lines.length - 1] === '') lines.pop();
+  const out = []; const first = (lines.shift() || '').trim().split(/\s+/); const top = first[2]; let at = false;
+  for (const l of lines) {
+    if (l.startsWith('#')) { if (at) out.push(''); const f = l.trim().split(/\s+/); at = f[1] !== '0' && f[1] !== undefined && f[2] === top; }
+    else if (at) out.push(l);
+  }
+  return out.length ? out.join('\n') + '\n' : '';
 }
 function echoE(s) { return s.replace(/\\n/g, '\n').replace(/\\t/g, '\t'); }
 function concat(list) { const n = list.reduce((a, b) => a + b.length, 0), o = new Uint8Array(n); let k = 0; for (const b of list) { o.set(b, k); k += b.length; } return o; }
@@ -267,7 +277,9 @@ async function runStage(argv, cwd, stdin) {
   const [cmd, ...a] = argv;
   const t0 = performance.now();
   const done = (r, tool) => { const s = stats.byTool[tool] ??= { n: 0, ms: 0 }; s.n++; s.ms += performance.now() - t0; return r; };
-  if (WASI_TOOLS[cmd]) return done(runWasi(await loadWasm(WASI_TOOLS[cmd]), [WASI_TOOLS[cmd], ...a], cwd, stdin), cmd);
+  if (WASI_TOOLS[cmd]) return done(runWasi(await toolModule(WASI_TOOLS[cmd]), [WASI_TOOLS[cmd], ...a], cwd, stdin), cmd);
+  const tm = /^(?:\.\/)?(?:.*\/)?tools\/([\w-]+)\/([\w-]+?)(?:\.exe)?$/.exec(cmd);
+  if (tm && tm[1] === tm[2]) return done(runWasi(await toolModule(tm[1]), [tm[1], ...a], cwd, stdin), tm[1]);
   if (cmd === 'cat') {
     const parts = a.map(x => x === '-' ? stdin : x.startsWith('\u0000proc:') ? enc.encode(x.slice(6)) : readFile(cwd + '/' + x));
     if (parts.some(p => !p)) return { code: 1, stdout: new Uint8Array(0), stderr: 'cat: missing input' };
@@ -276,6 +288,19 @@ async function runStage(argv, cwd, stdin) {
   if (cmd === 'echo') { const e = a[0] === '-e'; const t = (e ? a.slice(1) : a).join(' '); return { code: 0, stdout: enc.encode((e ? echoE(t) : t) + '\n'), stderr: '' }; }
   if (cmd === ':' || cmd === 'true') return { code: 0, stdout: new Uint8Array(0), stderr: '' };
   if (cmd === 'mkdir' || cmd === 'touch' && false) return { code: 0, stdout: new Uint8Array(0), stderr: '' };
+  if (cmd === 'awk' && a[0] === '-f' && /cpp-toplevel-only\.awk$/.test(a[1])) return { code: 0, stdout: enc.encode(cppToplevelOnly(dec.decode(stdin || new Uint8Array(0)))), stderr: '' };
+  if (cmd === 'grep') {
+    let inv = false, pat = null; const srcs = [];
+    for (const x of a) { if (/^-[vE]+$/.test(x)) { if (x.includes('v')) inv = true; continue; } if (pat == null) pat = x; else srcs.push(x); }
+    const re = new RegExp(pat.replace(/\\([(){}|+?])/g, '$1')); // basic and extended patterns used in pret recipes
+    const text = srcs.length ? srcs.map(f => dec.decode(readFile(cwd + '/' + f) || new Uint8Array(0))).join('') : dec.decode(stdin || new Uint8Array(0));
+    const lines = text.split('\n'); if (lines[lines.length - 1] === '') lines.pop();
+    const keep = lines.filter(l => re.test(l) !== inv);
+    return { code: keep.length ? 0 : 1, stdout: enc.encode(keep.map(l => l + '\n').join('')), stderr: '' };
+  }
+  if (cmd === 'sort') { const lines = dec.decode(stdin || new Uint8Array(0)).split('\n').filter((l, i, all) => i < all.length - 1 || l); let out = lines.sort(); if (a.includes('-u')) out = [...new Set(out)]; return { code: 0, stdout: enc.encode(out.map(l => l + '\n').join('')), stderr: '' }; }
+  if (cmd === 'dd') { const o = Object.fromEntries(a.map(x => x.split('='))); if (o.if !== '/dev/zero') return { code: 1, stdout: new Uint8Array(0), stderr: 'dd: only if=/dev/zero is supported' }; const n = Number(o.bs || 512) * Number(o.count || 0); return { code: 0, stdout: new Uint8Array(n), stderr: '' }; }
+  if (cmd === 'rm') { for (const x of a) if (!x.startsWith('-')) { const p = norm(cwd + '/' + x); files.delete(p); mtimes.delete(p); } return { code: 0, stdout: new Uint8Array(0), stderr: '' }; }
   if (cmd === 'cp') { const d = readFile(cwd + '/' + a[0]); if (!d) return { code: 1, stderr: 'cp: missing ' + a[0], stdout: new Uint8Array(0) }; writeFile(cwd + '/' + a[1], d.slice()); return { code: 0, stdout: new Uint8Array(0), stderr: '' }; }
   if (cmd === 'head' && a[0] === '-c' && a[2] === '/dev/zero') return { code: 0, stdout: new Uint8Array(Number(a[1])), stderr: '' };
   if (cmd === 'sed') { const m = /^s#(.*)#(.*)#g$/.exec(a[0]); const t = dec.decode(readFile(cwd + '/' + a[1])); return { code: 0, stdout: enc.encode(t.split(m[1]).join(m[2])), stderr: '' }; }
@@ -284,13 +309,17 @@ async function runStage(argv, cwd, stdin) {
     const user = [], dirs = new Set(); let input = null;
     for (let i = 0; i < a.length; i++) {
       const x = a[i];
+      // dependency output and -x are driver options; the build does not use the .d files
+      if (x === '-MQ' || x === '-MF' || x === '-MT' || x === '-x') { i++; continue; }
+      if (x === '-MMD' || x === '-MD' || x === '-MP' || x === '-M' || x === '-MM') continue;
       if (x === '-I' || x === '-iquote') { dirs.add(norm(cwd + '/' + a[i + 1])); user.push(x, a[++i]); continue; }
       if (x === '-') { input = '-'; continue; }
-      if (!x.startsWith('-')) { input = x; dirs.add(norm(cwd + '/' + x).replace(/\/[^/]*$/, '')); user.push(x); continue; }
+      if (!x.startsWith('-')) { input = x; const f = norm(cwd + '/' + x); if (f.includes('/')) dirs.add(f.replace(/\/[^/]*$/, '')); user.push(x); continue; }
       user.push(x);
     }
     const mounts = listUnder([...dirs].map(d => d ? d + '/' : ''));
     for (const s of sysFiles.keys()) if (SYS_CPP.some(d => s.startsWith(d + '/'))) mounts.add(s);
+    if (input && input !== '-') mounts.add(norm(cwd + '/' + input));
     if (input === '-') user.push('/proj/.stdin/in');
     emBroad = true;
     const r = await runEm('cc1-arm', ['-E', '-quiet', '-D__USES_INITFINI__', '-nostdinc', ...SYS_CPP.flatMap(d => ['-isystem', d]), ...user, '-mcpu=arm7tdmi', '-mfloat-abi=soft', '-marm', '-mlibarch=armv4t', '-march=armv4t', '-o', '.cpp-out'], cwd, mounts, ['.cpp-out'], input === '-' ? stdin : null);
@@ -343,10 +372,11 @@ async function runStage(argv, cwd, stdin) {
       }
     }
     const r = await runEm('arm-none-eabi-ld', a, cwd, mounts, outs, null);
-    return done({ code: r.code, stdout: new Uint8Array(0), stderr: r.log }, 'LD');
+    return done({ code: r.code, stdout: enc.encode(r.out), stderr: r.log }, 'LD');
   }
   if (cmd === 'OBJCOPY') {
-    const pos = a.filter((x, i) => !x.startsWith('-') && a[i - 1] !== '-O');
+    // input and output are the last two plain arguments (options like --pad-to take values)
+    const pos = a.filter((x, i) => !x.startsWith('-') && !/^(-O|-I|-B|-j|-R|--gap-fill|--pad-to|--set-section-flags|--change-section-address)$/.test(a[i - 1] || '')).slice(-2);
     const r = await runEm('arm-none-eabi-objcopy', a, cwd, new Set([norm(cwd + '/' + pos[0])]), [pos[1]], null);
     return done({ code: r.code, stdout: new Uint8Array(0), stderr: r.log }, 'OBJCOPY');
   }
@@ -373,7 +403,8 @@ async function runLine(cmd, cwd0) {
       }
       const r = await runStage(argv, cwd, data);
       log += r.stderr || '';
-      if (r.code) return { code: r.code, log: log + `\n[stage failed: ${argv[0]} exit ${r.code}]` };
+      // like sh, a pipeline's status is its last command's (grep -v with nothing left is still fine mid-pipe)
+      if (r.code && (st === stages[stages.length - 1] || argv[0] !== 'grep')) { if (!(argv[0] === 'grep' && r.code === 1 && st === stages[stages.length - 1] && false)) return { code: r.code, log: log + `\n[stage failed: ${argv.join(' ').slice(0, 400)} (exit ${r.code})]` }; }
       data = r.stdout; last = r;
       if (redir) { const p = norm(cwd + '/' + redir.path); writeFile(p, redir.op === '>>' ? concat([readFile(p) || new Uint8Array(0), data]) : data); data = null; }
     }
@@ -386,7 +417,7 @@ async function runLine(cmd, cwd0) {
 const PRINT_FILE = {
   'libgcc.a': '/toolchain/lib/libgcc.a', 'libnosys.a': '/toolchain/lib/libnosys.a', 'libc.a': '/toolchain/lib/libc.a',
 };
-let scanincMod = null; const makeLog = [];
+let scanincMod = null; const makeLog = []; const preGoals = new Set();
 const host = {
   exists: p => files.has(norm(p)),
   mtime: p => { p = norm(p); if (mtimes.has(p)) return mtimes.get(p); return host.exists(p) ? 0 : undefined; },
@@ -397,9 +428,12 @@ const host = {
     if (/uname/.test(cmd)) return 'Linux';
     const pf = /-print-file-name=(\S+)/.exec(cmd); if (pf) return PRINT_FILE[pf[1]] || pf[1];
     if (/--print-prog-name=cc1/.test(cmd)) return 'cc1';
+    const dn = /^\s*(dirname|basename)\s+(\S+)\s*$/.exec(cmd); if (dn) { const q = dn[2].replace(/\/+$/, ''); const k = q.lastIndexOf('/'); return dn[1] === 'dirname' ? (k > 0 ? q.slice(0, k) : k === 0 ? '/' : '.') : q.slice(k + 1); }
     if (/command -v sha1sum/.test(cmd)) return 'sha1sum';
     if (/^\s*mkdir\b/.test(cmd)) return '';
     if (/make_tools\.mk/.test(cmd)) return '';
+    const sub = /^\s*make\s+([\w./-]+)\s*(\|.*)?$/.exec(cmd); if (sub) { preGoals.add(sub[1]); return ''; }
+    const cs = /^\s*cat\s+(\S+)\s*\|\s*sed\s+"s\/ \/(\w+)\/g"\s*$/.exec(cmd); if (cs) { const b = readFile(norm(cwd + '/' + cs[1])); return b ? dec.decode(b).split(' ').join(cs[2]) : ''; }
     if (/scaninc\b/.test(cmd)) { const t0 = performance.now(); const argv = tokenize(cmd).filter(x => typeof x === 'string'); argv[0] = 'scaninc'; const r = runWasi(scanincMod, argv, cwd, null); const s = stats.byTool.SCANINC ??= { n: 0, ms: 0 }; s.n++; s.ms += performance.now() - t0; return dec.decode(r.stdout); }
     makeLog.push('unhandled $(shell ' + cmd.slice(0, 120) + ')'); return '';
   },
@@ -407,16 +441,26 @@ const host = {
   log: m => { if (m.trim()) makeLog.push(m.slice(0, 300)); },
 };
 const VARS = { MODERN: '1' };
-for (const n of 'CPP CC1 PREPROC AS LD OBJCOPY GFX AIF MID RAMSCRGEN FIX MAPJSON JSONPROC'.split(' ')) VARS[n] = n;
+for (const n of 'CPP CC1 AS LD OBJCOPY'.split(' ')) VARS[n] = n; // the project's own tools/ paths are mapped to WebAssembly builds
 async function makeBuild() {
-  scanincMod ??= await loadWasm('scaninc');
+  await chooseTools(); scanincMod = await toolModule('scaninc');
   const t0 = performance.now();
-  const mk = new Make(host, { vars: VARS, goals: [] });
+  preGoals.clear();
+  let mk = new Make(host, { vars: VARS, goals: [] });
   mk.include('Makefile');
+  for (let pass = 0; pass < 4 && await mk.remakeMakefiles(); pass++) { mk = new Make(host, { vars: VARS, goals: [] }); mk.include('Makefile'); }
+  // pret Makefiles run `$(MAKE) generated` while being read, so scaninc sees generated
+  // headers: build those goals first, then read the Makefile again.
+  if (preGoals.size) {
+    const pre = new Make(host, { vars: VARS, goals: [...preGoals] }); pre.include('Makefile');
+    try { await pre.build([...preGoals]); } catch (e) { return { ok: false, error: String(e.message || e).slice(0, 2000), parseMs: performance.now() - t0, ms: performance.now() - t0, recipes: pre.stats.recipes, makeLog: makeLog.splice(0, 20) }; }
+    preGoals.clear(); mk = new Make(host, { vars: VARS, goals: [] }); mk.include('Makefile');
+    for (let pass = 0; pass < 4 && await mk.remakeMakefiles(); pass++) { mk = new Make(host, { vars: VARS, goals: [] }); mk.include('Makefile'); }
+  }
   const parsed = performance.now() - t0;
   let error = null;
   try { await mk.build([]); } catch (e) { error = String(e.message || e).slice(0, 2000); }
-  return { ok: !error, error, parseMs: parsed, ms: performance.now() - t0, recipes: mk.stats.recipes, makeLog: makeLog.splice(0, 20) };
+  return { ok: !error, error, parseMs: parsed, ms: performance.now() - t0, recipes: mk.stats.recipes, makeLog: makeLog.splice(0, 20), tools: { ...chosen } };
 }
 
 // ---------- saving build state in IndexedDB ----------
@@ -445,6 +489,38 @@ async function loadState() {
 
 // ---------- toolchain ----------
 let toolCache = null;
+// Helper tools come in sets built from known upstreams (Heart & Soul / expansion, pokeemerald,
+// pokefirered). Each tool is matched to the set whose source is identical to the project's
+// tools/<name>/ files; otherwise the set for the project's family is used.
+let toolSets = null; const chosen = {}; const toolMods = new Map();
+const TOOL_EXT = /\.(c|cpp|h|hpp|inc|def)$/;
+async function fingerprint(prefix) {
+  const list = [...files.keys()].filter(p => p.startsWith(prefix) && TOOL_EXT.test(p)).sort();
+  if (!list.length) return null;
+  const parts = []; for (const p of list) { parts.push(enc.encode(p.slice(prefix.length) + '\0'), files.get(p), enc.encode('\0')); }
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', concat(parts)));
+  return [...h.slice(0, 8)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function family() {
+  if ([...files.keys()].some(p => p.startsWith('include/config/'))) return 'expansion';
+  const mk = files.get('Makefile'); return mk && /pokefirered|FIRERED/.test(dec.decode(mk)) ? 'pokefirered' : 'pokeemerald';
+}
+async function chooseTools() {
+  toolSets ??= JSON.parse(dec.decode(await fetchTool('tools.json')));
+  const fam = family(); for (const k in chosen) delete chosen[k];
+  for (const t of Object.keys(toolSets.tools)) {
+    const fp = await fingerprint('tools/' + t + '/');
+    const exact = fp && Object.entries(toolSets.tools[t]).find(([set, f]) => f === fp);
+    chosen[t] = exact ? exact[0] : (toolSets.tools[t][toolSets.family[fam]] ? toolSets.family[fam] : Object.keys(toolSets.tools[t])[0]);
+    if (!exact) chosen[t] += ' (closest)';
+  }
+}
+async function toolModule(t) {
+  const set = (chosen[t] || '').split(' ')[0]; if (!set) throw new Error('No WebAssembly build of tools/' + t);
+  const key = set + '/' + t;
+  if (!toolMods.has(key)) toolMods.set(key, await WebAssembly.compile(await fetchTool('tools/' + key + '.wasm')));
+  return toolMods.get(key);
+}
 async function fetchTool(name) {
   const url = new URL(name, TOOLCHAIN).href;
   toolCache ??= await caches.open('decomp-toolchain-v1').catch(() => null);
@@ -510,7 +586,7 @@ onmessage = async e => {
     const r = await makeBuild();
     const sv = await saveState().catch(err => ({ error: String(err) }));
     const rom = findRom(startClock);
-    post('done', { ok: r.ok, error: r.error, recipes: recipeCount, ms: performance.now() - t0, parseMs: r.parseMs, save: sv, stats, rom: rom ? { name: rom[0], bytes: rom[1].slice() } : null, makeLog: r.makeLog });
+    post('done', { ok: r.ok, error: r.error, tools: r.tools, recipes: recipeCount, ms: performance.now() - t0, parseMs: r.parseMs, save: sv, stats, rom: rom ? { name: rom[0], bytes: rom[1].slice() } : null, makeLog: r.makeLog });
   } catch (err) { post('done', { ok: false, error: String(err && err.stack || err) }); }
   finally { busy = false; }
 };
