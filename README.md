@@ -5,7 +5,7 @@ Development tracking: [capability audit and current roadmap](docs/feature-audit/
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
 The audit distinguishes implemented, tested, integrated and released features.
 
-Development candidate **4.73.0** rebuilds the app around the new home screen and sheets, adds a ROM species list, a clearer Playtest screen, tile and prop sprites with seam preview, wrap drawing and tile sheet export, a live sprite preview on phones, and Bag templates, schemes and a library built from your own ROMs. It builds on 4.72.8. Earlier [source provenance](docs/source-reconciliation.md) is kept.
+Development candidate **4.74.0** can build a ROM from decomp source inside the app. Attach a pokeemerald, pokefirered, pokeemerald-expansion or Heart & Soul project under Engine & source and use Build ROM here: the compiler and tools run on the device, nothing is uploaded, and a first build starts from a ready-made build of the matching game so only your changes compile. It also tidies the Maps import sheet and the Tiles menu, cleans up object pack names and grouping, and reads species names from Heart & Soul builds.
 
 **Build and export Pokémon ROM hacks on your phone or Android handheld.**
 
