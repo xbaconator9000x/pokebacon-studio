@@ -1854,7 +1854,7 @@
     "dist/source-cells.js": "83553653af6d5759846ae570f926ddb30486eb1c507af9bb0be766324c19d6db",
     "dist/source-features.js": "6d6b04f54354ace05628c45105bc2a0d5bce3e5fd42d62631c9d24e1f224bcd4",
     "dist/source-project.js": "56f8191558d71e084e100c8f116e3e5f68b83ae8857774f0dd9de6ca56b09fcc",
-    "dist/source-ui.js": "f20aee6a463fbd2d1e927beb9766b4f6d47922b279d3f2cb4f19392972e34a64",
+    "dist/source-ui.js": "d8a0b3c3c37e7197a7e833c1e3e49ab12918bd7d85b8f2e6ce8725176c66c603",
     "dist/sprite-library.js": "c5ca8aac04c6731eb8f3e560889a4c73b0a6a1c0d1878ff8f0557074f4175bcf",
     "dist/sprite-mobile.css": "f15b509df7653c296232bfa4f531a1292e39cf9cf6d156e3de18efe783b124f5",
     "dist/sprite-mobile.js": "2e2dbefaf83f52437857f723675d5a8a0617582286adb190142b9137d5bfa6f3",
@@ -1965,7 +1965,7 @@
     "dist/rom-screen-check-ui.js": "cbfd69d37678de24d4e3d81983814b98f8ff979375244b64133d7fe5c904cd24",
     "dist/bag-library.js": "d5d94bbc25fd906ececee41a0b2d2243ed45d0fcc404d8c253bffb6ceb62465f",
     "dist/decomp-project.js": "718933dd5a3f792fe1f5281ac89e7ca640df4154741a6fb255563f58e56569f0",
-    "dist/decomp-build/worker.js": "aceecdd06e160eca8a8f181a2c645a977403f187faf5c32218b50202170d207d",
+    "dist/decomp-build/worker.js": "a70a87419378aaa9786d2f84450717f490d911ab6875601ac05fd5ca3a1a8883",
     "dist/decomp-build/make.js": "ea9894a2a18b983e67b8d65027e2c02c46cdc4bde32dbc3704ff85d2fb74d067"
   },
   "developmentBranch": "development/studio-upgrades",

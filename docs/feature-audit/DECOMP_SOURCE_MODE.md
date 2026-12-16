@@ -129,6 +129,24 @@ What getting there needed:
 - make.js: GNU "remaking makefiles" (pokeemerald `-include`s scaninc `.d` files that carry rules, then reads everything again); `$(MAKE) generated` while reading the Makefile; the pattern rule's prerequisite comes first so `$<` is the source; a target named by several rules takes the recipe from the one that has it; substitution references expand variables in the replacement; with a bare `.SECONDARY:` an existing target keeps a prerequisite that is gone (pokefirered's unused frames).
 - Worker: `dd`, `rm`, `grep`, `sort`, `dirname`, `basename`, a port of `tools/cpp-toplevel-only.awk`, driver-only preprocessor options dropped, ld's printed output passed on as standard output, objcopy options that take values.
 
+### Starter builds
+
+A project with no saved build of its own no longer has to compile everything first. When the editor page is published, `scripts/wasm-tools/make-starters.py` builds pokefirered, pokeemerald and Heart & Soul at their pinned commits with the in-app worker itself (headless Chromium) and publishes each finished build as a starter next to the toolchain (`dist/decomp-build/starters/`, cached between runs and only rebuilt when the toolchain, the worker or the pins change). A starter is the build's outputs, their file times and the source fingerprints, gzipped.
+
+On a first build the worker fingerprints the attached source, downloads the prints of each starter made by the same toolchain, and starts from the one whose files match best (at least half must be identical). Files that differ count as changed, so only they and what depends on them are compiled.
+
+pokefirered, fresh browser, no saved build (cloud workspace):
+
+| Step | Result |
+| --- | --- |
+| Starter size | 24.8 MB download, 12,989 outputs, 69 MB unpacked |
+| No edits | 100% match, 1 recipe, 2.5 s after the download; the ROM is handed back |
+| Oak's line edited (`data/text/new_game_intro.inc`) | 7 recipes, 4.2 s after the download; the ROM shows the new line (`evidence-starter-edit-pokefirered.png`) |
+
+The full build it replaces took 7 min 22 s on the same machine.
+
+The other two starters: pokeemerald 32.6 MB (15,713 outputs, 466 s to make), Heart & Soul 51.2 MB (22,010 outputs, 556 s). Heart & Soul from its starter with Oak's line edited: 7 recipes, 9.8 s after the download, and the ROM is byte-identical to the earlier full-build edit. A checkout whose tracked files differ from upstream rebuilds what depends on them: a regenerated `include/constants/map_groups.h` alone meant 633 recipes (8 min), which is correct, since that header is included almost everywhere.
+
 Verdict so far: a complete Heart & Soul build runs inside a browser with no server-side tools. Phone speed and memory, bundling the C library and the Studio screen are what is left before it can ship. Earlier verdict: the compiler and preproc, the two hardest pieces, work as WebAssembly and produce a booting Heart & Soul ROM. A browser build looks feasible; phone speed and memory are still unmeasured.
 
 ## Next
