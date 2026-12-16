@@ -1,3 +1,4 @@
+import { Make } from './make.js';
 // In-browser decomp build runner (Web Worker). Replays a recorded build plan with
 // every tool in WebAssembly over an in-memory file system. Source files are read
 // on demand from the page's server with synchronous requests (allowed in workers).
@@ -39,7 +40,9 @@ function readFile(rel) {
   if (b) files.set(rel, b); else missing.add(rel);
   return b;
 }
-function writeFile(rel, bytes) { rel = norm(rel); const old = files.get(rel); if (!same(old, bytes)) version.set(rel, (version.get(rel) || 0) + 1); files.set(rel, bytes); if (curWrites) curWrites.add(rel); }
+const unsaved = new Set();
+const mtimes = new Map(); let clock = 1;
+function writeFile(rel, bytes) { rel = norm(rel); const old = files.get(rel); mtimes.set(rel, ++clock); unsaved.add(rel); if (!same(old, bytes)) { version.set(rel, (version.get(rel) || 0) + 1); } files.set(rel, bytes); if (curWrites) curWrites.add(rel); }
 let curWrites = null;
 function exists(rel) { rel = norm(rel); return files.has(rel) || projSet.has(rel); }
 function isDir(rel) {
@@ -291,6 +294,9 @@ async function runStage(argv, cwd, stdin) {
     if (parts.some(p => !p)) return { code: 1, stdout: new Uint8Array(0), stderr: 'cat: missing input' };
     return done({ code: 0, stdout: concat(parts), stderr: '' }, 'cat');
   }
+  if (cmd === 'echo') { const e = a[0] === '-e'; const t = (e ? a.slice(1) : a).join(' '); return { code: 0, stdout: enc.encode((e ? echoE(t) : t) + '\n'), stderr: '' }; }
+  if (cmd === ':' || cmd === 'true') return { code: 0, stdout: new Uint8Array(0), stderr: '' };
+  if (cmd === 'mkdir' || cmd === 'touch' && false) return { code: 0, stdout: new Uint8Array(0), stderr: '' };
   if (cmd === 'cp') { const d = readFile(cwd + '/' + a[0]); if (!d) return { code: 1, stderr: 'cp: missing ' + a[0], stdout: new Uint8Array(0) }; writeFile(cwd + '/' + a[1], d.slice()); return { code: 0, stdout: new Uint8Array(0), stderr: '' }; }
   if (cmd === 'head' && a[0] === '-c' && a[2] === '/dev/zero') return { code: 0, stdout: new Uint8Array(Number(a[1])), stderr: '' };
   if (cmd === 'sed') { const m = /^s#(.*)#(.*)#g$/.exec(a[0]); const t = dec.decode(readFile(cwd + '/' + a[1])); return { code: 0, stdout: enc.encode(t.split(m[1]).join(m[2])), stderr: '' }; }
@@ -396,48 +402,79 @@ async function runLine(cmd, cwd0) {
   return { code: 0, log };
 }
 
-const stepDeps = [];
-function record(i, reads, writes) {
-  // A file read before the step wrote it (in-place tools like gbafix) is recorded at its
-  // version after the step, so the step reruns only when something else changes it.
-  const ins = new Map(); for (const [p, v] of reads) ins.set(p, writes.has(p) ? (version.get(p) || 0) : v);
-  stepDeps[i] = { ins, outs: [...writes] };
-}
-async function rebuild(t0) {
-  let ran = 0, skipped = 0; const ranCmds = [];
-  for (let i = 0; i < M.plan.length; i++) {
-    const d = stepDeps[i];
-    let dirty = !d;
-    if (d) { for (const [p, v] of d.ins) if ((version.get(p) || 0) !== v) { dirty = true; break; } if (!dirty) for (const o of d.outs) if (!files.has(o)) { dirty = true; break; } }
-    if (!dirty) { skipped++; continue; }
-    const step = M.plan[i];
-    curReads = new Map(); curWrites = new Set();
-    const r = await runLine(step.cmd, step.cwd);
-    record(i, curReads, curWrites); curReads = curWrites = null;
-    ran++; ranCmds.push(step.cmd.slice(0, 120));
-    if (r.code) return { ok: false, step: i, cmd: step.cmd.slice(0, 300), log: r.log.slice(-1500) };
-  }
-  return { ok: true, ran, skipped, ranCmds: ranCmds.slice(0, 40), ms: performance.now() - t0 };
-}
-onmessage = async e => {
-  if (e.data && e.data.edit) { const t0 = performance.now(); for (const [p, text] of Object.entries(e.data.edit)) writeFile(p, enc.encode(text)); const r = await rebuild(t0); const rom = files.get('pokemonHnS.gba'); postMessage({ rebuilt: true, ...r, romSize: rom?.length }); if (rom) postMessage({ rom: rom.slice() }); return; }
-  if (e.data && e.data.read) { const b = readFile(e.data.read); postMessage({ readResult: b ? dec.decode(b) : null }); return; }
-  const { limit } = e.data || {};
+
+// ---------- make host ----------
+const PRINT_FILE = {
+  'libgcc.a': '/usr/lib/gcc/arm-none-eabi/13.2.1/thumb/nofp/libgcc.a',
+  'libnosys.a': '/usr/lib/gcc/arm-none-eabi/13.2.1/../../../arm-none-eabi/lib/thumb/nofp/libnosys.a',
+  'libc.a': '/usr/lib/gcc/arm-none-eabi/13.2.1/../../../arm-none-eabi/lib/thumb/nofp/libc.a',
+};
+let scanincMod = null; const makeLog = [];
+const host = {
+  exists: p => exists(p) && !missing.has(norm(p)) && (files.has(norm(p)) || projSet.has(norm(p))),
+  mtime: p => { p = norm(p); if (mtimes.has(p)) return mtimes.get(p); return host.exists(p) ? 0 : undefined; },
+  now: () => ++clock,
+  list: () => { const s = new Set(projSet); for (const k of files.keys()) s.add(k); for (const k of missing) s.delete(k); return s; },
+  readText: p => { const b = readFile(p); return b ? dec.decode(b) : null; },
+  shell(cmd, cwd) {
+    if (/uname/.test(cmd)) return 'Linux';
+    const pf = /-print-file-name=(\S+)/.exec(cmd); if (pf) return PRINT_FILE[pf[1]] || pf[1];
+    if (/--print-prog-name=cc1/.test(cmd)) return 'cc1';
+    if (/command -v sha1sum/.test(cmd)) return 'sha1sum';
+    if (/^\s*mkdir\b/.test(cmd)) return '';
+    if (/make_tools\.mk/.test(cmd)) return '';
+    if (/scaninc\b/.test(cmd)) { const t0 = performance.now(); const argv = tokenize(cmd).filter(x => typeof x === 'string'); argv[0] = 'scaninc'; const r = runWasi(scanincMod, argv, cwd, null); const s = stats.byTool.SCANINC ??= { n: 0, ms: 0 }; s.n++; s.ms += performance.now() - t0; return dec.decode(r.stdout); }
+    makeLog.push('unhandled $(shell ' + cmd.slice(0, 120) + ')'); return '';
+  },
+  run: (line, cwd) => runLine(line, cwd),
+  log: m => { if (m.trim()) makeLog.push(m.slice(0, 300)); },
+};
+const VARS = { MODERN: '1' };
+for (const n of 'CPP CC1 PREPROC AS LD OBJCOPY GFX AIF MID RAMSCRGEN FIX MAPJSON JSONPROC'.split(' ')) VARS[n] = n;
+async function makeBuild() {
+  scanincMod ??= await loadWasm('scaninc');
   const t0 = performance.now();
-  M = await (await fetch('manifest.json')).json();
-  for (const p of M.proj) projSet.add(p);
-  const plan = limit ? M.plan.slice(0, limit) : M.plan;
-  let i = 0, lastPost = 0;
-  for (const step of plan) {
-    curReads = new Map(); curWrites = new Set();
-    const r = await runLine(step.cmd, step.cwd);
-    record(i, curReads, curWrites); curReads = curWrites = null;
-    i++;
-    if (r.code) { postMessage({ done: true, ok: false, step: i, cmd: step.cmd.slice(0, 300), log: r.log.slice(-2000), ms: performance.now() - t0, stats }); return; }
-    if (performance.now() - lastPost > 5000) { lastPost = performance.now(); postMessage({ progress: i, of: plan.length, ms: performance.now() - t0, files: files.size }); }
-  }
-  const rom = files.get('pokemonHnS.gba');
-  let mem = null; try { mem = performance.memory ? performance.memory.usedJSHeapSize : null; } catch { }
-  postMessage({ done: true, ok: !!rom, steps: i, ms: performance.now() - t0, stats, romSize: rom?.length, jsHeap: mem, files: files.size });
-  if (rom) postMessage({ rom: rom.slice() });
+  const mk = new Make(host, { vars: VARS, goals: [] });
+  mk.include('Makefile');
+  const parsed = performance.now() - t0;
+  let error = null;
+  try { await mk.build([]); } catch (e) { error = String(e.message || e).slice(0, 2000); }
+  return { ok: !error, error, parseMs: parsed, ms: performance.now() - t0, recipes: mk.stats.recipes, makeLog: makeLog.splice(0, 20) };
+}
+
+// ---------- saving build state in IndexedDB ----------
+const idb = () => new Promise((ok, no) => { const r = indexedDB.open('decomp-build', 2); r.onupgradeneeded = () => { for (const n of ['files', 'meta']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const txDone = tx => new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = () => no(tx.error); tx.onabort = () => no(tx.error); });
+async function saveState() {
+  const t0 = performance.now(), db = await idb();
+  const tx = db.transaction(['files', 'meta'], 'readwrite'), st = tx.objectStore('files');
+  let bytes = 0, n = 0;
+  for (const p of unsaved) { const b = files.get(p); if (b) { st.put(b, p); bytes += b.length; n++; } else st.delete(p); }
+  tx.objectStore('meta').put({ mtimes: [...mtimes], clock, missing: [...missing].filter(p => projSet.has(p)) }, 'state');
+  await txDone(tx); db.close(); unsaved.clear();
+  return { savedFiles: n, savedBytes: bytes, ms: performance.now() - t0 };
+}
+async function loadState() {
+  const t0 = performance.now(), db = await idb();
+  const tx = db.transaction(['files', 'meta'], 'readonly');
+  const meta = await new Promise(ok => { const r = tx.objectStore('meta').get('state'); r.onsuccess = () => ok(r.result); });
+  if (!meta) { db.close(); return null; }
+  let n = 0, bytes = 0;
+  await new Promise(ok => { const r = tx.objectStore('files').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return ok(); files.set(c.key, c.value); n++; bytes += c.value.length; c.continue(); }; });
+  db.close();
+  for (const [p, m] of meta.mtimes) mtimes.set(p, m); clock = meta.clock; for (const p of meta.missing || []) missing.add(p);
+  return { loadedFiles: n, loadedBytes: bytes, ms: performance.now() - t0 };
+}
+
+async function init() { if (!M) { M = await (await fetch('manifest.json')).json(); for (const p of M.proj) projSet.add(p); } }
+function sendRom() { const rom = files.get('pokemonHnS.gba'); if (rom) postMessage({ rom: rom.slice() }); return rom?.length; }
+onmessage = async e => {
+  const d = e.data || {};
+  await init();
+  if (d.restore) { const t0 = performance.now(); const l = await loadState(); if (!l) { postMessage({ restored: false }); return; } const r = await makeBuild(); const sv = await saveState(); postMessage({ restored: true, load: l, build: r, save: sv, stats, totalMs: performance.now() - t0, romSize: files.get('pokemonHnS.gba')?.length }); sendRom(); return; }
+  if (d.edit) { const t0 = performance.now(); for (const [p, text] of Object.entries(d.edit)) writeFile(p, enc.encode(text)); const r = await makeBuild(); const sv = await saveState(); postMessage({ rebuilt: true, ...r, save: sv, totalMs: performance.now() - t0, romSize: files.get('pokemonHnS.gba')?.length }); sendRom(); return; }
+  const r = await makeBuild();
+  const sv = await saveState();
+  postMessage({ done: true, ok: r.ok && files.has('pokemonHnS.gba'), ...r, stats, files: files.size, save: sv, romSize: files.get('pokemonHnS.gba')?.length });
+  sendRom();
 };

@@ -1,8 +1,6 @@
-# Records a decomp's clean build plan and file list for the browser runner.
-# Usage: python3 make-manifest.py /path/to/clean/decomp out/manifest.json
-# The plan comes from `make -n -B` with each tool replaced by a name the runner
-# knows (GFX, CPP, CC1, AS, LD, ...). It is a recorded plan: the runner replays it
-# and does not yet work out on its own what needs rebuilding.
+# Lists a decomp's files and the system ARM headers and libraries for the browser runner.
+# Usage: python3 make-manifest.py /path/to/decomp out/manifest.json
+# It also stores a `make -n -B` plan, used only to compare against make.js.
 import os,sys,json,subprocess
 root,out=sys.argv[1],sys.argv[2]
 names='CPP CC1 PREPROC AS LD OBJCOPY GFX AIF MID RAMSCRGEN FIX MAPJSON JSONPROC'.split()
