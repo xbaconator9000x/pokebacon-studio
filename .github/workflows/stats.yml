@@ -1,0 +1,36 @@
+name: Track stats
+on:
+  schedule:
+    - cron: '17 14 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: stats
+        continue-on-error: true
+      - name: Create the stats branch if it does not exist
+        run: |
+          if [ ! -d .git ] || ! git rev-parse --verify HEAD >/dev/null 2>&1; then
+            git init -q -b stats . && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+      - name: Take a snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRAFFIC_TOKEN: ${{ secrets.TRAFFIC_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node main-src/scripts/track-stats.mjs
+      - name: Save it
+        run: |
+          git config user.name "stats-bot"; git config user.email "stats-bot@users.noreply.github.com"
+          git add stats
+          git commit -m "Stats snapshot $(date -u +%F)" || exit 0
+          git push origin HEAD:stats
