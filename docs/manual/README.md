@@ -1,0 +1,602 @@
+# PokéBacon Studio training manual
+
+A step by step guide to making your own ROM hack with PokéBacon Studio. The same manual is in the app (Help, then Open training manual) and on the [published page](https://xbaconator9000x.github.io/pokebacon-studio/manual.html). This file is generated from `dist/manual.js`, so edit that one.
+
+## Contents
+
+- **Part 1. Before you start**
+  - [The big picture](#big-picture)
+  - [Install, open and find your way around](#setup)
+  - [Projects, saving and backups](#projects)
+- **Part 2. Build the world**
+  - [The Map editor, tool by tool](#map-basics)
+  - [Layers, walking rules and collision](#layers-collision)
+  - [Stamps, brushes and the asset library](#objects-brushes)
+  - [New maps, ROM maps, crop and reference](#new-maps)
+  - [Connecting maps, doors and gates](#connections)
+  - [Generators: towns, interiors and whole regions](#generators)
+  - [World map and Town Map](#world-map)
+- **Part 3. Make it a game**
+  - [Events, NPCs and dialogue](#events)
+  - [Game maker](#game-maker)
+  - [Story workspace and quests](#story-flow)
+  - [Interface designer and Bag](#interface)
+- **Part 4. Pokémon, data and art**
+  - [Game data](#game-data)
+  - [Wild Pokémon](#wild)
+  - [Pokémon, moves and trainers](#pokemon-moves)
+  - [Making a new Pokémon or form](#new-pokemon)
+  - [Sprite maker](#sprites)
+  - [Music](#music)
+- **Part 5. Source, playtest and export**
+  - [Source projects and building on the phone](#source-build)
+  - [Playtesting](#playtest)
+  - [Exporting your ROM](#export)
+- **Part 6. When things go wrong, and one full walkthrough**
+  - [Troubleshooting](#troubleshoot)
+  - [Walkthrough: your first hack in an afternoon](#walkthrough)
+  - [Glossary](#glossary)
+
+# Part 1. Before you start
+
+## The big picture
+<a id="big-picture"></a>
+
+PokéBacon Studio is a ROM hack editor that runs on your phone. You open a game you own, change it, and export a separate playable ROM. This chapter explains the pieces so the rest of the manual makes sense.
+
+
+### Three things people mix up
+
+A ROM is the finished game file (.gba). Editing a ROM changes the game as it is. A source project is the folder of code and art the game was built from (a decomp such as pokefirered, pokeemerald or Heart & Soul). A Studio project is your own work in progress inside the app: maps, connections, events, notes.
+
+Your original ROM is never changed. Studio reads it, keeps your edits in a project, and only writes a new file when you export.
+
+
+### The road from idea to hack
+
+1. Make or open a project, and open your base ROM (or import a source project).
+2. Build the world in the Map editor: maps, connections, doors, interiors.
+3. Fill it in: NPCs, dialogue, scenes, quests, shops, items.
+4. Change the game data: Pokémon, moves, trainers, wild encounters.
+5. Make the art and the music: sprites, then tracks.
+6. Playtest in the built-in emulator.
+7. Export a ROM (or build from source), then test it again in your own emulator.
+
+### What I can and cannot promise
+
+Native features switch on only after Studio has checked the tables and pointers in your ROM. If it cannot be sure, it says so rather than guessing. New battle mechanics, arbitrary script code and unknown save layouts need a compatible source adapter.
+
+Parity with HexManiac Advance is the long term goal. It is not claimed yet. Where a feature has not been verified from edit to export to in-game, I say so.
+
+
+> Use a clean copy of your ROM as the base. Keep it somewhere safe.
+>
+> Export a project backup before every big change.
+
+## Install, open and find your way around
+<a id="setup"></a>
+
+The Android app and the web editor are the same editor. The app works offline once installed.
+
+![The workspace hub](../../dist/manual-img/workspace-hub.png)
+*The hub. Everything starts here: open a ROM, switch workspace, export.*
+
+![The map editor](../../dist/manual-img/map-editor.png)
+*The Map editor with the tool column on the left and panels along the bottom.*
+
+1. Android: download the APK from the latest release on GitHub, open it and allow installs from your browser when Android asks. Web: open the published editor link from the README.
+2. Open the app. Tap the workspace button at the top (it shows the name of where you are, such as "Map editor").
+3. The hub lists everything. Under World: Map editor and Story. Under Pokémon & items: Pokémon & sprites and Game data. Under Rules & interface: Game maker, Interface designer and Bag. Then Engine & source and Playtest.
+4. The top row of the hub has Open GBA ROM, New project and Import project. Export is the green button at the top right of every screen.
+5. The three-line menu at the top right opens Projects: saved projects, import, rename, Build a region, Import Cartographer region, World map, ROM dialogue, Menu text, Game rules, Animated tiles, Asset usage, Help and Credits.
+
+> Help, then Open tutorials, gives short guides inside the app.
+>
+> Back up exported projects before clearing app or browser data. Saves are on the device, not in a cloud account.
+
+## Projects, saving and backups
+<a id="projects"></a>
+
+Studio autosaves your project on the device. A backup is a file you keep yourself.
+
+![The Projects menu](../../dist/manual-img/projects-menu.png)
+*The Projects menu.*
+
+1. Open the three-line menu to see Projects. The top card shows your map count, connections and imported images.
+2. New blank project starts clean. Your old one stays under Open a saved project.
+3. Rename project changes the name only.
+4. Export, then Editable project (.pokebacon.json) saves a backup you can reopen on any device.
+5. Import a project reads one of those files back in.
+6. Share pack exports a pack for showing someone the changes you want.
+
+> If you used the older separate Studio app, use Bring projects from the older app. It explains how to export from the old one and import here.
+>
+> After reopening a backup, open the matching source ROM again before exporting a ROM.
+
+# Part 2. Build the world
+
+## The Map editor, tool by tool
+<a id="map-basics"></a>
+
+This is where you will spend most of your time.
+
+![Map editor](../../dist/manual-img/map-editor.png)
+*Tools down the left, layer and zoom controls at the bottom.*
+
+![Tiles panel](../../dist/manual-img/tiles-panel.png)
+*Tiles: Objects, Brushes and Source tiles.*
+
+![Drawing and stamping](../../dist/manual-img/map-workspace.gif)
+*Painting paths and placing whole objects.*
+
+
+### The tool column
+
+1. Paint draws tiles from the source tileset onto the active layer.
+2. Stamp places whole objects (houses, trees, furniture, buildings) instead of single tiles.
+3. Select picks objects. Then Edit object, or Footprint to set which cells block walking or let the player walk behind.
+4. Events places NPCs, triggers and other pins.
+5. Connections links maps together.
+6. More holds the rest, including customising the toolbar order.
+
+### The bottom panels
+
+1. Tiles has three tabs. Objects lists everything you can stamp (search, filter by pack, favourites, recent). Brushes groups paths, textures, trees, walls and ledges. Source tiles is the raw tileset.
+2. Maps lists your maps, with New map, Generate region and Open a GBA ROM.
+3. Layers shows Overhead, Objects, Details and Ground. Untick one to hide it while you work. Exports include every layer.
+4. Connections lists links between maps (see the Connections chapter).
+
+### Everyday controls
+
+1. Two fingers pan and pinch to zoom. The minus, plus and fit buttons are in the canvas corner.
+2. Undo and redo are at the top. Every edit is one undoable step.
+3. Grid and Events toggles are under the three dots menu at the top of the map, along with Map settings, Trace reference, Map notes, Crop / resize and Help.
+4. On a keyboard: B paint, E erase, V move, I pick, G fill, N pin, Ctrl Z undo, Ctrl Shift Z redo, Ctrl S export project.
+
+> Paint the ground first, then use the other layers for details, objects and overhead pieces.
+>
+> Objects use transparent cutouts. That is why a house looks right on any ground.
+
+## Layers, walking rules and collision
+<a id="layers-collision"></a>
+
+Looking right and behaving right are separate. A tree can look fine and still let you walk through it.
+
+![Layers panel](../../dist/manual-img/layers-panel.png)
+*Layers and visibility.*
+
+1. Ground, Details, Objects and Overhead each take painted tiles. Overhead draws over the player, which is how you walk behind roofs and treetops.
+2. Stamped objects get sensible movement defaults. Water, trees, buildings and props block as you would expect. Ledges are one-way.
+3. To change it, use the walking rule options: Walkable, Blocked, Walk behind and Water. Use Collision to paint, fill or inspect native collision, height and behaviour.
+4. For one object, choose Select, tap it, then Footprint. Mark each cell blocked, walk behind or walkable.
+5. If you opened an older project, reopen the matching source ROM so the native layers appear.
+
+> Imported ROM maps keep their own layers and movement data. If a layout cannot be decoded safely, Studio shows it as a planning map instead of flattening it.
+>
+> Check collision with the playtester before exporting.
+
+## Stamps, brushes and the asset library
+<a id="objects-brushes"></a>
+
+Stamps and brushes are how you build quickly without losing control.
+
+![Placing whole objects](../../dist/manual-img/asset-library.gif)
+*Buildings, a laboratory and trees stamped in one go.*
+
+![Brushes](../../dist/manual-img/brush-tools.gif)
+*Path corners and a junction, with undo and redo.*
+
+1. Open Stamp. Browse Objects by pack or category. Search by name. Star your favourites.
+2. Tap an object, then tap the map to place it. Place it again for more.
+3. To make your own: Create / import in the Objects list, or save a piece from the map. Your library carries across projects. Export it to move devices.
+4. Open Tiles, then Brushes for paths, textures, trees, walls and fences, and jump ledges. Drag to draw. The brush handles matching edges and corners.
+5. The building brush paints rows of solid background buildings for dense city blocks. Use normal stamps for buildings with working doors.
+6. ROM objects lists objects found in your ROM. Reconstruct map objects finds exact matches to known templates and lets you review and group them without changing the map.
+
+> You can always edit single tiles after a brush.
+>
+> Objects tied to events or scripts stay fixed when reconstructing.
+
+## New maps, ROM maps, crop and reference
+<a id="new-maps"></a>
+
+Four ways to get a map to work on.
+
+1. New map: Maps panel, then New map. Set the size and name. It can link a preselected inside arrival to an outdoor tile you tap.
+2. ROM maps: Open a GBA ROM, then import maps with their own artwork, links and optional event pins. They stay editable.
+3. Crop or grow: three dots menu, then Crop / resize, or Map settings, then Drag crop / resize. Drag edges or corners, drag inside to reposition. Apply previews what leaves the map. Undo restores it.
+4. Trace reference: three dots menu, then Trace reference. Overlay an image and draw over it.
+5. Map notes: a scratch pad for each map.
+
+> Move protected exits and native events before cropping if they would fall outside.
+
+## Connecting maps, doors and gates
+<a id="connections"></a>
+
+Maps are not a game until you can walk between them.
+
+![Connections](../../dist/manual-img/connections-panel.png)
+*Link map tiles, continuous map edges and the connection list.*
+
+![Gates](../../dist/manual-img/gates.jpg)
+*Opening gates and customisation.*
+
+1. Open the Connections view. Your maps appear as cards. Drag to arrange them.
+2. Link two tiles: choose Link two tiles, pick the departure tile, the destination map and the exact arrival tile. Confirm the marked tile.
+3. Continuous map edge makes two outdoor maps scroll into each other. Edges must match in width.
+4. To change one later, tap the connection and move either end with Move, or tap a pin.
+5. Doors: building entrances follow the building. Link a door to an interior from the building options, and set the arrival point.
+6. Gates: place an opening gate, choose existing artwork or make your own (horizontal or vertical).
+
+> Compass marks show continuous edges. An arrow mark is a two-way portal. OUT and IN mark one-way portals.
+>
+> Use the project check before export to find broken links.
+
+## Generators: towns, interiors and whole regions
+<a id="generators"></a>
+
+A generated layout is a starting point. You can edit all of it.
+
+![Town generator](../../dist/manual-img/town-tools.gif)
+*Generating a coastal city and its interiors.*
+
+![Region route](../../dist/manual-img/region-route.png)
+*A generated route.*
+
+![Region settlement](../../dist/manual-img/region-settlement.png)
+*A generated settlement.*
+
+
+### Town and interior generator
+
+1. Pick a village, town or city and a biome.
+2. Choose buildings and exits. Include Pokémon Centres, marts, gyms or a department store if you want them.
+3. Change the seed and generate again until it looks right.
+4. Turn on interiors to create and link them.
+5. Check it, then add it. Edit freely afterwards.
+
+### Region builder
+
+1. Menu, then Projects, then Build a region. No ROM is needed to plan.
+2. Choose 6 to 20 outdoor maps and 2 to 6 settlements. Keep at least two routes.
+3. Pick woodland, countryside or both, and village or town layouts.
+4. Change the seed for a new layout. The same seed and settings give the same region.
+5. Select a location to rename it or change its terrain, then Update location.
+6. Adjust connections. A change that would disconnect the region is rejected.
+7. Pick terrain and building sources and whether to create interiors.
+8. Build & check region, read the results, then Add region. Nothing is added until that last step, and Undo removes it.
+
+### Cartographer import
+
+1. Generate a region in Cartographer on a computer.
+2. Projects, then Import Cartographer region, and choose its project ZIP.
+3. Read the review. It lists anything that needs manual conversion.
+4. Import. The maps come in as editable GBA maps.
+
+> The region builder does not make encounters, trainers or story. You add those.
+>
+> Your ROM may not have room for every generated map. Export checks capacity.
+
+## World map and Town Map
+<a id="world-map"></a>
+
+The World map arranges your maps visually and edits supported Town Map artwork and location bounds.
+
+1. Projects, then World map. A ROM must be open.
+2. Arrange locations, edit the artwork and bounds, and save the picture if you want one.
+3. Regional dex, Menu text, Game rules, Animated tiles and Asset usage live in the same menu and appear when your ROM exposes the matching table.
+
+> The region builder diagram is a layout preview. It is not the in-game Town Map.
+
+# Part 3. Make it a game
+
+## Events, NPCs and dialogue
+<a id="events"></a>
+
+Events are what make a map alive: people to talk to, things to trigger, shops, puzzles.
+
+![Event tools](../../dist/manual-img/script-tools.gif)
+*Visual scenes, quest templates and the event editor.*
+
+1. In the Map editor, choose Events and tap the map to place a pin.
+2. Choose what it is: an NPC, a trigger, a sign, a shop, an interactive object. Start from a preset if one fits.
+3. Write the dialogue. Add movement paths if the NPC walks.
+4. Add conditions using flags and counters so the event only happens at the right time, or only once.
+5. Preview it in the playtester.
+
+> Turn Events on in the three dots menu to see outlines.
+>
+> Dialogue in the ROM can be changed from Projects, then ROM dialogue.
+
+## Game maker
+<a id="game-maker"></a>
+
+Game maker holds the reusable definitions that your maps link to.
+
+![Game maker](../../dist/manual-img/game-maker.png)
+*Game maker overview.*
+
+1. Open Game maker from the hub.
+2. Overview shows how many scenes, characters, items and music tracks you have.
+3. Scenes: build action sequences. State: flags and counters.
+4. NPCs and Dialogue: define people and what they say.
+5. Items: make your own. Music: the tracks your project uses.
+6. Abilities and HM rules: change how each HM is unlocked (badges, items, possession, events or quest progress), and set persistent cleared obstacles.
+7. Options and Opening configure game options and the opening.
+8. Check runs the project check. Engine & source shows what the opened engine supports.
+
+> Everything works on project drafts. Linking a definition to a map or scene is a separate step.
+
+## Story workspace and quests
+<a id="story-flow"></a>
+
+Story is a board for the shape of your game.
+
+![Story](../../dist/manual-img/story.png)
+*Story cards linked to real maps and scenes.*
+
+1. Open Story from the hub and choose Add card.
+2. Link a card to a real map or scene.
+3. Connect two cards. A connection can optionally enforce a saved prerequisite.
+4. Import the scenes you already have with the import option if the board is empty.
+5. Use quest templates in Events to create stages and prerequisites quickly.
+
+> Quest progress needs space reserved in the save. The expanded FireRed pack reserves its own.
+
+## Interface designer and Bag
+<a id="interface"></a>
+
+Change how menus and boxes look.
+
+![Interface designer](../../dist/manual-img/interface-designer.png)
+*Editing a dialogue window.*
+
+1. Open Interface designer and pick a screen from the list at the top. Dialogue is the first one.
+2. Select a window and edit its position and style. Undo and redo are at the top.
+3. Open Bag for the screen and pocket pictures.
+
+> Only layouts Studio recognises can be edited here.
+
+# Part 4. Pokémon, data and art
+
+## Game data
+<a id="game-data"></a>
+
+Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encounters and more.
+
+![Game data before a ROM is open](../../dist/manual-img/game-data-open-rom.png)
+*Game data needs a ROM. Choose GBA ROM first.*
+
+1. Open Game data, then Choose GBA ROM and pick the ROM the project uses.
+2. Tabs run along the top: Overview, Pokémon, Moves, Items, Trainers, Wild Pokémon, and, where the ROM supports them, Abilities, Regional dex, Engine settings and Sprites.
+3. Overview shows what Studio recognised, such as how many Pokémon, moves and trainers.
+4. Change things and save. Nothing is written to a ROM until you export.
+
+> If a tab is missing, your ROM layout is not recognised for it yet. Heart & Soul builds are recognised for Pokémon, moves, trainers and wild encounters.
+>
+> Abilities, base experience, EV yield, held items and growth rate are not editable on Heart & Soul yet.
+
+## Wild Pokémon
+<a id="wild"></a>
+
+Choose which Pokémon appear where, and at what level.
+
+1. Game data, then the Wild Pokémon tab.
+2. Pick the map.
+3. Open Grass (or Water, Rocks, Fishing).
+4. Set the species, minimum level and maximum level for each slot.
+5. Save encounters. You should see "Encounter table saved."
+6. Export and test.
+
+> Slot chances are fixed by the game. You change what fills each slot.
+>
+> Studio moves a table if it needs more room and fixes the pointers.
+
+## Pokémon, moves and trainers
+<a id="pokemon-moves"></a>
+
+The rest of the data works in the same way: pick it, change it, save.
+
+
+### A Pokémon
+
+1. Pokémon tab, then pick a species.
+2. Edit the base stats and the other fields shown. Breeding and rewards are under their own heading.
+3. Level-up moves opens the move list. Add, remove or change the level of a move. Levels run up to 100 and several moves can share a level.
+4. Evolutions edits what it evolves into and how.
+5. Paint sprite opens the sprite tools.
+
+### Moves
+
+1. Moves tab, then pick a move.
+2. Change power, accuracy, PP, type and the other fields shown.
+3. Save.
+
+### Trainers
+
+1. Trainers tab, then pick a trainer.
+2. Edit the party: species, level and moves.
+3. New trainer parties use the move list from the species when custom moves are off.
+
+> Lists that must stay sorted are kept sorted when you save.
+>
+> Edit one thing, export, and test before you do a hundred more.
+
+## Making a new Pokémon or form
+<a id="new-pokemon"></a>
+
+A new Pokémon is its data and its pictures together.
+
+![Pokémon and sprites](../../dist/manual-img/pokemon-sprites.png)
+*Create a Pokémon group with its sprites and data.*
+
+1. Open Pokémon & sprites. Choose New Pokémon.
+2. Set its data: types, stats, moves.
+3. Open Sprite workshop. Draw the front, back, menu and walking sprites. Normal and shiny palettes stay together.
+4. To give it a way to evolve, add an evolution: Reach a level, Use an item, Trade, Alternate form or Regional form.
+5. Export. Check it in the playtester: summary screen, battle, party icon.
+
+> Installing new native forms is verified for the supplied Heart & Soul 2.0.6 and Team Rocket Edition 3 ROMs. Other engines need a matching adapter.
+>
+> In-game proof of an edited Fakemon on Heart & Soul (battle, party icon, follower) is still being tested.
+
+## Sprite maker
+<a id="sprites"></a>
+
+Pixel art tools with the palette rules built in.
+
+![Sprite maker](../../dist/manual-img/sprite-maker.gif)
+*Drawing, filling, recolouring and undoing.*
+
+1. Open the Sprite workshop from Pokémon & sprites, or Sprites in the hub.
+2. Open a compatible ROM to use its sprites as a template, or start from a blank canvas.
+3. Draw, fill, add highlights and shadows. Undo a pixel edit.
+4. Change the palette. Normal and shiny palettes are kept together.
+5. Switch between front, back, menu and walking frames. Trace a reference if you have one.
+6. Save, then export.
+
+> The palette limit is a GBA limit, not a Studio one. Keep to the colours the sprite is allowed.
+>
+> On source projects, a changed sprite only recompiles a handful of files.
+
+## Music
+<a id="music"></a>
+
+Import it, write it, or generate it and then edit it.
+
+![Music workspace](../../dist/manual-img/music-workspace.gif)
+*Music library and Quick Track generator.*
+
+1. Open Game maker, then the Music tab, for the music tools.
+2. Import MIDI or a compatible ROM track. Choose the track you actually want.
+3. Edit notes, instruments, tempo, key and scale in the note editor.
+4. Select an A to B motif visually, then set how closely a new track follows it, how often it appears and which sections use it.
+5. Quick Track: pick a vibe (route, forest, cave, town, ocean, gym, battle, villain and more) and make a track with an intro, main theme and bridge. Change the seed for another.
+6. Composer modes: Hybrid (recommended), Melody, or Phrase (instant). All run offline.
+7. Preview with playback and the stop button. Keep the one you like.
+
+> Studio fits the result to GBA timing and voice limits.
+>
+> Try the demo player on the published page to hear what Hybrid makes.
+
+# Part 5. Source, playtest and export
+
+## Source projects and building on the phone
+<a id="source-build"></a>
+
+Use this route for big hacks, or when you want everything kept in the files the project already uses.
+
+![Engine and source](../../dist/manual-img/engine-source.png)
+*Import ZIP, Import folder or Open GBA ROM.*
+
+1. Open Engine & source.
+2. Choose Import ZIP (or Import folder). For Heart & Soul the ZIP is https://github.com/PokemonHnS-Development/pokemonhns/archive/refs/heads/main.zip
+3. Studio identifies the project: pokeemerald, pokefirered, pokeemerald-expansion or Heart & Soul.
+4. Make your edits.
+5. Open the Build ROM here tab and start the build. The first build downloads the compiler (about 41 MB) and a ready-made build of the matching game (up to about 51 MB). After that it works offline.
+6. Watch the status line for "Starting from the … build" and a match near 100%. Only your changes are compiled.
+7. When it finishes, save the ROM or open it in the playtester.
+8. Export source project ZIP keeps the edited source.
+
+> If the starter cannot be loaded, the build stops and tells you. Choose Build from scratch only if you want a full compile. It can take hours on a phone.
+>
+> The Android app can only download the compiler and starter builds, and only from the published page.
+>
+> Create expanded FireRed ROM (same screen) makes a separate ROM from a clean FireRed USA 1.0 with the Expanded FireRed pack. Start a new game for its save layout.
+
+## Playtesting
+<a id="playtest"></a>
+
+Run your edited game in the built-in emulator before you export.
+
+1. Open Playtest from the hub.
+2. Follow the prompts to pick the ROM it should run.
+3. Use the on-screen controls. The walk controls and A button let you move around and interact with events.
+4. Test every door, edge and event you made. Test a battle if you changed trainers or moves.
+5. Use the playtester's save and jump options, where your ROM offers them, to get back to the part you are testing.
+
+> Playtesting is not a replacement for testing the exported ROM in your own emulator.
+
+## Exporting your ROM
+<a id="export"></a>
+
+Export is the step that writes a new file. The review step tells you what will and will not be included.
+
+![Export](../../dist/manual-img/export.png)
+*Export: Apply to your game, check and patch, keep or share the project.*
+
+1. Tap Export (top right).
+2. Apply to your game: Save playable ROM (.gba).
+3. Choose Compile & review. It checks compatibility, map capacity, graphics and palettes, and lists anything unsupported or unlinked.
+4. Fix what it flags, or accept it.
+5. Save .gba only (or the option that also saves extras).
+6. Boot test runs the ROM for about 40 seconds and reports whether it boots.
+7. Layer conflicts reviews JSON layer conflicts.
+8. BPS / UPS patch verifies checksums and saves a patched copy. Use this to share a patch rather than a ROM.
+9. Editable project saves your backup.
+
+> If you only changed game data (not maps), tick the option that exports only linked maps so it does not touch maps.
+>
+> The original ROM is untouched. Always test the new file.
+>
+> Share patches, not ROMs.
+
+# Part 6. When things go wrong, and one full walkthrough
+
+## Troubleshooting
+<a id="troubleshoot"></a>
+
+What the common messages mean.
+
+
+### Messages
+
+1. "Only the verified item table is editable for this layout": a bug in older versions. Update to 4.74.2 or later.
+2. "The ready-made starter build could not be loaded": check your connection and try again. Build from scratch is the last resort.
+3. "Could not download the compiler": the app could not reach the published page. Check connection.
+4. "Too many encounter-map rows" and similar: fixed in 4.74.3 for Heart & Soul. Update.
+5. A project holds up to 300 maps and 400,000 tiles. Import only the maps you are editing (Select linked maps helps). Export says a map does not fit: reduce or merge maps, or free space in the ROM.
+
+### If something looks wrong
+
+1. Close and reopen the app. Projects autosave.
+2. Update to the latest release.
+3. Export a backup, then try again.
+4. Report it: version, device, the ROM or source you used, the exact steps, the exact message, and a screenshot or screen recording.
+
+> Do not post ROMs. Say which game and version.
+
+## Walkthrough: your first hack in an afternoon
+<a id="walkthrough"></a>
+
+This puts it all together. Do it once with something small and it will make sense.
+
+1. Back up. Keep a clean copy of your ROM.
+2. Open the app, tap Open GBA ROM and choose it.
+3. Map editor: open one of the imported maps. Paint a path, stamp a house, link its door to a new interior.
+4. Events: place an NPC in the interior and write two lines of dialogue.
+5. Game data: Wild Pokémon, change the grass on the route outside to something new and Save encounters.
+6. Game data: Pokémon, change the level a starter learns one move, and save.
+7. Playtest: walk through your door and talk to your NPC.
+8. Export: Save playable ROM, Compile & review, fix anything flagged, Save .gba only.
+9. Run Boot test, then load the file in your emulator and check each change.
+10. Export an editable project as a backup. Then do it again with something bigger.
+
+> Small, tested steps beat one huge untested change.
+
+## Glossary
+<a id="glossary"></a>
+
+The words you will meet.
+
+1. ROM: the finished game file (.gba).
+2. Decomp: a project that rebuilds a game from human readable source.
+3. Source project: the folder of code and art a decomp builds.
+4. Starter build: a finished build used so only your changes recompile.
+5. Project: your work in progress in Studio.
+6. Workspace: a main screen (Map editor, Game data and so on).
+7. Native: stored in the ROM in the game's own format.
+8. Pin: a marker for an event, door or portal on a map.
+9. Footprint: which cells of an object block, allow walking behind, or stay walkable.
+10. Seed: a number that makes a generator repeatable.
+11. BPS / UPS: patch formats that describe the difference between two ROMs.

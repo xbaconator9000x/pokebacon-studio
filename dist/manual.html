@@ -1,0 +1,58 @@
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#514b7d"><title>PokéBacon Studio training manual</title>
+<style>
+:root{color-scheme:dark;--bg:#17151f;--card:#232033;--line:#3a3552;--ink:#eeeaf8;--mute:#a9a3c2;--acc:#c6f26a;--ok:#6fd39a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px 50px}
+main{max-width:760px;margin:0 auto}h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.35rem;margin:.3em 0}h3{font-size:1.05rem;margin:1.2em 0 .2em;color:var(--acc)}a{color:var(--acc)}p{margin:.6em 0}
+.lead,.meta{color:var(--mute)}.meta{font-size:.85rem}input[type=search]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin:10px 0}
+.part{margin:22px 0 6px;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.list{list-style:none;padding:0;margin:0;display:grid;gap:8px}.item{display:flex;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--ink);text-decoration:none}.item small{color:var(--mute);white-space:nowrap}.item .d{color:var(--ok)}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center}.btn{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:.9rem}
+figure{margin:14px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}figure img{max-width:100%;max-height:560px;border-radius:8px;cursor:zoom-in}figcaption{color:var(--mute);font-size:.85rem;margin-top:6px}
+ol.steps{list-style:none;padding:0;margin:10px 0;counter-reset:s}ol.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
+ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{flex:1}ol.steps label::before{content:counter(s) ". ";color:var(--acc);font-weight:700}ol.steps li.on label{color:var(--mute);text-decoration:line-through}
+.tip{background:var(--card);border-left:4px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ok);width:0}
+.nav{display:flex;gap:10px;margin-top:22px}.nav button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}.nav button:disabled{opacity:.4}
+#zoom{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:10px;z-index:9}#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%}
+@media print{body{background:#fff;color:#000}.btn,.nav,.bar,input[type=search]{display:none}ol.steps li.on label{text-decoration:none;color:#000}figure,.tip{background:#fff;border-color:#999}h3,a{color:#000}}
+</style></head><body><main id="app"></main><div id="zoom"><img alt=""></div>
+<script type="module">
+import {PARTS} from './manual.js';
+const app=document.getElementById('app');
+const ALL=PARTS.flatMap(p=>p.chapters.map(c=>({...c,part:p.title})));
+const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const link=s=>esc(s).replace(/https?:\/\/[^\s)]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const steps=c=>[...(c.steps||[]),...(c.sections||[]).flatMap(s=>s.steps||[])];
+const prog=id=>store.get('pbs-man-'+id)||[];
+const text=c=>(c.title+' '+c.intro+' '+JSON.stringify(c.sections||'')+' '+(c.steps||[]).join(' ')+' '+(c.tips||[]).join(' ')).toLowerCase();
+let q='';
+function list(){
+ let h=`<div class="top"><h1>Training manual</h1><button class="btn" id="pr">Print / PDF</button></div><p class="lead">Everything you need to make your own ROM hack in PokéBacon Studio, in order. Tick steps as you go. Your progress stays on this device.</p><input type="search" id="q" placeholder="Search the manual, e.g. wild, export, sprite" value="${esc(q)}" aria-label="Search the manual">`;
+ for(const p of PARTS){const rows=p.chapters.filter(c=>!q||text(c).includes(q));if(!rows.length)continue;
+  h+=`<div class="part">${esc(p.title)}</div><ul class="list">${rows.map(c=>{const t=steps(c).length,d=prog(c.id).filter(Boolean).length;return `<li><a class="item" href="#${c.id}"><span>${esc(c.title)}</span><small class="${t&&d===t?'d':''}">${t?(d===t?'Done':d+'/'+t):''}</small></a></li>`}).join('')}</ul>`;}
+ app.innerHTML=h;
+ const i=document.getElementById('q');i.oninput=()=>{q=i.value.trim().toLowerCase();const s=i.selectionStart;list();const n=document.getElementById('q');n.focus();n.setSelectionRange(s,s)};
+ document.getElementById('pr').onclick=()=>print();
+}
+function stepsHTML(arr,off,ticks){return `<ol class="steps">${arr.map((s,i)=>`<li class="${ticks[off+i]?'on':''}"><input type="checkbox" data-i="${off+i}" id="s${off+i}" ${ticks[off+i]?'checked':''}><label for="s${off+i}">${link(s)}</label></li>`).join('')}</ol>`}
+function show(id){
+ const n=ALL.findIndex(c=>c.id===id);if(n<0)return list();const c=ALL[n],ticks=prog(id);let off=0;
+ let h=`<button class="btn" id="b">← Contents</button><div class="meta" style="margin-top:10px">${esc(c.part)}</div><h2>${esc(c.title)}</h2><p>${esc(c.intro)}</p>`;
+ for(const i of c.imgs||[])h+=`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${esc(i.cap)}</figcaption></figure>`;
+ const total=steps(c).length;if(total)h+='<div class="bar" aria-hidden="true"><i id="bar"></i></div>';
+ if(c.steps){h+=stepsHTML(c.steps,off,ticks);off+=c.steps.length;}
+ for(const s of c.sections||[]){h+=`<h3>${esc(s.h)}</h3>`;for(const t of s.p||[])h+=`<p>${esc(t)}</p>`;if(s.steps){h+=stepsHTML(s.steps,off,ticks);off+=s.steps.length;}}
+ for(const t of c.tips||[])h+=`<div class="tip">${esc(t)}</div>`;
+ h+=`<div class="nav"><button id="pv" ${n?'':'disabled'}>Previous</button><button id="nx" ${n<ALL.length-1?'':'disabled'}>Next</button></div>`;
+ app.innerHTML=h;
+ const bar=()=>{const b=document.getElementById('bar');if(!b)return;const k=[...app.querySelectorAll('.steps input')].filter(x=>x.checked).length;b.style.width=(100*k/total)+'%'};bar();
+ app.querySelectorAll('.steps input').forEach(x=>x.onchange=()=>{const a=prog(id);a[+x.dataset.i]=x.checked;store.set('pbs-man-'+id,a);x.closest('li').classList.toggle('on',x.checked);bar()});
+ document.getElementById('b').onclick=()=>{location.hash=''};
+ document.getElementById('pv').onclick=()=>{location.hash=ALL[n-1].id};document.getElementById('nx').onclick=()=>{location.hash=ALL[n+1].id};
+ const z=document.getElementById('zoom');app.querySelectorAll('figure img').forEach(im=>im.onclick=()=>{z.querySelector('img').src=im.src;z.classList.add('on')});z.onclick=()=>z.classList.remove('on');
+ scrollTo(0,0);
+}
+const route=()=>{const h=location.hash.slice(1);h?show(h):list()};
+addEventListener('hashchange',route);route();
+</script></body></html>

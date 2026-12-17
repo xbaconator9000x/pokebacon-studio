@@ -1,0 +1,17 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,existsSync} from 'node:fs';
+import {PARTS} from '../dist/manual.js';import {markdown} from '../scripts/build-manual.mjs';
+test('manual is complete, images exist, no em dashes',()=>{
+ const ids=new Set();let n=0;
+ for(const p of PARTS)for(const c of p.chapters){assert.ok(c.id&&c.title&&c.intro,c.id);assert.ok(!ids.has(c.id));ids.add(c.id);
+  assert.ok((c.steps?.length||0)+(c.sections?.length||0)>0,c.id);for(const i of c.imgs||[]){n++;assert.ok(existsSync('dist/manual-img/'+i.src),i.src);}}
+ assert.ok(ids.size>=20&&n>=10);assert.ok(!JSON.stringify(PARTS).includes('\u2014'));
+});
+test('manual is cached offline and docs copy is current',()=>{
+ const sw=readFileSync('dist/sw.js','utf8');assert.ok(sw.includes("'./manual.html'")&&sw.includes("'./manual.js'"));
+ assert.equal(readFileSync('docs/manual/README.md','utf8'),markdown(),'run node scripts/build-manual.mjs');
+});
+test('a project can hold 300 maps from a ROM import',async()=>{
+ const {GbaMaps}=await import('../dist/rom.js');const src=readFileSync('dist/rom-import.js','utf8');
+ assert.ok(!/length>80/.test(src)&&src.includes('MAX_MAPS=300'));
+ const m=readFileSync('dist/model.js','utf8');assert.ok(m.includes('MAX_MAPS=300')&&!m.includes('> 80'));
+});

@@ -38,7 +38,7 @@ export function drawBuilding(ctx,image,template,plan,{extensionX=null,extensionY
 export function buildingObject(template,plan,assetId){const fitted=template.collisionMask&&plan.w===template.w&&plan.h===template.h,depth=Math.max(1,Math.ceil(plan.h/2));return{id:uid(),assetId,sx:0,sy:0,sw:plan.w*16,sh:plan.h*16,x:plan.x,y:plan.y,w:plan.w,h:plan.h,name:template.name,flipX:false,flipY:false,collisionChoice:fitted?'mask':'footprint',...(fitted?{collisionMask:structuredClone(template.collisionMask)}:{footprint:{x:0,y:plan.h-depth,w:plan.w,h:depth}}),building:{templateId:template.id,entrance:{...plan.entrance},kind:template.kind,region:template.region}};}
 export function prefabObject(p,x,y){return{id:uid(),assetId:p.assetId,sx:p.sx||0,sy:p.sy||0,sw:p.sw||p.w*16,sh:p.sh||p.h*16,x,y,w:p.w,h:p.h,name:p.name,prefabId:p.id,flipX:!!p.flipX,flipY:!!p.flipY,nineSlice:p.nineSlice||0,...objectDefaults(p)};}
 export function makeInterior(project,exterior,object,template,recipe,{width,height,name,decorate=true,prefabs=[],themes=[]}={}){
- if(project.maps.length>=80)throw Error('This project has 80 maps. Start another project before adding an interior.');
+ if(project.maps.length>=300)throw Error('This project has 300 maps. Start another project before adding an interior.');
  const theme=themes.find(t=>t.id===recipe?.themeId)||themes[0];if(!theme)throw Error('This interior needs a floor and wallpaper theme.');
  width=Math.max(recipe?.minW||12,Math.min(64,width||recipe?.width||16));height=Math.max(recipe?.minH||12,Math.min(64,height||recipe?.height||14));
  if(project.maps.reduce((n,m)=>n+m.width*m.height,0)+width*height>400000)throw Error('This interior would exceed the project tile limit.');
