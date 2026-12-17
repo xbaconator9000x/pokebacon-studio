@@ -15,9 +15,9 @@ jobs:
         continue-on-error: true
       - name: Create the stats branch if it does not exist
         run: |
-          if [ ! -d .git ] || ! git rev-parse --verify HEAD >/dev/null 2>&1; then
-            git init -q -b stats . && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          fi
+          git init -q .
+          git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git rev-parse --verify HEAD >/dev/null 2>&1 || git checkout -q --orphan stats
       - uses: actions/checkout@v4
         with:
           ref: main
