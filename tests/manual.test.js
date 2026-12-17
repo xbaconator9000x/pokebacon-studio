@@ -15,3 +15,6 @@ test('a project can hold 300 maps from a ROM import',async()=>{
  assert.ok(!/length>80/.test(src)&&src.includes('MAX_MAPS=300'));
  const m=readFileSync('dist/model.js','utf8');assert.ok(m.includes('MAX_MAPS=300')&&!m.includes('> 80'));
 });
+test('maps panel can unload maps and warns over the limit',()=>{
+ const a=readFileSync('dist/app.js','utf8');assert.ok(a.includes('unloadMapsDialog')&&a.includes('over the limit of'));
+});

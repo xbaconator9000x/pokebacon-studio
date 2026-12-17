@@ -15,6 +15,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [New maps, ROM maps, crop and reference](#new-maps)
   - [Connecting maps, doors and gates](#connections)
   - [Generators: towns, interiors and whole regions](#generators)
+  - [Big ROMs: your map working set](#working-set)
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
@@ -77,6 +78,9 @@ Parity with HexManiac Advance is the long term goal. It is not claimed yet. Wher
 <a id="setup"></a>
 
 The Android app and the web editor are the same editor. The app works offline once installed.
+
+![Workspace tour](../../dist/manual-img/workspace-tour.gif)
+*A quick tour: map editor, hub, Pokémon and sprites, Game maker, Story, Interface designer, Engine and source, build and export.*
 
 ![The workspace hub](../../dist/manual-img/workspace-hub.png)
 *The hub. Everything starts here: open a ROM, switch workspace, export.*
@@ -142,7 +146,7 @@ This is where you will spend most of your time.
 ### The bottom panels
 
 1. Tiles has three tabs. Objects lists everything you can stamp (search, filter by pack, favourites, recent). Brushes groups paths, textures, trees, walls and ledges. Source tiles is the raw tileset.
-2. Maps lists your maps, with New map, Generate region and Open a GBA ROM.
+2. Maps lists your maps, with New map, Generate region and Open a GBA ROM. Unload maps removes finished maps from the project.
 3. Layers shows Overhead, Objects, Details and Ground. Untick one to hide it while you work. Exports include every layer.
 4. Connections lists links between maps (see the Connections chapter).
 
@@ -276,6 +280,29 @@ A generated layout is a starting point. You can edit all of it.
 > The region builder does not make encounters, trainers or story. You add those.
 >
 > Your ROM may not have room for every generated map. Export checks capacity.
+
+## Big ROMs: your map working set
+<a id="working-set"></a>
+
+Some games have hundreds of maps. Heart & Soul has 981. A phone cannot keep all of them open and editable at once, so a project holds up to 300 maps and you choose which ones. The rest stay exactly as they are in your ROM.
+
+**Why it works this way.** Every edit and autosave works on the whole project. I measured it: 300 maps from Heart & Soul is about 77 MB of project data. All 981 would be about 241 MB, which a phone cannot undo and redo comfortably.
+
+![Unload maps](../../dist/manual-img/unload-maps.png)
+*Unload maps takes finished maps out of the project.*
+
+1. Open your ROM and open the map list (Maps panel, then Browse loaded ROM).
+2. Pick the maps for the area you are working on. Select linked maps grabs the ones connected to the map you have highlighted.
+3. If you choose more than the limit, the screen tells you and the import button stays off until you are under it.
+4. To add more later, untick Import into a new project and import again. The new maps join your project and your edits stay.
+5. When you finish an area, open the Maps panel and choose Unload maps. Tick the ones you are done with and unload them.
+6. Export as normal. Maps you never loaded, and maps you unloaded, stay as they were in the ROM.
+
+> Unloading throws away that map's edits in this project, so export first if you want to keep them in a ROM.
+>
+> Doors and route links between two maps reconnect when both are loaded.
+>
+> Source projects keep maps as files, so this limit matters less there.
 
 ## World map and Town Map
 <a id="world-map"></a>
@@ -486,14 +513,35 @@ Import it, write it, or generate it and then edit it.
 
 Use this route for big hacks, or when you want everything kept in the files the project already uses.
 
-![Engine and source](../../dist/manual-img/engine-source.png)
-*Import ZIP, Import folder or Open GBA ROM.*
+![Engine and source, empty](../../dist/manual-img/engine-source.png)
+*Before you load anything: Import ZIP, Import folder or Open GBA ROM.*
+
+![Engine and source, loaded](../../dist/manual-img/engine-source-loaded.png)
+*After importing a source project. The tabs are Features, Sprites, Music and Review & build.*
+
+![Features tab](../../dist/manual-img/src-features.png)
+*Features: switches and settings the project exposes.*
+
+![Sprites tab](../../dist/manual-img/src-sprites.png)
+*Sprites: replace source art.*
+
+![Music tab](../../dist/manual-img/src-music.png)
+*Music: replace a source song with a Music Studio track.*
+
+![Review and build](../../dist/manual-img/src-review-build.png)
+*Review & build: what will change, and Export source project ZIP.*
+
+![Build ROM here](../../dist/manual-img/build-rom-here.png)
+*Build ROM here compiles on the device.*
+
+![Tour](../../dist/manual-img/workspace-tour.gif)
+*A quick tour of the workspaces.*
 
 1. Open Engine & source.
 2. Choose Import ZIP (or Import folder). For Heart & Soul the ZIP is https://github.com/PokemonHnS-Development/pokemonhns/archive/refs/heads/main.zip
 3. Studio identifies the project: pokeemerald, pokefirered, pokeemerald-expansion or Heart & Soul.
 4. Make your edits.
-5. Open the Build ROM here tab and start the build. The first build downloads the compiler (about 41 MB) and a ready-made build of the matching game (up to about 51 MB). After that it works offline.
+5. Check the tabs: Features (switches), Sprites (replace source art), Music (replace a source song) and Review & build (what will change). Then choose Build ROM here and start the build. The first build downloads the compiler (about 41 MB) and a ready-made build of the matching game (up to about 51 MB). After that it works offline.
 6. Watch the status line for "Starting from the … build" and a match near 100%. Only your changes are compiled.
 7. When it finishes, save the ROM or open it in the playtester.
 8. Export source project ZIP keeps the edited source.
@@ -555,7 +603,7 @@ What the common messages mean.
 2. "The ready-made starter build could not be loaded": check your connection and try again. Build from scratch is the last resort.
 3. "Could not download the compiler": the app could not reach the published page. Check connection.
 4. "Too many encounter-map rows" and similar: fixed in 4.74.3 for Heart & Soul. Update.
-5. A project holds up to 300 maps and 400,000 tiles. Import only the maps you are editing (Select linked maps helps). Export says a map does not fit: reduce or merge maps, or free space in the ROM.
+5. A project holds up to 300 maps and 400,000 tiles. Import only the maps you are editing (Select linked maps helps), and use Unload maps when you finish an area. Export says a map does not fit: reduce or merge maps, or free space in the ROM.
 
 ### If something looks wrong
 

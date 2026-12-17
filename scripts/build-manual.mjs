@@ -6,6 +6,7 @@ export function markdown(){
  for(const p of PARTS){o+=`- **${p.title}**\n`;for(const c of p.chapters)o+=`  - [${c.title}](#${c.id})\n`;}
  for(const p of PARTS){o+=`\n# ${p.title}\n`;for(const c of p.chapters){
   o+=`\n## ${c.title}\n<a id="${c.id}"></a>\n\n${c.intro}\n\n`;
+  if(c.why)o+=`**Why it works this way.** ${c.why}\n\n`;
   for(const i of c.imgs||[])o+=img(i)+'\n';
   if(c.steps)o+=c.steps.map((s,i)=>`${i+1}. ${s}`).join('\n')+'\n';
   for(const s of c.sections||[]){o+=`\n### ${s.h}\n\n`;for(const t of s.p||[])o+=t+'\n\n';if(s.steps)o+=s.steps.map((x,i)=>`${i+1}. ${x}`).join('\n')+'\n';}
