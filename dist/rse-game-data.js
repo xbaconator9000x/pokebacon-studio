@@ -64,7 +64,7 @@ export function discoverRseGameData(b,sourceSha256){
 }
 // Names may hold glyphs the shared decoder does not know; show them as "?" so
 // the table stays readable (an unchanged name is never written back).
-function tolerantName(fixedName,b,at,n){
+export function tolerantName(fixedName,b,at,n){
  try{return fixedName(b,at,n);}catch{
   let s='';for(let i=at;i<at+n&&b[i]!==0xff;i++){try{s+=fixedName(Uint8Array.of(b[i],0xff),0,2)||' ';}catch{s+='?';}}
   return s.trim();}
@@ -126,10 +126,18 @@ export function discoverTrainerTable(b){
  const noneOk=x=>x>=0&&x+40<=b.length&&b[x+4]===0xff&&b[x+32]===0&&b[x+36]===0&&b[x+39]===0;
  for(let at=0;at+40*200<Math.min(b.length,0x1200000);at+=4){
   if(!trainerOk(at)||!trainerOk(at+40)||!trainerOk(at+80))continue;
-  let s=at;while(trainerOk(s-40))s-=40;
-  const n=run(b,s,40,trainerOk);
-  if(n<200){at=s+n*40;continue;}
-  let start=s,count=n;if(noneOk(s-40)){start=s-40;count++;}
+  // Unused slots (no name, no party) can sit between real trainers in hacks such as Heart & Soul.
+  const zeroRec=x=>x>=0&&x+40<=b.length&&b.subarray(x,x+40).every(v=>v===0);
+  const slotOk=x=>trainerOk(x)||noneOk(x)||zeroRec(x);
+  let s=at;while(trainerOk(s-40)||zeroRec(s-40))s-=40;
+  let n=run(b,s,40,slotOk);
+  // Blank records at either end are padding, not trainers; one placeholder entry 0 may lead.
+  while(n>0&&zeroRec(s)){s+=40;n--;}
+  while(n>0&&zeroRec(s+(n-1)*40))n--;
+  if(noneOk(s-40)){s-=40;n++;}
+  let real=0;for(let i=0;i<n;i++)if(trainerOk(s+i*40))real++;
+  if(n<200||real<200){at=s+n*40;continue;}
+  let start=s,count=n;
   let top=0;for(let i=0;i<count;i++)top=Math.max(top,b[start+i*40+1]);
   const classCount=top+1,classes=start-Math.ceil(classCount*13/4)*4;let good=0;
   if(classes<0)return null;
@@ -149,8 +157,47 @@ const ENC=s=>[...s].map(c=>c>='A'&&c<='Z'?0xbb+c.charCodeAt(0)-65:0xd5+c.charCod
 const ENCU=s=>[...s].map(c=>0xbb+c.charCodeAt(0)-65);
 export function findAllBytes(b,pat,limit){return findAll(b,pat,limit);}
 function findAll(b,pat,limit=64){const out=[];const first=pat[0];for(let i=b.indexOf(first);i>=0&&i+pat.length<=b.length&&out.length<limit;i=b.indexOf(first,i+1)){let ok=true;for(let k=1;k<pat.length;k++)if(b[i+k]!==pat[k]){ok=false;break;}if(ok)out.push(i);}return out;}
+// Level-up lists packed as one 16-bit word each: move in the low 9 bits, level in the high 7,
+// ended by 0xffff (Emerald and Heart & Soul). Hacks may leave levels out of order.
+export function discoverPackedLearnsetTable(b,speciesCount,moveCount){
+ const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+ const listOk=(q,allowEmpty)=>{if(q<0||q+2>b.length||q%2)return false;for(let n=0;n<128;n++){if(q+n*2+2>b.length)return false;const w=dv.getUint16(q+n*2,true);if(w===0xffff)return n>0||allowEmpty;const m=w&511,l=w>>>9;if(m<1||m>=moveCount||l>100)return false;}return false;};
+ const ptrOk=(a,first)=>{const v=dv.getUint32(a,true);return v>=BASE&&v<BASE+b.length&&listOk(v-BASE,first);};
+ let r=0;
+ for(let a=0;a+4<=Math.min(b.length,0x1e00000);a+=4){
+  if(ptrOk(a,true)){r++;if(r>=speciesCount){const t=a-(r-1)*4;if(ptrOk(t,true)&&ptrOk(t+4,true))return{table:t};}}else r=0;
+ }
+ return null;
+}
+// Heart & Soul keeps Emerald's table shapes (13-byte move names, 12-byte moves, packed level-up
+// lists) but with 40-byte species records and its own addresses. Found by structure.
+export function discoverNativeTables(b,nameBase,speciesCount){
+ const pound=[...ENC('Pound'),0xff],poundU=[...ENCU('POUND'),0xff];
+ let moveNames=-1;
+ for(const x of findAll(b,[0xae,0xff],200000)){
+  if(x<=nameBase||x-nameBase>1200*11)continue;
+  if(pound.every((v,i)=>b[x+13+i]===v)||poundU.every((v,i)=>b[x+13+i]===v)){moveNames=x;break;}
+ }
+ if(moveNames<0)return null;
+ // The names table is padded to a multiple of four bytes.
+ const nameCount=Math.floor((moveNames-nameBase)/11);
+ if((moveNames-nameBase)%11>3||nameCount<300||nameCount>1024)return null;
+ let moves=-1;
+ for(const at of findAll(b,[0,40,0,100,35],200000)){
+  if(at>=12&&b[at+13]===50&&b[at+14]===1&&b[at+15]===100&&b[at+16]===25&&b.subarray(at-12,at).every(v=>v===0)){moves=at-12;break;}
+ }
+ if(moves<0)return null;
+ const moveOk=x=>x+12<=b.length&&b[x+2]<=24&&b[x+3]<=100&&b[x+4]>=1&&b[x+4]<=64&&b[x+5]<=100;
+ const moveCount=Math.min(run(b,moveNames+13,13,x=>nameOk(b,x,13))+1,run(b,moves+12,12,moveOk)+1);
+ if(moveCount<200)return null;
+ const count=Math.min(speciesCount,nameCount);
+ const learn=discoverPackedLearnsetTable(b,count,moveCount),evo=discoverEvolutionTable(b,count);
+ return{moveNames,moves,moveCount,speciesCount:count,learnsets:learn?learn.table:null,evolutions:evo?evo.table:null,evolutionSlots:evo?evo.slots:5};
+}
 export function discoverAnchoredSpecies(b,sourceSha256){
- const bul=findAll(b,[45,49,49,45,65,65]),ivy=findAll(b,[60,62,63,60,80,80]),ven=findAll(b,[80,82,83,80,100,100]);
+ const bul=findAll(b,[45,49,49,45,65,65]),ivy=findAll(b,[60,62,63,60,80,80]);
+ // Venusaur's attack to special defence are kept; hacks sometimes change its HP, so that one value is free.
+ const ven=findAll(b,[82,83,80,100,100]).map(x=>x-1).filter(x=>x>=0&&b[x]>=60&&b[x]<=120);
  let hit=null;
  for(const x of bul)for(const y of ivy){const S=y-x;if(S<20||S>1024)continue;if(ven.includes(y+S)){if(hit)return null;hit={x,S};}}
  if(!hit)return null;
@@ -173,14 +220,16 @@ export function discoverAnchoredSpecies(b,sourceSha256){
  const valid=i=>{const a=start+i*S;if(a+S>b.length)return false;for(let k=0;k<6;k++)if(!b[a+k])return false;return b[a+6]<40&&b[a+7]<40&&nameValid(i);};
  // Large-record expansion hacks leave runs of blank unused ids (Heart & Soul has gaps of 50), so they get a longer tolerance.
  const gap=S>=200?64:20;let last=3,miss=0;for(let i=4;miss<gap;i++){if(valid(i)){last=i;miss=0;}else miss++;}
- const speciesCount=last+1;
- const am=discoverAnchoredMoves(b),ai=discoverAnchoredItems(b),aa=S===268?discoverAnchoredAbilities(b):null;
- const lt=am&&ai?discoverLayoutTrainers(b,speciesCount,am.moveCount,ai.itemCount):null;
- const capabilities={species:true,moves:!!am,items:!!ai,trainers:!!lt,encounters:false};
- return{version:2,rse:true,sourceSha256,capabilities,speciesCount,moveCount:am?am.moveCount:0,itemCount:ai?ai.itemCount:0,moveLayout:am?am.moveLayout:void 0,itemLayout:ai?ai.itemLayout:void 0,itemFields:ai?['price']:void 0,abilityCount:aa?aa.abilityCount:0,...(aa?{abilityNameLength:aa.abilityNameLength}:{}),trainerCount:lt?lt.trainerCount:0,trainerClassCount:lt?1:0,trainerLayout:lt?lt.trainerLayout:void 0,
-  speciesNames:nameBase,baseStats:start,statsStride:S,speciesLayout:{stride:S,nameBase,nameStride,nameLen:11,types:1,catchRate:8,...(S===268?{genderRatio:18,eggCycles:19,friendship:20,abilitiesU16:24,learnsetPtr:152,evolutionPtr:164}:{genderRatio:0,eggCycles:0,friendship:0})},
-  moveNames:-1,moves:am?am.moves:-1,learnsets:null,evolutions:null,evolutionSlots:5,speciesAbilities:null,items:ai?ai.items:-1,itemNames:-1,abilityNames:aa?aa.abilityNames:-1,trainers:lt?lt.trainers:-1,trainerClasses:-1,wild:-1,wildCount:0,
-  speciesFields:['name','stats','types','catchRate',...(S===268?['genderRatio','eggCycles','friendship','abilities','learnset','evolutions']:[])],typeMax:20,...(S===268?{evolutionUi:{labels:{1:'Level',2:'Trade',3:'Use item'},itemMethods:[3],noParamMethods:[2],defaultMethod:1}}:{}),typeNames:['None','Normal','Fighting','Flying','Poison','Ground','Rock','Bug','Ghost','Steel','???','Fire','Water','Grass','Electric','Psychic','Ice','Dragon','Dark','Fairy','Stellar']};
+ let speciesCount=last+1;
+ const nat=S===40?discoverNativeTables(b,nameBase,speciesCount):null;
+ if(nat)speciesCount=nat.speciesCount;
+ const am=nat?null:discoverAnchoredMoves(b),ai=discoverAnchoredItems(b),aa=S===268?discoverAnchoredAbilities(b):null;
+ const lt=am&&ai?discoverLayoutTrainers(b,speciesCount,am.moveCount,ai.itemCount):null,nt=nat?discoverTrainerTable(b):null;
+ const capabilities={species:true,moves:!!am||!!nat,items:!!ai,trainers:!!lt||!!nt,encounters:false};
+ return{version:2,rse:true,sourceSha256,capabilities,speciesCount,moveCount:am?am.moveCount:nat?nat.moveCount:0,itemCount:ai?ai.itemCount:0,moveLayout:am?am.moveLayout:void 0,itemLayout:ai?ai.itemLayout:void 0,itemFields:ai?['price']:void 0,abilityCount:aa?aa.abilityCount:0,...(aa?{abilityNameLength:aa.abilityNameLength}:{}),trainerCount:lt?lt.trainerCount:nt?nt.count:0,trainerClassCount:lt?1:nt?nt.classCount:0,...(nt?{nativeTrainers:true}:{}),trainerLayout:lt?lt.trainerLayout:void 0,
+  speciesNames:nameBase,baseStats:start,statsStride:S,speciesLayout:{stride:S,nameBase,nameStride,nameLen:11,types:1,catchRate:8,...(S===268?{genderRatio:18,eggCycles:19,friendship:20,abilitiesU16:24,learnsetPtr:152,evolutionPtr:164}:nat?{genderRatio:16,eggCycles:17,friendship:18}:{genderRatio:0,eggCycles:0,friendship:0})},
+  moveNames:nat?nat.moveNames:-1,moves:am?am.moves:nat?nat.moves:-1,learnsets:nat?nat.learnsets:null,evolutions:nat?nat.evolutions:null,evolutionSlots:nat?nat.evolutionSlots:5,...(nat&&nat.evolutions!==null?{evolutionStride:nat.evolutionSlots*8}:{}),speciesAbilities:null,items:ai?ai.items:-1,itemNames:-1,abilityNames:aa?aa.abilityNames:-1,trainers:lt?lt.trainers:nt?nt.trainers:-1,trainerClasses:nt?nt.classes:-1,wild:-1,wildCount:0,
+  speciesFields:['name','stats','types','catchRate',...(S===268?['genderRatio','eggCycles','friendship','abilities','learnset','evolutions']:nat?['genderRatio','eggCycles','friendship',...(nat.learnsets!==null?['learnset']:[]),...(nat.evolutions!==null?['evolutions']:[])]:[])],typeMax:20,...(S===268?{evolutionUi:{labels:{1:'Level',2:'Trade',3:'Use item'},itemMethods:[3],noParamMethods:[2],defaultMethod:1}}:{}),typeNames:['None','Normal','Fighting','Flying','Poison','Ground','Rock','Bug','Ghost','Steel','???','Fire','Water','Grass','Electric','Psychic','Ice','Dragon','Dark','Fairy','Stellar']};
 }
 
 // Table of records with a pointer to a name string, found from known entries:
@@ -313,15 +362,16 @@ export function discoverEvolutionTable(b,count){
 // Wild encounter headers: 20-byte rows (bank, map, 0, 0, then pointers for
 // land, water, rock smash and fishing) ended by a row starting 0xff 0xff.
 export function discoverWildTable(b,speciesCount,isReferenced){
- const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+ const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);let hasEmpty=false;
  const ptr=a=>{const v=dv.getUint32(a,true);return v>=BASE&&v<BASE+b.length?v-BASE:-1;};
- const mon=(p,n)=>{if(p<0||p+n*4>b.length)return false;for(let i=0;i<n;i++){const q=p+i*4,m=dv.getUint16(q+2,true);if(b[q]<1||b[q]>100||b[q+1]<b[q]||b[q+1]>100||m<1||m>=speciesCount)return false;}return true;};
+ const mon=(p,n)=>{if(p<0||p+n*4>b.length)return false;for(let i=0;i<n;i++){const q=p+i*4,m=dv.getUint16(q+2,true);// Species 0 is an unused slot; hacks such as Heart & Soul leave some in their tables.
+ if(b[q]<1||b[q]>100||b[q+1]<b[q]||b[q+1]>100||m>=speciesCount)return false;if(m===0)hasEmpty=true;}return true;};
  const row=a=>{if(b[a+2]||b[a+3])return false;let g=0;for(let k=0;k<4;k++){if(dv.getUint32(a+4+k*4,true)===0)continue;const i=ptr(a+4+k*4);if(i<0||i+8>b.length||b[i]>100||b[i+1]!==0)return false;if(!mon(ptr(i+4),[12,5,5,10][k]))return false;g++;}return g>0;};
  const seen=new Set();
  for(let a=0;a+20<=b.length;a+=4){
   if(seen.has(a)||!row(a))continue;
   let n=0,x=a;while(x+20<=b.length&&row(x)){seen.add(x);n++;x+=20;}
-  if(n>=20&&b[x]===255&&b[x+1]===255){let s=a;while(s-20>=0&&row(s-20))s-=20;if(!isReferenced||isReferenced(s))return{table:s,count:n+(a-s)/20};}
+  if(n>=20&&b[x]===255&&b[x+1]===255){let s=a;while(s-20>=0&&row(s-20))s-=20;if(!isReferenced||isReferenced(s))return{table:s,count:n+(a-s)/20,hasEmpty};}
  }
  return null;
 }

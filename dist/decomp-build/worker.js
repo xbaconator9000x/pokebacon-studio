@@ -502,13 +502,15 @@ async function exportStarter() {
   return gzip(concat([enc.encode(MAGIC), len, header, ...outs.map(p => files.get(p))]));
 }
 async function loadStarter(base, incoming, post) {
-  let index; try { const r = await fetch(new URL('index.json', base)); if (!r.ok) return null; index = await r.json(); } catch { return null; }
+  // Not found (404) means there is no starter here. Any other failure is reported, not hidden:
+  // a silent fall back to compiling the whole game takes hours on a phone.
+  let index; try { const r = await fetch(new URL('index.json', base)); if (!r.ok) return null; index = await r.json(); } catch (e) { throw Error('could not reach the starter builds (' + (e.message || e) + ')'); }
   const tid = await toolchainId();
   const mine = new Map(incoming.map(([p, b]) => [norm(p), fp(b)]));
   let best = null;
   for (const st of index.starters || []) {
     if (st.toolchain !== tid) continue;
-    let sp; try { sp = JSON.parse(dec.decode(await gunzip(new Uint8Array(await (await fetch(new URL(st.prints, base))).arrayBuffer())))); } catch { continue; }
+    let sp; try { const pr = await fetch(new URL(st.prints, base)); if (!pr.ok) throw Error('HTTP ' + pr.status); sp = JSON.parse(dec.decode(await gunzip(new Uint8Array(await pr.arrayBuffer())))); } catch (e) { throw Error('could not read the ' + st.name + ' starter list (' + (e.message || e) + ')'); }
     let same = 0; for (const [p, f] of sp) if (mine.get(p) === f) same++;
     const score = same / Math.max(sp.length, 1);
     if (score >= 0.5 && (!best || score > best.score)) best = { st, score };
@@ -517,11 +519,12 @@ async function loadStarter(base, incoming, post) {
   const parts = [];
   for (let i = 0; i < best.st.parts.length; i++) {
     post('status', { message: `Downloading the ${best.st.name} starter build (${i + 1} of ${best.st.parts.length})…` });
-    const r = await fetch(new URL(best.st.parts[i], base)); if (!r.ok) return null; parts.push(new Uint8Array(await r.arrayBuffer()));
+    const r = await fetch(new URL(best.st.parts[i], base)); if (!r.ok) throw Error('the download failed (HTTP ' + r.status + ')'); parts.push(new Uint8Array(await r.arrayBuffer()));
   }
   post('status', { message: `Unpacking the ${best.st.name} starter build…` });
-  const raw = await gunzip(concat(parts));
-  if (dec.decode(raw.subarray(0, MAGIC.length)) !== MAGIC) return null;
+  const packed = concat(parts); parts.length = 0;
+  const raw = await gunzip(packed);
+  if (dec.decode(raw.subarray(0, MAGIC.length)) !== MAGIC) throw Error('the starter file is damaged');
   const hl = new DataView(raw.buffer, raw.byteOffset + MAGIC.length, 4).getUint32(0, true);
   const h = JSON.parse(dec.decode(raw.subarray(MAGIC.length + 4, MAGIC.length + 4 + hl)));
   let o = MAGIC.length + 4 + hl;
@@ -628,7 +631,15 @@ onmessage = async e => {
       if (l) post('status', { message: `Restored the last build (${l.loadedFiles.toLocaleString()} files).` });
       else if (d.starters && !d.noStarter) {
         post('status', { message: 'Looking for a starter build…' });
-        for (const base of [].concat(d.starters)) { starter = await loadStarter(new URL(base, self.location.href).href, d.files || [], post).catch(() => null); if (starter) break; }
+        let starterError = null;
+        for (const base of [].concat(d.starters)) {
+          try { starter = await loadStarter(new URL(base, self.location.href).href, d.files || [], post); }
+          catch (e) { starterError ??= e; files.clear(); mtimes.clear(); prints.clear(); unsaved.clear(); clock = 1; }
+          if (starter) break;
+        }
+        // The starter is what makes a first build quick. If it exists but could not be loaded (no network,
+        // not enough memory), stop and say so; building everything from scratch takes hours on a phone.
+        if (!starter && starterError && !d.allowFull) throw Error('The ready-made starter build could not be loaded: ' + (starterError.message || starterError) + '. A build from scratch can take hours on a phone, so it was stopped. Check the connection, close other apps and try again, or choose Build from scratch.');
         if (starter) post('status', { message: `Starting from the ${starter.name} build (${starter.match}% of files match).` });
       }
     }

@@ -6,7 +6,7 @@ import{findTutors,encodeTutor}from'./tutor-data.js';
 import{romConstantWrites}from'./rom-constants.js';
 import{findDexTables,dexOrderWrites}from'./dex-order.js';
 import{encodeTrainerParty}from'./native-trainer-party.js';
-import{discoverRseGameData,discoverAnchoredSpecies,discoverWildTable,discoverTodWildTable,TOD_WILD,discoverTrainerTable,readRseSpecies,readRseItem,readLayoutMove,getField,setField,readRseTrainer,encodeRseParty,readRseTrainerClass,readLayoutTrainer,encodeLayoutParty}from'./rse-game-data.js';
+import{discoverRseGameData,discoverAnchoredSpecies,discoverWildTable,discoverTodWildTable,TOD_WILD,discoverTrainerTable,readRseSpecies,readRseItem,readLayoutMove,getField,setField,readRseTrainer,encodeRseParty,readRseTrainerClass,readLayoutTrainer,encodeLayoutParty,tolerantName}from'./rse-game-data.js';
 var __async = (__this, __arguments, generator) => {
   return new Promise((resolve, reject) => {
     var fulfilled = (value) => {
@@ -202,7 +202,8 @@ function discoverProfile(bytes, maps, progress = () => {
       Object.assign(profile, { BATTLE_BACKGROUNDS_ADDRESS: battleCandidates[0].address, BATTLE_BACKGROUNDS_COUNT: battleCandidates[0].count });
       profile.VERIFIED_TOOLS.battles = true;
     }
-    if (encounterTables.length === 1) {
+    // Without a verified species table the species limit is unknown, so any table would pass.
+    if (monsterValid && encounterTables.length === 1) {
       profile.MAP_ENCOUNTER_TABLE_DIRECT = encounterTables[0].address;
       profile.VERIFIED_TOOLS.encounters = true;
     }
@@ -343,7 +344,7 @@ function readLearnset(bytes, at, moveCount, stride=2) {
     if (word === 65535)
       return entries;
     const level = word >>> 9, move = word & 511;
-    if (level < 1 || level > 100 || level < prev || move < 1 || move >= moveCount)
+    if (level > 100 || move < 1 || move >= moveCount)
       throw Error("Unsupported native learnset.");
     entries.push({ level, move });
     prev = level;
@@ -411,7 +412,7 @@ async function discoverGameData(reader, { sourceSha256, progress = () => {
   const prepared=identifyEngineProfile(b,sha)?.game;if(prepared){const p={...prepared,capabilities:{...prepared.capabilities},sourceSha256:sha};p.wild=get(b).ptr(0x82990);p.wildCount=0;if(p.wild>=0){while(p.wildCount<512){const at=p.wild+p.wildCount*20;if(at+20>b.length)break;if(b[at]===255&&b[at+1]===255)break;p.wildCount++;}p.wildRefs=refsTo(b,p.wild);if(p.wildCount<512&&p.wildRefs.length){p.capabilities.encounters=true;try{readEncounters(b,p);}catch{p.capabilities.encounters=false;}}}trustedGameProfiles.set(p,b);return p;}
   const c = await discoverProfile(b, reader, progress),{ptr}=get(b);
   const caps={species:!!c.VERIFIED_TOOLS.monsters,moves:!!c.VERIFIED_TOOLS.monsters,items:!!c.VERIFIED_TOOLS.items,trainers:!!c.VERIFIED_TOOLS.trainers,encounters:!!c.VERIFIED_TOOLS.encounters};
-  if(!Object.values(caps).some(Boolean)){const rse=discoverRseGameData(b,sha);if(rse){const w=rse.capabilities.species?discoverWildTable(b,rse.speciesCount,t=>refsTo(b,t).length>0):null;if(w){const refs=refsTo(b,w.table);if(refs.length){rse.wild=w.table;rse.wildCount=w.count;rse.wildRefs=refs;rse.capabilities.encounters=true;}}trustedGameProfiles.set(rse,b);return rse;}const anchored=discoverAnchoredSpecies(b,sha);if(anchored){if(anchored.capabilities.species){const w=discoverWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),tw=w?null:discoverTodWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),hit=w?{...w,stride:20}:tw?{table:tw.table,count:tw.count,stride:TOD_WILD.stride,tod:true}:null;if(hit){const refs=refsTo(b,hit.table);if(refs.length){anchored.wild=hit.table;anchored.wildCount=hit.count;anchored.wildRefs=refs;anchored.wildStride=hit.stride;anchored.wildTod=!!hit.tod;anchored.capabilities.encounters=true;}}}trustedGameProfiles.set(anchored,b);return anchored;}return null;}
+  if(!caps.species&&!caps.moves&&!caps.trainers&&!caps.encounters){const rse=discoverRseGameData(b,sha);if(rse){const w=rse.capabilities.species?discoverWildTable(b,rse.speciesCount,t=>refsTo(b,t).length>0):null;if(w){const refs=refsTo(b,w.table);if(refs.length){rse.wild=w.table;rse.wildCount=w.count;rse.wildRefs=refs;rse.capabilities.encounters=true;}}trustedGameProfiles.set(rse,b);return rse;}const anchored=discoverAnchoredSpecies(b,sha);if(anchored){if(anchored.capabilities.species){const w=discoverWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),tw=w?null:discoverTodWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),hit=w?{...w,stride:20}:tw?{table:tw.table,count:tw.count,stride:TOD_WILD.stride,tod:true}:null;if(hit){const refs=refsTo(b,hit.table);if(refs.length){anchored.wild=hit.table;anchored.wildCount=hit.count;anchored.wildRefs=refs;anchored.wildStride=hit.stride;anchored.wildEmpty=!!hit.hasEmpty;anchored.wildTod=!!hit.tod;anchored.capabilities.encounters=true;}}}trustedGameProfiles.set(anchored,b);return anchored;}if(!Object.values(caps).some(Boolean))return null;}
   const p={version:2,sourceSha256:sha,capabilities:caps,speciesCount:c.MONSTER_COUNT||0,moveCount:c.MOVE_COUNT||0,itemCount:c.ITEM_COUNT||0,abilityCount:c.ABILITY_COUNT||0,trainerCount:c.TRAINER_COUNT||0,trainerClassCount:c.TRAINER_CLASS_COUNT||0,speciesNames:ptr(324),moveNames:ptr(328),baseStats:ptr(444),abilityNames:ptr(448),items:ptr(456),moves:ptr(460),trainers:c.TRAINER_DATA_ADDRESS,trainerClasses:c.TRAINER_CLASS_NAMES_DIRECT,wild:c.MAP_ENCOUNTER_TABLE_DIRECT,itemIcons:c.ITEM_BITMAPS_ADDRESS,learnsets:null,evolutions:null,wildCount:0};
   if(caps.species){try{p.learnsets=discoverLearnsets(b,p.speciesCount,p.moveCount);}catch{}try{p.evolutions=discoverEvolutions(b,p.speciesCount);}catch{}for(let id=0;id<p.speciesCount;id++)fixedName(b,p.speciesNames+id*11,11);for(let id=0;id<p.abilityCount;id++)fixedName(b,p.abilityNames+id*13,13);}
   if(caps.moves)for(let id=0;id<p.moveCount;id++){const at=p.moves+id*12;if(at<0||at+12>b.length||b[at+2]>17||b[at+3]>100||b[at+5]>100){caps.moves=false;break;}fixedName(b,p.moveNames+id*13,13);}
@@ -456,14 +457,14 @@ function readTrainer(bytes, p, id) {
   integer(id, 0, p.trainerCount - 1, "Trainer");
   if (p.trainerLayout)
     return readLayoutTrainer(get(bytes).b, p, id, fixedName);
-  if (p.rse)
+  if (p.rse && !p.nativeTrainers)
     return readRseTrainer(get(bytes).b, p, id, fixedName);
   const { b, v, ptr } = get(bytes), a = p.trainers + id * 40, flags = b[a], customMoves = !!(flags & 1), heldItems = !!(flags & 2), count = b[a + 32], start = ptr(a + 36), stride = customMoves ? (heldItems&&p.expandedTrainerParty?32:16) : 8, party = [];
   for (let j = 0; j < count; j++) {
     const at = start + j * stride;
     party.push({ ivQuality: v.getUint16(at, true), level: b[at + 2], species: v.getUint16(at + 4, true), heldItem: heldItems ? v.getUint16(at + (stride===32?20:6), true) : 0, moves: customMoves ? Array.from({ length: 4 }, (_, i) => v.getUint16(at + (stride===32?22:heldItems ? 8 : 6) + i * 2, true)) : [],...(stride===32?{ability:b[at+6],nature:b[at+7],ivSpread:Array.from(b.slice(at+8,at+14)),evSpread:Array.from(b.slice(at+14,at+20)),teraType:v.getUint16(at+30,true)}:{}) });
   }
-  return { id, name: p.expandedTrainerParty&&b.subarray(a,a+40).every(n=>n===0)?'Unused trainer '+id:fixedName(b, a + 4, 12), trainerClass: b[a + 1], sprite: b[a + 3], genderMusic: b[a + 2], customMoves, heldItems, doubleBattle: !!b[a + 24], ai: v.getUint32(a + 28, true), items: Array.from({ length: 4 }, (_, i) => v.getUint16(a + 16 + i * 2, true)), party };
+  return { id, name: (p.expandedTrainerParty||p.nativeTrainers)&&b.subarray(a,a+40).every(n=>n===0)?'Unused trainer '+id:p.nativeTrainers?tolerantName(fixedName,b,a+4,12):fixedName(b, a + 4, 12), trainerClass: b[a + 1], sprite: b[a + 3], genderMusic: b[a + 2], customMoves, heldItems, doubleBattle: !!b[a + 24], ai: v.getUint32(a + 28, true), items: Array.from({ length: 4 }, (_, i) => v.getUint16(a + 16 + i * 2, true)), party };
 }
 function readEncounters(bytes, p) {
   const { b, v, ptr } = get(bytes), rows = [];
@@ -565,7 +566,7 @@ function writeLearnset(output, p, id, learnset) {
   const wide = p.learnsetStride === 3 || p.learnsetStride === 4;
   let prev = 0;
   const words = learnset.map((e) => {
-    const level = integer(e.level, wide ? 0 : 1, 100, "Learn level"), move = integer(e.move, 1, p.moveCount - 1, "Learn move");
+    const level = integer(e.level, 0, 100, "Learn level"), move = integer(e.move, 1, p.moveCount - 1, "Learn move");
     if (level < prev)
       throw Error("Learnset must be ordered by level.");
     prev = level;
@@ -883,7 +884,7 @@ function applyGameDataEdits(source, p, edits, output) {
       throw Error("A double battle needs at least two Pok\xE9mon.");
     const needsParty = ["party", "customMoves", "heldItems"].some((key) => owns(patch,key));
     if (needsParty) {
-      const encoded=p.rse?encodeRseParty(source,p,id,tr):encodeTrainerParty(source,p,id,tr);
+      const encoded=p.rse&&!p.nativeTrainers?encodeRseParty(source,p,id,tr):encodeTrainerParty(source,p,id,tr);
       b[0]=encoded.flags;
       b[32]=encoded.count;
       v.setUint32(36,BASE+output.allocate(encoded.bytes,"Trainer party"),true);
@@ -921,7 +922,7 @@ function applyGameDataEdits(source, p, edits, output) {
         group.slots.forEach((s, n) => {
           d2[n * 4] = integer(s.minLevel, 1, 100, "Wild minimum level");
           d2[n * 4 + 1] = integer(s.maxLevel, s.minLevel, 100, "Wild maximum level");
-          dv.setUint16(n * 4 + 2, integer(s.species, p.wildTod ? 0 : 1, p.speciesCount - 1, "Wild Pok\xE9mon"), true);
+          dv.setUint16(n * 4 + 2, integer(s.species, p.wildTod || p.wildEmpty ? 0 : 1, p.speciesCount - 1, "Wild Pok\xE9mon"), true);
         });
         const info = new Uint8Array(8), iv = new DataView(info.buffer);
         info[0] = integer(group.rate, 0, 100, "Encounter rate");
@@ -930,7 +931,7 @@ function applyGameDataEdits(source, p, edits, output) {
       }
       report.push("Encounters " + key);
     }
-    if (rows.length > 511)
+    if (rows.length > 2047)
       throw Error("Too many encounter-map rows.");
     const d = new Uint8Array((rows.length + 1) * stride);
     rows.forEach((r, i) => d.set(r, i * stride));
