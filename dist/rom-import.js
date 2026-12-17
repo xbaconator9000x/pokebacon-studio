@@ -57,12 +57,12 @@ export function wireRomLinks(project){
 
 export async function importRomMaps(existing,reader,keys,{sourceId,includeEvents=true,includeStory=true,asNew=true,encodeAtlas,progress=()=>{}}){
   const selected=[...new Set(keys)].map(k=>reader.byKey(k)).filter(Boolean);if(!selected.length)throw new Error('Choose at least one map.');
-  if(selected.length>80)throw new Error('Import up to 80 maps into one project.');
+  if(selected.length>MAX_MAPS)throw new Error('Import up to 300 maps into one project.');
   for(const map of selected)if(map.layout.width>LIMIT||map.layout.height>LIMIT)throw new Error(`${map.name} is larger than ${LIMIT} × ${LIMIT} tiles. It can be previewed but not imported into this editor.`);
   const target=asNew?newProject((reader.title||reader.filename)+' maps'):clone(existing);
   if(asNew)target.maps=[];
   const toImport=selected.filter(s=>!target.maps.some(m=>m.rom?.sourceId===sourceId&&m.rom.key===s.key&&!m.rom.isCopy));
-  if(target.maps.length+toImport.length>80)throw new Error('This would exceed the 80 map limit. Start a new project for this import.');
+  if(target.maps.length+toImport.length>MAX_MAPS)throw new Error('This would exceed the 300 map limit. Start a new project for this import.');
   if(target.maps.reduce((n,m)=>n+m.width*m.height,0)+toImport.reduce((n,m)=>n+m.layout.width*m.layout.height,0)>400000)throw new Error('Choose fewer maps. The project limit is 400,000 tiles.');
   target.romSources??=[];if(!target.romSources.some(s=>s.id===sourceId))target.romSources.push({id:sourceId,...reader.summary()});
   let people=[];if(includeEvents)try{people=npcTemplates(reader);}catch{}
@@ -106,3 +106,5 @@ export function hydrateNativeEvents(project,reader,sourceId){
  }
  }return changed;
 }
+
+const MAX_MAPS=300;

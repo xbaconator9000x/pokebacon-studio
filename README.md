@@ -5,13 +5,14 @@ Development tracking: [capability audit and current roadmap](docs/feature-audit/
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
 The audit distinguishes implemented, tested, integrated and released features.
 
-Development candidate **4.74.4**. This is what I've been working on lately:
+Development candidate **4.74.5**. This is what I've been working on lately:
 
 - You can now build a ROM from decomp source on the device (pokeemerald, pokefirered, pokeemerald-expansion and Heart & Soul). Import the source, edit it, then use Build ROM here. Nothing gets uploaded.
 - The first build starts from a ready-made build of the same game, so only the files you changed get compiled. If that starter can't be loaded, the build now stops and tells you, instead of quietly compiling everything.
 - Wild Pokémon and level-up move edits now save on ROMs where only the item table used to be editable. That was a bug, and it's fixed.
 - Heart & Soul builds now open for Pokémon, moves, trainers and wild encounters.
 - The Android app can download the compiler and starter builds, and only those, from the published page.
+- There's now a full [training manual](docs/manual/README.md) that walks through making a hack from start to finish, with screenshots, plus an [interactive version](https://xbaconator9000x.github.io/pokebacon-studio/manual.html). It's in the app under Help too.
 - There are now step by step [tutorials](docs/tutorials/README.md), and an [interactive version](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html) that's also in the app under Help.
 
 **Build and export Pokémon ROM hacks on your phone or Android handheld.**
@@ -33,6 +34,8 @@ The Android APK packages the editor for offline use. The browser version is avai
 **iPhone and iPad:** the native offline port is available to build from [the iOS project](ios/README.md). It includes Files import/export, Share and a Back button. [Release downloads](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) include an unsigned iOS device package and an Apple Silicon simulator build. Installing on an iPhone still needs Apple signing; there is no App Store or TestFlight download yet.
 
 **Found a bug or something that won’t work?** [Open an issue](https://github.com/xbaconator9000x/pokebacon-studio/issues) and tell me what you were doing, your app version and device/browser. Screenshots or a short screen recording would be brilliant, plus the steps to make it happen again.
+
+**[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. The [written version](docs/manual/README.md) is in the repo.
 
 **[Tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html)** — editing wild Pokémon and moves, using source projects, and updating. The [written version](docs/tutorials/README.md) is in the repo.
 

@@ -12,7 +12,7 @@ export function interiorWorkshop(api){
     $('#interiorSearch').oninput=e=>{state.query=e.target.value;state.limit=24;cards();};$('#interiorCategory').onchange=e=>{state.category=e.target.value;state.limit=24;cards();};$('#moreInteriors').onclick=()=>{state.limit+=24;cards();};$('#saveInteriorTemplate').onclick=saveCurrent;cards();
   }
   function create(t){api.modal('Create '+t.name,`${t.preview?`<img class="interior-dialog-preview" src="${esc(t.preview)}" alt="Interior layout">`:''}<label>Map name<input id="newInteriorName" value="${esc(t.name)}" maxlength="120"></label><p>${t.width} × ${t.height} tiles · editable room layout and walking rules.</p><label class="check"><input id="linkNewInterior" type="checkbox" checked> Link an entrance from the current map</label><p class="hint-line">Choose the entrance on your outdoor map next. This interior’s arrival tile is already marked.</p>`,()=>{
-      const p=api.project();if(p.maps.length>=80||p.maps.reduce((n,m)=>n+m.width*m.height,0)+t.width*t.height>400000)throw Error('This room exceeds the project map / tile limit.');
+      const p=api.project();if(p.maps.length>=MAX_MAPS||p.maps.reduce((n,m)=>n+m.width*m.height,0)+t.width*t.height>400000)throw Error('This room exceeds the project map / tile limit.');
       const fromMap=api.map(),link=$('#linkNewInterior').checked,map=mapFromInterior(t,$('#newInteriorName').value.trim()||t.name),session=api.session();
       map.world={x:fromMap.world.x+280,y:fromMap.world.y};map.rom={generated:true,sourceId:session?.id||fromMap.rom?.sourceId||null,interiorKind:t.kind||'house',mapType:8,originalWidth:0,originalHeight:0,originalBlocks:[],...(session?.reader.code===t.sourceCode&&session.reader.byKey(t.sourceKey)?{templateKey:t.sourceKey}:{})};
       api.change(()=>{api.library.attach(p,'interiorTemplates',t);p.maps.push(map);});api.close();
@@ -27,3 +27,5 @@ export function interiorWorkshop(api){
   }
   return{state,list,render,choose,create,tap,saveCurrent};
 }
+
+const MAX_MAPS=300;
