@@ -2208,6 +2208,7 @@
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
+        "tests/game-data-capabilities.test.js",
         "tests/rom-items.test.js",
         "tests/field.test.js"
       ],
@@ -2372,6 +2373,7 @@
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
+        "tests/game-data-capabilities.test.js",
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js"
       ],
