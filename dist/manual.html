@@ -38,7 +38,7 @@ function list(){
 function stepsHTML(arr,off,ticks){return `<ol class="steps">${arr.map((s,i)=>`<li class="${ticks[off+i]?'on':''}"><input type="checkbox" data-i="${off+i}" id="s${off+i}" ${ticks[off+i]?'checked':''}><label for="s${off+i}">${link(s)}</label></li>`).join('')}</ol>`}
 function show(id){
  const n=ALL.findIndex(c=>c.id===id);if(n<0)return list();const c=ALL[n],ticks=prog(id);let off=0;
- let h=`<button class="btn" id="b">← Contents</button><div class="meta" style="margin-top:10px">${esc(c.part)}</div><h2>${esc(c.title)}</h2><p>${esc(c.intro)}</p>`;
+ let h=`<button class="btn" id="b">← Contents</button><div class="meta" style="margin-top:10px">${esc(c.part)}</div><h2>${esc(c.title)}</h2><p>${esc(c.intro)}</p>${c.why?`<div class="tip"><b>Why it works this way.</b> ${esc(c.why)}</div>`:''}`;
  for(const i of c.imgs||[])h+=`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${esc(i.cap)}</figcaption></figure>`;
  const total=steps(c).length;if(total)h+='<div class="bar" aria-hidden="true"><i id="bar"></i></div>';
  if(c.steps){h+=stepsHTML(c.steps,off,ticks);off+=c.steps.length;}

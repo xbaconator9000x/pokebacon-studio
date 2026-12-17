@@ -5,10 +5,11 @@ Development tracking: [capability audit and current roadmap](docs/feature-audit/
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
 The audit distinguishes implemented, tested, integrated and released features.
 
-Development candidate **4.74.5**. This is what I've been working on lately:
+Development candidate **4.74.6**. This is what I've been working on lately:
 
 - You can now build a ROM from decomp source on the device (pokeemerald, pokefirered, pokeemerald-expansion and Heart & Soul). Import the source, edit it, then use Build ROM here. Nothing gets uploaded.
 - The first build starts from a ready-made build of the same game, so only the files you changed get compiled. If that starter can't be loaded, the build now stops and tells you, instead of quietly compiling everything.
+- Projects now hold up to 300 maps instead of 80, and you can unload finished maps to make room. Heart & Soul has 981 maps, so you load the area you're working on and the rest stay as they are in the ROM.
 - Wild Pokémon and level-up move edits now save on ROMs where only the item table used to be editable. That was a bug, and it's fixed.
 - Heart & Soul builds now open for Pokémon, moves, trainers and wild encounters.
 - The Android app can download the compiler and starter builds, and only those, from the published page.
