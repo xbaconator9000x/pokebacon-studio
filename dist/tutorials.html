@@ -1,0 +1,52 @@
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#514b7d"><title>PokéBacon Studio tutorials</title>
+<style>
+:root{color-scheme:dark;--bg:#17151f;--card:#232033;--line:#3a3552;--ink:#eeeaf8;--mute:#a9a3c2;--acc:#9d8cff;--ok:#6fd39a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px 40px}
+main{max-width:720px;margin:0 auto}h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.3rem;margin:.3em 0}p{margin:.6em 0}a{color:var(--acc)}
+.lead{color:var(--mute)}input[type=search]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:.9rem}.chip[aria-pressed=true]{background:var(--acc);color:#14111f;border-color:var(--acc)}
+.list{display:grid;gap:10px;padding:0;margin:0;list-style:none}.item{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);font:inherit;text-decoration:none}
+.item b{display:block;font-size:1.05rem}.meta{color:var(--mute);font-size:.85rem;margin-top:4px}.done{color:var(--ok)}
+.back{background:none;border:0;color:var(--acc);font:inherit;padding:8px 0}.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:14px 0}
+ol.steps{list-style:none;padding:0;margin:14px 0;counter-reset:s}ol.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{flex:1}ol.steps label::before{content:counter(s) ". ";color:var(--acc);font-weight:700}ol.steps li.on label{color:var(--mute);text-decoration:line-through}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok);width:0}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:20px}.nav button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}.nav button:disabled{opacity:.4}
+.none{color:var(--mute);padding:20px 0}
+</style></head><body><main id="app"></main>
+<script type="module">
+import {TUTORIALS} from './tutorials.js';
+const app=document.getElementById('app');
+const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const link=s=>esc(s).replace(/https?:\/\/[^\s)]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const prog=id=>store.get('pbs-tut-'+id)||[];
+let q='',tag='All';
+function list(){
+ const tags=['All',...new Set(TUTORIALS.map(t=>t.tag))];
+ const rows=TUTORIALS.filter(t=>(tag==='All'||t.tag===tag)&&(!q||(t.title+' '+t.intro+' '+t.steps.join(' ')+' '+t.notes.join(' ')).toLowerCase().includes(q)));
+ app.innerHTML=`<h1>Tutorials</h1><p class="lead">How to do the things people ask about. Tick the steps off as you go. Your progress stays on this device.</p>
+ <input type="search" id="q" placeholder="Search, e.g. wild, moves, build" value="${esc(q)}" aria-label="Search tutorials">
+ <div class="chips">${tags.map(t=>`<button class="chip" aria-pressed="${t===tag}" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+ <ul class="list">${rows.map(t=>{const d=prog(t.id).filter(Boolean).length;const all=d===t.steps.length;return `<li><a class="item" href="#${t.id}"><b>${esc(t.title)}</b>${esc(t.intro)}<div class="meta">${esc(t.tag)} · ${esc(t.time)} · <span class="${all?'done':''}">${all?'Done':d+' of '+t.steps.length+' steps'}</span></div></a></li>`}).join('')||'<li class="none">Nothing matches that. Try a different word.</li>'}</ul>`;
+ const i=document.getElementById('q');i.oninput=()=>{q=i.value.trim().toLowerCase();const p=i.selectionStart;list();const n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)};
+ app.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{tag=b.dataset.tag;list()});
+}
+function show(id){
+ const n=TUTORIALS.findIndex(t=>t.id===id);if(n<0)return list();
+ const t=TUTORIALS[n],ticks=prog(id);
+ app.innerHTML=`<button class="back" id="b">← All tutorials</button><h2>${esc(t.title)}</h2><div class="meta">${esc(t.tag)} · ${esc(t.time)}</div><p>${esc(t.intro)}</p>
+ <div class="box"><b>Why it works this way.</b> ${esc(t.why)}</div>
+ <div class="bar" aria-hidden="true"><i id="bar"></i></div>
+ <ol class="steps">${t.steps.map((s,i)=>`<li class="${ticks[i]?'on':''}"><input type="checkbox" id="s${i}" ${ticks[i]?'checked':''}><label for="s${i}">${link(s)}</label></li>`).join('')}</ol>
+ ${t.notes.length?`<div class="box"><b>Worth knowing</b><ul>${t.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+ <div class="nav"><button id="pv" ${n?'':'disabled'}>Previous</button><button id="nx" ${n<TUTORIALS.length-1?'':'disabled'}>Next</button></div>`;
+ const bar=()=>{const c=[...app.querySelectorAll('.steps input')].filter(x=>x.checked).length;document.getElementById('bar').style.width=(100*c/t.steps.length)+'%'};bar();
+ app.querySelectorAll('.steps input').forEach((c,i)=>c.onchange=()=>{const a=prog(id);a[i]=c.checked;store.set('pbs-tut-'+id,a);c.closest('li').classList.toggle('on',c.checked);bar()});
+ document.getElementById('b').onclick=()=>{location.hash=''};
+ document.getElementById('pv').onclick=()=>{location.hash=TUTORIALS[n-1].id};document.getElementById('nx').onclick=()=>{location.hash=TUTORIALS[n+1].id};
+ scrollTo(0,0);
+}
+const route=()=>{const h=location.hash.slice(1);h?show(h):list()};
+addEventListener('hashchange',route);route();
+</script></body></html>
