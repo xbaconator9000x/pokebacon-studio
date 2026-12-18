@@ -7,6 +7,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Change which level a Pokémon learns a move](#moves) (5 min)
 - [Export movesets, items and moves without changing maps](#export-game-data) (3 min)
 - [Safely edit an NPC with lots of dialogue](#npc-dialogue) (5 min)
+- [Find game text without opening an event pin](#find-game-text) (4 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -92,7 +93,20 @@ Change the words without replacing what the NPC does. Start with one message and
 7. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
 
 - Some decoded messages are shared, so test other interactions that use the same text. Keep long sentences short enough for the text box.
-- If Edit original dialogue is missing, Studio hasn’t decoded editable messages for that event. Don’t replace the interaction as a workaround.
+- If Edit original dialogue is missing, first reopen the matching ROM. The event may not have editable decoded text. Don’t replace the interaction as a workaround.
+- On a matching ROM, pin settings only show fields that belong to that event: NPC visibility or movement, a trigger condition, or a hidden-item reward. Scripted conditions, movement and rewards stay untouched when you edit dialogue.
+
+## Find game text without opening an event pin
+<a id="find-game-text"></a>
+
+Use ROM dialogue when you know the words but not the map or pin. Use Menu text for supported interface labels.
+
+**Why it works this way.** ROM dialogue searches decoded scripts, including map-entry messages. It is not a whole-ROM text editor: unindexed text and unsupported menu labels are not editable here.
+
+1. Open the matching ROM. Go to Projects, then Game text and rules, then ROM dialogue.
+2. Search for a line and pick a result. Review the maps and decoded references that will use it, then edit and preview with the dialogue composer.
+3. For supported interface labels, go back to Projects, then Game text and rules, then Menu text. This uses a separate editor for verified slots.
+4. Save your edit, compile and review a separate .gba, then check the relevant conversation or menu in-game.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>
