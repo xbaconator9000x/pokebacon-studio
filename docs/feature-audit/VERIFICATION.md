@@ -62,3 +62,7 @@ Reconciliation slice validation: 399 tests passed, zero failed, two optional ski
 Build: PR #29 head 494dd21 (merged as bc70296), CI-built unsigned APK signed locally with the original release key. Certificate SHA-256 1181de51…7add matches the pinned original; package dev.shattered.mapstudio.next; APK Signature Scheme v2 and v3 verified.
 
 Reported by the author on their Android phone, by hand and without screenshots: the signed build installed as an in-place update over the existing install, existing projects still opened, an exported ROM booted in an emulator, and the ROM hex and typed tables workshop opened and appeared to work. Not independently recorded: hex bookmark reopen behaviour was not specifically confirmed, and no gameplay beyond boot was tested. This is an informal author report, not a verified gameplay acceptance; issue #14 stays open.
+
+### Heart & Soul 2.0.6: Johto General animation update
+
+See [native export guard](HNS206-ANIMATED-EXPORT.md) and [verified animation loops](HNS206-JOHTO-ANIMATION.md). This release candidate packages only the animation changes and leaves the distinct event and quest drafts out. Route 39 and Route 47 mGBA evidence applies to the guarded animation implementation; physical Android installation is not claimed.
