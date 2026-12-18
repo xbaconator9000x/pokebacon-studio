@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#191b22">
+<meta name="description" content="Open PokéBacon Studio, get the Android app or start with a tutorial.">
+<link rel="icon" href="assets/icon-192.png">
+<title>Get started | PokéBacon Studio</title>
+<style>
+:root{color-scheme:dark;background:#191b22;color:#f9f6ef;font-family:system-ui,sans-serif;--muted:#c6c4d3;--ink:#19231f;--mint:#c5f0d6;--line:#484954;--panel:#242731}
+*{box-sizing:border-box}
+body{margin:0;line-height:1.55}
+.wrap{width:min(100% - 2rem,58rem);margin-inline:auto}
+header{border-block-end:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:.75rem;min-height:4.5rem;font-size:1rem;font-weight:750}
+.brand img{width:2rem;height:2rem;border-radius:6px}
+main{padding-block:clamp(2rem,7vw,5.5rem) 2rem}
+.kicker{color:var(--mint);font-size:.88rem;font-weight:750;margin:0 0 .45rem}
+h1{font-size:clamp(1.95rem,5vw,3.5rem);line-height:1.1;letter-spacing:-.032em;max-width:17ch;margin:0}
+.lead{color:var(--muted);font-size:clamp(1rem,2.4vw,1.13rem);margin:1rem 0 1.65rem;max-width:55ch}
+.actions{display:grid;grid-template-columns:1fr;gap:.7rem;margin:0;padding:0;list-style:none}
+.actions li{min-width:0;display:flex}
+.action{width:100%;display:flex;flex-direction:column;gap:.2rem;padding:.85rem 1rem;min-height:3rem;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:inherit;text-decoration:none}
+.action strong{font-size:1.075rem;display:flex;align-items:baseline;justify-content:space-between;gap:.4rem}
+.arrow{font-size:.98rem;flex:none}
+.action span:not(.arrow){color:var(--muted);font-size:.92rem}
+.action.primary{background:var(--mint);border-color:var(--mint);color:var(--ink)}
+.action.primary span:not(.arrow){color:#294035}
+.action:hover strong{text-decoration:underline;text-underline-offset:.18em}
+a:focus-visible{outline:3px solid #ffdf83;outline-offset:4px}
+.notes{margin:1.25rem 0 0;color:var(--muted);font-size:.93rem}
+.note{margin:.45rem 0}
+a:not(.action){color:var(--mint);text-underline-offset:.18em}
+.more{display:flex;flex-wrap:wrap;gap:0 1.25rem;margin:1.5rem 0 0;border-top:1px solid var(--line);padding-top:.7rem}
+.more a{display:inline-flex;align-items:center;min-height:44px}
+@media(min-width:46rem){.actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.action{padding:1.05rem 1.1rem}}
+@media(forced-colors:active){a:focus-visible{outline:3px solid Highlight}.action{border-color:LinkText}}
+</style>
+</head>
+<body>
+<header><div class="wrap brand"><img src="assets/icon-192.png" width="32" height="32" alt="">PokéBacon Studio</div></header>
+<main class="wrap">
+<p class="kicker">Get started</p>
+<h1>Make a Pokémon ROM hack on your phone</h1>
+<p class="lead">I wanted to edit a ROM without being tied to a PC or opening a dozen programs. Bring your own supported GBA ROM, make your changes and export a separate copy. Your original stays untouched.</p>
+<ul class="actions" aria-label="Ways to get started">
+<li><a class="action primary" href="./"><strong>Open the editor <span class="arrow" aria-hidden="true">↗</span></strong><span>Use it in your browser. Nothing to install.</span></a></li>
+<li><a class="action" href="https://github.com/xbaconator9000x/pokebacon-studio/releases/latest"><strong>Get the Android app <span class="arrow" aria-hidden="true">↗</span></strong><span>Grab the APK under Assets. It works offline once installed.</span></a></li>
+<li><a class="action" href="tutorials.html"><strong>Start with the tutorials <span class="arrow" aria-hidden="true">↗</span></strong><span>Open your first ROM, edit something and export a playable copy.</span></a></li>
+</ul>
+<div class="notes">
+<p class="note">On iPhone or iPad? <a href="install.html">Add the web app to your Home Screen</a> from Safari.</p>
+<p class="note">Already editing? Your projects stay on the device and in the app or browser you used. Export a backup before switching.</p>
+</div>
+<nav class="more" aria-label="Project links"><a href="manual.html">Training manual</a><a href="https://github.com/xbaconator9000x/pokebacon-studio">GitHub repo</a></nav>
+</main>
+</body>
+</html>
