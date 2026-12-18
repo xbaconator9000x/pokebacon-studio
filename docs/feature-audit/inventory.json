@@ -1670,11 +1670,13 @@
         "dist/scene-ui.js",
         "dist/scene-map-ui.js",
         "dist/scene-outline.js",
-        "dist/native-timeline.js"
+        "dist/native-timeline.js",
+        "dist/native-dialogue-composer.js"
       ],
       "testEvidence": [
         "tests/authoring.test.js",
-        "tests/scene-outline.test.js"
+        "tests/scene-outline.test.js",
+        "tests/native-dialogue-composer.test.js"
       ],
       "dependencies": [
         "EVT"

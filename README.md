@@ -5,7 +5,9 @@ Development tracking: [capability audit and current roadmap](docs/feature-audit/
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
 The audit distinguishes implemented, tested, integrated and released features.
 
-Development candidate **4.74.7**. This is what I've been working on lately:
+The signed Android **4.74.7** release includes the Heart & Soul animated tile edits below. The newer visual dialogue composer, pin layout and export grouping are in the source, not the signed 4.74.7 APK.
+
+This is what I've been working on lately:
 
 - Heart & Soul 2.0.6: recolour Johto flowers, shore water and edges, or waterfalls under **Projects → Animated tiles**. The original animation timing stays in place.
 - You can now build a ROM from decomp source on the device (pokeemerald, pokefirered, pokeemerald-expansion and Heart & Soul). Import the source, edit it, then use Build ROM here. Nothing gets uploaded.
@@ -40,6 +42,10 @@ The Android APK packages the editor for offline use. The browser version is avai
 **[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. The [written version](docs/manual/README.md) is in the repo.
 
 **[Tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html)** — editing wild Pokémon and moves, using source projects, and updating. The [written version](docs/tutorials/README.md) is in the repo.
+
+- [Export movesets, items or moves](docs/tutorials/README.md#export-game-data): leave the two map artwork options off. Only tick **Export only the linked maps** if you're happy keeping unlinked maps and copies out of the ROM. Use **Compile & review** to check what was written.
+- [Edit long NPC dialogue](docs/tutorials/README.md#npc-dialogue): open the imported pin and choose **Edit original dialogue (keep script behaviour)**. Test each branch in a separate export. On the current source editor, pin settings only show fields that apply to the event, such as NPC movement, a trigger condition or a hidden-item reward. Editing dialogue doesn't change the original script.
+- [Find game text without a pin](docs/tutorials/README.md#find-game-text): go to **Projects → Game text and rules → ROM dialogue** to search decoded messages, including map-entry text. Use **Menu text** for supported menu labels. Unindexed text isn't editable through these tools.
 
 ## On a phone
 
