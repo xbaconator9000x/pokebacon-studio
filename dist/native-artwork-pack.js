@@ -45,6 +45,17 @@ function preservedIds(reader,native,references){const repair=shatteredGateRepair
 // Do not export an old palette pack which may have repurposed a border-only
 // metatile. Rebuilding the pack is safe; shipping a corrupted edge is not.
 export function verifyPackedBorders(reader,native,pack){const required=preservedIds(reader,native,new Map()),reserved=new Set(pack?.reservedIds||[]),missing=[...required].filter(id=>!reserved.has(id));if(missing.length){const error=Error(native.name+': this shared artwork pack predates protected off-map borders. Rebuild shared native palettes before exporting; the old pack could corrupt map-edge textures.');error.rebuildNativeArtwork=true;error.nativePackStale=true;throw error;}}
+// Match the palette packer's scope and callback check without decoding artwork.
+export function nativePaletteAnimationBlockers(maps,reader,sourceId){
+ const offset=reader.engine==='frlg'?16:20;
+ if(!['frlg','rse'].includes(reader.engine))return [];
+ return maps.filter(map=>{
+  if(map.rom?.sourceId!==sourceId||map.rom.isCopy||map.rom.generated)return false;
+  const source=reader.byKey(map.rom.key);
+  return source&&[source.layout.primary,source.layout.secondary].some(address=>reader.u32(address+offset)!==0);
+ });
+}
+
 /** Build derived native graphics. Never mutate project artwork or movement. */
 async function prepareNativeArtworkAttempt(project,reader,sourceId,renderMap,{allowColorChanges=false,progress=()=>{},paletteBudgets={},nativeMiniatures=null}={}){if(!['frlg','rse'].includes(reader.engine))throw Error('This ROM needs a verified native map adapter before palette export.');const groups=new Map();for(const map of project.maps.filter(m=>m.rom?.sourceId===sourceId&&!m.rom.isCopy&&!m.rom.generated)){const native=reader.byKey(map.rom.key);if(!native)throw Error('Missing source map '+map.rom.key);const pair=reader.pairKey(native);if(!groups.has(pair))groups.set(pair,[]);groups.get(pair).push({map,native});}// Native seamless neighbours render each other's edge words with the current
  // tileset. Repack complete bound components into one metatile/palette namespace.
