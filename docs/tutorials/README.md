@@ -5,6 +5,8 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Install the app and open your first ROM](#install) (5 min)
 - [Change the wild Pokémon on a route](#wild) (5 min)
 - [Change which level a Pokémon learns a move](#moves) (5 min)
+- [Export movesets, items and moves without changing maps](#export-game-data) (3 min)
+- [Safely edit an NPC with lots of dialogue](#npc-dialogue) (5 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -57,6 +59,39 @@ Level-up moves are per species. You can add a move, remove one or move it to a d
 
 - Expanded engines treat level 0 as an evolution move. Leave those alone unless you know why you are changing them.
 - A list that is too long for its slot gets moved by Studio when it exports, so keep an eye on the export review.
+
+## Export movesets, items and moves without changing maps
+<a id="export-game-data"></a>
+
+You don’t need all the export boxes ticked. Map artwork options aren’t required for edits to movesets, items, moves or dialogue.
+
+**Why it works this way.** Studio copies your source ROM and applies linked project edits. The artwork options can change colours or freeze tile animations, so leave them off for game-data edits.
+
+1. Save your changes in Game data. Go to Export, then Save playable ROM (.gba).
+2. If Studio asks you to export only the linked maps, tick that box only if you’re happy for unlinked or copy maps to stay in the project and out of the ROM. Otherwise, link the maps you meant to include.
+3. Leave Use static tiles on edited maps and Prepare shared native palettes off. These are artwork options, not switches for writing game data.
+4. Choose Compile & review. Open Game data written to this ROM and check for your changes, then choose Save .gba only for a playtest copy. Keep your editable project too.
+5. Open the exported ROM in your emulator and check the actual move, item or learnset in-game.
+
+- This exports other pending linked edits too. To export game data alone, use a project without pending map edits.
+- If you changed map artwork as well, check the review for palette or animation warnings before saving.
+
+## Safely edit an NPC with lots of dialogue
+<a id="npc-dialogue"></a>
+
+Change the words without replacing what the NPC does. Start with one message and try it in-game before rewriting the whole conversation.
+
+**Why it works this way.** An NPC script can contain different messages for different conditions, as well as movement, rewards and flags. The original dialogue editor changes decoded text rather than replacing that script.
+
+1. Keep a clean copy of the source ROM and back up your editable project.
+2. Open the matching ROM and the imported map. Open the NPC pin and choose Edit original dialogue (keep script behaviour).
+3. Find the message you want. Match it by the original words, not just its number. Change one message at a time. Keep existing player-name placeholders and text controls such as \n, \l and \p (line break, scroll and new page).
+4. Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.
+5. Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.
+6. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
+
+- Some decoded messages are shared, so test other interactions that use the same text. Keep long sentences short enough for the text box.
+- If Edit original dialogue is missing, Studio hasn’t decoded editable messages for that event. Don’t replace the interaction as a workaround.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>
