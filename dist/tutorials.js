@@ -47,7 +47,8 @@ export const TUTORIALS=[
  steps:[
  'Keep a clean copy of the source ROM and back up your editable project.',
  'Open the matching ROM and the imported map. Open the NPC pin and choose Edit original dialogue (keep script behaviour).',
- 'Find the message you want. Match it by the original words, not just its number. Change one message at a time. Keep existing player-name placeholders and text controls such as \\n, \\l and \\p (line break, scroll and new page).',
+ 'Choose the message and type normally. Use New line, New page, Scroll line or Player name to add controls. Existing game effects stay as labelled chips.',
+ 'Use the preview’s Next and Scroll line buttons to read the conversation in order. The preview uses an example name and is a layout guide, not a screenshot of the game.',
  'Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.',
  'Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.',
  'Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.'],

@@ -85,10 +85,11 @@ Change the words without replacing what the NPC does. Start with one message and
 
 1. Keep a clean copy of the source ROM and back up your editable project.
 2. Open the matching ROM and the imported map. Open the NPC pin and choose Edit original dialogue (keep script behaviour).
-3. Find the message you want. Match it by the original words, not just its number. Change one message at a time. Keep existing player-name placeholders and text controls such as \n, \l and \p (line break, scroll and new page).
-4. Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.
-5. Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.
-6. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
+3. Choose the message and type normally. Use New line, New page, Scroll line or Player name to add controls. Existing game effects stay as labelled chips.
+4. Use the preview’s Next and Scroll line buttons to read the conversation in order. The preview uses an example name and is a layout guide, not a screenshot of the game.
+5. Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.
+6. Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.
+7. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
 
 - Some decoded messages are shared, so test other interactions that use the same text. Keep long sentences short enough for the text box.
 - If Edit original dialogue is missing, Studio hasn’t decoded editable messages for that event. Don’t replace the interaction as a workaround.
