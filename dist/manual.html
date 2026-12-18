@@ -14,8 +14,28 @@ ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{fl
 .bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ok);width:0}
 .nav{display:flex;gap:10px;margin-top:22px}.nav button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}.nav button:disabled{opacity:.4}
 #zoom{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:10px;z-index:9}#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%}
-@media print{body{background:#fff;color:#000}.btn,.nav,.bar,input[type=search]{display:none}ol.steps li.on label{text-decoration:none;color:#000}figure,.tip{background:#fff;border-color:#999}h3,a{color:#000}}
-</style></head><body><main id="app"></main><div id="zoom"><img alt=""></div>
+@page{size:A4;margin:15mm 16mm 16mm}
+#print-manual{display:none}
+@media print{
+:root{color-scheme:light}body{background:#fff;color:#162032;padding:0;font:10.5pt/1.45 system-ui,sans-serif}
+#app,#zoom{display:none!important}#print-manual{display:block;max-width:none;margin:0}
+#print-manual h1{font-size:25pt;color:#18203d;margin:0 0 7mm}
+#print-manual h2{font-size:17pt;color:#18203d;break-after:avoid}
+#print-manual h3{font-size:12pt;color:#18203d;break-after:avoid}
+#print-manual p,#print-manual li{orphans:3;widows:3}
+#print-manual a{color:#174888;overflow-wrap:anywhere}
+#print-manual .folio{color:#4a5266;font-size:9pt;text-transform:uppercase;letter-spacing:.06em;margin-top:0}
+#print-manual .toc{break-after:page}
+#print-manual .toc-parts{columns:2;column-gap:9mm}#print-manual .toc section{break-inside:avoid}#print-manual .toc li{margin:0 0 1.1mm}
+#print-manual .chapter{margin-block:5mm 0}#print-manual .chapter .folio{break-after:avoid;margin-bottom:0}
+#print-manual .tip{color:inherit;background:#f0f2fa;border-color:#695e98;break-inside:avoid;padding:2mm 3mm}
+#print-manual figure{display:inline-flex;vertical-align:top;flex-direction:column;justify-content:space-between;width:48%;margin:1.5mm 1% 2mm 0;break-inside:avoid;background:white;border-color:#b3b6c3}
+#print-manual figure img{max-width:100%;max-height:78mm;object-fit:contain}
+#print-manual figcaption{color:#3d475d;font-size:8.5pt}
+#print-manual ol{padding-inline-start:6mm}
+#print-manual li{padding-block:.45mm}
+}
+</style></head><body><main id="app"></main><main id="print-manual"></main><div id="zoom"><img alt=""></div>
 <script type="module">
 import {PARTS} from './manual.js';
 const app=document.getElementById('app');
@@ -23,17 +43,24 @@ const ALL=PARTS.flatMap(p=>p.chapters.map(c=>({...c,part:p.title})));
 const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const link=s=>esc(s).replace(/https?:\/\/[^\s)]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const printRoot=document.getElementById('print-manual');
+const printSteps=arr=>arr?.length?`<ol>${arr.map(t=>`<li>${link(t)}</li>`).join('')}</ol>`:'';
+printRoot.innerHTML=`<div class="toc"><p class="folio">PokéBacon Studio</p><h1>Training manual</h1><p>Everything you need to make your own ROM hack in PokéBacon Studio, in order.</p><p><a href="https://xbaconator9000x.github.io/pokebacon-studio/manual.html">Open the interactive manual</a></p><h2>Contents</h2><div class="toc-parts">${PARTS.map(p=>`<section><h3>${esc(p.title)}</h3><ul>${p.chapters.map(c=>`<li><a href="#print-${c.id}">${esc(c.title)}</a></li>`).join('')}</ul></section>`).join('')}</div></div>`+
+ALL.map(c=>`<article class="chapter" id="print-${c.id}"><p class="folio">${esc(c.part)}</p><h2>${esc(c.title)}</h2><p>${link(c.intro)}</p>${c.why?`<p class="tip"><b>Why it works this way.</b> ${link(c.why)}</p>`:''}${(c.imgs||[]).map(i=>`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${link(i.cap)}</figcaption></figure>`).join('')}${printSteps(c.steps)}${(c.sections||[]).map(s=>`<section><h3>${esc(s.h)}</h3>${(s.p||[]).map(t=>`<p>${link(t)}</p>`).join('')}${printSteps(s.steps)}</section>`).join('')}${(c.tips||[]).map(t=>`<p class="tip">${link(t)}</p>`).join('')}</article>`).join('');
+const loadPrintImages=()=>[...printRoot.querySelectorAll('img')].map(i=>{i.loading='eager';return i;});
+addEventListener('beforeprint',loadPrintImages);
+const printFull=async()=>{await Promise.all(loadPrintImages().map(i=>i.decode().catch(()=>{})));window.print();};
 const steps=c=>[...(c.steps||[]),...(c.sections||[]).flatMap(s=>s.steps||[])];
 const prog=id=>store.get('pbs-man-'+id)||[];
 const text=c=>(c.title+' '+c.intro+' '+JSON.stringify(c.sections||'')+' '+(c.steps||[]).join(' ')+' '+(c.tips||[]).join(' ')).toLowerCase();
 let q='';
 function list(){
- let h=`<div class="top"><h1>Training manual</h1><button class="btn" id="pr">Print / PDF</button></div><p class="lead">Everything you need to make your own ROM hack in PokéBacon Studio, in order. Tick steps as you go. Your progress stays on this device.</p><input type="search" id="q" placeholder="Search the manual, e.g. wild, export, sprite" value="${esc(q)}" aria-label="Search the manual">`;
+ let h=`<div class="top"><h1>Training manual</h1><button class="btn" id="pr">Print full manual / PDF</button></div><p class="lead">Everything you need to make your own ROM hack in PokéBacon Studio, in order. Tick steps as you go. Your progress stays on this device.</p><input type="search" id="q" placeholder="Search the manual, e.g. wild, export, sprite" value="${esc(q)}" aria-label="Search the manual">`;
  for(const p of PARTS){const rows=p.chapters.filter(c=>!q||text(c).includes(q));if(!rows.length)continue;
   h+=`<div class="part">${esc(p.title)}</div><ul class="list">${rows.map(c=>{const t=steps(c).length,d=prog(c.id).filter(Boolean).length;return `<li><a class="item" href="#${c.id}"><span>${esc(c.title)}</span><small class="${t&&d===t?'d':''}">${t?(d===t?'Done':d+'/'+t):''}</small></a></li>`}).join('')}</ul>`;}
  app.innerHTML=h;
  const i=document.getElementById('q');i.oninput=()=>{q=i.value.trim().toLowerCase();const s=i.selectionStart;list();const n=document.getElementById('q');n.focus();n.setSelectionRange(s,s)};
- document.getElementById('pr').onclick=()=>print();
+ document.getElementById('pr').onclick=printFull;
 }
 function stepsHTML(arr,off,ticks){return `<ol class="steps">${arr.map((s,i)=>`<li class="${ticks[off+i]?'on':''}"><input type="checkbox" data-i="${off+i}" id="s${off+i}" ${ticks[off+i]?'checked':''}><label for="s${off+i}">${link(s)}</label></li>`).join('')}</ol>`}
 function show(id){

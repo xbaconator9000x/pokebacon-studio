@@ -39,7 +39,7 @@ The Android APK packages the editor for offline use. The browser version is avai
 
 **Found a bug or something that won’t work?** [Open an issue](https://github.com/xbaconator9000x/pokebacon-studio/issues) and tell me what you were doing, your app version and device/browser. Screenshots or a short screen recording would be brilliant, plus the steps to make it happen again.
 
-**[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. The [written version](docs/manual/README.md) is in the repo.
+**[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. Read the [written version](docs/manual/README.md) or [download the full training manual (PDF)](docs/manual/PokeBacon-Studio-Training-Manual.pdf?raw=true).
 
 **[Tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html)** — editing wild Pokémon and moves, using source projects, and updating. The [written version](docs/tutorials/README.md) is in the repo.
 
