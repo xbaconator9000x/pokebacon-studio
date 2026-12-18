@@ -70,7 +70,7 @@ You don’t need all the export boxes ticked. Map artwork options aren’t requi
 
 1. Save your changes in Game data. Go to Export, then Save playable ROM (.gba).
 2. If Studio asks you to export only the linked maps, tick that box only if you’re happy for unlinked or copy maps to stay in the project and out of the ROM. Otherwise, link the maps you meant to include.
-3. Leave Use static tiles on edited maps and Prepare shared native palettes off. These are artwork options, not switches for writing game data.
+3. Leave Use static tiles on edited maps and Prepare shared native palettes off. In the current source editor these are under Map artwork options; in the signed Android 4.74.7 APK they appear directly in the export dialog. These are artwork options, not switches for writing game data.
 4. Choose Compile & review. Open Game data written to this ROM and check for your changes, then choose Save .gba only for a playtest copy. Keep your editable project too.
 5. Open the exported ROM in your emulator and check the actual move, item or learnset in-game.
 
@@ -86,11 +86,12 @@ Change the words without replacing what the NPC does. Start with one message and
 
 1. Keep a clean copy of the source ROM and back up your editable project.
 2. Open the matching ROM and the imported map. Open the NPC pin and choose Edit original dialogue (keep script behaviour).
-3. Choose the message and type normally. Use New line, New page, Scroll line or Player name to add controls. Existing game effects stay as labelled chips.
-4. Use the preview’s Next and Scroll line buttons to read the conversation in order. The preview uses an example name and is a layout guide, not a screenshot of the game.
-5. Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.
-6. Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.
-7. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
+3. In the current source editor, choose the message and type normally. Use New line, New page, Scroll line or Player name to insert controls. Existing effects stay as labelled chips.
+4. On the signed Android 4.74.7 APK, the editor uses plain text boxes instead. Leave existing player-name placeholders and text controls in place, including line, page and scroll breaks. The visual composer is not in that APK.
+5. Use the preview’s Next and Scroll line buttons to read the conversation in order. The preview uses an example name and is a layout guide, not a screenshot of the game.
+6. Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.
+7. Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.
+8. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
 
 - Some decoded messages are shared, so test other interactions that use the same text. Keep long sentences short enough for the text box.
 - If Edit original dialogue is missing, first reopen the matching ROM. The event may not have editable decoded text. Don’t replace the interaction as a workaround.
@@ -104,7 +105,7 @@ Use ROM dialogue when you know the words but not the map or pin. Use Menu text f
 **Why it works this way.** ROM dialogue searches decoded scripts, including map-entry messages. It is not a whole-ROM text editor: unindexed text and unsupported menu labels are not editable here.
 
 1. Open the matching ROM. Go to Projects, then Game text and rules, then ROM dialogue.
-2. Search for a line and pick a result. Review the maps and decoded references that will use it, then edit and preview with the dialogue composer.
+2. Search for a line and pick a result. Review the maps and decoded references that will use it, then edit. The current source editor offers a visual composer; the signed 4.74.7 APK uses the existing text editor.
 3. For supported interface labels, go back to Projects, then Game text and rules, then Menu text. This uses a separate editor for verified slots.
 4. Save your edit, compile and review a separate .gba, then check the relevant conversation or menu in-game.
 
