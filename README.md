@@ -104,6 +104,8 @@ Draw connected paths, mix tree varieties, paint terrain, or build walls and fenc
 
 ![Drawing path corners and a junction, then undoing and redoing a stroke](docs/previews/brush-tools.gif?v=editing-435)
 
+See the [Starting options and Dex expansion notes](docs/feature-audit/STARTING_OPTIONS_DEV.md) for planned engine-specific features and the FireRed source option in development.
+
 ## Sprite maker
 
 Draw and edit pixels, trace a reference, change palettes and work across front, back, menu and overworld frames. Normal and shiny palettes, animation frames and editable layers stay with the sprite group. Open a compatible ROM to use its existing artwork as a template.
