@@ -9,3 +9,52 @@ test('FireRed and Emerald decomp detection respects include guards',()=>{const f
 test('source sprites export indexed PNGs and enforce dimensions and frame counts',()=>{const g=makeSpriteGroup('Edited');g.views.front.frames[0][0]=15;const png=spritePNG(g.views.front.frames[0],64,64,g.normal),v=new DataView(png.buffer);assert.equal(v.getUint32(16),64);assert.equal(png[25],3);let at=8,idat;while(at<png.length){const n=v.getUint32(at),tag=t(png.subarray(at+4,at+8));if(tag==='PLTE')assert.equal(n,48);if(tag==='IDAT')idat=png.subarray(at+8,at+8+n);at+=n+12;}assert.equal(inflateSync(idat)[1],15);assert.deepEqual(sourceSpriteBytes(g,'front','graphics/test/front.png',png),png);assert.throws(()=>sourceSpriteBytes(g,'icon','graphics/test/front.png',png),/Source expects/);const raw=sourceSpriteBytes(g,'front','graphics/test.4bpp',new Uint8Array(2048));assert.equal(raw.length,2048);assert.equal(raw[0]&15,15);});
 test('source music retains all MP2K relocations and table metadata with verified CFRU slot bounds',()=>{const asset=compileMusic(composeSong({introBars:2,verseBars:4,bridgeBars:4,seed:120})),asm=musicAssembly(asset,'mus_test');assert.equal((asm.match(/\.4byte /g)||[]).length,asset.pointers.length);assert.match(asm,/\.global mus_test/);const files=decomp(),out=installSourceMusic(files,'pokefirered',{asset},'sound/song_table.inc:0');assert.match(t(out.files.get('sound/song_table.inc')),/song mus_studio_0, MUSIC_PLAYER_BGM, 0/);assert.equal(t(files.get('sound/song_table.inc')),'\tsong mus_route1, MUSIC_PLAYER_BGM, 0\n');assert.throws(()=>installSourceMusic(cfru(),'shiny',{asset},'298'),/Reopen/);assert.match(t(installSourceMusic(cfru(),'shiny',{asset},'298',0,{songLimit:347}).files.get('songs')),/298 mus_studio_0/);assert.throws(()=>installSourceMusic(cfru(),'shiny',{asset},'900',0,{songLimit:347}),/Reopen/);});
 test('source export changes only requested files and keeps binary maps separate',async()=>{const{files,settings}=await importSourceEntries(cfru(),'Source'),p=newProject(),row=scanFeatures(files).find(r=>r.name==='ENABLE_FOLLOWER_POKEMON');settings.features[row.id]=false;const out=prepareSourceExport(files,settings,p);assert.equal(out.report.changes.length,1);assert.equal(out.report.changes[0].path,'src/config.h');assert.deepEqual(out.files.get('hooks'),files.get('hooks'));assert.equal(out.report.originalMapFilesPreserved,true);assert.equal(out.report.editorProjectIncluded,true);assert.deepEqual(JSON.parse(t(out.files.get('studio/editor-project.pokebacon.json'))),p);assert.ok(out.files.has('studio/source-report.json'));});
+
+const nationalFixture=(eol='\n')=>{
+ const files=decomp(),put=(p,s)=>files.set(p,b(s.replaceAll('\n',eol)));
+ put('src/new_game.c',[
+  '#include "event_data.h"','void NewGameInitData(void)','{','    ClearPokedexFlags();','    InitEventData();',
+  '    EnableNationalPokedex_RSE();','    RunScriptImmediately(EventScript_ResetAllMapFlags);',
+  '    StringCopy(gSaveBlock1Ptr->rivalName, rivalName);','    ResetTrainerTowerResults();','}','',
+ ].join('\n'));
+ put('src/event_data.c',[
+  'void EnableNationalPokedex(void)','{','    u16 *nationalDexVar = GetVarPointer(VAR_NATIONAL_DEX);',
+  '    gSaveBlock2Ptr->pokedex.nationalMagic = 0xB9;','    *nationalDexVar = 0x6258;',
+  '    FlagSet(FLAG_SYS_NATIONAL_DEX);','}','',
+ ].join('\n'));
+ put('include/event_data.h','void EnableNationalPokedex(void);\n');
+ return files;
+};
+const nationalId='src/new_game.c::POKEBACON_START_NATIONAL_DEX';
+test('National Mode uses the verified FireRed new-game helper, remains opt-in, and round trips',async()=>{
+ for(const eol of ['\n','\r\n']){
+  const imported=await importSourceEntries(nationalFixture(eol),'FireRed source'),{files,settings}=imported,p=newProject();
+  const row=imported.inventory.features.find(x=>x.id===nationalId);
+  assert.equal(row?.value,false);assert.equal(row.category,'Starting options');
+  const original=t(files.get('src/new_game.c'));
+  assert.equal(t(prepareSourceExport(files,settings,p).files.get('src/new_game.c')),original);
+  settings.features[nationalId]=true;
+  const out=prepareSourceExport(files,JSON.parse(JSON.stringify(settings)),p);
+  const result=t(out.files.get('src/new_game.c'));
+  assert.equal(result,original.replace('    ResetTrainerTowerResults();'+eol,'    ResetTrainerTowerResults();'+eol+'    EnableNationalPokedex(); // PokeBacon: new games start in National Mode'+eol));
+  assert.equal(t(files.get('src/new_game.c')),original);
+  assert.deepEqual(out.report.changes.map(x=>x.path),['src/new_game.c']);
+  const exported=scanFeatures(out.files);
+  assert.equal(exported.find(x=>x.id===nationalId)?.value,true);
+  assert.equal(t(applyFeatures(out.files,exported,{[nationalId]:false}).get('src/new_game.c')),original);
+ }
+});
+test('National Mode rejects unproven start flows and does not apply to Emerald or a manual call',()=>{
+ for(const [path,swap] of [
+  ['Makefile',x=>x.replace('pokefirered','pokeemerald')],
+  ['src/new_game.c',x=>x.replace('InitEventData();','OtherEventData();')],
+  ['src/new_game.c',x=>x.replace('    InitEventData();','    InitEventData();\n    EnableNationalPokedex();')],
+  ['src/event_data.c',x=>x.replace('0x6258','0x0000')],
+  ['include/event_data.h',x=>x.replace('void EnableNationalPokedex','void OtherHelper')],
+ ]){
+  const files=nationalFixture();files.set(path,b(swap(t(files.get(path)))));
+  const rows=scanFeatures(files);
+  assert.equal(rows.some(x=>x.id===nationalId),false);
+  assert.throws(()=>applyFeatures(files,rows,{[nationalId]:true}),/Saved feature missing/);
+ }
+});

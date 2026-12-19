@@ -2477,6 +2477,7 @@
       "whyNeeded": "Editing a creature design is not proof of all native dex-table writers.",
       "status": "partial",
       "sourceEvidence": [
+        "docs/feature-audit/STARTING_OPTIONS_DEV.md",
         "dist/game-data.js",
         "dist/game-edits.js",
         "dist/creature-model.js",
