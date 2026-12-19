@@ -12,6 +12,7 @@ const root=path.resolve('dist'),screens=path.resolve(process.env.MAP_STUDIO_SCRE
 const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
+ if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
  if(name==='__fixture.mjs'){res.setHeader('Content-Type','text/javascript');res.end(fs.readFileSync('scripts/synthetic-map-rom.mjs'));return;}
  const file=path.resolve(root,name);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
  const mime=({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream';
@@ -47,6 +48,45 @@ try{
  assert.equal(await page.locator('[data-npc-appearance]').count(),1);
  await page.locator('[data-npc-appearance]').click();
  assert.equal(await page.evaluate(()=>{const g=__releaseQA.project().spriteStudio.groups.find(g=>g.id===__starterPick.spriteGroupId);return g.views.overworld.frames.length;}),9);
+ await context.setOffline(false);
+ await page.evaluate(async()=>{
+  const {syntheticSpriteLibraryGame}=await import('/__fixture.mjs');
+  globalThis.__spriteFixtures=await Promise.all([syntheticSpriteLibraryGame(1),syntheticSpriteLibraryGame(2)]).then(a=>a.map(b=>Array.from(b)));
+ });
+ const [a,b]=await page.evaluate(()=>__spriteFixtures);
+ await page.locator('#npcPickerBundled').click();
+ await page.locator('#libraryFiles').setInputFiles([
+  {name:'Game Red.gba',mimeType:'application/octet-stream',buffer:Buffer.from(a)},
+  {name:'Broken.gba',mimeType:'application/octet-stream',buffer:Buffer.alloc(512)},
+  {name:'Game Green.gba',mimeType:'application/octet-stream',buffer:Buffer.from(b)},
+  {name:'Second copy.gba',mimeType:'application/octet-stream',buffer:Buffer.from(a)}
+ ]);
+ await page.waitForFunction(()=>document.querySelector('#spriteLibraryStatus')?.textContent.includes('already in the library'));
+ const result=await page.locator('#spriteLibraryStatus').innerText();
+ assert.match(result,/Game Red.gba: 1 people, 1 Pokémon/);assert.match(result,/Game Green.gba: 1 people, 1 Pokémon/);assert.match(result,/Broken.gba: No supported sprite tables/);
+ const beforeReload=await page.evaluate(async()=>(await (await import('/sprite-library.js')).localSpriteGames()).map(g=>[g.id,g.name]));
+ assert.equal(beforeReload.length,2);
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await page.evaluate(()=>__releaseQA.sprites().open());
+ if(await page.locator('.sprite-mobile-title').isVisible())await page.locator('.sprite-mobile-title').click();
+ await page.locator('#spriteLocalLibrary, #spriteGroupLibrary').click();
+ await page.locator('#spriteLibraryGame').waitFor();
+ // The acceptance server disables the SW: prime the normal offline-cached project modules.
+ await page.evaluate(()=>Promise.all([import('/storage-upgrade.js'),import('/project-store.js')]));
+ await context.setOffline(true);
+ await page.locator('#spriteLibraryType').selectOption('pokemon');
+ await page.locator('#bundledNPCSearch').fill('art');
+ assert.equal(await page.locator('[data-bundled-npc]').count(),2);
+ await page.locator('#spriteLibraryGame').selectOption(beforeReload.find(r=>r[1]==='Game Green')[0]);
+ assert.equal(await page.locator('[data-bundled-npc]').count(),1);
+ await page.locator('[data-bundled-npc]').click();
+ await page.waitForFunction(()=>__releaseQA.sprites().state.pixels?.[0]===2);
+ assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.choice.side),'front');
+ const stored=await page.evaluate(async()=>{
+  const games=await (await import('/sprite-library.js')).localSpriteGames();
+  return games.map(g=>({keys:Object.keys(g).sort(),names:g.pokemon.map(p=>p.name),first:atob(g.people[0].frames[0]).charCodeAt(0)})).sort((a,b)=>a.first-b.first);
+ });
+ assert.deepEqual(stored.map(g=>g.first),[1,2]);assert.ok(stored.every(g=>g.keys.join(',')==='id,name,people,pokemon'&&g.names[0].toUpperCase().includes('ART')));
  await context.setOffline(false);
  await page.evaluate(async()=>{
   document.querySelector('#dialog').close();const qa=globalThis.__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Player outfit test');

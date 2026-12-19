@@ -2,7 +2,7 @@ import {npcTemplates,npcImage} from './npc.js';
 import {makeSpriteGroup,nearestPixels,studioData} from './sprite-workbench.js';
 import {spriteContext} from './game-runtime.js';
 import {readNativeSprite} from './native-sprites.js';
-import {bundledSpriteLibrary,bundledFrames} from './sprite-library.js';
+import {bundledSpriteLibrary,bundledFrames,localSpriteGames,importSpriteGame,removeSpriteGame,libraryRows} from './sprite-library.js';
 import {studioStarterPeople} from './starter-npc-art.js';
 
 // Field templates are source art.  Copying one makes the edit explicit: the
@@ -14,12 +14,15 @@ export function copyNPCToSpriteGroup(api,t){
  api.change(()=>studioData(api.project()).groups.push(group));return group;
 }
 export function copyBundledSpriteGroup(api,row,{pokemon=false}={}){
+ if((api.project().spriteStudio?.groups?.length||0)>=128)throw Error('The project already has 128 sprite groups. Remove one before copying another.');
  const front=pokemon?(row.front||row):row,shiny=pokemon?(row.shiny?.[0]||front.palette):front.palette;
  const group=makeSpriteGroup(row.name,{human:!pokemon,palette:front.palette,shiny});
  group.kind=pokemon?'pokemon-npc':'character';if(pokemon){delete group.creature;
   group.views.front={width:front.width,height:front.height,frames:bundledFrames(front)};
   const back=row.back;if(back)group.views.back={width:back.width,height:back.height,frames:bundledFrames(back)};
-  const icon=row.icon;if(icon)group.views.icon={width:icon.width,height:icon.height,frames:bundledFrames(icon)};
+  const icon=row.icon;if(icon){const target=group.normal.map(c=>parseInt(c.slice(1),16)),rgb=c=>[c>>16,(c>>8)&255,c&255],dist=(a,b)=>a.reduce((s,n,i)=>s+(n-b[i])**2,0),colours=target.map(rgb);
+   const map=icon.palette.map((c,i)=>{if(!i)return 0;const a=rgb(parseInt(c.slice(1),16));return colours.slice(1).reduce((best,b,j)=>dist(a,b)<dist(a,colours[best])?j+1:best,1);});
+   group.views.icon={width:icon.width,height:icon.height,frames:bundledFrames(icon).map(f=>f.map(i=>map[i]))};}
   group.views.overworld={width:32,height:32,frames:bundledFrames(front).map(frame=>nearestPixels(frame,front.width,front.height,32,32))};
  }else group.views.overworld={width:row.width,height:row.height,frames:bundledFrames(row)};
  api.change(()=>studioData(api.project()).groups.push(group));return group;
@@ -55,18 +58,66 @@ export function cacheNPCAppearance(api,t){
 
 export function chooseNPCAppearance(api,{onPick,onBack,onOpenROM,allowCustom=true,allowPokemon=false}={}){
  const $=s=>document.querySelector(s),esc=api.esc,s=api.session(),templates=s?npcTemplates(s.reader):[],groups=allowCustom?(api.project().spriteStudio?.groups||[]).filter(g=>g.views.overworld):[];
- const rows=[...studioStarterPeople.map(r=>({id:'starter:'+r.id,name:r.name,detail:'Studio original · offline template',starter:r})),...templates.map(t=>({id:'native:'+t.graphics,name:t.name,detail:'ROM appearance #'+t.graphics,t})),...groups.map(g=>({id:'custom:'+g.id,name:g.name,detail:'My artwork · independent native slot',g}))],images=new Map();
- api.modal('Choose NPC appearance',`<p>Reuse an existing appearance for a new NPC. Dialogue and scenes belong to each placed NPC.</p>${!s?'<p class="studio-status">Studio’s original templates work offline without a ROM. Open a compatible ROM to browse its sprites or compile native changes.</p>':!templates.length?'<p class="studio-status needs-attention">NPC appearance discovery is not supported for this ROM. Custom overworld artwork is available for previews.</p>':''}<div class="smart-actions"><button id="npcPickerPlayer" type="button">Player base & outfits</button><button id="npcPickerBundled" type="button">All people</button><button id="npcPickerBundledPokemon" type="button">Bundled Pokémon</button>${allowPokemon?'<button id="npcPickerPokemon" type="button">＋ Pokémon as character</button>':''}${onOpenROM?'<button id="npcPickerROM" type="button">'+(s?'Change source ROM':'Open source GBA ROM')+'</button>':''}</div><label>Search appearances<input id="npcPickerSearch" type="search" placeholder="Player, Nurse, Rocket, scientist or number"></label><label>Source<select id="npcPickerSource"><option value="all">All appearances</option><option value="starter">Studio starter sprites</option><option value="native">ROM sprites</option>${allowCustom?'<option value="custom">My sprite groups</option>':''}</select></label><div id="npcPickerRows" class="npc-appearance-grid"></div><p id="npcPickerCount" class="hint-line"></p><button id="npcPickerBack" type="button">Back</button>`,null,'Done');
+ const rows=[...(allowCustom?studioStarterPeople:[]).map(r=>({id:'starter:'+r.id,name:r.name,detail:'Studio original · offline template',starter:r})),...templates.map(t=>({id:'native:'+t.graphics,name:t.name,detail:'ROM appearance #'+t.graphics,t})),...groups.map(g=>({id:'custom:'+g.id,name:g.name,detail:'My artwork · independent native slot',g}))],images=new Map();
+ api.modal('Choose NPC appearance',`<p>Reuse an existing appearance for a new NPC. Dialogue and scenes belong to each placed NPC.</p>${!s?'<p class="studio-status">Studio’s original templates work offline without a ROM. Open a compatible ROM to browse its sprites or compile native changes.</p>':!templates.length?'<p class="studio-status needs-attention">NPC appearance discovery is not supported for this ROM. Custom overworld artwork is available for previews.</p>':''}<div class="smart-actions">${allowCustom?'<button id="npcPickerBundled" type="button">Sprite library</button>':''}${allowPokemon?'<button id="npcPickerPokemon" type="button">＋ Pokémon as character</button>':''}${onOpenROM?'<button id="npcPickerROM" type="button">'+(s?'Change source ROM':'Open source GBA ROM')+'</button>':''}</div><label>Search appearances<input id="npcPickerSearch" type="search" placeholder="Player, Nurse, Rocket, scientist or number"></label><label>Source<select id="npcPickerSource"><option value="all">All appearances</option>${allowCustom?'<option value="starter">Studio starter sprites</option>':''}<option value="native">ROM sprites</option>${allowCustom?'<option value="custom">My sprite groups</option>':''}</select></label><div id="npcPickerRows" class="npc-appearance-grid"></div><p id="npcPickerCount" class="hint-line"></p><button id="npcPickerBack" type="button">Back</button>`,null,'Done');
  function draw(){const query=$('#npcPickerSearch').value.trim().toLowerCase(),source=$('#npcPickerSource').value,found=rows.filter(r=>(source==='all'||r.id.startsWith(source+':'))&&(r.name+' '+r.detail).toLowerCase().includes(query)),shown=found.slice(0,48);
   $('#npcPickerRows').innerHTML=shown.map(r=>{if(!images.has(r.id))images.set(r.id,r.starter?bundledPreview(r.starter,false):r.t?npcImage(r.t):spriteGroupImage(r.g));return`<button type="button" data-npc-appearance="${esc(r.id)}"><img src="${images.get(r.id)}" width="32" height="64" alt=""><b>${esc(r.name)}</b><small>${esc(r.detail)}</small></button>`;}).join('')||'<p>No matching appearances. Try another search or source.</p>';
   $('#npcPickerCount').textContent=found.length>48?'Showing 48 of '+found.length+' · search to narrow the list.':found.length+' appearances';
   document.querySelectorAll('[data-npc-appearance]').forEach(b=>b.onclick=()=>{try{const row=rows.find(r=>r.id===b.dataset.npcAppearance);onPick(row.starter?{native:null,spriteGroupId:copyBundledSpriteGroup(api,row.starter).id,bundled:true}:row.t?{native:cacheNPCAppearance(api,row.t),spriteGroupId:null}:{native:null,spriteGroupId:row.g.id});}catch(e){api.error(e);}});
  }
- $('#npcPickerSearch').oninput=draw;$('#npcPickerSource').onchange=draw;$('#npcPickerBack').onclick=onBack;if($('#npcPickerROM'))$('#npcPickerROM').onclick=onOpenROM;$('#npcPickerPlayer').onclick=()=>chooseBundled('',false,true);$('#npcPickerBundled').onclick=()=>chooseBundled();$('#npcPickerBundledPokemon').onclick=()=>chooseBundled('',true);if($('#npcPickerPokemon'))$('#npcPickerPokemon').onclick=()=>choosePokemon();draw();
- function bundledPreview(row,pokemon){const r=pokemon?(row.front||row):row,c=document.createElement('canvas'),scale=Math.max(1,Math.floor(80/Math.max(r.width,r.height))),pixels=bundledFrames(r)[0],im=c.getContext('2d');c.width=r.width*scale;c.height=r.height*scale;const data=im.createImageData(c.width,c.height);for(let y=0;y<r.height;y++)for(let x=0;x<r.width;x++){const n=pixels[y*r.width+x],colour=parseInt(r.palette[n].slice(1),16);for(let yy=0;yy<scale;yy++)for(let xx=0;xx<scale;xx++){const at=((y*scale+yy)*c.width+x*scale+xx)*4;data.data.set([colour>>>16,colour>>>8&255,colour&255,n?255:0],at);}}im.putImageData(data,0,0);return c.toDataURL('image/png');}
- async function chooseBundled(query='',pokemon=false,playersOnly=false){const lib=await bundledSpriteLibrary();const source=pokemon?lib.pokemon:lib.people,q=query.trim().toLowerCase(),rows=source.filter(r=>(!playersOnly||r.player)&&(!q||r.name.toLowerCase().includes(q)||String(r.id)===q)).slice(0,60),title=pokemon?'Bundled Pokémon':playersOnly?'Player base & outfits':'All people';api.modal(title,`<p>These are local editable copies. They work without a ROM and become independent project artwork.</p><label>Find ${pokemon?'Pokémon':playersOnly?'player sprite':'character'}<input id="bundledNPCSearch" value="${esc(query)}" placeholder="${pokemon?'Staryu, Mewtwo or ID':playersOnly?'base, bike, surf, fishing':'Player, Nurse, Rocket or ID'}"></label><div id="bundledNPCRows" class="npc-appearance-grid">${rows.map(r=>`<button data-bundled-npc="${r.id}" type="button"><img src="${bundledPreview(r,pokemon)}" alt=""><b>${esc(r.name)}</b><small>Editable ${pokemon?'Pokémon · front, back & icon':'field template · '+bundledFrames(r).length+' frames'} · #${r.id}</small></button>`).join('')||(pokemon&&!source.length?'<p>This build includes original people sprites, not Pokémon art. Go back to open a compatible ROM and browse its Pokémon, or import your own sprite in Sprite workshop.</p>':'<p>No matching template.</p>')}</div><button id="bundledNPCBack" type="button">Back</button>`);$('#bundledNPCSearch').oninput=()=>chooseBundled($('#bundledNPCSearch').value,pokemon,playersOnly);document.querySelectorAll('[data-bundled-npc]').forEach(b=>b.onclick=()=>{const row=source.find(r=>r.id===+b.dataset.bundledNpc),g=copyBundledSpriteGroup(api,row,{pokemon});onPick({native:null,spriteGroupId:g.id,bundled:true,pokemon});});$('#bundledNPCBack').onclick=()=>chooseNPCAppearance(api,{onPick,onBack,onOpenROM,allowCustom,allowPokemon});}
+ $('#npcPickerSearch').oninput=draw;$('#npcPickerSource').onchange=draw;$('#npcPickerBack').onclick=onBack;if($('#npcPickerROM'))$('#npcPickerROM').onclick=onOpenROM;if($('#npcPickerBundled'))$('#npcPickerBundled').onclick=()=>openSpriteLibrary(api,{onPick,onBack:()=>chooseNPCAppearance(api,{onPick,onBack,onOpenROM,allowCustom,allowPokemon})}).catch(api.error);if($('#npcPickerPokemon'))$('#npcPickerPokemon').onclick=()=>choosePokemon();draw();
  function choosePokemon(query=''){const session=api.session();if(!session)return;api.modal('Pokémon as a field character',`<p>Creates an editable 32 × 32 field-actor copy. It does not alter the battle sprite. Refine it in Sprite workshop before compiling.</p><label>Find Pokémon<input id="npcPokemonSearch" value="${esc(query)}" placeholder="Staryu, Mewtwo or ID" autofocus></label><div id="npcPokemonRows" class="npc-appearance-grid"></div><button id="npcPokemonBack" type="button">Back</button>`);spriteContext(session.reader).then(context=>{const p=context.sprites,q=$('#npcPokemonSearch').value.trim().toLowerCase(),matches=(p.speciesIds||[]).map(id=>({id,name:p.names[id]||'Pokémon '+id})).filter(r=>!q||r.name.toLowerCase().includes(q)||String(r.id)===q).slice(0,48);$('#npcPokemonRows').innerHTML=matches.map(r=>`<button type="button" data-pokemon-npc="${r.id}"><b>${esc(r.name)}</b><small>Make editable field actor · #${r.id}</small></button>`).join('')||'<p>No Pokémon found.</p>';$('#npcPokemonSearch').oninput=()=>choosePokemon($('#npcPokemonSearch').value);document.querySelectorAll('[data-pokemon-npc]').forEach(b=>b.onclick=async()=>{try{const group=await pokemonNPCGroup(api,+b.dataset.pokemonNpc);onPick({native:null,spriteGroupId:group.id,pokemon:true});}catch(e){api.error(e);}});}).catch(api.error);$('#npcPokemonBack').onclick=()=>chooseNPCAppearance(api,{onPick,onBack,onOpenROM,allowCustom,allowPokemon});}
 }
+
+ function bundledPreview(row,pokemon){const r=pokemon?(row.front||row):row,c=document.createElement('canvas'),scale=Math.max(1,Math.floor(80/Math.max(r.width,r.height))),pixels=Array.from(atob(r.pixels),c=>c.charCodeAt(0)),im=c.getContext('2d');c.width=r.width*scale;c.height=r.height*scale;const data=im.createImageData(c.width,c.height);for(let y=0;y<r.height;y++)for(let x=0;x<r.width;x++){const n=pixels[y*r.width+x],colour=parseInt(r.palette[n].slice(1),16);for(let yy=0;yy<scale;yy++)for(let xx=0;xx<scale;xx++){const at=((y*scale+yy)*c.width+x*scale+xx)*4;data.data.set([colour>>>16,colour>>>8&255,colour&255,n?255:0],at);}}im.putImageData(data,0,0);return c.toDataURL('image/png');}
+export async function openSpriteLibrary(api,{onPick,onBack:back}){
+  const $=s=>document.querySelector(s),esc=api.esc;
+  const lib=await bundledSpriteLibrary();
+  let games=await localSpriteGames().catch(()=>[]),page=0,busy=false;
+  api.modal('Sprite library',`<p>Browse Studio originals or add sprites from your own compatible GBA games. Only the decoded artwork stays on this device; your project ROM does not change.</p>
+   <div class="smart-actions"><button id="addLibraryGames" type="button">Add GBA games</button><input hidden id="libraryFiles" type="file" accept=".gba" multiple><button id="removeLibraryGame" type="button" hidden>Remove selected game</button></div>
+   <p id="spriteLibraryStatus" aria-live="polite"></p>
+   <label>Game<select id="spriteLibraryGame"></select></label>
+   <label>Type<select id="spriteLibraryType"><option value="people">Overworld people</option><option value="players">Player base &amp; outfits</option><option value="pokemon">Pokémon</option></select></label>
+   <label>Search<input id="bundledNPCSearch" type="search" placeholder="Name or sprite number"></label>
+   <div id="bundledNPCRows" class="npc-appearance-grid"></div>
+   <div class="smart-actions"><button id="spriteLibraryPrev" type="button">Previous</button><span id="spriteLibraryCount"></span><button id="spriteLibraryNext" type="button">Next</button></div>
+   <button id="bundledNPCBack" type="button">Back</button>`);
+  const source=$('#spriteLibraryGame'),kind=$('#spriteLibraryType'),search=$('#bundledNPCSearch'),grid=$('#bundledNPCRows'),status=$('#spriteLibraryStatus'),files=$('#libraryFiles'),add=$('#addLibraryGames'),remove=$('#removeLibraryGame'),prev=$('#spriteLibraryPrev'),next=$('#spriteLibraryNext');
+  const packs=()=>[{id:'studio',name:'Studio originals',people:studioStarterPeople,pokemon:[]},...(lib.people.length>studioStarterPeople.length||lib.pokemon.length?[{id:'private',name:lib.source,people:lib.people.slice(studioStarterPeople.length),pokemon:lib.pokemon}]:[]),...games];
+  function populate(){const selected=source.value;source.replaceChildren(new Option('All games','all'),...packs().map(p=>new Option(p.name,p.id)));if([...source.options].some(o=>o.value===selected))source.value=selected;}
+  function draw(){
+   const pokemon=kind.value==='pokemon',results=libraryRows(packs(),{pokemon,playersOnly:kind.value==='players',source:source.value,query:search.value});
+   const size=36,last=Math.max(0,Math.ceil(results.length/size)-1);page=Math.min(page,last);
+   const shown=results.slice(page*size,(page+1)*size);
+   grid.innerHTML=shown.map(({row:r,game},i)=>`<button data-bundled-npc="${i}" type="button"><img src="${bundledPreview(r,pokemon)}" alt=""><b>${esc(r.name)}</b><small>${esc(game)} · #${esc(String(r.id))}</small></button>`).join('')||'<p>No matching sprites. Try another game, type or search.</p>';
+   grid.querySelectorAll('[data-bundled-npc]').forEach((b,i)=>b.onclick=()=>{try{
+    const g=copyBundledSpriteGroup(api,shown[i].row,{pokemon});
+    onPick({native:null,spriteGroupId:g.id,bundled:true,pokemon});
+   }catch(error){api.error(error);}});
+   remove.hidden=!games.some(g=>g.id===source.value);remove.disabled=busy;prev.disabled=!page;next.disabled=page>=last;
+   $('#spriteLibraryCount').textContent=results.length?(`${page*size+1}–${page*size+shown.length} of ${results.length}`):'0 sprites';
+  }
+  for(const [el,event] of [[source,'change'],[kind,'change'],[search,'input']])el.addEventListener(event,()=>{page=0;draw();});
+  prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};
+  add.onclick=()=>files.click();
+  files.onchange=async()=>{
+   if(busy)return;busy=true;add.disabled=true;remove.disabled=true;
+   const chosen=Array.from(files.files),results=[];files.value='';
+   for(const file of chosen){
+    try{const r=await importSpriteGame(file,n=>{status.textContent=file.name+': '+n;});
+     results.push(file.name+': '+(r.duplicate?'already in the library':`${r.people} people, ${r.pokemon} Pokémon${r.skipped?', '+r.skipped+' unreadable':''}`));
+    }catch(error){results.push(file.name+': '+error.message);}
+   }
+   try{games=await localSpriteGames();}catch(error){results.push(error.message);}
+   busy=false;add.disabled=false;status.textContent=results.join(' · ');if(grid.isConnected){populate();page=0;draw();}
+  };
+  remove.onclick=async()=>{const game=games.find(g=>g.id===source.value);if(!game||busy)return;
+   if(!confirm('Remove '+game.name+' from this device’s library? Copies in projects are kept.'))return;
+   try{await removeSpriteGame(game.id);games=games.filter(g=>g!==game);if(grid.isConnected){populate();draw();status.textContent='Removed '+game.name+'.';}}catch(error){api.error(error);}
+  };
+  $('#bundledNPCBack').onclick=back;populate();draw();
+ }
 
 export function npcPlacementIssue(project,map,x,y,ignoreId=null){
  if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=map.width||y>=map.height)return'Choose a tile inside this map.';

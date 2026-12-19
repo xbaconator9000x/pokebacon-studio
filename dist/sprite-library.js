@@ -14,3 +14,65 @@ export async function bundledSpriteLibrary(fetchCatalogue=()=>fetch('assets/priv
 }
 export function bundledPixels(row){return Array.from(Uint8Array.from(atob(row.pixels),c=>c.charCodeAt(0)));}
 export function bundledFrames(row){return(row.frames?.length?row.frames:[row.pixels]).map(p=>Array.from(Uint8Array.from(atob(p),c=>c.charCodeAt(0))));}
+
+// Only decoded sprite data is saved. A library import never attaches a ROM
+// to the open project, and never stores the input file or its raw bytes.
+const libraryStore='games';
+async function libraryIO(mode,op){
+ const db=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open('pokebacon-personal-sprite-library',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore(libraryStore,{keyPath:'id'});
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ });
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction(libraryStore,mode),req=op(tx.objectStore(libraryStore));
+  tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error||Error('Could not update the local sprite library.'));
+ });}finally{db.close();}
+}
+export const localSpriteGames=()=>libraryIO('readonly',s=>s.getAll());
+export const removeSpriteGame=id=>libraryIO('readwrite',s=>s.delete(id));
+
+const encodePixels=p=>btoa(String.fromCharCode(...p));
+function packFrames({id,name,width,height,frames,palette,defaultFrame=0}){
+ if(![width,height].every(n=>Number.isInteger(n)&&n>=8&&n<=128&&n%8===0)||!frames.length||frames.length>64||palette?.length!==16||frames.some(f=>f.length!==width*height))throw Error('Unsupported sprite dimensions or frame layout.');
+ return {id,name,width,height,palette,frames:frames.map(encodePixels),pixels:encodePixels(frames[defaultFrame]||frames[0])};
+}
+export async function importSpriteGame(file,progress=()=>{}){
+ if(!/\.gba$/i.test(file.name)||file.size<512||file.size>32*1024*1024)throw Error('Choose an unzipped .gba file up to 32 MB.');
+ const [{GbaMaps},{digestBytes},{npcTemplates},{readNativeSprite,discoverNativeSprites}]=await Promise.all([
+  import('./rom.js'),import('./playtest-core.js'),import('./npc.js'),import('./native-sprites.js')
+ ]);
+ const bytes=new Uint8Array(await file.arrayBuffer()),id=await digestBytes(bytes);
+ if(await libraryIO('readonly',s=>s.getKey(id)))return {duplicate:true};
+ const name=file.name.replace(/\.gba$/i,'').slice(0,120);
+ const reader=new GbaMaps(bytes,file.name);
+ let mapIssue=null;
+ try{await reader.discover(progress);}catch(error){mapIssue=error;}
+ const people=[];let skipped=0;
+ if(!mapIssue)for(const row of npcTemplates(reader))try{
+  people.push({...packFrames({...row,id:row.graphics,palette:row.colours}),player:row.player});
+ }catch{skipped++;}
+ const profile=await discoverNativeSprites(bytes,{engine:reader.engine,sourceSha256:id,progress}).catch(()=>null),pokemon=[];
+ const sides=(id,side,shiny=false)=>readNativeSprite(bytes,profile,{kind:'mon',id,side,shiny});
+ const pack=r=>packFrames({...r,palette:r.palettes[0]});
+ const speciesIds=(profile?.speciesIds||[]).filter(id=>id>0&&profile.names[id]?.trim());
+ for(const [index,species] of speciesIds.entries()){
+  if(index%32===0){progress('Reading Pokémon sprites… '+index+' / '+speciesIds.length);await new Promise(r=>setTimeout(r,0));}
+  try{
+   const front=pack(sides(species,'front')),back=pack(sides(species,'back')),shiny=sides(species,'front',true).palettes;
+   let icon=null;try{icon=pack(readNativeSprite(bytes,profile,{kind:'icon',id:species,side:'front'}));}catch{}
+   pokemon.push({...front,front,back,icon,shiny});
+  }catch{skipped++;}
+ }
+ if(!people.length&&!pokemon.length)throw Error('No supported sprite tables were verified for this game.');
+ await libraryIO('readwrite',s=>s.put({id,name,people,pokemon}));
+ return {people:people.length,pokemon:pokemon.length,skipped};
+}
+
+export function libraryRows(packs,{pokemon=false,playersOnly=false,source='all',query=''}={}){
+ const q=query.trim().toLowerCase();
+ return packs.flatMap(pack=>source!=='all'&&source!==pack.id?[]:
+  (pokemon?pack.pokemon:pack.people).filter(r=>(!playersOnly||r.player)&&(!q||r.name.toLowerCase().includes(q)||String(r.id)===q))
+  .map(row=>({row,game:pack.name})));
+}

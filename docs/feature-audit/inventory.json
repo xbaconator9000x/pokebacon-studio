@@ -2257,6 +2257,7 @@
         "dist/game-data.js",
         "dist/game-ui.js",
         "dist/npc-picker.js",
+        "dist/sprite-library.js",
         "dist/rom-npc-profile.js",
         "dist/event-model.js",
         "dist/game-edits.js",
@@ -2267,6 +2268,7 @@
         "tests/game-tools.test.js",
         "tests/rom-items.test.js",
         "tests/field.test.js",
+        "scripts/test-release-mobile-browser.mjs",
         "tests/native-trainer-encounter.test.js"
       ],
       "dependencies": [

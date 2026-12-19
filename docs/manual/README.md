@@ -470,7 +470,7 @@ A new Pokémon is its data and its pictures together.
 ## Sprite maker
 <a id="sprites"></a>
 
-Pixel art tools with the palette rules built in. The NPC appearance picker includes original Studio people and player outfits on a fresh install. Pick one to make an editable copy without a ROM. Open a compatible ROM to browse its characters or Pokémon; Studio does not ship their artwork in the public build.
+Pixel art tools with the palette rules built in. The NPC appearance picker includes original Studio people and player outfits on a fresh install. Pick one to make an editable copy without a ROM. Choose Sprite library to add artwork from multiple compatible GBA games. Studio does not ship their artwork in the public build.
 
 ![Sprite maker](../../dist/manual-img/sprite-maker.gif)
 *Drawing, filling, recolouring and undoing.*
@@ -481,6 +481,15 @@ Pixel art tools with the palette rules built in. The NPC appearance picker inclu
 4. Change the palette. Normal and shiny palettes are kept together.
 5. Switch between front, back, menu and walking sprites. For supported nine-pose overworld groups, choose Sheet to draw on all nine poses on one canvas, or Single frame to work up close. Ghost previous shows the preceding pose without changing the art.
 6. Save, then export.
+
+### Build a personal sprite library
+
+Coverage depends on the game’s tables. The picker can show overworld characters and supported Pokémon front, back and menu art; it is not a dump of every graphic or a native installation into another game.
+
+1. Open Sprite library from Sprite workshop or Choose NPC appearance.
+2. Choose Add GBA games and select one or more compatible, unzipped .gba files. Each game is scanned locally. The app keeps verified sprite art, not the input ROM.
+3. Filter by game and type, then search. Choose a result to copy it into your project without changing the game you have open.
+4. Use Remove selected game to clear it from this device. Copies already saved in projects are kept.
 
 > The palette limit is a GBA limit, not a Studio one. Keep to the colours the sprite is allowed.
 >
