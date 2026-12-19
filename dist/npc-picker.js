@@ -13,11 +13,14 @@ export function copyNPCToSpriteGroup(api,t){
  group.kind='character';group.views.overworld={width:t.width,height:t.height,frames:(t.frames||[t.indices]).map(frame=>Array.from(frame))};
  api.change(()=>studioData(api.project()).groups.push(group));return group;
 }
-export function copyBundledSpriteGroup(api,row,{pokemon=false}={}){
+export function copyBundledSpriteGroup(api,row,{pokemon=false,trainer=false}={}){
  if((api.project().spriteStudio?.groups?.length||0)>=128)throw Error('The project already has 128 sprite groups. Remove one before copying another.');
  const front=pokemon?(row.front||row):row,shiny=pokemon?(row.shiny?.[0]||front.palette):front.palette;
  const group=makeSpriteGroup(row.name,{human:!pokemon,palette:front.palette,shiny});
- group.kind=pokemon?'pokemon-npc':'character';if(pokemon){delete group.creature;
+ group.kind=pokemon?'pokemon-npc':'character';if(trainer){
+  delete group.creature;
+  group.views={portrait:{width:row.width,height:row.height,frames:bundledFrames(row)}};
+ }else if(pokemon){delete group.creature;
   group.views.front={width:front.width,height:front.height,frames:bundledFrames(front)};
   const back=row.back;if(back)group.views.back={width:back.width,height:back.height,frames:bundledFrames(back)};
   const icon=row.icon;if(icon){const target=group.normal.map(c=>parseInt(c.slice(1),16)),rgb=c=>[c>>16,(c>>8)&255,c&255],dist=(a,b)=>a.reduce((s,n,i)=>s+(n-b[i])**2,0),colours=target.map(rgb);
@@ -70,7 +73,7 @@ export function chooseNPCAppearance(api,{onPick,onBack,onOpenROM,allowCustom=tru
 }
 
  function bundledPreview(row,pokemon){const r=pokemon?(row.front||row):row,c=document.createElement('canvas'),scale=Math.max(1,Math.floor(80/Math.max(r.width,r.height))),pixels=Array.from(atob(r.pixels),c=>c.charCodeAt(0)),im=c.getContext('2d');c.width=r.width*scale;c.height=r.height*scale;const data=im.createImageData(c.width,c.height);for(let y=0;y<r.height;y++)for(let x=0;x<r.width;x++){const n=pixels[y*r.width+x],colour=parseInt(r.palette[n].slice(1),16);for(let yy=0;yy<scale;yy++)for(let xx=0;xx<scale;xx++){const at=((y*scale+yy)*c.width+x*scale+xx)*4;data.data.set([colour>>>16,colour>>>8&255,colour&255,n?255:0],at);}}im.putImageData(data,0,0);return c.toDataURL('image/png');}
-export async function openSpriteLibrary(api,{onPick,onBack:back}){
+export async function openSpriteLibrary(api,{onPick,onBack:back,allowTrainerPortraits=false}){
   const $=s=>document.querySelector(s),esc=api.esc;
   const lib=await bundledSpriteLibrary();
   let games=await localSpriteGames().catch(()=>[]),page=0,busy=false;
@@ -78,7 +81,7 @@ export async function openSpriteLibrary(api,{onPick,onBack:back}){
    <div class="smart-actions"><button id="addLibraryGames" type="button">Add GBA games</button><input hidden id="libraryFiles" type="file" accept=".gba" multiple><button id="removeLibraryGame" type="button" hidden>Remove selected game</button></div>
    <p id="spriteLibraryStatus" aria-live="polite"></p>
    <label>Game<select id="spriteLibraryGame"></select></label>
-   <label>Type<select id="spriteLibraryType"><option value="people">Overworld people</option><option value="players">Player base &amp; outfits</option><option value="pokemon">Pokémon</option></select></label>
+   <label>Type<select id="spriteLibraryType"><option value="people">Overworld people</option><option value="players">Player base &amp; outfits</option><option value="pokemon">Pokémon</option>${allowTrainerPortraits?'<option value="trainers">Trainer portraits</option>':''}</select></label>
    <label>Search<input id="bundledNPCSearch" type="search" placeholder="Name or sprite number"></label>
    <div id="bundledNPCRows" class="npc-appearance-grid"></div>
    <div class="smart-actions"><button id="spriteLibraryPrev" type="button">Previous</button><span id="spriteLibraryCount"></span><button id="spriteLibraryNext" type="button">Next</button></div>
@@ -87,13 +90,13 @@ export async function openSpriteLibrary(api,{onPick,onBack:back}){
   const packs=()=>[{id:'studio',name:'Studio originals',people:studioStarterPeople,pokemon:[]},...(lib.people.length>studioStarterPeople.length||lib.pokemon.length?[{id:'private',name:lib.source,people:lib.people.slice(studioStarterPeople.length),pokemon:lib.pokemon}]:[]),...games];
   function populate(){const selected=source.value;source.replaceChildren(new Option('All games','all'),...packs().map(p=>new Option(p.name,p.id)));if([...source.options].some(o=>o.value===selected))source.value=selected;}
   function draw(){
-   const pokemon=kind.value==='pokemon',results=libraryRows(packs(),{pokemon,playersOnly:kind.value==='players',source:source.value,query:search.value});
+   const pokemon=kind.value==='pokemon',trainers=kind.value==='trainers',results=libraryRows(packs(),{pokemon,trainers,playersOnly:kind.value==='players',source:source.value,query:search.value});
    const size=36,last=Math.max(0,Math.ceil(results.length/size)-1);page=Math.min(page,last);
    const shown=results.slice(page*size,(page+1)*size);
-   grid.innerHTML=shown.map(({row:r,game},i)=>`<button data-bundled-npc="${i}" type="button"><img src="${bundledPreview(r,pokemon)}" alt=""><b>${esc(r.name)}</b><small>${esc(game)} · #${esc(String(r.id))}</small></button>`).join('')||'<p>No matching sprites. Try another game, type or search.</p>';
+   grid.innerHTML=shown.map(({row:r,game},i)=>`<button data-bundled-npc="${i}" type="button"><img src="${bundledPreview(r,pokemon)}" alt=""><b>${esc(r.name)}</b><small>${esc(game)} · #${esc(String(r.id))}</small></button>`).join('')||(trainers?'<p>No matching trainer portraits. Try a different game or search. For a game you added before portraits were supported, add the same GBA file again.</p>':'<p>No matching sprites. Try another game, type or search.</p>');
    grid.querySelectorAll('[data-bundled-npc]').forEach((b,i)=>b.onclick=()=>{try{
-    const g=copyBundledSpriteGroup(api,shown[i].row,{pokemon});
-    onPick({native:null,spriteGroupId:g.id,bundled:true,pokemon});
+    const g=copyBundledSpriteGroup(api,shown[i].row,{pokemon,trainer:trainers});
+    onPick({native:null,spriteGroupId:g.id,bundled:true,pokemon,view:trainers?'portrait':pokemon?'front':'overworld'});
    }catch(error){api.error(error);}});
    remove.hidden=!games.some(g=>g.id===source.value);remove.disabled=busy;prev.disabled=!page;next.disabled=page>=last;
    $('#spriteLibraryCount').textContent=results.length?(`${page*size+1}–${page*size+shown.length} of ${results.length}`):'0 sprites';
@@ -106,7 +109,7 @@ export async function openSpriteLibrary(api,{onPick,onBack:back}){
    const chosen=Array.from(files.files),results=[];files.value='';
    for(const file of chosen){
     try{const r=await importSpriteGame(file,n=>{status.textContent=file.name+': '+n;});
-     results.push(file.name+': '+(r.duplicate?'already in the library':`${r.people} people, ${r.pokemon} Pokémon${r.skipped?', '+r.skipped+' unreadable':''}`));
+     results.push(file.name+': '+(r.duplicate?'already in the library':`${r.refreshed?'refreshed · ':''}${r.people} people, ${r.pokemon} Pokémon, ${r.trainers} trainer portraits${r.skipped?', '+r.skipped+' unreadable':''}`));
     }catch(error){results.push(file.name+': '+error.message);}
    }
    try{games=await localSpriteGames();}catch(error){results.push(error.message);}

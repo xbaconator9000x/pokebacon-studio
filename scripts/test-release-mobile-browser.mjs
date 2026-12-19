@@ -30,6 +30,9 @@ page.on('request',r=>pending.add(r.url()));page.on('requestfinished',r=>pending.
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 page.on('response',r=>{if(r.request().resourceType()==='script'&&!/javascript|json/.test(r.headers()['content-type']||''))console.log('Script response:',r.url(),r.headers()['content-type']);});
+// This harness blocks the service worker. Start the real save worker while
+// online so its own module graph (separate from the page's) is loaded.
+const warmSaveWorker=()=>page.evaluate(async()=>{__releaseQA.change(()=>{});await __releaseQA.persist();});
 const leaveHome=async()=>{await page.locator('#home').waitFor({state:'visible'});await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);};
 try{
  await page.goto('http://127.0.0.1:'+server.address().port);try{await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden,{},{timeout:15000});}catch(error){throw Error('Editor did not open: '+errors.join('; ')+' / pending '+JSON.stringify([...pending])+' / '+await page.evaluate(()=>JSON.stringify({project:globalThis.__releaseQA?.project()?.name,images:[...document.images].map(i=>({src:i.src,complete:i.complete}))}))+' / '+await page.locator('body').innerText());}
@@ -41,6 +44,7 @@ try{
    esc:qa.esc,modal:qa.modal,
    error:e=>{throw e;}},{onPick:r=>{globalThis.__starterPick=r;},onBack:()=>{}});
  });
+ await warmSaveWorker();
  await context.setOffline(true);
  await page.screenshot({path:path.join(screens,'offline-npc-starter-library.png')});
  await page.locator('#npcPickerSource').selectOption('starter');
@@ -55,6 +59,23 @@ try{
  });
  const [a,b]=await page.evaluate(()=>__spriteFixtures);
  await page.locator('#npcPickerBundled').click();
+ assert.equal(await page.locator('#spriteLibraryType option[value=trainers]').count(),0);
+ // Simulate the installed library's previous schema without seeding any art
+ // from external games. The second import must fill portraits in-place.
+ await page.evaluate(async bytes=>{
+  const lib=await import('/sprite-library.js');
+  await lib.importSpriteGame(new File([Uint8Array.from(bytes)],'Game Green.gba'));
+  const [game]=await lib.localSpriteGames();
+  delete game.trainers;
+  await new Promise((resolve,reject)=>{
+   const request=indexedDB.open('pokebacon-personal-sprite-library',1);
+   request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>{
+    const db=request.result,tx=db.transaction('games','readwrite');tx.objectStore('games').put(game);
+    tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};
+   };
+  });
+ },b);
  await page.locator('#libraryFiles').setInputFiles([
   {name:'Game Red.gba',mimeType:'application/octet-stream',buffer:Buffer.from(a)},
   {name:'Broken.gba',mimeType:'application/octet-stream',buffer:Buffer.alloc(512)},
@@ -63,7 +84,7 @@ try{
  ]);
  await page.waitForFunction(()=>document.querySelector('#spriteLibraryStatus')?.textContent.includes('already in the library'));
  const result=await page.locator('#spriteLibraryStatus').innerText();
- assert.match(result,/Game Red.gba: 1 people, 1 Pokémon/);assert.match(result,/Game Green.gba: 1 people, 1 Pokémon/);assert.match(result,/Broken.gba: No supported sprite tables/);
+ assert.match(result,/Game Red.gba: 1 people, 1 Pokémon, 0 trainer portraits/);assert.match(result,/Game Green.gba: refreshed · 1 people, 1 Pokémon, 148 trainer portraits/);assert.match(result,/Broken.gba: No supported sprite tables/);
  const beforeReload=await page.evaluate(async()=>(await (await import('/sprite-library.js')).localSpriteGames()).map(g=>[g.id,g.name]));
  assert.equal(beforeReload.length,2);
  await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
@@ -71,8 +92,7 @@ try{
  if(await page.locator('.sprite-mobile-title').isVisible())await page.locator('.sprite-mobile-title').click();
  await page.locator('#spriteLocalLibrary, #spriteGroupLibrary').click();
  await page.locator('#spriteLibraryGame').waitFor();
- // The acceptance server disables the SW: prime the normal offline-cached project modules.
- await page.evaluate(()=>Promise.all([import('/storage-upgrade.js'),import('/project-store.js')]));
+ await warmSaveWorker();
  await context.setOffline(true);
  await page.locator('#spriteLibraryType').selectOption('pokemon');
  await page.locator('#bundledNPCSearch').fill('art');
@@ -84,9 +104,29 @@ try{
  assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.choice.side),'front');
  const stored=await page.evaluate(async()=>{
   const games=await (await import('/sprite-library.js')).localSpriteGames();
-  return games.map(g=>({keys:Object.keys(g).sort(),names:g.pokemon.map(p=>p.name),first:atob(g.people[0].frames[0]).charCodeAt(0)})).sort((a,b)=>a.first-b.first);
+  return games.map(g=>({keys:Object.keys(g).sort(),trainers:g.trainers.length,names:g.pokemon.map(p=>p.name),first:atob(g.people[0].frames[0]).charCodeAt(0)})).sort((a,b)=>a.first-b.first);
  });
- assert.deepEqual(stored.map(g=>g.first),[1,2]);assert.ok(stored.every(g=>g.keys.join(',')==='id,name,people,pokemon'&&g.names[0].toUpperCase().includes('ART')));
+ assert.deepEqual(stored.map(g=>g.first),[1,2]);assert.ok(stored.every(g=>g.keys.join(',')==='id,name,people,pokemon,trainers'&&g.names[0].toUpperCase().includes('ART')));
+ assert.deepEqual(stored.map(g=>g.trainers),[0,148]);
+ await page.locator('.sprite-mobile-title').click();
+ await page.locator('#spriteLocalLibrary').click();
+ await page.locator('#spriteLibraryType').selectOption('trainers');
+ assert.match(await page.locator('#spriteLibraryCount').innerText(),/1–36 of 148/);
+ await page.locator('#spriteLibraryNext').click();
+ assert.match(await page.locator('#spriteLibraryCount').innerText(),/37–72 of 148/);
+ await page.locator('#spriteLibraryGame').selectOption(beforeReload.find(r=>r[1]==='Game Red')[0]);
+ assert.equal(await page.locator('[data-bundled-npc]').count(),0);
+ await page.locator('#spriteLibraryGame').selectOption(beforeReload.find(r=>r[1]==='Game Green')[0]);
+ await page.locator('#bundledNPCSearch').fill('147');
+ assert.equal(await page.locator('[data-bundled-npc]').count(),1);
+ await page.locator('[data-bundled-npc]').click();
+ await page.waitForFunction(()=>__releaseQA.sprites().state.choice.side==='portrait');
+ assert.deepEqual(await page.evaluate(()=>{
+  const {choice,pixels}=__releaseQA.sprites().state,g=__releaseQA.project().spriteStudio.groups.find(g=>g.id===choice.id);
+  return [g.name,Object.keys(g.views),g.views.portrait.width,g.views.portrait.height,pixels[0],pixels[2]];
+ }),['Trainer 147',['portrait'],64,64,3,0]);
+ await page.evaluate(()=>__releaseQA.persist());
+ assert.equal(await page.locator('#saveState').evaluate(el=>el.classList.contains('error')),false);
  await context.setOffline(false);
  await page.evaluate(async()=>{
   document.querySelector('#dialog').close();const qa=globalThis.__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Player outfit test');

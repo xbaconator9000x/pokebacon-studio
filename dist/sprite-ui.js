@@ -17,7 +17,7 @@ export function spriteWorkshop(api){
  // The desktop controls still exist so keyboard users retain every command. On a phone,
  // this becomes a canvas-first workspace: browse is a sheet, drawing stays visible, and
  // the palette/tools live in a single bottom rail instead of a very long form.
- function browseLibrary(onBack=render){return openSpriteLibrary(api,{onBack,onPick:selection=>navigate({kind:'custom',id:selection.spriteGroupId,side:selection.pokemon?'front':'overworld',shiny:false})}).catch(api.error);}
+ function browseLibrary(onBack=render){return openSpriteLibrary(api,{onBack,allowTrainerPortraits:true,onPick:selection=>navigate({kind:'custom',id:selection.spriteGroupId,side:selection.view,shiny:false})}).catch(api.error);}
  function playerPicker(){
   save();const choices=[];
   for(const g of studio().groups.filter(g=>g.views.overworld))choices.push({name:g.name+' · saved custom character',choice:{kind:'custom',id:g.id,side:'overworld'}});

@@ -3002,7 +3002,9 @@
         "dist/sprite-ui.js",
         "dist/native-sprites.js",
         "dist/native-palette-pair.js",
-        "dist/sprite-png.js"
+        "dist/sprite-png.js",
+        "dist/sprite-library.js",
+        "dist/npc-picker.js"
       ],
       "testEvidence": [
         "tests/sprite-workbench.test.js",
@@ -3029,7 +3031,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": "PR #169 adds trainer portrait browsing and editable copies from verified native tables. See SPRITE_LIBRARY_PORTRAITS_DEV.md. No native install or APK release."
     },
     {
       "id": "ART02",

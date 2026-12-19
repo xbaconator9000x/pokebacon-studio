@@ -44,8 +44,9 @@ export async function importSpriteGame(file,progress=()=>{}){
   import('./rom.js'),import('./playtest-core.js'),import('./npc.js'),import('./native-sprites.js')
  ]);
  const bytes=new Uint8Array(await file.arrayBuffer()),id=await digestBytes(bytes);
- if(await libraryIO('readonly',s=>s.getKey(id)))return {duplicate:true};
- const name=file.name.replace(/\.gba$/i,'').slice(0,120);
+ const existing=await libraryIO('readonly',s=>s.get(id));
+ if(Array.isArray(existing?.trainers))return {duplicate:true};
+ const name=existing?.name||file.name.replace(/\.gba$/i,'').slice(0,120);
  const reader=new GbaMaps(bytes,file.name);
  let mapIssue=null;
  try{await reader.discover(progress);}catch(error){mapIssue=error;}
@@ -65,14 +66,26 @@ export async function importSpriteGame(file,progress=()=>{}){
    pokemon.push({...front,front,back,icon,shiny});
   }catch{skipped++;}
  }
- if(!people.length&&!pokemon.length)throw Error('No supported sprite tables were verified for this game.');
- await libraryIO('readwrite',s=>s.put({id,name,people,pokemon}));
- return {people:people.length,pokemon:pokemon.length,skipped};
+ const trainers=[];
+ for(let trainer=0;trainer<(profile?.trainerCount||0);trainer++){
+  if(trainer%32===0){progress('Reading trainer portraits… '+trainer+' / '+profile.trainerCount);await new Promise(r=>setTimeout(r,0));}
+  try{
+   const portrait=readNativeSprite(bytes,profile,{kind:'trainer',id:trainer,side:'front'});
+   if(portrait.palettes.length!==1)throw Error('Trainer portrait palette count disagrees.');
+   trainers.push(pack(portrait));
+  }catch{skipped++;}
+ }
+ // Older packs did not save trainer art. Adding the same file refreshes the
+ // pack without discarding previously decoded views or renaming the game.
+ if(!existing&&!people.length&&!pokemon.length&&!trainers.length)throw Error('No supported sprite tables were verified for this game.');
+ const complete={id,name,people:existing?.people||people,pokemon:existing?.pokemon||pokemon,trainers};
+ await libraryIO('readwrite',s=>s.put(complete));
+ return {people:complete.people.length,pokemon:complete.pokemon.length,trainers:trainers.length,skipped,refreshed:!!existing};
 }
 
-export function libraryRows(packs,{pokemon=false,playersOnly=false,source='all',query=''}={}){
+export function libraryRows(packs,{pokemon=false,trainers=false,playersOnly=false,source='all',query=''}={}){
  const q=query.trim().toLowerCase();
  return packs.flatMap(pack=>source!=='all'&&source!==pack.id?[]:
-  (pokemon?pack.pokemon:pack.people).filter(r=>(!playersOnly||r.player)&&(!q||r.name.toLowerCase().includes(q)||String(r.id)===q))
+  (trainers?(pack.trainers||[]):pokemon?pack.pokemon:pack.people).filter(r=>(!playersOnly||r.player)&&(!q||r.name.toLowerCase().includes(q)||String(r.id)===q))
   .map(row=>({row,game:pack.name})));
 }

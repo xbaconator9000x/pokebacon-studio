@@ -53,5 +53,14 @@ export async function syntheticSpriteLibraryGame(variant){
  for(let i=0;i<count;i++)for(const [j,t] of tables.entries()){
   const o=t+i*8;ptr(o,payload[j]);u16(o+4,j<2?2048:j===2?i:500+i);u16(o+6,j<2?i:0);
  }
+ // Only one fixture has a unique full trainer portrait and palette tag run.
+ if(variant===2){
+  const pictures=0x28000,palettes=0x29000,portraitBytes=new Uint8Array(2048);
+  portraitBytes[0]=0x33;out.set(compressSpriteLZ(portraitBytes),0x2a000);
+  for(let i=0;i<148;i++){
+   ptr(pictures+i*8,0x2a000);u16(pictures+i*8+4,2048);u16(pictures+i*8+6,i);
+   ptr(palettes+i*8,payload[2]);u16(palettes+i*8+4,i);
+  }
+ }
  return out;
 }

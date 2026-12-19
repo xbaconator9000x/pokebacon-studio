@@ -484,7 +484,7 @@ Pixel art tools with the palette rules built in. The NPC appearance picker inclu
 
 ### Build a personal sprite library
 
-Coverage depends on the game’s tables. The picker can show overworld characters and supported Pokémon front, back and menu art; it is not a dump of every graphic or a native installation into another game.
+Coverage depends on the game’s tables. Sprite workshop can also browse verified trainer portraits. Select Trainer portraits under Type and choose a result to make an editable portrait. Portraits are separate from walking sprites and do not appear in Choose NPC appearance. If you imported a game before this option was added, add the same GBA file again to refresh its artwork. Copies are not automatically installed into another ROM.
 
 1. Open Sprite library from Sprite workshop or Choose NPC appearance.
 2. Choose Add GBA games and select one or more compatible, unzipped .gba files. Each game is scanned locally. The app keeps verified sprite art, not the input ROM.
