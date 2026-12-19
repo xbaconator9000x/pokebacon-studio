@@ -1,5 +1,5 @@
 import {npcTemplates,npcImage} from './npc.js';
-import {makeSpriteGroup,nearestPixels,studioData} from './sprite-workbench.js';
+import {spriteViewPalette,makeSpriteGroup,nearestPixels,studioData} from './sprite-workbench.js';
 import {spriteContext} from './game-runtime.js';
 import {readNativeSprite} from './native-sprites.js';
 import {bundledSpriteLibrary,bundledPixels,bundledFrames} from './sprite-library.js';
@@ -39,7 +39,7 @@ export async function pokemonNPCGroup(api,id){
 export function spriteGroupImage(g){
  const v=g.views.overworld,c=document.createElement('canvas');c.width=v.width;c.height=v.height;
  const ctx=c.getContext('2d'),image=ctx.createImageData(v.width,v.height);
- v.frames[0].forEach((n,i)=>{const colour=parseInt(g.normal[n].slice(1),16);image.data.set([colour>>>16,colour>>>8&255,colour&255,n?255:0],i*4);});
+ v.frames[0].forEach((n,i)=>{const colour=parseInt(spriteViewPalette(g,'overworld')[n].slice(1),16);image.data.set([colour>>>16,colour>>>8&255,colour&255,n?255:0],i*4);});
  ctx.putImageData(image,0,0);return c.toDataURL('image/png');
 }
 

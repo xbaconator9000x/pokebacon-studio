@@ -1,5 +1,6 @@
 // Append independent object graphics IDs. Keep native IDs, dynamic variables,
 // the source's 152–154 special dispatch and native palette allocations intact.
+import {spriteViewPalette} from './sprite-workbench.js';
 import {STOCK_FIRE_RED_SHA} from './verified-frlg.js';
 import {discoverFieldGraphics} from './field-profile.js';
 import {encodeSprite4bpp,encodeSpritePalette} from './native-sprites.js';
@@ -22,7 +23,7 @@ export function installCustomNPCGraphics(reader,hash,output,plan){
  const table=new Uint8Array(LIMIT*4),tv=new DataView(table.buffer);table.set(bytes.slice(field.table,field.table+NATIVE_COUNT*4));for(let id=NATIVE_COUNT;id<LIMIT;id++)tv.setUint32(id*4,reader.u32(field.table+16*4),true);
  const reports=[],warnings=[],descriptors=new Map();
  for(const group of plan.groups){const ow=group.views.overworld,binding=plan.bindings.get(group.id),donor=ow.width===32?53:ow.height===16?16:55,info=reader.ptr(field.table+donor*4),header=output.bytes.slice(info,info+36);if(reader.u16(info+8)!==ow.width||reader.u16(info+10)!==ow.height)throw Error('A native character dimension template changed.');
-  const paletteBytes=encodeSpritePalette(group.normal),gv=new DataView(paletteBytes.buffer),colours=Array.from({length:16},(_,i)=>gv.getUint16(i*2,true)),counts=Array(16).fill(0);for(const f of ow.frames)for(const n of f){if(!Number.isInteger(n)||n<0||n>15)throw Error(group.name+': invalid palette index.');counts[n]++;}
+  const paletteBytes=encodeSpritePalette(spriteViewPalette(group,'overworld')),gv=new DataView(paletteBytes.buffer),colours=Array.from({length:16},(_,i)=>gv.getUint16(i*2,true)),counts=Array(16).fill(0);for(const f of ow.frames)for(const n of f){if(!Number.isInteger(n)||n<0||n>15)throw Error(group.name+': invalid palette index.');counts[n]++;}
   let best;for(const pal of palettes){let distance=0;const remap=[0];for(let i=1;i<16;i++){let nearest=1,d=Infinity;for(let j=1;j<16;j++){const a=colours[i],b=pal.colours[j],v=((a&31)-(b&31))**2+((a>>>5&31)-(b>>>5&31))**2+((a>>>10&31)-(b>>>10&31))**2;if(v<d){d=v;nearest=j;}}remap[i]=nearest;distance+=d*counts[i];}if(!best||distance<best.distance)best={...pal,remap,distance};}
   if(group.nativePalettePolicy==='exact'&&best.distance)throw Error(group.name+': colours do not exactly fit a native field palette. Choose nearest-colour fitting or edit its palette.');
   const frameSize=ow.width*ow.height/2,frames=new Uint8Array(frameSize*9);let changed=0;
