@@ -58,3 +58,49 @@ test('National Mode rejects unproven start flows and does not apply to Emerald o
   assert.throws(()=>applyFeatures(files,rows,{[nationalId]:true}),/Saved feature missing/);
  }
 });
+
+const splitPath='include/config/battle.h',splitId=splitPath+'::B_PHYSICAL_SPECIAL_SPLIT';
+const splitHeader='#ifndef GUARD_CONFIG_BATTLE_H\r\n#define GUARD_CONFIG_BATTLE_H\r\n#define B_CRIT_CHANCE GEN_LATEST\r\n#define B_PHYSICAL_SPECIAL_SPLIT    GEN_LATEST // Keep this comment\r\n#endif\r\n';
+function splitFixture(header=splitHeader){
+ const files=decomp();
+ files.set('Makefile',b('GAME_VERSION ?= EMERALD\r\nBUILD_NAME   ?= emerald\r\nifeq (firered, $(BUILD))\r\n  BUILD_NAME := firered\r\nendif\r\n'));
+ files.set(splitPath,b(header));
+ return files;
+}
+
+test('Emerald split toggles its native generation token through an exported project',async()=>{
+ const {files,settings,inventory}=await importSourceEntries(splitFixture(),'Emerald Expansion');
+ assert.equal(inventory.features.find(r=>r.id===splitId)?.value,true);
+ assert.equal(prepareSourceExport(files,settings,{}).report.changes.length,0);
+ settings.features[splitId]=false;
+ const off=prepareSourceExport(files,JSON.parse(JSON.stringify(settings)),{});
+ assert.deepEqual(off.report.changes.map(c=>c.path),[splitPath]);
+ assert.equal(t(off.files.get(splitPath)),splitHeader.replace('GEN_LATEST // Keep','GEN_3 // Keep'));
+ assert.equal(t(files.get(splitPath)),splitHeader);
+ const reopened=await importSourceEntries(off.files,'Classic Emerald Expansion');
+ assert.equal(reopened.inventory.features.find(r=>r.id===splitId)?.value,false);
+ reopened.settings.features[splitId]=true;
+ assert.equal(t(prepareSourceExport(reopened.files,reopened.settings,{}).files.get(splitPath)),splitHeader);
+});
+
+test('Emerald split rejects other engines, stale values and unsafe directives',()=>{
+ const fireRed=splitFixture();fireRed.set('Makefile',b('ROM_NAME = pokefirered'));
+ assert.throws(()=>applyFeatures(fireRed,scanFeatures(fireRed),{[splitId]:false}),/Saved feature missing/);
+ const noSplit=splitFixture();noSplit.delete(splitPath);noSplit.set('Makefile',b('ROM_NAME = pokeemerald'));
+ assert.throws(()=>applyFeatures(noSplit,scanFeatures(noSplit),{[splitId]:false}),/Saved feature missing/);
+ for(const unsafe of [
+  x=>x.replace('GEN_LATEST // Keep','MY_SPLIT // Keep'),
+  x=>x.replace('#define B_PHYSICAL', '//#define B_PHYSICAL'),
+  x=>x.replace('#define B_PHYSICAL', '#if CUSTOM\r\n#define B_PHYSICAL').replace('#endif', '#endif\r\n#endif'),
+  x=>x.replace('#endif', '#define B_PHYSICAL_SPECIAL_SPLIT GEN_3\r\n#endif'),
+  x=>x.replace('#endif', '#undef B_PHYSICAL_SPECIAL_SPLIT\r\n#endif'),
+ ]){
+  const files=splitFixture(unsafe(splitHeader)),rows=scanFeatures(files);
+  assert.ok(rows.some(r=>r.id===splitId&&r.locked));
+  assert.throws(()=>applyFeatures(files,rows,{[splitId]:true}),/Physical\/Special split:/);
+ }
+ const files=splitFixture(),rows=scanFeatures(files);
+ assert.throws(()=>applyFeatures(files,rows,{[splitId]:3}),/Invalid setting/);
+ files.set(splitPath,b(splitHeader.replace('GEN_LATEST // Keep','CUSTOM // Keep')));
+ assert.throws(()=>applyFeatures(files,rows,{[splitId]:false}),/directive changed/);
+});
