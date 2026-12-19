@@ -66,7 +66,7 @@ try{
  // and verify that switching views, tapping cells and reloading never changes frame ownership.
  await page.evaluate(async()=>{
   const qa=__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Overworld sheet QA',{human:true});
-  qa.change(()=>qa.project().spriteStudio.groups.push(g));await qa.sprites().open({kind:'custom',id:g.id,side:'overworld'});
+  g.views.portrait.frames[0][65]=1;qa.change(()=>qa.project().spriteStudio.groups.push(g));await qa.sprites().open({kind:'custom',id:g.id,side:'overworld'});
  });
  const sheetOpen=async()=>{
   await page.locator('.sprite-mobile-rail').getByRole('button',{name:'File',exact:true}).click();
@@ -79,11 +79,16 @@ try{
   await page.getByRole('heading',{name:'Import overworld sheet'}).waitFor();
  };
  const readFrames=()=>page.evaluate(()=>__releaseQA.project().spriteStudio.groups[1].views.overworld.frames);
+ const colours=()=>page.evaluate(async()=>{const {spriteViewPalette}=await import('/sprite-workbench.js'),g=__releaseQA.project().spriteStudio.groups[1];return {portrait:spriteViewPalette(g,'portrait'),overworld:spriteViewPalette(g,'overworld'),shared:g.normal,overworldShiny:spriteViewPalette(g,'overworld',true),portraitPixel:g.views.portrait.frames[0][65]};});
+ const originalColours=await colours();
  await sheetOpen();await page.locator('#spriteSheetImportBack').click();assert.ok((await readFrames()).every(f=>f.every(n=>!n)));
  await sheetOpen();
  await page.locator('#spriteSheetOrder').selectOption('stands');await page.locator('#spriteSheetColours').selectOption('extract');
  await page.getByRole('button',{name:'Replace nine frames'}).click();
  await page.waitForFunction(()=>document.querySelector('#spriteSheetMode')?.getAttribute('aria-pressed')==='true');
+ const sheetColours=await colours();
+ assert.notDeepEqual(sheetColours.overworld,originalColours.overworld);
+ assert.deepEqual({...sheetColours,overworld:originalColours.overworld},originalColours,'Palette extraction must not change portrait, shared, or shiny palettes');
  const imported=await readFrames();assert.deepEqual(imported.map(f=>f.findIndex(Boolean)),[0,3,4,1,5,6,2,7,8].map(i=>160+i));
  const canvasTap=async(x,y,w,h)=>{const b=await page.locator('#spriteCanvas').boundingBox();await page.touchscreen.tap(b.x+b.width*x/w,b.y+b.height*y/h);};
  await canvasTap(16.5,3.5,52,100);assert.deepEqual(await readFrames(),imported,'Sheet gutter must not paint');
@@ -106,6 +111,19 @@ try{
  await page.evaluate(async()=>{await __releaseQA.persist();});await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  assert.deepEqual(await page.evaluate(()=>__releaseQA.project().spriteStudio.groups[0].views.front.frames[0]),painted);
  assert.deepEqual(await readFrames(),changed,'All nine frames persist across reload');
+ assert.deepEqual(await colours(),sheetColours,'View palette and untouched portrait survive IndexedDB reopen');
+ await page.evaluate(async()=>{const qa=__releaseQA;await qa.sprites().open({kind:'custom',id:qa.project().spriteStudio.groups[1].id,side:'portrait'});});
+ const portraitPng=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle='#ff00ff';ctx.fillRect(1,1,1,1);return c.toDataURL().split(',')[1];});
+ const openPortraitImport=async()=>{
+  await page.locator('.sprite-mobile-rail').getByRole('button',{name:'File',exact:true}).click();
+  await page.locator('#spriteFile').setInputFiles({name:'portrait.png',mimeType:'image/png',buffer:Buffer.from(portraitPng,'base64')});
+  await page.getByRole('heading',{name:'Import / resize picture'}).waitFor();
+ };
+ await openPortraitImport();await page.getByRole('button',{name:'Import frame',exact:true}).click();
+ assert.deepEqual((await colours()).portrait,sheetColours.portrait,'Keep palette does not extract');
+ await openPortraitImport();await page.locator('#spriteImportPalette').selectOption('extract');await page.getByRole('button',{name:'Import frame',exact:true}).click();
+ assert.equal((await colours()).portrait[1],'#ff00ff');assert.deepEqual((await colours()).overworld,sheetColours.overworld);
+ await page.locator('#spriteUndo').click();assert.deepEqual((await colours()).portrait,sheetColours.portrait,'Undo restores inherited palette');
  await page.evaluate(async()=>{
   document.querySelector('#dialog').close();const qa=__releaseQA,{syntheticROM}=await import('/__fixture.mjs'),{compileScript}=await import('/script-engine.js'),{GbaMaps}=await import('/rom.js'),{indexNativeStory}=await import('/native-story.js');
   const bytes=syntheticROM(),compiled=compileScript('@start:\ncheckflag 0x200\nmessage @text\nend\n@text:\n= Ren: Find the Aipom key.$\n',0x5000,'frlg');bytes.set(compiled.bytes,0x5000);new DataView(bytes.buffer).setUint32(0x3060,0x08005000,true);

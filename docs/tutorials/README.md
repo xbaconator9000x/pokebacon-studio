@@ -124,7 +124,7 @@ From 4.74.8, you can switch between all nine walking poses on one canvas and a s
 5. Choose Save group to project. This saves the artwork; assigning it to an in-game NPC is a separate step.
 
 - Whole-sheet import is for custom groups. For an existing ROM sprite, use a custom copy for sheet import or replace its frames individually. Locked or layered frames are not overwritten by whole-sheet import.
-- A custom group shares its palette across views. Extracting a new palette can recolour its portrait too.
+- Choose Keep the current overworld palette, or extract a new palette for Overworld only. The portrait and other views keep their colours.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>

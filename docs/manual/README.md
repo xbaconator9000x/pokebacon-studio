@@ -482,7 +482,7 @@ Pixel art tools with the palette rules built in.
 5. Switch between front, back, menu and walking sprites. For supported nine-pose overworld groups, choose Sheet to draw on all nine poses on one canvas, or Single frame to work up close. Ghost previous shows the preceding pose without changing the art.
 6. Save, then export.
 
-> The palette limit is a GBA limit, not a Studio one. Keep to the colours the sprite is allowed.
+> The palette limit is a GBA limit, not a Studio one. Custom sprite imports can keep the current palette or extract one for just that view. Native shared palettes still have their original restrictions.
 >
 > To import a whole overworld sheet, use a custom Character group and choose File, then Import / resize picture. A strip of nine 16 × 32 poses is 144 × 32. Check the order in the preview before replacing the nine frames. Existing ROM NPC slots still take one frame at a time.
 
