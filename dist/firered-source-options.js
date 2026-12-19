@@ -72,12 +72,21 @@ export function applyFireRedTradeOptions(files,rows,changes){
 const clockFile='src/play_time.c',clockHeader='include/play_time.h',pokemonFile='src/pokemon.c';
 const clockID=clockFile+'::POKEBACON_WORLD_CLOCK';
 const clockProfile={[clockFile]:0xb3ccde89,[clockHeader]:0x5227e9c6,[pokemonFile]:0x486de9e8};
-export const isFireRedClockOption=id=>id===clockID;
+const wildFile='src/wild_encounter.c',wildData='src/data/wild_encounters.json';
+const timedID=wildFile+'::POKEBACON_ROUTE1_NIGHT';
+const timedProfile={[wildFile]:0x22470846,[wildData]:0x28b72985};
+export const isFireRedClockOption=id=>id===clockID||id===timedID;
 export function fireRedClockOptions(files,engine){
- return engine==='pokefirered'&&hasProfile(files,clockProfile)?[{id:clockID,label:'One-hour day/night cycle',description:'Advanced by active in-game time, starting at 08:00. Restores Espeon and Umbreon friendship evolutions. Does not change lighting or encounters.',name:'POKEBACON_WORLD_CLOCK',path:clockFile,type:'boolean',value:false,locked:false,category:'Starting options'}]:[];
+ return engine==='pokefirered'&&hasProfile(files,clockProfile)?[{id:clockID,label:'One-hour day/night cycle',description:'Advanced by active in-game time, starting at 08:00. Restores Espeon and Umbreon friendship evolutions. Does not change lighting. Night encounters are a separate option.',name:'POKEBACON_WORLD_CLOCK',path:clockFile,type:'boolean',value:false,locked:false,category:'Starting options'},
+  ...(hasProfile(files,timedProfile)?[{id:timedID,label:'Route 1 night encounters',description:'Requires One-hour day/night cycle. Hoothoot replaces Pidgey in Route 1 grass at night. Daytime and other maps are unchanged.',name:'POKEBACON_ROUTE1_NIGHT',path:wildFile,type:'boolean',value:false,locked:false,category:'Starting options'}]:[]),
+ ]:[];
+
 }
 export function applyFireRedClockOption(files,changes){
- if(changes[clockID]!==true)return files;
+ if(changes[clockID]!==true){
+  if(changes[timedID]===true)throw Error('Route 1 night encounters require One-hour day/night cycle.');
+  return files;
+ }
  if(!hasProfile(files,clockProfile))throw Error('The FireRed clock option requires the verified native evolution and play-time source.');
  const out=new Map(files),get=p=>sourceText(files.get(p)),put=(p,s)=>out.set(p,sourceBytes(s));
  const marker='void PlayTimeCounter_SetToMax(void);';
@@ -92,5 +101,38 @@ export function applyFireRedClockOption(files,changes){
   source=source.replace(r,(_,label,stop)=>label+'                if ('+cond+' && friendship >= 220)\n                    targetSpecies = gEvolutionTable[species][i].targetSpecies;\n'+stop);
  }
  put(pokemonFile,source);
+ if(changes[timedID]===true)put(wildFile,buildTimedRoute1(files));
  return out;
+}
+
+function buildTimedRoute1(files){
+ if(!hasProfile(files,timedProfile))throw Error('Route 1 night encounters require the verified native wild encounter source.');
+ const data=JSON.parse(sourceText(files.get(wildData)));
+ const routes=data.wild_encounter_groups.flatMap(group=>group.encounters||[]).filter(route=>
+  route.map==='MAP_ROUTE1'&&/^sRoute1_(FireRed|LeafGreen)$/.test(route.base_label));
+ if(routes.length!==2||new Set(routes.map(r=>r.base_label)).size!==2)throw Error('Expected both Route 1 encounter tables.');
+ const entries=routes.map(({land_mons:land})=>{
+  if(land.mons.length!==12)throw Error('Expected 12 Route 1 land slots.');
+  return land.mons.map(({min_level,max_level,species})=>
+   '    { '+min_level+', '+max_level+', '+(species==='SPECIES_PIDGEY'?'SPECIES_HOOTHOOT':species)+' },').join('\n');
+ });
+ let source=sourceText(files.get(wildFile)).replace(/gWildMonHeaders\[(headerId|headerIdx)\]\.landMonsInfo/g,'GetTimedLandInfo($1)');
+ source=once(source,'#include "quest_log.h"','#include "quest_log.h"\n#include "play_time.h"\n#include "constants/species.h"');
+ const marker='#include "data/wild_encounters.h"';
+ const helper=[
+  'static const struct WildPokemon sRoute1NightSlots[LAND_WILD_COUNT] = {',
+  '#ifdef FIRERED',entries[routes.findIndex(r=>r.base_label==='sRoute1_FireRed')],'#else',entries[routes.findIndex(r=>r.base_label==='sRoute1_LeafGreen')],'#endif','};',
+  'static const struct WildPokemonInfo sRoute1Night = {',
+  '#ifdef FIRERED','    '+routes.find(r=>r.base_label==='sRoute1_FireRed').land_mons.encounter_rate+',',
+  '#else','    '+routes.find(r=>r.base_label==='sRoute1_LeafGreen').land_mons.encounter_rate+',','#endif','    sRoute1NightSlots','};',
+  '',
+  'static const struct WildPokemonInfo *GetTimedLandInfo(u16 headerId)',
+  '{',
+  '    const struct WildPokemonHeader *header = &gWildMonHeaders[headerId];',
+  '    if (header->mapGroup == MAP_GROUP(MAP_ROUTE1) && header->mapNum == MAP_NUM(MAP_ROUTE1) && !WorldClockIsDay())',
+  '        return &sRoute1Night;',
+  '    return header->landMonsInfo;',
+  '}',
+ ].join('\n');
+ return once(source,marker,marker+'\n\n'+helper);
 }
