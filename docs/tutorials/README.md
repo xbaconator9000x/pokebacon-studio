@@ -113,9 +113,7 @@ Use ROM dialogue when you know the words but not the map or pin. Use Menu text f
 ## Edit an NPC walking sprite sheet
 <a id="npc-sprite-sheet"></a>
 
-Starting from scratch? Open **Choose NPC appearance** and select one of the original Studio templates. They work offline without a ROM. To use a game’s existing sprites, open a compatible ROM instead.
-
-From 4.74.8, you can switch between all nine walking poses on one canvas and a single frame for close work.
+Starting from scratch? Open Choose NPC appearance and select an original Studio template. They work offline without a ROM. To use a game’s existing sprites, open a compatible ROM instead. From 4.74.8, you can switch between all nine walking poses on one canvas and a single frame for close work.
 
 **Why it works this way.** Both views edit the same frames. Importing a nine-frame sheet into a custom group splits it into poses instead of shrinking it onto one frame.
 
