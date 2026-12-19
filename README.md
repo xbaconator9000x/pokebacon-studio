@@ -17,7 +17,7 @@ This is what I've been working on lately:
 - Wild Pokémon and level-up move edits now save on ROMs where only the item table used to be editable. That was a bug, and it's fixed.
 - Heart & Soul builds now open for Pokémon, moves, trainers and wild encounters.
 - The Android app can download the compiler and starter builds, and only those, from the published page.
-- The sprite library has original offline starter sprites. Use **Add GBA games** to keep a device-local library of recognised overworld and Pokémon art from your own compatible ROMs. Sprite workshop also supports verified trainer portraits; re-add an earlier import to include them.
+- The sprite library has original offline starter sprites. Use **Add GBA games** to keep a device-local library of recognised overworld and Pokémon art from your own compatible ROMs. Sprite workshop also supports verified trainer portraits; re-add an earlier import to include them. Rename imported games in the library and search by sprite, game or #number.
 - There's now a full [training manual](docs/manual/README.md) that walks through making a hack from start to finish, with screenshots, plus an [interactive version](https://xbaconator9000x.github.io/pokebacon-studio/manual.html). It's in the app under Help too.
 - There are now step by step [tutorials](docs/tutorials/README.md), and an [interactive version](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html) that's also in the app under Help.
 

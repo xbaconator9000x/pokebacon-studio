@@ -23,3 +23,16 @@ tutorial cover the same UI.
 
 Scope: synthetic ROM and browser acceptance only; no claim of native
 trainer binding, gameplay, all-ROM coverage or an updated signed APK.
+
+
+## Library navigation and names
+
+Sort results naturally (Trainer 2 before Trainer 10), then paginate.
+Search can combine a game name with an exact sprite number, such as
+`Johto #147`. The device-local **Manage selected game** controls rename
+a single import without altering its lookup key or its sprite data.
+Two imports with the same filename or library name receive distinct labels.
+
+Acceptance includes blank-name rejection, same-name disambiguation, local
+rename while offline, reload, exact game-and-number search and correct copy.
+No new native ROM writes, cross-game installation or signed release.

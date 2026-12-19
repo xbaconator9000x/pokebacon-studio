@@ -2,7 +2,7 @@ import {npcTemplates,npcImage} from './npc.js';
 import {makeSpriteGroup,nearestPixels,studioData} from './sprite-workbench.js';
 import {spriteContext} from './game-runtime.js';
 import {readNativeSprite} from './native-sprites.js';
-import {bundledSpriteLibrary,bundledFrames,localSpriteGames,importSpriteGame,removeSpriteGame,libraryRows} from './sprite-library.js';
+import {bundledSpriteLibrary,bundledFrames,localSpriteGames,importSpriteGame,removeSpriteGame,renameSpriteGame,libraryPacks,libraryRows} from './sprite-library.js';
 import {studioStarterPeople} from './starter-npc-art.js';
 
 // Field templates are source art.  Copying one makes the edit explicit: the
@@ -78,17 +78,22 @@ export async function openSpriteLibrary(api,{onPick,onBack:back,allowTrainerPort
   const lib=await bundledSpriteLibrary();
   let games=await localSpriteGames().catch(()=>[]),page=0,busy=false;
   api.modal('Sprite library',`<p>Browse Studio originals or add sprites from your own compatible GBA games. Only the decoded artwork stays on this device; your project ROM does not change.</p>
-   <div class="smart-actions"><button id="addLibraryGames" type="button">Add GBA games</button><input hidden id="libraryFiles" type="file" accept=".gba" multiple><button id="removeLibraryGame" type="button" hidden>Remove selected game</button></div>
+   <div class="smart-actions"><button id="addLibraryGames" type="button">Add GBA games</button><input hidden id="libraryFiles" type="file" accept=".gba" multiple></div>
    <p id="spriteLibraryStatus" aria-live="polite"></p>
    <label>Game<select id="spriteLibraryGame"></select></label>
+   <details id="spriteLibraryManage" hidden><summary>Manage selected game</summary>
+   <label>Library name<input id="spriteLibraryName" type="text" maxlength="120" autocomplete="off"></label>
+   <div class="smart-actions"><button id="renameLibraryGame" type="button">Save name</button><button id="removeLibraryGame" type="button">Remove selected game</button></div></details>
    <label>Type<select id="spriteLibraryType"><option value="people">Overworld people</option><option value="players">Player base &amp; outfits</option><option value="pokemon">Pokémon</option>${allowTrainerPortraits?'<option value="trainers">Trainer portraits</option>':''}</select></label>
-   <label>Search<input id="bundledNPCSearch" type="search" placeholder="Name or sprite number"></label>
+   <label>Search<input id="bundledNPCSearch" type="search" placeholder="Sprite name, game name or #number"></label>
    <div id="bundledNPCRows" class="npc-appearance-grid"></div>
    <div class="smart-actions"><button id="spriteLibraryPrev" type="button">Previous</button><span id="spriteLibraryCount"></span><button id="spriteLibraryNext" type="button">Next</button></div>
    <button id="bundledNPCBack" type="button">Back</button>`);
-  const source=$('#spriteLibraryGame'),kind=$('#spriteLibraryType'),search=$('#bundledNPCSearch'),grid=$('#bundledNPCRows'),status=$('#spriteLibraryStatus'),files=$('#libraryFiles'),add=$('#addLibraryGames'),remove=$('#removeLibraryGame'),prev=$('#spriteLibraryPrev'),next=$('#spriteLibraryNext');
+  const source=$('#spriteLibraryGame'),kind=$('#spriteLibraryType'),search=$('#bundledNPCSearch'),grid=$('#bundledNPCRows'),status=$('#spriteLibraryStatus'),files=$('#libraryFiles'),add=$('#addLibraryGames'),remove=$('#removeLibraryGame'),prev=$('#spriteLibraryPrev'),next=$('#spriteLibraryNext'),manage=$('#spriteLibraryManage'),name=$('#spriteLibraryName'),rename=$('#renameLibraryGame');
   const packs=()=>[{id:'studio',name:'Studio originals',people:studioStarterPeople,pokemon:[]},...(lib.people.length>studioStarterPeople.length||lib.pokemon.length?[{id:'private',name:lib.source,people:lib.people.slice(studioStarterPeople.length),pokemon:lib.pokemon}]:[]),...games];
-  function populate(){const selected=source.value;source.replaceChildren(new Option('All games','all'),...packs().map(p=>new Option(p.name,p.id)));if([...source.options].some(o=>o.value===selected))source.value=selected;}
+  function populate(){const selected=source.value;source.replaceChildren(new Option('All games','all'),...libraryPacks(packs()).map(p=>new Option(p.label,p.id)));if([...source.options].some(o=>o.value===selected))source.value=selected;}
+  function syncGame(){const selected=games.find(g=>g.id===source.value);manage.hidden=!selected;manage.open=false;name.value=selected?.name||'';}
+  function setBusy(value){busy=value;add.disabled=value;remove.disabled=value;rename.disabled=value;source.disabled=value;}
   function draw(){
    const pokemon=kind.value==='pokemon',trainers=kind.value==='trainers',results=libraryRows(packs(),{pokemon,trainers,playersOnly:kind.value==='players',source:source.value,query:search.value});
    const size=36,last=Math.max(0,Math.ceil(results.length/size)-1);page=Math.min(page,last);
@@ -98,14 +103,15 @@ export async function openSpriteLibrary(api,{onPick,onBack:back,allowTrainerPort
     const g=copyBundledSpriteGroup(api,shown[i].row,{pokemon,trainer:trainers});
     onPick({native:null,spriteGroupId:g.id,bundled:true,pokemon,view:trainers?'portrait':pokemon?'front':'overworld'});
    }catch(error){api.error(error);}});
-   remove.hidden=!games.some(g=>g.id===source.value);remove.disabled=busy;prev.disabled=!page;next.disabled=page>=last;
+   prev.disabled=!page;next.disabled=page>=last;
    $('#spriteLibraryCount').textContent=results.length?(`${page*size+1}–${page*size+shown.length} of ${results.length}`):'0 sprites';
   }
-  for(const [el,event] of [[source,'change'],[kind,'change'],[search,'input']])el.addEventListener(event,()=>{page=0;draw();});
+  for(const [el,event] of [[kind,'change'],[search,'input']])el.addEventListener(event,()=>{page=0;draw();});
+  source.onchange=()=>{syncGame();page=0;draw();};
   prev.onclick=()=>{page--;draw();};next.onclick=()=>{page++;draw();};
   add.onclick=()=>files.click();
   files.onchange=async()=>{
-   if(busy)return;busy=true;add.disabled=true;remove.disabled=true;
+   if(busy)return;setBusy(true);
    const chosen=Array.from(files.files),results=[];files.value='';
    for(const file of chosen){
     try{const r=await importSpriteGame(file,n=>{status.textContent=file.name+': '+n;});
@@ -113,13 +119,24 @@ export async function openSpriteLibrary(api,{onPick,onBack:back,allowTrainerPort
     }catch(error){results.push(file.name+': '+error.message);}
    }
    try{games=await localSpriteGames();}catch(error){results.push(error.message);}
-   busy=false;add.disabled=false;status.textContent=results.join(' · ');if(grid.isConnected){populate();page=0;draw();}
+   setBusy(false);status.textContent=results.join(' · ');if(grid.isConnected){populate();syncGame();page=0;draw();}
+  };
+  rename.onclick=async()=>{
+   const game=games.find(g=>g.id===source.value);if(!game||busy)return;
+   setBusy(true);
+   try{
+    const renamed=await renameSpriteGame(game.id,name.value);
+    games=games.map(g=>g.id===renamed.id?renamed:g);
+    if(grid.isConnected){populate();name.value=renamed.name;page=0;draw();status.textContent='Library name saved as '+renamed.name+'.';}
+   }catch(error){if(grid.isConnected)status.textContent=error.message;}
+   finally{setBusy(false);}
   };
   remove.onclick=async()=>{const game=games.find(g=>g.id===source.value);if(!game||busy)return;
-   if(!confirm('Remove '+game.name+' from this device’s library? Copies in projects are kept.'))return;
-   try{await removeSpriteGame(game.id);games=games.filter(g=>g!==game);if(grid.isConnected){populate();draw();status.textContent='Removed '+game.name+'.';}}catch(error){api.error(error);}
+   const label=source.selectedOptions[0].text;
+   if(!confirm('Remove '+label+' from this device’s library? Copies in projects are kept.'))return;
+   setBusy(true);try{await removeSpriteGame(game.id);games=games.filter(g=>g.id!==game.id);if(grid.isConnected){populate();syncGame();draw();status.textContent='Removed '+label+'.';}}catch(error){api.error(error);}finally{setBusy(false);}
   };
-  $('#bundledNPCBack').onclick=back;populate();draw();
+  $('#bundledNPCBack').onclick=back;populate();syncGame();draw();
  }
 
 export function npcPlacementIssue(project,map,x,y,ignoreId=null){

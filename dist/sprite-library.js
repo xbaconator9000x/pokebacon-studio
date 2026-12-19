@@ -32,6 +32,21 @@ async function libraryIO(mode,op){
 }
 export const localSpriteGames=()=>libraryIO('readonly',s=>s.getAll());
 export const removeSpriteGame=id=>libraryIO('readwrite',s=>s.delete(id));
+// Read and update in one transaction, so a rename never reinstates a
+// concurrently deleted pack or writes a stale copy of its sprite data.
+const changeGame=(id,update)=>libraryIO('readwrite',store=>{
+ const current=store.get(id);
+ current.onsuccess=()=>{const next=update(current.result);if(next)store.put(next);};
+ return current;
+});
+export async function renameSpriteGame(id,value){
+ const name=value.trim().replace(/\s+/g,' ');
+ if(!name||name.length>120)throw Error('Enter a game name of 1–120 characters.');
+ const previous=await changeGame(id,game=>game?{...game,name}:null);
+ if(!previous)throw Error('This game is no longer in the library.');
+ return {...previous,name};
+}
+
 
 const encodePixels=p=>btoa(String.fromCharCode(...p));
 function packFrames({id,name,width,height,frames,palette,defaultFrame=0}){
@@ -79,13 +94,28 @@ export async function importSpriteGame(file,progress=()=>{}){
  // pack without discarding previously decoded views or renaming the game.
  if(!existing&&!people.length&&!pokemon.length&&!trainers.length)throw Error('No supported sprite tables were verified for this game.');
  const complete={id,name,people:existing?.people||people,pokemon:existing?.pokemon||pokemon,trainers};
- await libraryIO('readwrite',s=>s.put(complete));
+ const latest=await changeGame(id,game=>(existing&&!game)||Array.isArray(game?.trainers)?null:{...complete,name:game?.name||complete.name,people:game?.people||complete.people,pokemon:game?.pokemon||complete.pokemon});
+ if(existing&&!latest)throw Error('This game was removed while its artwork was refreshing. Add it again to restore it.');
+ if(Array.isArray(latest?.trainers))return {duplicate:true};
  return {people:complete.people.length,pokemon:complete.pokemon.length,trainers:trainers.length,skipped,refreshed:!!existing};
 }
 
+const searchText=value=>String(value).normalize('NFKD').replace(/\p{Mark}/gu,'').toLowerCase().trim();
+const compareText=new Intl.Collator('en-AU',{numeric:true,sensitivity:'base'}).compare;
+export function libraryPacks(packs){
+ const counts=new Map();
+ for(const pack of packs){const key=searchText(pack.name);counts.set(key,(counts.get(key)||0)+1);}
+ return packs.map(pack=>({...pack,label:counts.get(searchText(pack.name))>1?`${pack.name} (${pack.id.slice(0,8)})`:pack.name}));
+}
 export function libraryRows(packs,{pokemon=false,trainers=false,playersOnly=false,source='all',query=''}={}){
- const q=query.trim().toLowerCase();
- return packs.flatMap(pack=>source!=='all'&&source!==pack.id?[]:
-  (trainers?(pack.trainers||[]):pokemon?pack.pokemon:pack.people).filter(r=>(!playersOnly||r.player)&&(!q||r.name.toLowerCase().includes(q)||String(r.id)===q))
-  .map(row=>({row,game:pack.name})));
+ const q=searchText(query),terms=q?q.split(/\s+/):[];
+ return libraryPacks(packs).flatMap(pack=>{
+  if(source!=='all'&&source!==pack.id)return [];
+  const game=searchText(pack.label),rows=trainers?(pack.trainers||[]):pokemon?pack.pokemon:pack.people;
+  return rows.filter(row=>{
+   if(playersOnly&&!row.player)return false;
+   const key=searchText(row.name),id=searchText(row.id);
+   return terms.every(t=>t.startsWith('#')?id===t.slice(1):terms.length===1&&/^\d+$/.test(t)?id===t:key.includes(t)||game.includes(t)||id===t);
+  }).map(row=>({row,game:pack.label,sourceId:pack.id}));
+ }).sort((a,b)=>compareText(a.row.name,b.row.name)||compareText(a.game,b.game)||compareText(String(a.row.id),String(b.row.id))||a.sourceId.localeCompare(b.sourceId));
 }

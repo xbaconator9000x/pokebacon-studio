@@ -488,8 +488,8 @@ Coverage depends on the game’s tables. Sprite workshop can also browse verifie
 
 1. Open Sprite library from Sprite workshop or Choose NPC appearance.
 2. Choose Add GBA games and select one or more compatible, unzipped .gba files. Each game is scanned locally. The app keeps verified sprite art, not the input ROM.
-3. Filter by game and type, then search. Choose a result to copy it into your project without changing the game you have open.
-4. Use Remove selected game to clear it from this device. Copies already saved in projects are kept.
+3. Filter by game and type, then search by sprite name, game name or #number. Choose a result to copy it without changing the game you have open.
+4. Select an imported game and open Manage selected game to give it a clearer library name or remove it. Same-name games stay separate. Copies already saved in projects are kept.
 
 > The palette limit is a GBA limit, not a Studio one. Keep to the colours the sprite is allowed.
 >

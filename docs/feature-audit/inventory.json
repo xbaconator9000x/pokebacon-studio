@@ -3032,7 +3032,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": "PR #169 adds trainer portrait browsing and editable copies from verified native tables. See SPRITE_LIBRARY_PORTRAITS_DEV.md. No native install or APK release."
+      "implementationNotes": "PR #169 adds trainer portrait browsing and editable copies from verified native tables, natural sorting, and device-local game labels and search. See SPRITE_LIBRARY_PORTRAITS_DEV.md. No native install or APK release."
     },
     {
       "id": "ART02",
