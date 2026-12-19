@@ -7,7 +7,12 @@ import {crc32} from './zip.js';
 const evo='src/data/pokemon/evolution.h',items='src/data/items.json',effects='src/data/pokemon/item_effects.h',constants='include/constants/items.h';
 const icons='src/data/item_icon_table.h',mart='data/maps/ViridianCity_Mart/scripts.inc';
 const common={[evo]:0x720c0c39,[items]:0x545e39bb,[effects]:0x255c646c,[constants]:0xe07b2cb6,'src/pokemon.c':0x486de9e8,'src/party_menu.c':0xd8a1c328};
-const cableOnly={[icons]:0x9f333199,[mart]:0xbed91a9e};
+const iconData='src/data/graphics/items.h',iconDecl='include/graphics.h';
+const cableStem='graphics/items/icons/pokebacon_linking_cord';
+const cableAsset=cableStem+'.png';
+const cableOnly={[icons]:0x9f333199,[mart]:0xbed91a9e,[iconData]:0x5fc4f661,[iconDecl]:0x5c0b099b};
+// Original 24x24 indexed PNG; pret builds both tiles and palette from it.
+const cablePNG='iVBORw0KGgoAAAANSUhEUgAAABgAAAAYBAMAAAASWSDLAAAAMFBMVEUAAAAhITFCSmNjc4yMnLXW3uf39+cAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABatkQFAAAAAXRSTlMAQObYZgAAAK1JREFUeJx10MFKw0AUheFvRtdl0oI7rSH7IgWfQ/SBBd+guI8J7drJgGsdF00UBM/q/nDP4Z7LH6VliMLV4y94KKBJIvkI4akV1RcJ8eM+RWqBZngX+VoVwnb1XCJlhCFXEXeodSwuUYREJVJPzbpzW4iocdd3x3SGvDt0/XyOdbnop9yewXg9Ma+FmLAEeG1sZk++yftmO8yelA77t0KATfs5Tkvd0Py84R99A+sZNPK6n/AgAAAAAElFTkSuQmCC';
 const heldItems=['ITEM_KINGS_ROCK','ITEM_DEEP_SEA_TOOTH','ITEM_DEEP_SEA_SCALE','ITEM_METAL_COAT','ITEM_DRAGON_SCALE','ITEM_UP_GRADE'];
 const simpleTargets=['SPECIES_ALAKAZAM','SPECIES_MACHAMP','SPECIES_GOLEM','SPECIES_GENGAR'];
 const heldID=evo+'::POKEBACON_USE_TRADE_ITEMS',cableID=evo+'::POKEBACON_LINK_CABLE';
@@ -19,7 +24,7 @@ export function fireRedTradeOptions(files,engine){
  const row=(id,label,description)=>({id,label,description,name:id.split('::')[1],path:evo,type:'boolean',value:false,locked:false,category:'Evolution options'});
  return [
   row(heldID,'Use trade items from the Bag','Use the original item directly instead of trading. Held effects and the National Dex gate still apply.'),
-  ...(hasProfile(files,cableOnly)?[row(cableID,'Add Link Cable item','Viridian Mart sells a single-use Link Cable for 2,100 after Oak’s parcel. It replaces plain trade evolutions only.')]:[]),
+  ...(hasProfile(files,cableOnly)&&!files.has(cableAsset)?[row(cableID,'Add Linking Cord item','Viridian Mart sells a single-use Linking Cord for 2,100 after Oak’s parcel. It replaces plain trade evolutions only.')]:[]),
  ];
 }
 
@@ -52,11 +57,17 @@ export function applyFireRedTradeOptions(files,rows,changes){
   for(const target of simpleTargets)evolution=once(evolution,'{EVO_TRADE, 0, '+target+'}','{EVO_ITEM, ITEM_LINK_CABLE, '+target+'}');
   const empty=data.items[240];
   if(data.items.length!==375||empty?.itemId!=='ITEM_NONE'||empty.price!==0||data.items.some(i=>i.itemId==='ITEM_LINK_CABLE'))throw Error('Link Cable requires the reserved empty FireRed item slot.');
-  data.items[240]={...empty,english:'LINK CABLE',itemId:'ITEM_LINK_CABLE',price:2100,description_english:'A cable that makes certain\\nPOKéMON evolve without\\nhaving to trade them.',type:'ITEM_TYPE_PARTY_MENU',fieldUseFunc:'FieldUseFunc_EvoItem'};
+  data.items[240]={...empty,english:'LINKING CORD',itemId:'ITEM_LINK_CABLE',price:2100,description_english:'A cable that makes certain\\nPOKéMON evolve without\\nhaving to trade them.',type:'ITEM_TYPE_PARTY_MENU',fieldUseFunc:'FieldUseFunc_EvoItem'};
   itemHeader=once(itemHeader,'#define ITEM_0F0 240\n','#define ITEM_0F0 240\n#define ITEM_LINK_CABLE ITEM_0F0\n');
-  // Use the existing electronic-item art; leave the VS Seeker itself unchanged.
   const original='    [ITEM_0F0]            = {gItemIcon_QuestionMark, gItemIconPalette_QuestionMark},';
-  put(icons,once(get(icons),original,'    [ITEM_LINK_CABLE]     = {gItemIcon_VSSeeker, gItemIconPalette_VSSeeker},'));
+  put(icons,once(get(icons),original,'    [ITEM_LINK_CABLE]     = {gItemIcon_PokeBaconLinkingCord, gItemIconPalette_PokeBaconLinkingCord},'));
+  const artMarker='const u32 gItemIconPalette_VSSeeker[] = INCBIN_U32("graphics/items/icon_palettes/vs_seeker.gbapal.lz");';
+  put(iconData,once(get(iconData),artMarker,artMarker+'\n'
+   +'const u32 gItemIcon_PokeBaconLinkingCord[] = INCBIN_U32("'+cableStem+'.4bpp.lz");\n'
+   +'const u32 gItemIconPalette_PokeBaconLinkingCord[] = INCBIN_U32("'+cableStem+'.gbapal.lz");'));
+  const declMarker='extern const u32 gItemIconPalette_VSSeeker[];';
+  put(iconDecl,once(get(iconDecl),declMarker,declMarker+'\nextern const u32 gItemIcon_PokeBaconLinkingCord[];\nextern const u32 gItemIconPalette_PokeBaconLinkingCord[];'));
+  out.set(cableAsset,Uint8Array.from(atob(cablePNG),ch=>ch.charCodeAt(0)));
   const last='\t.2byte ITEM_PARALYZE_HEAL\n\t.2byte ITEM_NONE';
   put(mart,once(get(mart),last,'\t.2byte ITEM_PARALYZE_HEAL\n\t.2byte ITEM_LINK_CABLE\n\t.2byte ITEM_NONE'));
  }
