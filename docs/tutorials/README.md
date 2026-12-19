@@ -113,7 +113,7 @@ Use ROM dialogue when you know the words but not the map or pin. Use Menu text f
 ## Edit an NPC walking sprite sheet
 <a id="npc-sprite-sheet"></a>
 
-From 4.74.8, you can switch between all nine walking poses on one canvas and a single frame for close work.
+Starting from scratch? Open Choose NPC appearance and select an original Studio template. They work offline without a ROM. To collect art from games, open Sprite library and choose Add GBA games. Pick one or more compatible .gba files, then find a sprite by game, name or #number. Select a game and open Manage selected game to rename it in the library. This leaves your project ROM unchanged. In Sprite workshop, choose Trainer portraits under Type to find supported battle portraits. Re-add a previously imported GBA file to refresh its library entry. From 4.74.8, you can switch between all nine walking poses on one canvas and a single frame for close work.
 
 **Why it works this way.** Both views edit the same frames. Importing a nine-frame sheet into a custom group splits it into poses instead of shrinking it onto one frame.
 
