@@ -472,6 +472,8 @@ A new Pokémon is its data and its pictures together.
 
 Pixel art tools with the palette rules built in.
 
+The NPC appearance picker includes original Studio people and player outfits on a fresh install. Pick one to make an editable copy. You do not need a ROM to browse or edit these templates. Open a compatible ROM to browse its characters or Pokémon; Studio does not ship their artwork in the public build.
+
 ![Sprite maker](../../dist/manual-img/sprite-maker.gif)
 *Drawing, filling, recolouring and undoing.*
 

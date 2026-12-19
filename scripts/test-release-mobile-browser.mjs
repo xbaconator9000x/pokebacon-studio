@@ -9,7 +9,7 @@ const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const root=path.resolve('dist'),screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
-const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
  if(name==='__fixture.mjs'){res.setHeader('Content-Type','text/javascript');res.end(fs.readFileSync('scripts/synthetic-map-rom.mjs'));return;}
@@ -33,6 +33,21 @@ const leaveHome=async()=>{await page.locator('#home').waitFor({state:'visible'})
 try{
  await page.goto('http://127.0.0.1:'+server.address().port);try{await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden,{},{timeout:15000});}catch(error){throw Error('Editor did not open: '+errors.join('; ')+' / pending '+JSON.stringify([...pending])+' / '+await page.evaluate(()=>JSON.stringify({project:globalThis.__releaseQA?.project()?.name,images:[...document.images].map(i=>({src:i.src,complete:i.complete}))}))+' / '+await page.locator('body').innerText());}
  await page.screenshot({path:path.join(screens,'home-launch.png')});await leaveHome();
+ await page.evaluate(async()=>{
+  const {chooseNPCAppearance}=await import('/npc-picker.js');
+  const qa=globalThis.__releaseQA;
+  chooseNPCAppearance({project:qa.project,session:()=>null,change:qa.change,
+   esc:qa.esc,modal:qa.modal,
+   error:e=>{throw e;}},{onPick:r=>{globalThis.__starterPick=r;},onBack:()=>{}});
+ });
+ await context.setOffline(true);
+ await page.screenshot({path:path.join(screens,'offline-npc-starter-library.png')});
+ await page.locator('#npcPickerSource').selectOption('starter');
+ await page.locator('#npcPickerSearch').fill('green field');
+ assert.equal(await page.locator('[data-npc-appearance]').count(),1);
+ await page.locator('[data-npc-appearance]').click();
+ assert.equal(await page.evaluate(()=>{const g=__releaseQA.project().spriteStudio.groups.find(g=>g.id===__starterPick.spriteGroupId);return g.views.overworld.frames.length;}),9);
+ await context.setOffline(false);
  await page.evaluate(async()=>{
   document.querySelector('#dialog').close();const qa=globalThis.__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Player outfit test');
   // Simple original pixel figure; no ROM or bundled character artwork.
