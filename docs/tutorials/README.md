@@ -8,6 +8,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Export movesets, items and moves without changing maps](#export-game-data) (3 min)
 - [Safely edit an NPC with lots of dialogue](#npc-dialogue) (5 min)
 - [Find game text without opening an event pin](#find-game-text) (4 min)
+- [Edit an NPC walking sprite sheet](#npc-sprite-sheet) (4 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -108,6 +109,22 @@ Use ROM dialogue when you know the words but not the map or pin. Use Menu text f
 2. Search for a line and pick a result. Review the maps and decoded references that will use it, then edit. The current source editor offers a visual composer; the signed 4.74.7 APK uses the existing text editor.
 3. For supported interface labels, go back to Projects, then Game text and rules, then Menu text. This uses a separate editor for verified slots.
 4. Save your edit, compile and review a separate .gba, then check the relevant conversation or menu in-game.
+
+## Edit an NPC walking sprite sheet
+<a id="npc-sprite-sheet"></a>
+
+From 4.74.8, you can switch between all nine walking poses on one canvas and a single frame for close work.
+
+**Why it works this way.** Both views edit the same frames. Importing a nine-frame sheet into a custom group splits it into poses instead of shrinking it onto one frame.
+
+1. Open Sprite workshop, then create a Character group or pick an existing group. Open its Overworld view.
+2. Choose Sheet. The rows are down, up and side. Each shows standing, step 1 and step 2. Tap a pose to work on it directly.
+3. Choose Single frame for a closer view. Use the Overworld frame list to pick the pose and Ghost previous to see the preceding pose in that direction. The ghost does not export.
+4. To import a whole sheet, open File, then Import / resize picture. For 16 × 32 poses, use a 144 × 32 strip or a 48 × 96 grid with no gutters. If the first three poses are standing down, up and sideways, choose Standing poses first. Check the preview before you choose Replace nine frames.
+5. Choose Save group to project. This saves the artwork; assigning it to an in-game NPC is a separate step.
+
+- Whole-sheet import is for custom groups. For an existing ROM sprite, use a custom copy for sheet import or replace its frames individually. Locked or layered frames are not overwritten by whole-sheet import.
+- A custom group shares its palette across views. Extracting a new palette can recolour its portrait too.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>

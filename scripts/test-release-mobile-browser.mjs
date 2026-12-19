@@ -62,8 +62,50 @@ try{
   }
   await page.locator('.sprite-mobile-sheet-close').click();
  }
+ // Same phone Sprite Workshop path as a PNG NPC upload. Import a stock-order strip
+ // and verify that switching views, tapping cells and reloading never changes frame ownership.
+ await page.evaluate(async()=>{
+  const qa=__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Overworld sheet QA',{human:true});
+  qa.change(()=>qa.project().spriteStudio.groups.push(g));await qa.sprites().open({kind:'custom',id:g.id,side:'overworld'});
+ });
+ const sheetOpen=async()=>{
+  await page.locator('.sprite-mobile-rail').getByRole('button',{name:'File',exact:true}).click();
+  const data=await page.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=144;c.height=32;const ctx=c.getContext('2d');
+   for(let i=0;i<9;i++){ctx.fillStyle=i===3?'#ff0000':'#00ff00';ctx.fillRect(i*16+i,10,1,1);}
+   return c.toDataURL().split(',')[1];
+  });
+  await page.locator('#spriteFile').setInputFiles({name:'walking-strip.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')});
+  await page.getByRole('heading',{name:'Import overworld sheet'}).waitFor();
+ };
+ const readFrames=()=>page.evaluate(()=>__releaseQA.project().spriteStudio.groups[1].views.overworld.frames);
+ await sheetOpen();await page.locator('#spriteSheetImportBack').click();assert.ok((await readFrames()).every(f=>f.every(n=>!n)));
+ await sheetOpen();
+ await page.locator('#spriteSheetOrder').selectOption('stands');await page.locator('#spriteSheetColours').selectOption('extract');
+ await page.getByRole('button',{name:'Replace nine frames'}).click();
+ await page.waitForFunction(()=>document.querySelector('#spriteSheetMode')?.getAttribute('aria-pressed')==='true');
+ const imported=await readFrames();assert.deepEqual(imported.map(f=>f.findIndex(Boolean)),[0,3,4,1,5,6,2,7,8].map(i=>160+i));
+ const canvasTap=async(x,y,w,h)=>{const b=await page.locator('#spriteCanvas').boundingBox();await page.touchscreen.tap(b.x+b.width*x/w,b.y+b.height*y/h);};
+ await canvasTap(16.5,3.5,52,100);assert.deepEqual(await readFrames(),imported,'Sheet gutter must not paint');
+ await canvasTap(23.5,37.5,52,100);
+ assert.equal(await page.locator('#spriteActiveFrame').textContent(),'Up · step 1');
+ const changed=await readFrames();assert.notDeepEqual(changed[4],imported[4]);assert.deepEqual(changed.filter((_,i)=>i!==4),imported.filter((_,i)=>i!==4));
+ await page.locator('#spriteFrameMode').click();await page.locator('#spritePrevGhost').check();
+ const pixel=()=>page.locator('#spriteCanvas').evaluate(c=>c.getContext('2d').getImageData(1*c.width/16+3,10*c.height/32+3,1,1).data[3]);
+ assert.ok(await pixel()>0,'Previous pose is visible where active pose is transparent');assert.deepEqual(await readFrames(),changed,'Ghost is never saved');
+ await page.locator('#spritePrevGhost').uncheck();assert.equal(await pixel(),0);
+ await page.locator('#spriteUndo').click();assert.deepEqual(await readFrames(),imported);await page.locator('#spriteRedo').click();
+ await page.locator('#spriteSheetMode').click();await page.screenshot({path:path.join(screens,'npc-sheet-412.png')});
+ await page.locator('#spriteFrameMode').click();
+ await page.locator('.sprite-mobile-rail').getByRole('button',{name:'Layers',exact:true}).click();
+ await page.locator('#spriteAddLayer').click();await page.locator('.sprite-mobile-sheet-close').click();
+ await sheetOpen();await page.getByRole('button',{name:'Replace nine frames'}).click();
+ assert.match(await page.locator('#spriteSheetImportError').innerText(),/Keep your existing layers/);
+ assert.deepEqual(await readFrames(),changed,'Refused import does not replace another frame');
+ await page.locator('#spriteSheetImportBack').click();await page.locator('#spriteMobileSave').click();
  await page.evaluate(async()=>{await __releaseQA.persist();});await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  assert.deepEqual(await page.evaluate(()=>__releaseQA.project().spriteStudio.groups[0].views.front.frames[0]),painted);
+ assert.deepEqual(await readFrames(),changed,'All nine frames persist across reload');
  await page.evaluate(async()=>{
   document.querySelector('#dialog').close();const qa=__releaseQA,{syntheticROM}=await import('/__fixture.mjs'),{compileScript}=await import('/script-engine.js'),{GbaMaps}=await import('/rom.js'),{indexNativeStory}=await import('/native-story.js');
   const bytes=syntheticROM(),compiled=compileScript('@start:\ncheckflag 0x200\nmessage @text\nend\n@text:\n= Ren: Find the Aipom key.$\n',0x5000,'frlg');bytes.set(compiled.bytes,0x5000);new DataView(bytes.buffer).setUint32(0x3060,0x08005000,true);

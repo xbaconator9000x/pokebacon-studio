@@ -479,12 +479,12 @@ Pixel art tools with the palette rules built in.
 2. Open a compatible ROM to use its sprites as a template, or start from a blank canvas.
 3. Draw, fill, add highlights and shadows. Undo a pixel edit.
 4. Change the palette. Normal and shiny palettes are kept together.
-5. Switch between front, back, menu and walking frames. Trace a reference if you have one.
+5. Switch between front, back, menu and walking sprites. For supported nine-pose overworld groups, choose Sheet to draw on all nine poses on one canvas, or Single frame to work up close. Ghost previous shows the preceding pose without changing the art.
 6. Save, then export.
 
 > The palette limit is a GBA limit, not a Studio one. Keep to the colours the sprite is allowed.
 >
-> On source projects, a changed sprite only recompiles a handful of files.
+> To import a whole overworld sheet, use a custom Character group and choose File, then Import / resize picture. A strip of nine 16 × 32 poses is 144 × 32. Check the order in the preview before replacing the nine frames. Existing ROM NPC slots still take one frame at a time.
 
 ## Music
 <a id="music"></a>

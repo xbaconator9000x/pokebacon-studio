@@ -3202,7 +3202,9 @@
         "looping",
         "onion skin",
         "playback",
-        "direction groups"
+        "direction groups",
+        "editable nine-pose overworld sheet",
+        "custom sheet import and single-frame editing"
       ],
       "references": [
         "pixelorama",
@@ -3221,7 +3223,8 @@
       "testEvidence": [
         "tests/sprite-workbench.test.js",
         "tests/sprite-reference-validation.test.js",
-        "tests/palette-conversion.test.js"
+        "tests/palette-conversion.test.js",
+        "scripts/test-release-mobile-browser.mjs"
       ],
       "dependencies": [
         "REL"
@@ -3237,7 +3240,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "tested": "Mobile Chromium verifies nine-pose import, sheet editing, previous-pose preview, undo and project reopen. No native gameplay claim.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false

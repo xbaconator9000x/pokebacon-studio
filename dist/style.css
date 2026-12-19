@@ -186,3 +186,20 @@ dialog{overflow:hidden;max-height:calc(100dvh - 24px)}dialog form{display:flex;f
 }
 
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* Keep the overworld sheet toggle next to the canvas, not in a submenu. */
+.sprite-view-mode{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 9px}
+.sprite-view-mode button{min-height:44px;padding:6px 10px}
+.sprite-view-mode button[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-3px}
+.sprite-view-mode label{display:flex;align-items:center;gap:5px;min-height:44px;font-size:.8rem}
+#spriteActiveFrame{font-size:.8rem}
+.is-overworld-sheet canvas{display:block}
+@media(max-width:700px){
+ .sprite-mobile-shell.sprite-has-modes{grid-template-rows:52px auto minmax(0,1fr) auto}
+ .sprite-mobile-stage:has(.is-overworld-sheet) #spriteMini{display:none}
+ .sprite-mobile-stage .is-overworld-sheet{align-items:safe center;justify-content:safe center}
+}
+.sprite-view-mode select{min-height:36px;max-width:135px}
+.sprite-view-mode label[hidden]{display:none}
+.sprite-view-mode #spriteActiveFrame{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sprite-import-preview{display:block;width:auto;max-width:100%;height:144px;image-rendering:pixelated;background:var(--surface-2)}
