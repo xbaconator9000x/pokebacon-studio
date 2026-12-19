@@ -109,6 +109,8 @@ Draw and edit pixels, trace a reference, change palettes and work across front, 
 
 Draw an icon from a blank canvas, fill its colours, add highlights and shadows, change its palette, and undo a pixel edit. The demo below shows those edits in the app, sped up.
 
+[Edit an NPC walking sheet](docs/tutorials/README.md#npc-sprite-sheet): switch between all nine poses on one canvas and single-frame editing with a previous-frame guide.
+
 ![Drawing, filling, recolouring and editing a sprite](docs/previews/sprite-maker.gif)
 
 ## Music maker
