@@ -22,3 +22,15 @@ Open **Engine & source → Features → Starting options**, enable **Enable Nati
 ### Native acceptance
 
 Matched local builds of the pinned FireRed source with the option off and on were played in mGBA from blank Flash to the Pallet Town bedroom. Both retained the normal Pokédex gift gate. With the option on, the live save data held all three National Mode fields the native routine checks; the baseline held none. Both saves were written using the in-game Save menu. After a fresh emulator process, Continue on the modified ROM still enabled National Mode for the new opt-in save and did not enable it for the existing baseline save. Evolution, trading, Oak's full gift scene, physical devices and the browser's on-device compiler were not played in this test.
+
+## Trade-free evolutions and one-hour clock
+
+**Engine & source → Features → Evolution options** on the pinned FireRed/LeafGreen source layout:
+
+- **Use trade items from the Bag**: directly use King's Rock, Deep Sea Tooth, Deep Sea Scale, Metal Coat, Dragon Scale or Up-Grade on the same eligible species as before. The original held effects and the National Dex restrictions still apply.
+- **Add Link Cable item**: use one to evolve Kadabra, Machoke, Graveler or Haunter without trading. It costs 2,100 at Viridian Mart after Oak's Parcel. The test version uses an existing electronics icon without changing the VS Seeker item. The verified empty item slot is used without renumbering existing items. Do not remove the option and continue from a save that owns a cable.
+- These switches are independent. They replace the corresponding trade method rather than making every trade item a universal evolution item. Turning them off before building from the original source keeps the stock methods. Hacked layouts with different affected files do not expose the controls; the editor does not replace an existing Link Cable feature by guessing its slot.
+
+**Engine & source → Features → Starting options → One-hour day/night cycle** restores Eevee's normal 220-friendship level-up split: day 06:00–17:59, night 18:00–05:59. The saved play-time counter supplies the phase, starting at 08:00 on a new file and cycling once in 60 active GBA play minutes. No realtime clock or save-format addition is required. The stock play-time cap freezes the phase at roughly 07:59 after 999:59:59. Fast-forward advances the clock faster. This first pass does not add outdoor lighting, time-dependent wild encounters, a clock-setting screen or phone time. The ROM still keeps its National Dex evolution gate.
+
+The combined source options built successfully with the pinned pret FireRed source. In a private mGBA fixture the real engine routines passed day, night, the 17:59 boundary, 219 vs. 220 friendship, Everstone, both correct item targets and both mismatched-item refusals. In separate replays I used the Link Cable and Metal Coat from the in-game Bag and saw Kadabra evolve into Alakazam and Onix evolve into Steelix. The fixture is not part of the project. The new Mart purchase, LeafGreen runtime, outdoor lighting and time-based wild encounters are not verified.

@@ -1852,7 +1852,7 @@
     "dist/source-archive.js": "5788c274b040c907078248e11aa063e59cb8d75faea391cc4fbda20659fa2dc0",
     "dist/source-assets.js": "8a61c82d0111048bf58d66c240034682b5f263e85eff2c702edf14f0b9e23325",
     "dist/source-cells.js": "83553653af6d5759846ae570f926ddb30486eb1c507af9bb0be766324c19d6db",
-    "dist/source-features.js": "b230f689a2f0f20377a770b1348d2222639d51f9e63e27056be5b36563cd5806",
+    "dist/source-features.js": "bea8317f51536fe74b18905c0d125a20990f56189fc3a363d1b866e9f79fdec0",
     "dist/source-project.js": "56f8191558d71e084e100c8f116e3e5f68b83ae8857774f0dd9de6ca56b09fcc",
     "dist/source-ui.js": "849b44f6284c0088e6b35845a8a8f97f501f2d384c93ea011738c2c8d0233386",
     "dist/sprite-library.js": "c5ca8aac04c6731eb8f3e560889a4c73b0a6a1c0d1878ff8f0557074f4175bcf",
@@ -1869,7 +1869,7 @@
     "dist/story-ui.js": "3bc47d24efd3620209ea35db664ff82c09f79f47753af389e2a3316fdb07dd16",
     "dist/story.css": "bb62702d331bd6af19c0e8b3da8c5fb8016865da2b2b0afa3c445cc0fa741ea0",
     "dist/style.css": "74cbc492e7c98fc719b4a0fc7b5efe615a8f9ee880bc7f195678d5c96168fb0f",
-    "dist/sw.js": "e7de422756ba7e12d076f699bb80bca85c59b105049de8e93024e826aa9b0c30",
+    "dist/sw.js": "74d40dd5eb0004f3f19dcee307d72774641df0333a5301356118092321bfa7a4",
     "dist/team-import.js": "ed2becdb414dc2d19919e42115bd31c318d8c494b0606397fff9e370c4a30df6",
     "dist/tile-grammar.js": "1b1b4f249c305f4f0f9e03a51928473a2069f37d4533bd4ca95809aba304a188",
     "dist/tileset-animation-ui.js": "1a8349ed0c6acedbe7da3d82009c09bedffe350d7c92f534a53c82f072e8765f",
@@ -2005,7 +2005,8 @@
     "dist/manual-img/src-review-build.png": "8d46c67762efa1a974d3bb06af0f4287c5af2d19651b9c7c2fd0c31b24d1f612",
     "dist/manual-img/unload-maps.png": "aab8773d26eaca08615340cbe98aaf613a6719c44aa35cf25f9a30b8df5a5c76",
     "dist/hns206-tile-animation.js": "1f0ec8ee89925214407ef08fe1a9abce52a0bb9ce522d8ea7facba18c4b0f2da",
-    "dist/native-dialogue-composer.js": "ebe52710b00baeb1beefe87b9f6cf30bf9b648e02dedb99c564ff05bfd17f8b9"
+    "dist/native-dialogue-composer.js": "ebe52710b00baeb1beefe87b9f6cf30bf9b648e02dedb99c564ff05bfd17f8b9",
+    "dist/firered-source-options.js": "2c6bd049e0f8dfaa688ed0fea2c4df4271c45167c5bc032bd87474d124a1f417"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
