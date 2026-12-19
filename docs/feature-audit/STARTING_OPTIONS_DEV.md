@@ -6,7 +6,7 @@ The editor should expose the same goal across engines, but apply only the implem
 |---|---|---|
 | Starting options | **Enable National Mode (native)** on the supported pret FireRed source shape. Calls the existing native routine for a new game. Oak's Pokédex gift remains normal. | Verified stock-ROM binary profile if a safe hook can be proven; no generic hex write. |
 | Modern battle rules | The supported Emerald Expansion source exposes its native Physical/Special split. FireRed can start from the existing expanded FireRed pack. | Verify modern abilities, Fairy typing and modern movesets separately; they are not part of the split. |
-| Dex and species | Emerald regional ordering, existing species data editing, and limited compatible custom form slots are separate features. None guarantees more native Dex numbers. | Enable one optional line in Expansion and prove species data, distinct Dex slot, encounter and save. Then add a bulk selection for that revision's supported roster. |
+| Dex and species | The Emerald Expansion prototype exposes the existing Lillipup/Herdier/Stoutland family independently of its Gen 5 group. It does not add Dex numbers. | Extend the verified pattern to a roster picker, then build a separate importer for entirely new species or forms. |
 | Evolution | Verified existing methods and slot counts vary by engine. A Link Cable or a held-item substitute needs an actual evolution rule on the target. | Prove one Link Cable evolution and one held-item evolution with ownership, consumption and cancellation tests. |
 | Hard mode | Existing engine flags and variables are not universal game rules. | Offer level cap and trainer-Bag limits only where supported and verify defaults, boundary and exception cases. |
 | Interface | Existing source window layout editing is not cross-engine screen import. | Use verified native features/templates for each target. Do not copy Emerald code directly into FireRed. |
@@ -67,3 +67,21 @@ checkout. Run `make -j4 check TESTS="PokeBacon split"` with its normal ARM
 toolchain. The tests check Bite's battle category and damage against a fixed
 opponent under the exported setting. Growl is the unaffected Status control.
 Do not ship the test ROM.
+
+
+## Emerald Expansion family selection
+
+Open **Engine & source → Features → Pokédex families** in the supported Emerald
+Expansion source project. **Lillipup, Herdier & Stoutland** reflects whether
+the family is enabled; if the imported header inherits the generation setting,
+PokéBacon leaves that inheritance intact until you change the switch.
+The export modifies only `P_FAMILY_LILLIPUP` in
+`include/config/species_enabled.h`. It does not rewrite the generation setting,
+species IDs, maps, encounter tables or any other family. Restore imported
+settings to leave the native declaration alone.
+
+This is one existing upstream family, not a new Dex slot or a general importer.
+The three National Dex numbers are 506, 507 and 508. Enable or remove content on
+a fresh test save first. Do not open an existing save that contains a family
+you have disabled. Enabling the family makes its data available; you still
+need to place the species in an encounter, gift or other event in your own game.

@@ -104,3 +104,41 @@ test('Emerald split rejects other engines, stale values and unsafe directives',(
  files.set(splitPath,b(splitHeader.replace('GEN_LATEST // Keep','CUSTOM // Keep')));
  assert.throws(()=>applyFeatures(files,rows,{[splitId]:false}),/directive changed/);
 });
+
+const familyPath='include/config/species_enabled.h',familyId=familyPath+'::P_FAMILY_LILLIPUP';
+function dexFamilyFixture(generation='TRUE',family='P_GEN_5_POKEMON'){
+ const files=splitFixture();
+ files.set(familyPath,b([
+  '#ifndef GUARD_CONFIG_SPECIES_ENABLED_H','#define GUARD_CONFIG_SPECIES_ENABLED_H',
+  '#define P_GEN_5_POKEMON '+generation,'#define P_FAMILY_LILLIPUP   '+family+' // Preserve',
+  '#define P_FAMILY_AUDINO P_GEN_5_POKEMON','#endif','',
+ ].join('\r\n')));
+ files.set('src/data/pokemon/species_info/gen_5_families.h',
+  b('#if P_FAMILY_LILLIPUP\nNATIONAL_DEX_LILLIPUP, NATIONAL_DEX_HERDIER, NATIONAL_DEX_STOUTLAND\n#endif\n'));
+ return files;
+}
+test('Emerald Family toggle preserves unrelated families and does not rewrite an inherited default',async()=>{
+ for(const generation of ['TRUE','FALSE']){
+  const i=await importSourceEntries(dexFamilyFixture(generation),'Emerald Expansion');
+  const row=i.inventory.features.find(r=>r.id===familyId);
+  assert.equal(row.category,'Pokédex families');
+  assert.equal(row.value,generation==='TRUE');
+  const changed=value=>prepareSourceExport(i.files,{...i.settings,features:{[familyId]:value}},{});
+  assert.equal(changed(row.value).report.changes.length,0);
+  const result=changed(!row.value),token=generation==='TRUE'?'FALSE':'TRUE';
+  assert.deepEqual(result.report.changes.map(r=>r.path),[familyPath]);
+  assert.equal(t(result.files.get(familyPath)),t(i.files.get(familyPath)).replace('P_GEN_5_POKEMON // Preserve',token+' // Preserve'));
+  assert.equal(scanFeatures(result.files).find(r=>r.id===familyId).value,!row.value);
+ }
+});
+test('Emerald Family toggle locks unresolved, custom, conditional and missing family definitions',()=>{
+ for(const f of [
+  ()=>dexFamilyFixture('CUSTOM'),()=>dexFamilyFixture('TRUE','CUSTOM'),
+  ()=>{const m=dexFamilyFixture();m.delete('src/data/pokemon/species_info/gen_5_families.h');return m;},
+  ()=>{const m=dexFamilyFixture();m.set(familyPath,b(t(m.get(familyPath)).replace('#define P_FAMILY_LILLIPUP','#else\r\n#define P_FAMILY_LILLIPUP')));return m;},
+  ()=>{const m=dexFamilyFixture();m.set(familyPath,b(t(m.get(familyPath)).replace('#endif','#define P_FAMILY_LILLIPUP FALSE\r\n#endif')));return m;},
+ ]){
+  const m=f(),rows=scanFeatures(m);assert.ok(rows.some(r=>r.id===familyId&&r.locked));
+  assert.throws(()=>applyFeatures(m,rows,{[familyId]:true}),/Lillipup/);
+ }
+});

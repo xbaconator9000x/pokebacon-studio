@@ -41,10 +41,34 @@ function nationalStartRow(files,engine){
  return anchor?{id:START_NATIONAL_ID,path:START_PATH,name:'POKEBACON_START_NATIONAL_DEX',label:'Enable National Mode (native)',category:'Starting options',description:'New games only. Enables the National Dex and removes its Kanto-only evolution gate. Oak still gives you the Pokédex normally. Other story and trading requirements stay in place.',type:'boolean',value:anchor.value,locked:false}:null;
 }
 const EXP_SPLIT_PATH='include/config/battle.h',EXP_SPLIT_NAME='B_PHYSICAL_SPECIAL_SPLIT';
-export function scanFeatures(files,engine=detectSourceEngine(files)){const paths=[...files.keys()].filter(p=>['cfru','shiny'].includes(engine)?p==='src/config.h':/^include\/config(?:\/[^/]+)?\.h$/.test(p)),rows=[];for(const path of paths){const text=sourceText(files.get(path));let block=false,depth=0,guard=false;text.split('\n').forEach((raw,line)=>{const wasBlock=block;let clean='';for(let i=0;i<raw.length;){if(block){const e=raw.indexOf('*/',i);if(e<0)break;block=false;i=e+2;}else{const e=raw.indexOf('/*',i);if(e<0){clean+=raw.slice(i);break;}clean+=raw.slice(i,e);block=true;i=e+2;}}if(wasBlock||block)return;if(/^\s*#\s*(if|ifdef|ifndef)\b/.test(clean)){if(!depth&&/^\s*#\s*ifndef\s+\w*(?:_H|_H_)\s*$/.test(clean))guard=true;depth++;return;}if(/^\s*#\s*endif\b/.test(clean)){depth=Math.max(0,depth-1);if(!depth)guard=false;return;}const m=clean.match(/^(\s*)(\/\/\s*)?#\s*define\s+([A-Za-z_]\w*)([^\r]*)(\r?)$/);if(!m||/^\(/.test(m[4])||/\\\s*$/.test(m[4]))return;const name=m[3],[value,comment='']=m[4].split(/\s*\/\/(.*)/s),literal=value.trim(),num=numbers[name];
+const EXP_FAMILY_PATH='include/config/species_enabled.h',EXP_FAMILY_NAME='P_FAMILY_LILLIPUP';
+const EXP_FAMILY_DATA='src/data/pokemon/species_info/gen_5_families.h';
+const inheritedFamily=/^[ \t]*#[ \t]*define[ \t]+P_GEN_5_POKEMON\b/gm;
+export function scanFeatures(files,engine=detectSourceEngine(files)){const paths=[...files.keys()].filter(p=>['cfru','shiny'].includes(engine)?p==='src/config.h':/^include\/config(?:\/[^/]+)?\.h$/.test(p)),rows=[];for(const path of paths){const text=sourceText(files.get(path));let block=false,depth=0,guard=false,guardAlternative=false,familyGeneration=null;text.split('\n').forEach((raw,line)=>{const wasBlock=block;let clean='';for(let i=0;i<raw.length;){if(block){const e=raw.indexOf('*/',i);if(e<0)break;block=false;i=e+2;}else{const e=raw.indexOf('/*',i);if(e<0){clean+=raw.slice(i);break;}clean+=raw.slice(i,e);block=true;i=e+2;}}if(wasBlock||block)return;if(/^\s*#\s*(if|ifdef|ifndef)\b/.test(clean)){if(!depth&&/^\s*#\s*ifndef\s+\w*(?:_H|_H_)\s*$/.test(clean))guard=true;depth++;return;}if(guard&&depth===1&&/^\s*#\s*(?:else|elif)\b/.test(clean)){guardAlternative=true;return;}if(/^\s*#\s*endif\b/.test(clean)){depth=Math.max(0,depth-1);if(!depth){guard=false;guardAlternative=false;}return;}const m=clean.match(/^(\s*)(\/\/\s*)?#\s*define\s+([A-Za-z_]\w*)([^\r]*)(\r?)$/);if(!m||/^\(/.test(m[4])||/\\\s*$/.test(m[4]))return;const name=m[3],[value,comment='']=m[4].split(/\s*\/\/(.*)/s),literal=value.trim(),num=numbers[name];
+const familyFile=engine==='pokeemerald'&&path===EXP_FAMILY_PATH;
+if(familyFile&&name==='P_GEN_5_POKEMON'){
+ if(!m[2]&&!guardAlternative&&depth<=(guard?1:0)&&['TRUE','FALSE'].includes(literal))familyGeneration=literal;
+ return;
+}
+if(familyFile&&name===EXP_FAMILY_NAME){
+ const data=files.has(EXP_FAMILY_DATA)?sourceText(files.get(EXP_FAMILY_DATA)):'';
+ const inherits=literal==='P_GEN_5_POKEMON';
+ const parentOK=familyGeneration!==null&&[...text.matchAll(inheritedFamily)].length===1&&
+  !/^[ \t]*#[ \t]*undef[ \t]+P_GEN_5_POKEMON\b/m.test(text);
+ const reason=m[2]||guardAlternative||depth>(guard?1:0)?'This family is commented out or conditional; edit it in source.':
+  !/^#if P_FAMILY_LILLIPUP\r?$/m.test(data)||!['LILLIPUP','HERDIER','STOUTLAND'].every(n=>data.includes('NATIONAL_DEX_'+n))?
+  'The imported source does not have the expected family and Dex definitions.':
+  !['TRUE','FALSE','P_GEN_5_POKEMON'].includes(literal)||inherits&&!parentOK?'This family uses a custom or unresolved setting; edit it in source.':
+  /^[ \t]*#[ \t]*undef[ \t]+P_FAMILY_LILLIPUP\b/m.test(text)?'This family is also undefined in this header.':null;
+ rows.push({id:path+'::'+name,path,line,name,type:'boolean',sourceMode:'species-family',
+  label:'Lillipup, Herdier & Stoutland',category:'Pokédex families',
+  description:'Enable this built-in family without changing the rest of Gen 5. Rebuild and use a fresh test save. Edit encounters separately.',
+  value:literal==='TRUE'||inherits&&familyGeneration==='TRUE',locked:!!reason,reason});
+ return;
+}
 const split=engine==='pokeemerald'&&path===EXP_SPLIT_PATH&&name===EXP_SPLIT_NAME;
 if(split){
- const reason=m[2]||depth>(guard?1:0)?'The split is commented out or conditional; edit it in source.':
+ const reason=m[2]||guardAlternative||depth>(guard?1:0)?'The split is commented out or conditional; edit it in source.':
   !['GEN_3','GEN_LATEST'].includes(literal)?'This source uses a custom split setting; edit it in source.':
   /^[ \t]*#[ \t]*undef[ \t]+B_PHYSICAL_SPECIAL_SPLIT\b/m.test(text)?'The split is also undefined in this header.':null;
  rows.push({id:path+'::'+name,path,line,name,type:'boolean',sourceMode:'generation-split',
@@ -61,5 +85,10 @@ export function applyFeatures(files,rows,changes={}){const issues=featureProblem
   const directive=/^([ \t]*#[ \t]*define[ \t]+B_PHYSICAL_SPECIAL_SPLIT[ \t]+)(GEN_3|GEN_LATEST)(?=[ \t]*(?:\/\/|\r?$))/;
   if(!directive.test(raw))throw Error('The native Emerald split directive changed.');
   lines[r.line]=raw.replace(directive,(_,prefix)=>prefix+(changes[r.id]?'GEN_LATEST':'GEN_3'));
+ }else if(r.sourceMode==='species-family'){
+  const directive=/^([ \t]*#[ \t]*define[ \t]+P_FAMILY_LILLIPUP[ \t]+)(TRUE|FALSE|P_GEN_5_POKEMON)(?=[ \t]*(?:\/\/|\r?$))/;
+  if(!directive.test(raw))throw Error('The native Emerald family directive changed.');
+  if(changes[r.id]!==r.value)
+   lines[r.line]=raw.replace(directive,(_,prefix)=>prefix+(changes[r.id]?'TRUE':'FALSE'));
  }else lines[r.line]=r.type==='boolean'?lines[r.line].replace(/^(\s*)(?:\/\/\s*)?(#\s*define\s+)/,(_,space,head)=>space+(changes[r.id]?'':'//')+head):lines[r.line].replace(new RegExp('(#\\s*define\\s+'+r.name+'\\s+)\\d+'),(_,head)=>head+changes[r.id]);}out.set(path,sourceBytes(lines.join('\n')));}return out;}
 export function runtimeSettings(files,engine){if(!['cfru','shiny'].includes(engine))return[];const text=sourceText(files.get('src/config.h'));return[['FLAG_NUZLOCKE','Nuzlocke'],['VAR_GAME_DIFFICULTY','Difficulty'],['FLAG_SANDBOX_MODE','Sandbox'],['FLAG_EXP_SHARE','Party Exp. Share'],['FLAG_HARD_LEVEL_CAP','Level cap'],['FLAG_PORTABLE_PC','Portable PC']].flatMap(([symbol,label])=>{const m=text.match(new RegExp('^\\s*#define\\s+'+symbol+'\\s+(0x[\\da-fA-F]+|\\d+)\\b','m'));return m?[{symbol,label,address:Number(m[1]),kind:symbol.startsWith('VAR_')?'variable':'flag'}]:[];});}
