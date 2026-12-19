@@ -83,6 +83,9 @@ try{
  const originalColours=await colours();
  await sheetOpen();await page.locator('#spriteSheetImportBack').click();assert.ok((await readFrames()).every(f=>f.every(n=>!n)));
  await sheetOpen();
+ await page.getByRole('button',{name:'Replace nine frames'}).click();
+ assert.match(await page.locator('#spriteSheetImportError').innerText(),/Choose how the poses/);
+ assert.ok((await readFrames()).every(f=>f.every(n=>!n)),'Unknown order cannot overwrite frames');
  await page.locator('#spriteSheetOrder').selectOption('stands');await page.locator('#spriteSheetColours').selectOption('extract');
  await page.getByRole('button',{name:'Replace nine frames'}).click();
  await page.waitForFunction(()=>document.querySelector('#spriteSheetMode')?.getAttribute('aria-pressed')==='true');
@@ -104,7 +107,7 @@ try{
  await page.locator('#spriteFrameMode').click();
  await page.locator('.sprite-mobile-rail').getByRole('button',{name:'Layers',exact:true}).click();
  await page.locator('#spriteAddLayer').click();await page.locator('.sprite-mobile-sheet-close').click();
- await sheetOpen();await page.getByRole('button',{name:'Replace nine frames'}).click();
+ await sheetOpen();await page.locator('#spriteSheetOrder').selectOption('grouped');await page.getByRole('button',{name:'Replace nine frames'}).click();
  assert.match(await page.locator('#spriteSheetImportError').innerText(),/Keep your existing layers/);
  assert.deepEqual(await readFrames(),changed,'Refused import does not replace another frame');
  await page.locator('#spriteSheetImportBack').click();await page.locator('#spriteMobileSave').click();
