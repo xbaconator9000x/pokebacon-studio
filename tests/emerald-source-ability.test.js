@@ -83,3 +83,43 @@ test('Emerald type and contact conditions compound while the direct ROM compiler
  assert.equal(supportsExtendedAbilityTypes(new Map(),'pokeemerald'),false);
  assert.throws(()=>emeraldAbilityFactors([rule('fire || injected',150)]),/Rule 1/);
 });
+
+test('The custom rainy recipe is one exact switch-in rule, optionally combined with incoming damage',async()=>{
+ const {emeraldCustomAbilityPlan}=await import('../dist/emerald-source-ability.js');
+ const rain={when:'switch_in',condition:'always',target:'field',effect:'weather',parameter:'rain',value:5};
+ assert.deepEqual(emeraldCustomAbilityPlan([rain]),{rain:true,damage:[],factors:null});
+ const damage=rule('contact',50);
+ assert.deepEqual(emeraldCustomAbilityPlan([damage,rain]),{rain:true,damage:[damage],factors:[[4096,2048],[4096,2048],[4096,2048]]});
+ assert.throws(()=>emeraldCustomAbilityPlan([rain,rain]),/one unconditional switch-in rain/);
+ for(const change of [{value:8},{target:'self'},{condition:'weather'},{parameter:'hail'},{effect:'stat_stage'}])
+  assert.throws(()=>emeraldCustomAbilityPlan([{...rain,...change}]),/one unconditional switch-in rain/);
+ assert.throws(()=>emeraldCustomAbilityPlan([rain,{...rain,when:'turn_end',effect:'heal_percent'}]),/not supported/);
+ assert.throws(()=>emeraldAbilityFactors([rain]),/event effects are not supported/);
+});
+
+test('Pinned Emerald rain-only custom ability hooks the stock dispatcher, never changes Fluffy and rejects drift',
+ {skip:!process.env.PB_ABILITY_EXPANSION},async()=>{
+ const {supportsEmeraldSwitchRain}=await import('../dist/emerald-source-ability.js');
+ const root=process.env.PB_ABILITY_EXPANSION;
+ const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h','include/constants/pokemon.h',EMERALD_ABILITY_PATH,
+  'include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h'];
+ const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
+ const rain={when:'switch_in',condition:'always',target:'field',effect:'weather',parameter:'rain',value:5};
+ const rainy={abilityStudio:{abilities:[{id:'rain',name:'Rain Shell',rules:[rain]}]}};
+ const binding={recipeId:'rain',species:'Squirtle',description:'Sets rain on switch-in.'};
+ const settings={version:1,engine:'pokeemerald',archiveId:'source-'+'a'.repeat(64),name:'Expansion',features:{},sprites:[],music:[],customSourceAbility:binding};
+ assert(supportsEmeraldSwitchRain(files,'pokeemerald'));
+ const old=sourceText(files.get(EMERALD_ABILITY_PATH));
+ const build=prepareSourceExport(files,settings,rainy);
+ const now=sourceText(build.files.get(EMERALD_ABILITY_PATH));
+ assert.equal(now.replace('        case ABILITY_POKEBACON_CUSTOM:\n',''),old);
+ assert.throws(()=>prepareSourceExport(files,{...settings,fluffyRecipe:'rain'},rainy),/event effects are not supported/);
+ const unsupported=new Map(files);
+ unsupported.set(EMERALD_ABILITY_PATH,sourceBytes(old+'\n// drift'));
+ assert.equal(supportsEmeraldSwitchRain(unsupported,'pokeemerald'),false);
+ assert.throws(()=>prepareSourceExport(unsupported,settings,rainy),/reviewed Emerald Expansion weather dispatcher/);
+ const changed=new Map(files);
+ changed.set(EMERALD_ABILITY_PATH,sourceBytes(old.replace('case ABILITY_DRIZZLE:', 'case ABILITY_DRIZZLE: /* drift */')));
+ assert.throws(()=>applyEmeraldCustomAbility(changed,'pokeemerald',binding,rainy,files),/reviewed Emerald Expansion weather dispatcher/);
+ assert.throws(()=>applyEmeraldCustomAbility(unsupported,'pokeemerald',binding,rainy,files),/reviewed Emerald Expansion weather dispatcher/);
+});

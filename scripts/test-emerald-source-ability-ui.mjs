@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {join} from 'node:path';
 import {session,assert} from './qa-harness.mjs';
 import {sourceWorkshop} from '../dist/source-ui.js';
 import {abilityMaker} from '../dist/ability-maker.js';
@@ -108,5 +109,54 @@ try{
  if(process.env.PB_NATIVE_ABILITY_TYPES_FIXTURE)for(const p of [EMERALD_ABILITY_PATH,'include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h']){
   assert.deepEqual(extended.get(p),new Uint8Array(fs.readFileSync(process.env.PB_NATIVE_ABILITY_TYPES_FIXTURE+'/'+p)),p);
  }
- console.log('PASS editable ability rules, typed preview, queue, project reopen, exact ZIP/source bytes, move co-export, and unsupported source guard.');
+ await maker.open();$('#abilityMakerNew').click();
+ $('#makerAbilityTemplate').value='drizzle';$('#makerAbilityTemplate').onchange();
+ $('#makerAbilityTemplateAppend').click();
+ $('#makerAbilityName').value='Rain Shell';
+ $('#makerAbilityRuleAdd').click();
+ $('#maIf1').value='contact';$('#maValue1').value=50;
+ $('#maValue1').onchange();submit();
+ const rain=project.abilityStudio.abilities.find(x=>x.name==='Rain Shell');
+ assert.deepEqual(rain.rules,[{when:'switch_in',condition:'always',effect:'weather',value:5,parameter:'rain',target:'field'},r('contact',50)]);
+ await withTypes.open('abilities');
+ const rainChoice=$('#sourceFluffyRecipe');
+ rainChoice.value=[...rainChoice.options].find(o=>o.textContent==='Rain Shell').value;rainChoice.onchange();
+ assert.equal($('#sourceBindFluffy').disabled,true);
+ assert.match($('#sourceAbilityPreview').textContent,/rain on switch-in/);
+ assert.match($('#sourceAbilityPreview').textContent,/Other: 100% ranged \/ 50% contact/);
+ $('#sourceCustomSpecies').value='Squirtle';
+ $('#sourceCustomDescription').value='Rain and contact guard.';
+ $('#sourceBindCustomAbility').onclick();
+ assert.equal(project.sourceEngine.customSourceAbility.recipeId,rain.id);
+ assert.equal(project.sourceEngine.fluffyRecipe,undefined);
+ project=JSON.parse(JSON.stringify(project));
+ const rainy=sourceWorkshop(api);
+ await rainy.open('abilities');
+ assert.match($('#sourceAbilityPreview').textContent,/rain on switch-in/);
+ await rainy.open('build');
+ await $('#sourceExport').onclick();
+ assert.deepEqual(errors,[]);
+ assert.equal(exports.length,3);
+ const rainFiles=await readSourceZip(await exports[2].arrayBuffer());
+ const rainCode=sourceText(rainFiles.get(EMERALD_ABILITY_PATH));
+ assert.match(rainCode,/case ABILITY_POKEBACON_CUSTOM:\n        case ABILITY_DRIZZLE:/);
+ assert.match(rainCode,/case ABILITY_POKEBACON_CUSTOM:\n    \{[\s\S]*?contact \? 2048 : 4096/);
+ assert.match(sourceText(rainFiles.get('src/data/moves_info.h')),/MOVE_PB_STONE_TAP/);
+ assert.throws(()=>prepareSourceExport(drift,project.sourceEngine,project),/exact reviewed Emerald Expansion/);
+ if(process.env.PB_RAIN_NATIVE_OUTPUT){
+  const destination=fs.realpathSync(process.env.PB_RAIN_NATIVE_OUTPUT), writes=[];
+  assert.notEqual(destination,fs.realpathSync(root),'Use a separate clean disposable Expansion checkout.');
+  for(const [name,bytes] of rainFiles){
+   if(name.startsWith('studio/')||name.startsWith('tools/'))continue;
+   assert(files.has(name),name);
+   const prior=Buffer.from(files.get(name));
+   if(prior.equals(Buffer.from(bytes)))continue;
+   const output=join(destination,name);
+   assert.equal(fs.realpathSync(output),output,'Do not overwrite linked source files.');
+   assert.deepEqual(fs.readFileSync(output),prior,'Use a clean matching native build fixture: '+name);
+   writes.push([output,bytes]);
+  }
+  for(const [output,bytes] of writes)fs.writeFileSync(output,bytes);
+ }
+ console.log('PASS ability rules, typed and switch-in rain previews, queue, reopen, exact source ZIP, move co-export, and unsupported source guard.');
 }finally{await s.close();}
