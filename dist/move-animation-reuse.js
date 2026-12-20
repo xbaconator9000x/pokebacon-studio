@@ -156,20 +156,20 @@ export async function installStockMoveAnimationEdits(input,moveEdits,output){
 }
 
 export function supportsNativeMovePreview(sourceHash,moveId){
- return (sourceHash===LEAFGREEN_SHA||sourceHash===RUBY_SHA)?moveId===SCRATCH:
+ return (sourceHash===LEAFGREEN_SHA||sourceHash===RUBY_SHA||sourceHash===SAPPHIRE_SHA)?moveId===SCRATCH:
   (sourceHash===BASELINE||sourceHash===FIRERED_SHA)&&EXPANDED_CHOICES.has(moveId);
 }
 
-// Point the demo's native Scratch (Emerald and Ruby) or Tackle (FRLG) slot at a
+// Point the demo's native Scratch (Emerald, Ruby and Sapphire) or Tackle (FRLG) slot at a
 // verified animation on a disposable copy. Move mechanics and input stay intact.
 async function previewROM(input,moveId,edit,expected){
  if(!EXPANDED_CHOICES.has(moveId))throw Error('No native preview for this move.');
  const output=copyROM(input);
  const {profile,words}=await verify(output);
- if(profile.name!==expected||![EMERALD,FIRERED,LEAFGREEN,RUBY].includes(profile))
+ if(profile.name!==expected||![EMERALD,FIRERED,LEAFGREEN,RUBY,SAPPHIRE].includes(profile))
   throw Error('No native preview for this original ROM.');
- if((profile===LEAFGREEN||profile===RUBY)&&moveId!==SCRATCH)throw Error('No native preview for this move.');
- const slot=profile===EMERALD||profile===RUBY?SCRATCH:TACKLE;
+ if((profile===LEAFGREEN||profile===RUBY||profile===SAPPHIRE)&&moveId!==SCRATCH)throw Error('No native preview for this move.');
+ const slot=profile===EMERALD||profile===RUBY||profile===SAPPHIRE?SCRATCH:TACKLE;
  const pointer=id=>profile.table+id*4;
  for(const id of [slot,moveId]){
   const baseline=id===TACKLE&&profile===LEAFGREEN?profile.demoTackle:animationPointer(profile,id);
@@ -189,6 +189,7 @@ export const emeraldMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'Em
 export const fireRedMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'FireRed');
 export const leafGreenMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'LeafGreen');
 export const rubyMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'Ruby');
+export const sapphireMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'Sapphire');
 
 // Kept for existing tests and compatibility with earlier workbench imports.
 export const installEmeraldMoveAnimationEdits=installStockMoveAnimationEdits;

@@ -1,5 +1,5 @@
 import{createIsolatedPlaytestCore,GBA_KEYS}from'./playtest-core.js';
-import{emeraldMovePreviewROM,fireRedMovePreviewROM,leafGreenMovePreviewROM,rubyMovePreviewROM}from'./move-animation-reuse.js';
+import{emeraldMovePreviewROM,fireRedMovePreviewROM,leafGreenMovePreviewROM,rubyMovePreviewROM,sapphireMovePreviewROM}from'./move-animation-reuse.js';
 import{emeraldMoveDemoRoute,fireRedMoveDemoRoute,rubyMoveDemoRoute}from'./move-animation-demo-route.js';
 
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -27,7 +27,10 @@ const leafGreen=config('LeafGreen',fireRedMoveDemoRoute,hasFireRedMoveDemoMenu,l
  {10:620,85:815},'Tackle');
 const ruby=config('Ruby',rubyMoveDemoRoute,hasRubyMoveDemoMenu,rubyMovePreviewROM,74,
  {10:184,85:394},'Scratch');
-const profiles=new Map([emerald,fireRed,leafGreen,ruby].map(p=>[p.game,p]));
+// The Ruby route was also replayed independently on exact US Sapphire 1.0.
+const sapphire=config('Sapphire',rubyMoveDemoRoute,hasRubyMoveDemoMenu,sapphireMovePreviewROM,74,
+ {10:184,85:394},'Scratch');
+const profiles=new Map([emerald,fireRed,leafGreen,ruby,sapphire].map(p=>[p.game,p]));
 
 async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}){
  const {route,menu,cache}=profile;
@@ -55,6 +58,7 @@ async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}
 export const prepareEmeraldMoveDemo=(...args)=>prepareMoveDemo(emerald,...args);
 export const prepareFireRedMoveDemo=(...args)=>prepareMoveDemo(fireRed,...args);
 export const prepareRubyMoveDemo=(...args)=>prepareMoveDemo(ruby,...args);
+export const prepareSapphireMoveDemo=(...args)=>prepareMoveDemo(sapphire,...args);
 export function bindNativeMovePreview({container,game='Emerald',animation,shake,steps,interval,source,moveId,read,selectionName,loadCore=createIsolatedPlaytestCore}){
  const profile=profiles.get(game);
  if(!container||!profile)return;

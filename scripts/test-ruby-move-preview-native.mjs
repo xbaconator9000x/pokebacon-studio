@@ -6,22 +6,32 @@ import {mkdtemp,copyFile,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {PlaytestCore,GBA_KEYS} from '../dist/playtest-core.js';
-import {rubyMovePreviewROM} from '../dist/move-animation-reuse.js';
-import {prepareRubyMoveDemo,hasRubyMoveDemoMenu} from '../dist/move-animation-preview.js';
+import {rubyMovePreviewROM,sapphireMovePreviewROM} from '../dist/move-animation-reuse.js';
+import {prepareRubyMoveDemo,prepareSapphireMoveDemo,hasRubyMoveDemoMenu} from '../dist/move-animation-preview.js';
 
-const rom=process.env.PBS_STOCK_RUBY_ROM;
-if(!rom)throw Error('Set PBS_STOCK_RUBY_ROM to original US Ruby 1.0.');
+const sapphire=process.argv.includes('--sapphire'),game=sapphire?'Sapphire':'Ruby';
+const varName=sapphire?'PBS_STOCK_SAPPHIRE_ROM':'PBS_STOCK_RUBY_ROM',rom=process.env[varName];
+if(!rom)throw Error(`Set ${varName} to original US ${game} 1.0.`);
 const clean=new Uint8Array(await readFile(rom));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-assert.equal(sha(clean),'53d591215de2cab847d14fbcf8c516f0128cfa8556f1236065e0535aa5936d4e');
-const tmp=await mkdtemp(join(tmpdir(),'pb-ruby-core-'));
+const profile=sapphire?{
+ digest:'c36c1b899503e8823ee7eb607eea583adcef7ea92ff804838b193c227f2c6657',
+ prepare:prepareSapphireMoveDemo,preview:sapphireMovePreviewROM,
+ table:0x1c70f8,scratch:0x081ce168,thunder:0x081c879a,shake:0x1ce18c
+}:{
+ digest:'53d591215de2cab847d14fbcf8c516f0128cfa8556f1236065e0535aa5936d4e',
+ prepare:prepareRubyMoveDemo,preview:rubyMovePreviewROM,
+ table:0x1c7168,scratch:0x081ce1d8,thunder:0x081c880a,shake:0x1ce1fc
+};
+assert.equal(sha(clean),profile.digest);
+const tmp=await mkdtemp(join(tmpdir(),'pb-rs-core-'));
 let core;
 try{
  const loader=join(tmp,'mgba.cjs');
  await copyFile(resolve('dist/vendor/mgba/mgba.js'),loader);
  const factory=createRequire(import.meta.url)(loader);
  core=new PlaytestCore(await factory({locateFile:name=>resolve('dist/vendor/mgba',name)}));
- const state=await prepareRubyMoveDemo(core,clean);
+ const state=await profile.prepare(core,clean);
  const battle=()=>{
   // Pinned mGBA serialized WRAM (0x21000) and exact pokeruby ELF symbols.
   const b=core.snapshot(),v=new DataView(b.buffer,b.byteOffset,b.byteLength);
@@ -34,11 +44,11 @@ try{
   };
  };
  const results=[];
- for(const [donor,script,shake] of [[null,0x081ce1d8,null],[85,0x081c880a,null],[null,0x081ce1d8,7]]){
-  const demo=await rubyMovePreviewROM(clean,10,{animationDonor:donor,animationShake:shake});
+ for(const [donor,script,shake] of [[null,profile.scratch,null],[85,profile.thunder,null],[null,profile.scratch,7]]){
+  const demo=await profile.preview(clean,10,{animationDonor:donor,animationShake:shake});
   const expected=clean.slice();
-  new DataView(expected.buffer).setUint32(0x1c7168+10*4,script,true);
-  if(shake!=null)expected[0x1ce1fc]=shake;
+  new DataView(expected.buffer).setUint32(profile.table+10*4,script,true);
+  if(shake!=null)expected[profile.shake]=shake;
   assert.deepEqual(demo,expected,'only Scratch’s visual pointer or original shake may change');
   core.load(demo);core.restore(state);
   if(!hasRubyMoveDemoMenu(core.video()))core.frame();
@@ -63,8 +73,8 @@ try{
   assert.deepEqual(r.attack,stock.attack,'Scratch uses the same move, damage and PP');
   assert.deepEqual(r.final,stock.final,'the complete native turn ends with the same HP');
  }
- await assert.rejects(rubyMovePreviewROM(clean,33,{}),/No native preview/);
- await assert.rejects(rubyMovePreviewROM(clean,10,{animationDonor:52}),/not been verified/);
- await assert.rejects(rubyMovePreviewROM(clean,10,{animationShakeSteps:12}),/timing is only verified/);
- console.log('PASS exact Ruby: three native Scratch visuals, matching move/damage/PP and settled HP.');
+ await assert.rejects(profile.preview(clean,33,{}),/No native preview/);
+ await assert.rejects(profile.preview(clean,10,{animationDonor:52}),/not been verified/);
+ await assert.rejects(profile.preview(clean,10,{animationShakeSteps:12}),/timing is only verified/);
+ console.log(`PASS exact ${game}: three native Scratch visuals, matching move/damage/PP and settled HP.`);
 }finally{core?.unload();await rm(tmp,{recursive:true,force:true});}
