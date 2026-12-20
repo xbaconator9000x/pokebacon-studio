@@ -62,8 +62,14 @@ export function applyEmeraldSourceAbility(files,engine,id,project){
  const target=emeraldAbilitySupport(files,engine);
  if(!target)throw Error('The attached source does not match the verified stock Emerald Expansion Fluffy case. Remove the binding or reattach supported source.');
  const factors=emeraldAbilityFactors(sourceAbilityRecipe(project,id).rules);
- const body=[
-  '    case ABILITY_FLUFFY:',
+ const body=emeraldAbilityCase('ABILITY_FLUFFY',factors,target.eol);
+ const next=new Map(files);
+ next.set(EMERALD_ABILITY_PATH,sourceBytes(target.original.replace(target.anchor,()=>body)));
+ return next;
+}
+function emeraldAbilityCase(symbol,factors,eol){
+ return [
+  '    case '+symbol+':',
   '    {',
   '        // PokeBacon: incoming rules compiled to six Q4.12 coefficients.',
   '        bool32 contact = '+contactCall+';',
@@ -77,8 +83,65 @@ export function applyEmeraldSourceAbility(files,engine,id,project){
   '        break;',
   '    }',
   '',
- ].join(target.eol);
- const next=new Map(files);
- next.set(EMERALD_ABILITY_PATH,sourceBytes(target.original.replace(target.anchor,()=>body)));
+ ].join(eol);
+}
+
+const enumPath='include/constants/abilities.h';
+const infoPath='src/data/abilities.h';
+const enabledPath='include/config/species_enabled.h';
+const speciesPath='src/data/pokemon/species_info/gen_1_families.h';
+export const EMERALD_CUSTOM_ABILITY='ABILITY_POKEBACON_CUSTOM';
+const enumTail='    ABILITY_AURA_GUARD = 319,\n    ABILITIES_COUNT_GEN9,\n    ABILITIES_COUNT = ABILITIES_COUNT_GEN9,\n};';
+const infoTail='    [ABILITY_AURA_GUARD] =\n    {\n        .name = _("Aura Guard"),\n        .description = COMPOUND_STRING("Unimplemented."),\n    },\n};';
+const speciesSlots=Object.freeze({
+ Bulbasaur:['ABILITY_OVERGROW','ABILITY_CHLOROPHYLL'],
+ Charmander:['ABILITY_BLAZE','ABILITY_SOLAR_POWER'],
+ Squirtle:['ABILITY_TORRENT','ABILITY_RAIN_DISH'],
+});
+export function emeraldCustomAbilitySupport(files,engine){
+ const battle=emeraldAbilitySupport(files,engine);
+ if(!battle||![enumPath,infoPath,speciesPath,enabledPath].every(p=>files.has(p)))return [];
+ const en=sourceText(files.get(enumPath)), info=sourceText(files.get(infoPath)), sp=sourceText(files.get(speciesPath));
+ if(!once(en,enumTail)||!once(en,'enum __attribute__((packed)) Ability\n{')||!once(info,infoTail)
+  ||!once(info,'const struct AbilityInfo gAbilitiesInfo[ABILITIES_COUNT] =\n{')
+  ||[en,info,sp,battle.original].some(text=>text.includes(EMERALD_CUSTOM_ABILITY)))return [];
+ const enabled=sourceText(files.get(enabledPath));
+ const macro=name=>Array.from(enabled.matchAll(new RegExp('^#\\s*define[\\t ]+'+name+'[\\t ]+([A-Za-z0-9_]+)(?:[\\t ]*//[^\\r\\n]*)?[\\t ]*\\r?$','gm')),m=>m[1]);
+ const isTrue=name=>{const m=macro(name);return m.length===1&&m[0]==='TRUE';};
+ return Object.keys(speciesSlots).filter(name=>{
+  const flags=macro('P_FAMILY_'+name.toUpperCase());
+  return flags.length===1&&(flags[0]==='TRUE'||(flags[0]==='P_GEN_1_POKEMON'&&isTrue(flags[0])))&&customSpeciesSite(sp,name);
+ });
+}
+function customSpeciesSite(text,name){
+ if(!Object.hasOwn(speciesSlots,name))return null;
+ const key=name.toUpperCase(), header='#if P_FAMILY_'+key+'\n    [SPECIES_'+key+'] =\n    {\n';
+ if(!once(text,header))return null;
+ const start=text.indexOf(header)+header.length;
+ const end=text.indexOf('\n    },',start);
+ if(end<0)return null;
+ const section=text.slice(start,end), [old,hidden]=speciesSlots[name];
+ const row='        .abilities = { '+old+', ABILITY_NONE, '+hidden+' },';
+ if(!once(section,row)||!once(section,'        .speciesName = _("'+name+'"),')||section.indexOf('.abilities')!==section.lastIndexOf('.abilities'))return null;
+ return {at:start+section.indexOf(row),row,old};
+}
+export function validEmeraldCustomText(name,description){
+ return typeof name==='string'&&/^[A-Za-z][A-Za-z0-9 ]{0,15}$/.test(name)&&name===name.trim()
+  &&typeof description==='string'&&/^[A-Za-z0-9 .,!?-]{1,26}$/.test(description)&&description===description.trim();
+}
+export function applyEmeraldCustomAbility(files,engine,binding,project){
+ if(binding===undefined)return files;
+ if(!emeraldCustomAbilitySupport(files,engine).includes(binding.species))
+  throw Error('This source does not match the stock Emerald Expansion custom ability sites.');
+ const recipe=sourceAbilityRecipe(project,binding.recipeId);
+ if(!validEmeraldCustomText(recipe.name,binding.description))throw Error('Use a name of up to 16 letters, numbers or spaces starting with a letter and a short plain-text description (up to 26 characters).');
+ const battle=emeraldAbilitySupport(files,engine), factors=emeraldAbilityFactors(recipe.rules);
+ const en=sourceText(files.get(enumPath)), info=sourceText(files.get(infoPath)), sp=sourceText(files.get(speciesPath));
+ const site=customSpeciesSite(sp,binding.species), next=new Map(files), symbol=EMERALD_CUSTOM_ABILITY;
+ next.set(enumPath,sourceBytes(en.replace(enumTail,()=>enumTail.replace('    ABILITIES_COUNT = ABILITIES_COUNT_GEN9,','    '+symbol+' = ABILITIES_COUNT_GEN9,\n    ABILITIES_COUNT,'))));
+ const entry='    ['+symbol+'] =\n    {\n        .name = _("'+recipe.name+'"),\n        .description = COMPOUND_STRING("'+binding.description+'"),\n    },\n';
+ next.set(infoPath,sourceBytes(info.replace(infoTail,()=>infoTail.slice(0,-2)+'\n'+entry+'};')));
+ next.set(speciesPath,sourceBytes(sp.slice(0,site.at)+site.row.replace(site.old,symbol)+sp.slice(site.at+site.row.length)));
+ next.set(EMERALD_ABILITY_PATH,sourceBytes(battle.original.replace(battle.anchor,()=>emeraldAbilityCase(symbol,factors,battle.eol)+battle.anchor)));
  return next;
 }

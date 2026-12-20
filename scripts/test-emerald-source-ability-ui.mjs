@@ -6,7 +6,7 @@ import {readSourceZip,sourceText} from '../dist/source-archive.js';
 
 const root=process.env.PB_ABILITY_EXPANSION;
 if(!root)throw Error('Set PB_ABILITY_EXPANSION to the pinned Expansion checkout.');
-const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h',EMERALD_ABILITY_PATH];
+const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h','include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h',EMERALD_ABILITY_PATH];
 const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
 const s=await session({},true),{$,w}=s;
 globalThis.document=w.document;
@@ -28,6 +28,10 @@ try{
  assert.match($('#sourceAbilityPreview').textContent,/Water: 50% ranged \/ 25% contact/);
  $('#sourceBindFluffy').onclick();
  assert.equal(project.sourceEngine.fluffyRecipe,'custom');
+ $('#sourceCustomSpecies').value='Squirtle';
+ $('#sourceCustomDescription').value='Softens incoming blows.';
+ $('#sourceBindCustomAbility').onclick();
+ assert.deepEqual(project.sourceEngine.customSourceAbility,{recipeId:'custom',species:'Squirtle',description:'Softens incoming blows.'});
  project=JSON.parse(JSON.stringify(project));
  const reopened=sourceWorkshop(api);
  await reopened.open('abilities');
@@ -40,7 +44,11 @@ try{
  assert.equal(exports.length,1);
  const entries=await readSourceZip(await exports[0].arrayBuffer());
  assert.match(sourceText(entries.get(EMERALD_ABILITY_PATH)),/modifier = contact \? 1024 : 2048;/);
+ assert.match(sourceText(entries.get('src/data/abilities.h')),/ABILITY_POKEBACON_CUSTOM/);
  await reopened.open('abilities');
+ assert.equal($('#sourceCustomSpecies').value,'Squirtle');
+ $('#sourceClearCustomAbility').onclick();
+ assert.equal(project.sourceEngine.customSourceAbility,undefined);
  $('#sourceClearFluffy').onclick();
  assert.equal(project.sourceEngine.fluffyRecipe,undefined);
  console.log('PASS Ability rules tab, preview, queue, project reopen, exported ZIP and clear.');

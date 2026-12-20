@@ -47,3 +47,23 @@ test('one export applies the native move and ability changes to separate source 
  assert.deepEqual(noMove.report.changes.map(c=>c.path),[EMERALD_ABILITY_PATH]);
  assert.deepEqual(noAbility.report.changes.map(c=>c.path),[SOURCE_MOVE_TABLE]);
 });
+
+test('an allocated ability, an optional Fluffy override and move rules coexist in a single source export',{skip:!root},()=>{
+ const abilityPaths=['include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h'];
+ const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h',EMERALD_ABILITY_PATH,SOURCE_MOVE_TABLE,...abilityPaths,...SOURCE_MOVE_EFFECT_RUNTIME.map(r=>r[0])];
+ const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
+ const before=new Map([...files].map(([p,b])=>[p,b.slice()]));
+ const project=buildProject();
+ project.abilityStudio.abilities.push({...recipe,id:'brand-new',name:'Tidal Coat'});
+ project.sourceEngine.customSourceAbility={recipeId:'brand-new',species:'Squirtle',description:'Softens incoming blows.'};
+ const settings=JSON.parse(JSON.stringify(project.sourceEngine));
+ const exported=prepareSourceExport(files,settings,project);
+ assert.deepEqual(exported.report.changes.map(c=>c.path).sort(),[EMERALD_ABILITY_PATH,SOURCE_MOVE_TABLE,...abilityPaths.slice(0,3)].sort());
+ assert.deepEqual(exported.report.customAbility,{slot:'ABILITY_POKEBACON_CUSTOM',...settings.customSourceAbility});
+ assert.equal(exported.report.ability.recipeId,recipe.id);
+ assert.deepEqual(exported.report.moveEffects,settings.moveEffects);
+ const defender=sourceText(exported.files.get(EMERALD_ABILITY_PATH));
+ assert.match(defender,/case ABILITY_FLUFFY:\s*\{\s*\/\/ PokeBacon:/);
+ assert.match(defender,/case ABILITY_POKEBACON_CUSTOM:/);
+ assert.deepEqual(files,before);
+});
