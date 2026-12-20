@@ -10,6 +10,12 @@ export const SOURCE_MOVE_EFFECT_RUNTIME=Object.freeze([
  ['src/battle_script_commands.c',422738,0x591a364],
  ['src/battle_set_effect.c',57248,0x8a8e20bf],
 ]);
+// Runtime fingerprints are accepted as a pair from one reviewed build.
+export const SOURCE_MOVE_EFFECT_RUNTIME_1172=Object.freeze([
+ ...SOURCE_MOVE_EFFECT_RUNTIME.slice(0,2),
+ ['src/battle_script_commands.c',424846,0xf74ea4e0],
+ ['src/battle_set_effect.c',57301,0x130c3694],
+]);
 export const SOURCE_MOVE_EFFECTS=Object.freeze({
  burn:['Burn target','MOVE_EFFECT_BURN'],paralyse:['Paralyse target','MOVE_EFFECT_PARALYSIS'],
  poison:['Poison target','MOVE_EFFECT_POISON'],confuse:['Confuse target','MOVE_EFFECT_CONFUSION'],
@@ -21,9 +27,9 @@ const sym=/^MOVE_[A-Z0-9_]{1,64}$/;
 // Mask quoted tokens and comments while retaining their positions, line breaks and braces in code.
 const masking=/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/g;
 function table(files,engine){
- if(engine!=='pokeemerald'||!SOURCE_MOVE_EFFECT_RUNTIME.every(([p,n,c])=>{
+ if(engine!=='pokeemerald'||![SOURCE_MOVE_EFFECT_RUNTIME,SOURCE_MOVE_EFFECT_RUNTIME_1172].some(profile=>profile.every(([p,n,c])=>{
   const b=files.get(p);return b?.length===n&&crc32(b)===c;
- }))return;
+ })))return;
  const b=files.get(SOURCE_MOVE_TABLE);
  if(!b||b.length>3e6)return;
  const raw=sourceText(b);
@@ -32,9 +38,14 @@ function table(files,engine){
 }
 function candidates(raw){
  const m=raw.replace(masking,s=>s.replace(/[^\r\n]/g,' ')), found=new Map(), counts=new Map();
+ // The guarded native table places Z/Max moves after this boundary. They
+ // can look like basic attacks syntactically but take special battle paths.
+ const boundary=[...m.matchAll(/^    \[MOVE_BREAKNECK_BLITZ\]\s*=\s*\{/gm)];
+ if(boundary.length!==1)return [];
  const head=/^    \[(MOVE_[A-Z0-9_]+)\]\s*=\s*\{/gm;
  for(const match of m.matchAll(head)){
   const id=match[1];counts.set(id,(counts.get(id)||0)+1);
+  if(match.index>=boundary[0].index)continue;
   const start=match.index+match[0].length;
   let end=start,depth=1;
   while(end<m.length&&depth){const x=m[end++];if(x==='{')depth++;if(x==='}')depth--;}

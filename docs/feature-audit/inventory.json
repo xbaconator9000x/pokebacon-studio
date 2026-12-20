@@ -2634,7 +2634,7 @@
         "Complete applicable Import → Inspect → Edit → Save → Reopen → Export → Execute → Reimport → Validate checks; keep unsupported bytes unchanged."
       ],
       "verification": {
-        "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered extra-effect rules remain design-only.",
+        "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered rule cards in the binary editor remain design-only. Reviewed Emerald Expansion source pins separately compile limited ordered secondary effects for eligible existing moves.",
         "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
