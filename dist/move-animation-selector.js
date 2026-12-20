@@ -1,0 +1,33 @@
+import {stockMoveAnimationGame,emeraldAnimationReuseOptions,emeraldScratchShakeDefault,emeraldScratchShakeStrengths,supportsStockShakeTiming,scratchShakeTimingDefaults,scratchShakeStepCounts,scratchShakeIntervals} from './move-animation-reuse.js';
+
+export function moveAnimationSelector(sourceHash,moveId,savedDonor,savedShake,savedSteps,savedInterval){
+ const game=stockMoveAnimationGame(sourceHash,moveId);
+ if(!game)return '';
+ const [{donorId,donorName}]=emeraldAnimationReuseOptions;
+ const showShake=savedDonor!==donorId;
+ const strengthOptions=emeraldScratchShakeStrengths.map((strength,i)=>`<option value="${strength}" ${(savedShake??emeraldScratchShakeDefault)===strength?'selected':''}>${['Subtle','Original','Strong'][i]} (${strength} px)</option>`).join('');
+ const option=(items,selected,def)=>items.map(n=>`<option value="${n}" ${n===(selected??def)?'selected':''}>${n}${n===def?' (original)':''}</option>`).join('');
+ const timing=supportsStockShakeTiming(sourceHash,moveId)?`<div class="field-row"><label>Impact steps<select id="moveAnimationSteps" ${showShake?'':'disabled'}>${option(scratchShakeStepCounts,savedSteps,scratchShakeTimingDefaults.steps)}</select></label><label>Frames between shifts<select id="moveAnimationInterval" ${showShake?'':'disabled'}>${option(scratchShakeIntervals,savedInterval,scratchShakeTimingDefaults.interval)}</select></label></div><p class="hint-line">Controls how many times the target changes position, and how long it holds each position. Only changes the impact phase, not the whole animation.</p>`:'';
+ return `<label>Battle animation<select id="moveAnimation" aria-describedby="moveAnimationHint"><option value="">Default (Scratch)</option><option value="${donorId}" ${savedDonor===donorId?'selected':''}>${donorName}</option></select></label><p id="moveAnimationHint" class="hint-line">Changes the visuals, not damage or effects. These settings are for the original US ${game} 1.0 ROM only.</p><div id="moveShakePanel" ${showShake?'':'hidden'}><label>Impact shake<select id="moveAnimationShake" aria-describedby="moveShakeHint" ${showShake?'':'disabled'}>${strengthOptions}</select></label><p id="moveShakeHint" class="hint-line">How far Scratch nudges the target sideways on impact. Only applies to Scratch’s original animation.</p>${timing}</div>`;
+}
+
+export function bindMoveAnimationSelector(animation,shake,panel,steps,interval){
+ if(!animation||!shake||!panel)return;
+ animation.addEventListener('change',()=>{
+  panel.hidden=shake.disabled=animation.value!=='';
+  for(const control of [steps,interval])if(control)control.disabled=panel.hidden;
+ });
+}
+
+export function readMoveAnimationSelector(element,shake,steps,interval){
+ if(!element)return {};
+ const animationDonor=element.value===''?null:Number(element.value);
+ if(!shake)return {animationDonor};
+ const strength=Number(shake.value);
+ if(animationDonor==null&&!emeraldScratchShakeStrengths.includes(strength))throw Error('Unsupported Scratch impact shake strength.');
+ const patch={animationDonor,animationShake:animationDonor==null&&strength!==emeraldScratchShakeDefault?strength:null};
+ if(!steps||!interval)return patch;
+ const counts=Number(steps.value),cadence=Number(interval.value);
+ if(animationDonor==null&&(!scratchShakeStepCounts.includes(counts)||!scratchShakeIntervals.includes(cadence)))throw Error('Unsupported Scratch impact timing.');
+ return {...patch,animationShakeSteps:animationDonor==null&&counts!==scratchShakeTimingDefaults.steps?counts:null,animationShakeInterval:animationDonor==null&&cadence!==scratchShakeTimingDefaults.interval?cadence:null};
+}

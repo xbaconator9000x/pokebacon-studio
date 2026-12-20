@@ -8,8 +8,8 @@ import { applyGameDataEdits } from '../dist/game-data.js';
 import { gameWorkshop } from '../dist/game-ui.js';
 import { RomOutput, buildRom } from '../dist/rom-writer.js';
 import { discoverItemTable } from '../dist/rom-items.js';
-import { newProject } from '../dist/model.js';
-import { editsFor } from '../dist/game-edits.js';
+import { newProject, snapshot, restore } from '../dist/model.js';
+import { editsFor, validateGameEdits, movePlanWarning } from '../dist/game-edits.js';
 
 const BASE = 0x08000000;
 function fixture({stride=268, learnMoves=true, itemOnly=false, pointerItems=true}={}) {
@@ -186,4 +186,23 @@ test('Pokémon edit opens level-up moves with an inline table and hides the acti
       }
     }
   }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old;}
+});
+
+test('planned move rule rows survive a project reopen and never change a native export',async()=>{
+ const c=await context(),project=newProject('Move designs');project.maps=[];
+ const e=editsFor(project,c.hash,true);e.moves={1:{power:75}};
+ const compile=(p)=>buildRom(p,c.reader,{sourceId:c.hash,renderMap(){throw Error('No maps changed.');}});
+ const baseline=await compile(project);
+ const planned=[{trigger:0,condition:1,percent:40,action:0},{trigger:1,condition:0,action:2}];
+ e.movePlans={1:structuredClone(planned)};
+ const reopened=newProject('New tab');restore(reopened,snapshot(project));validateGameEdits(reopened);
+ assert.deepEqual(editsFor(reopened,c.hash).movePlans[1],planned);
+ assert.equal(movePlanWarning(reopened,'b'.repeat(64)),'');
+ const out=await compile(reopened);
+ assert.deepEqual(out.bytes,baseline.bytes);
+ assert.deepEqual(out.dataReports,baseline.dataReports);
+ assert.ok(out.warnings.some(x=>x.includes('2 planned move effects')&&x.includes('not be included in the ROM')));
+ for(const bad of [{trigger:9,condition:0,action:2},{trigger:0,condition:1,action:2,percent:0},{trigger:0,condition:0,action:9},{trigger:0,condition:0,action:2,enabled:true}]){
+  editsFor(reopened,c.hash).movePlans[1]=[bad];assert.throws(()=>validateGameEdits(reopened),/planned rule|percentage/);
+ }
 });

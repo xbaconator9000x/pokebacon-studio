@@ -7,7 +7,17 @@ The audit distinguishes implemented, tested, integrated and released features.
 
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
 
-This is what I've been working on lately:
+## What's new in 4.75.0
+
+- **Game data → Moves:** copy settings from another move and use verified built-in battle effects. Stock English GBA games support specific presets, not arbitrary battle scripting. Heart & Soul 2.0.6 lets you set Physical or Special damage in Modern mode and toggle contact separately. On supported stock ROMs, Scratch can borrow Thunderbolt's animation or adjust its original impact shake; Emerald also exposes timing controls.
+- **Ability recipes:** reuse and share rule recipes between Studio projects. Native compilation is limited to the recognised Shattered profile and the rules its exporter accepts. Move rules under **Plan extra effects** are notes for your project, not executable game logic.
+- **Engine & source → Features → Starting options:** supported pokefirered source projects can turn on National Mode for new games, enable direct-use trade evolution items or add the Link Cable, and use an optional one-hour gameplay clock for Eevee’s day/night friendship evolutions. Rebuild the source; these are not switches for editing an already-compiled ROM.
+- **Sprite workshop:** import supported sprites from your own GBA games into an offline library and use original Studio templates. Trainer portraits are separate from NPC walking sprites. In a custom group, choose to keep the palette or extract colours for just the selected view and variant, without recolouring other views.
+- **Help:** print the entire training manual or [download the PDF](docs/manual/PokeBacon-Studio-Training-Manual.pdf?raw=true).
+
+[Battle editing tutorial](docs/tutorials/README.md#battle-editing) · [Sprite library tutorial](docs/tutorials/README.md#sprite-library) · [FireRed starting options](docs/tutorials/README.md#starting-options)
+
+### Earlier updates
 
 - Edit nine overworld poses on one canvas or switch to a single frame with a previous-pose guide. Import a whole walking sheet into a custom Character group without shrinking it.
 - Heart & Soul 2.0.6: recolour Johto flowers, shore water and edges, or waterfalls under **Projects → Animated tiles**. The original animation timing stays in place.
@@ -32,6 +42,8 @@ Open a supported base ROM, build your world, add its characters and story, make 
 
 **[Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/)** — no install needed. Open the link in your browser, choose **Open ROM**, and select your own `.gba` file. You don't need GitHub or a development setup to use it.
 
+[Launcher page](https://xbaconator9000x.github.io/pokebacon-studio/launcher.html) has shortcuts to the editor, Android download and tutorials. The editor link above still opens the app directly.
+
 The Android APK packages the editor for offline use. The browser version is available at the link above. Back up your projects before clearing app or browser data; those saves aren't a cloud account or an automatic sync between devices.
 
 **[Install the web app on your Home Screen](https://xbaconator9000x.github.io/pokebacon-studio/install.html)** — Android gets an install prompt when supported; iPhone and iPad get the short Safari instructions. The Apple web version needs no signing or App Store download. It uses the same web editor; keep exported project backups.
@@ -40,13 +52,15 @@ The Android APK packages the editor for offline use. The browser version is avai
 
 **Found a bug or something that won’t work?** [Open an issue](https://github.com/xbaconator9000x/pokebacon-studio/issues) and tell me what you were doing, your app version and device/browser. Screenshots or a short screen recording would be brilliant, plus the steps to make it happen again.
 
-**[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. The [written version](docs/manual/README.md) is in the repo.
+**[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. The [written version](docs/manual/README.md) and [printable PDF](docs/manual/PokeBacon-Studio-Training-Manual.pdf?raw=true) are in the repo.
 
 **[Tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html)** — editing wild Pokémon and moves, using source projects, and updating. The [written version](docs/tutorials/README.md) is in the repo.
 
 - [Export movesets, items or moves](docs/tutorials/README.md#export-game-data): leave the two map artwork options off. Only tick **Export only the linked maps** if you're happy keeping unlinked maps and copies out of the ROM. Use **Compile & review** to check what was written.
 - [Edit long NPC dialogue](docs/tutorials/README.md#npc-dialogue): open the imported pin and choose **Edit original dialogue (keep script behaviour)**. Test each branch in a separate export. On the current source editor, pin settings only show fields that apply to the event, such as NPC movement, a trigger condition or a hidden-item reward. Editing dialogue doesn't change the original script.
 - [Find game text without a pin](docs/tutorials/README.md#find-game-text): go to **Projects → Game text and rules → ROM dialogue** to search decoded messages, including map-entry text. Use **Menu text** for supported menu labels. Unindexed text isn't editable through these tools.
+
+See the [Starting options and Dex expansion notes](docs/feature-audit/STARTING_OPTIONS_DEV.md) for planned engine-specific features and verified FireRed source options.
 
 ## On a phone
 

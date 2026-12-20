@@ -9,9 +9,10 @@ const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const root=path.resolve('dist'),screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
-const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
+ if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
  if(name==='__fixture.mjs'){res.setHeader('Content-Type','text/javascript');res.end(fs.readFileSync('scripts/synthetic-map-rom.mjs'));return;}
  const file=path.resolve(root,name);if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
  const mime=({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream';
@@ -29,10 +30,124 @@ page.on('request',r=>pending.add(r.url()));page.on('requestfinished',r=>pending.
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 page.on('response',r=>{if(r.request().resourceType()==='script'&&!/javascript|json/.test(r.headers()['content-type']||''))console.log('Script response:',r.url(),r.headers()['content-type']);});
+// This harness blocks the service worker. Start the real save worker while
+// online so its own module graph (separate from the page's) is loaded.
+const warmSaveWorker=()=>page.evaluate(async()=>{__releaseQA.change(()=>{});await __releaseQA.persist();});
 const leaveHome=async()=>{await page.locator('#home').waitFor({state:'visible'});await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);};
 try{
  await page.goto('http://127.0.0.1:'+server.address().port);try{await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden,{},{timeout:15000});}catch(error){throw Error('Editor did not open: '+errors.join('; ')+' / pending '+JSON.stringify([...pending])+' / '+await page.evaluate(()=>JSON.stringify({project:globalThis.__releaseQA?.project()?.name,images:[...document.images].map(i=>({src:i.src,complete:i.complete}))}))+' / '+await page.locator('body').innerText());}
  await page.screenshot({path:path.join(screens,'home-launch.png')});await leaveHome();
+ await page.evaluate(async()=>{
+  const {chooseNPCAppearance}=await import('/npc-picker.js');
+  const qa=globalThis.__releaseQA;
+  chooseNPCAppearance({project:qa.project,session:()=>null,change:qa.change,
+   esc:qa.esc,modal:qa.modal,
+   error:e=>{throw e;}},{onPick:r=>{globalThis.__starterPick=r;},onBack:()=>{}});
+ });
+ await warmSaveWorker();
+ await context.setOffline(true);
+ await page.screenshot({path:path.join(screens,'offline-npc-starter-library.png')});
+ await page.locator('#npcPickerSource').selectOption('starter');
+ await page.locator('#npcPickerSearch').fill('green field');
+ assert.equal(await page.locator('[data-npc-appearance]').count(),1);
+ await page.locator('[data-npc-appearance]').click();
+ assert.equal(await page.evaluate(()=>{const g=__releaseQA.project().spriteStudio.groups.find(g=>g.id===__starterPick.spriteGroupId);return g.views.overworld.frames.length;}),9);
+ await context.setOffline(false);
+ await page.evaluate(async()=>{
+  const {syntheticSpriteLibraryGame}=await import('/__fixture.mjs');
+  globalThis.__spriteFixtures=await Promise.all([syntheticSpriteLibraryGame(1),syntheticSpriteLibraryGame(2)]).then(a=>a.map(b=>Array.from(b)));
+ });
+ const [a,b]=await page.evaluate(()=>__spriteFixtures);
+ await page.locator('#npcPickerBundled').click();
+ assert.equal(await page.locator('#spriteLibraryType option[value=trainers]').count(),0);
+ // Simulate the installed library's previous schema without seeding any art
+ // from external games. The second import must fill portraits in-place.
+ await page.evaluate(async bytes=>{
+  const lib=await import('/sprite-library.js');
+  await lib.importSpriteGame(new File([Uint8Array.from(bytes)],'Game Green.gba'));
+  const [game]=await lib.localSpriteGames();
+  delete game.trainers;
+  await new Promise((resolve,reject)=>{
+   const request=indexedDB.open('pokebacon-personal-sprite-library',1);
+   request.onerror=()=>reject(request.error);
+   request.onsuccess=()=>{
+    const db=request.result,tx=db.transaction('games','readwrite');tx.objectStore('games').put(game);
+    tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};
+   };
+  });
+ },b);
+ await page.locator('#libraryFiles').setInputFiles([
+  {name:'Game Red.gba',mimeType:'application/octet-stream',buffer:Buffer.from(a)},
+  {name:'Broken.gba',mimeType:'application/octet-stream',buffer:Buffer.alloc(512)},
+  {name:'Game Green.gba',mimeType:'application/octet-stream',buffer:Buffer.from(b)},
+  {name:'Second copy.gba',mimeType:'application/octet-stream',buffer:Buffer.from(a)}
+ ]);
+ await page.waitForFunction(()=>document.querySelector('#spriteLibraryStatus')?.textContent.includes('already in the library'));
+ const result=await page.locator('#spriteLibraryStatus').innerText();
+ assert.match(result,/Game Red.gba: 1 people, 1 Pokémon, 0 trainer portraits/);assert.match(result,/Game Green.gba: refreshed · 1 people, 1 Pokémon, 148 trainer portraits/);assert.match(result,/Broken.gba: No supported sprite tables/);
+ const originalGames=await page.evaluate(async()=>(await (await import('/sprite-library.js')).localSpriteGames()).map(g=>[g.id,g.name]));
+ const greenId=originalGames.find(r=>r[1]==='Game Green')[0];
+ assert.equal(await page.locator('#spriteLibraryManage').isVisible(),false);
+ await page.locator('#spriteLibraryGame').selectOption(greenId);
+ await page.locator('#spriteLibraryManage summary').click();
+ await page.locator('#spriteLibraryName').fill('   ');
+ await page.locator('#renameLibraryGame').click();
+ await page.waitForFunction(()=>document.querySelector('#spriteLibraryStatus')?.textContent.includes('1–120'));
+ await context.setOffline(true);
+ await page.locator('#spriteLibraryName').fill('Game Red');
+ await page.locator('#renameLibraryGame').click();
+ await page.waitForFunction(()=>document.querySelector('#spriteLibraryStatus')?.textContent.includes('saved as Game Red'));
+ const sameNameOptions=await page.locator('#spriteLibraryGame option').allTextContents();
+ assert.equal(sameNameOptions.filter(t=>/^Game Red \([a-f0-9]{8}\)$/.test(t)).length,2);
+ assert.equal(await page.locator('#spriteLibraryGame').inputValue(),greenId);
+ await page.locator('#spriteLibraryName').fill('  Johto   Test  ');
+ await page.locator('#renameLibraryGame').click();
+ await page.waitForFunction(()=>document.querySelector('#spriteLibraryStatus')?.textContent.includes('saved as Johto Test'));
+ await context.setOffline(false);
+ const beforeReload=await page.evaluate(async()=>(await (await import('/sprite-library.js')).localSpriteGames()).map(g=>[g.id,g.name]));
+ assert.equal(beforeReload.length,2);
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await page.evaluate(()=>__releaseQA.sprites().open());
+ if(await page.locator('.sprite-mobile-title').isVisible())await page.locator('.sprite-mobile-title').click();
+ await page.locator('#spriteLocalLibrary, #spriteGroupLibrary').click();
+ await page.locator('#spriteLibraryGame').waitFor();
+ await warmSaveWorker();
+ await context.setOffline(true);
+ await page.locator('#spriteLibraryType').selectOption('pokemon');
+ await page.locator('#bundledNPCSearch').fill('art');
+ assert.equal(await page.locator('[data-bundled-npc]').count(),2);
+ await page.locator('#spriteLibraryGame').selectOption(beforeReload.find(r=>r[1]==='Johto Test')[0]);
+ assert.equal(await page.locator('[data-bundled-npc]').count(),1);
+ await page.locator('[data-bundled-npc]').click();
+ await page.waitForFunction(()=>__releaseQA.sprites().state.pixels?.[0]===2);
+ assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.choice.side),'front');
+ const stored=await page.evaluate(async()=>{
+  const games=await (await import('/sprite-library.js')).localSpriteGames();
+  return games.map(g=>({keys:Object.keys(g).sort(),trainers:g.trainers.length,names:g.pokemon.map(p=>p.name),first:atob(g.people[0].frames[0]).charCodeAt(0)})).sort((a,b)=>a.first-b.first);
+ });
+ assert.deepEqual(stored.map(g=>g.first),[1,2]);assert.ok(stored.every(g=>g.keys.join(',')==='id,name,people,pokemon,trainers'&&g.names[0].toUpperCase().includes('ART')));
+ assert.deepEqual(stored.map(g=>g.trainers),[0,148]);
+ await page.locator('.sprite-mobile-title').click();
+ await page.locator('#spriteLocalLibrary').click();
+ await page.locator('#spriteLibraryType').selectOption('trainers');
+ assert.match(await page.locator('#spriteLibraryCount').innerText(),/1–36 of 148/);
+ await page.locator('#spriteLibraryNext').click();
+ assert.match(await page.locator('#spriteLibraryCount').innerText(),/37–72 of 148/);
+ await page.locator('#spriteLibraryGame').selectOption(beforeReload.find(r=>r[1]==='Game Red')[0]);
+ assert.equal(await page.locator('[data-bundled-npc]').count(),0);
+ await page.locator('#spriteLibraryGame').selectOption(beforeReload.find(r=>r[1]==='Johto Test')[0]);
+ await page.locator('#spriteLibraryGame').selectOption('all');
+ await page.locator('#bundledNPCSearch').fill('johto #147');
+ assert.equal(await page.locator('[data-bundled-npc]').count(),1);
+ await page.locator('[data-bundled-npc]').click();
+ await page.waitForFunction(()=>__releaseQA.sprites().state.choice.side==='portrait');
+ assert.deepEqual(await page.evaluate(()=>{
+  const {choice,pixels}=__releaseQA.sprites().state,g=__releaseQA.project().spriteStudio.groups.find(g=>g.id===choice.id);
+  return [g.name,Object.keys(g.views),g.views.portrait.width,g.views.portrait.height,pixels[0],pixels[2]];
+ }),['Trainer 147',['portrait'],64,64,3,0]);
+ await page.evaluate(()=>__releaseQA.persist());
+ assert.equal(await page.locator('#saveState').evaluate(el=>el.classList.contains('error')),false);
+ await context.setOffline(false);
  await page.evaluate(async()=>{
   document.querySelector('#dialog').close();const qa=globalThis.__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Player outfit test');
   // Simple original pixel figure; no ROM or bundled character artwork.
@@ -66,7 +181,7 @@ try{
  // and verify that switching views, tapping cells and reloading never changes frame ownership.
  await page.evaluate(async()=>{
   const qa=__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Overworld sheet QA',{human:true});
-  qa.change(()=>qa.project().spriteStudio.groups.push(g));await qa.sprites().open({kind:'custom',id:g.id,side:'overworld'});
+  g.views.portrait.frames[0][65]=1;qa.change(()=>qa.project().spriteStudio.groups.push(g));await qa.sprites().open({kind:'custom',id:g.id,side:'overworld'});
  });
  const sheetOpen=async()=>{
   await page.locator('.sprite-mobile-rail').getByRole('button',{name:'File',exact:true}).click();
@@ -79,11 +194,19 @@ try{
   await page.getByRole('heading',{name:'Import overworld sheet'}).waitFor();
  };
  const readFrames=()=>page.evaluate(()=>__releaseQA.project().spriteStudio.groups[1].views.overworld.frames);
+ const colours=()=>page.evaluate(async()=>{const {spriteViewPalette}=await import('/sprite-workbench.js'),g=__releaseQA.project().spriteStudio.groups[1];return {portrait:spriteViewPalette(g,'portrait'),overworld:spriteViewPalette(g,'overworld'),shared:g.normal,overworldShiny:spriteViewPalette(g,'overworld',true),portraitPixel:g.views.portrait.frames[0][65]};});
+ const originalColours=await colours();
  await sheetOpen();await page.locator('#spriteSheetImportBack').click();assert.ok((await readFrames()).every(f=>f.every(n=>!n)));
  await sheetOpen();
+ await page.getByRole('button',{name:'Replace nine frames'}).click();
+ assert.match(await page.locator('#spriteSheetImportError').innerText(),/Choose how the poses/);
+ assert.ok((await readFrames()).every(f=>f.every(n=>!n)),'Unknown order cannot overwrite frames');
  await page.locator('#spriteSheetOrder').selectOption('stands');await page.locator('#spriteSheetColours').selectOption('extract');
  await page.getByRole('button',{name:'Replace nine frames'}).click();
  await page.waitForFunction(()=>document.querySelector('#spriteSheetMode')?.getAttribute('aria-pressed')==='true');
+ const sheetColours=await colours();
+ assert.notDeepEqual(sheetColours.overworld,originalColours.overworld);
+ assert.deepEqual({...sheetColours,overworld:originalColours.overworld},originalColours,'Palette extraction must not change portrait, shared, or shiny palettes');
  const imported=await readFrames();assert.deepEqual(imported.map(f=>f.findIndex(Boolean)),[0,3,4,1,5,6,2,7,8].map(i=>160+i));
  const canvasTap=async(x,y,w,h)=>{const b=await page.locator('#spriteCanvas').boundingBox();await page.touchscreen.tap(b.x+b.width*x/w,b.y+b.height*y/h);};
  await canvasTap(16.5,3.5,52,100);assert.deepEqual(await readFrames(),imported,'Sheet gutter must not paint');
@@ -99,13 +222,26 @@ try{
  await page.locator('#spriteFrameMode').click();
  await page.locator('.sprite-mobile-rail').getByRole('button',{name:'Layers',exact:true}).click();
  await page.locator('#spriteAddLayer').click();await page.locator('.sprite-mobile-sheet-close').click();
- await sheetOpen();await page.getByRole('button',{name:'Replace nine frames'}).click();
+ await sheetOpen();await page.locator('#spriteSheetOrder').selectOption('grouped');await page.getByRole('button',{name:'Replace nine frames'}).click();
  assert.match(await page.locator('#spriteSheetImportError').innerText(),/Keep your existing layers/);
  assert.deepEqual(await readFrames(),changed,'Refused import does not replace another frame');
  await page.locator('#spriteSheetImportBack').click();await page.locator('#spriteMobileSave').click();
  await page.evaluate(async()=>{await __releaseQA.persist();});await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  assert.deepEqual(await page.evaluate(()=>__releaseQA.project().spriteStudio.groups[0].views.front.frames[0]),painted);
  assert.deepEqual(await readFrames(),changed,'All nine frames persist across reload');
+ assert.deepEqual(await colours(),sheetColours,'View palette and untouched portrait survive IndexedDB reopen');
+ await page.evaluate(async()=>{const qa=__releaseQA;await qa.sprites().open({kind:'custom',id:qa.project().spriteStudio.groups[1].id,side:'portrait'});});
+ const portraitPng=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle='#ff00ff';ctx.fillRect(1,1,1,1);return c.toDataURL().split(',')[1];});
+ const openPortraitImport=async()=>{
+  await page.locator('.sprite-mobile-rail').getByRole('button',{name:'File',exact:true}).click();
+  await page.locator('#spriteFile').setInputFiles({name:'portrait.png',mimeType:'image/png',buffer:Buffer.from(portraitPng,'base64')});
+  await page.getByRole('heading',{name:'Import / resize picture'}).waitFor();
+ };
+ await openPortraitImport();await page.getByRole('button',{name:'Import frame',exact:true}).click();
+ assert.deepEqual((await colours()).portrait,sheetColours.portrait,'Keep palette does not extract');
+ await openPortraitImport();await page.locator('#spriteImportPalette').selectOption('extract');await page.getByRole('button',{name:'Import frame',exact:true}).click();
+ assert.equal((await colours()).portrait[1],'#ff00ff');assert.deepEqual((await colours()).overworld,sheetColours.overworld);
+ await page.locator('#spriteUndo').click();assert.deepEqual((await colours()).portrait,sheetColours.portrait,'Undo restores inherited palette');
  await page.evaluate(async()=>{
   document.querySelector('#dialog').close();const qa=__releaseQA,{syntheticROM}=await import('/__fixture.mjs'),{compileScript}=await import('/script-engine.js'),{GbaMaps}=await import('/rom.js'),{indexNativeStory}=await import('/native-story.js');
   const bytes=syntheticROM(),compiled=compileScript('@start:\ncheckflag 0x200\nmessage @text\nend\n@text:\n= Ren: Find the Aipom key.$\n',0x5000,'frlg');bytes.set(compiled.bytes,0x5000);new DataView(bytes.buffer).setUint32(0x3060,0x08005000,true);

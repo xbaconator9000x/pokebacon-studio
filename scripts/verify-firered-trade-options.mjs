@@ -1,0 +1,80 @@
+// Source-only verifier. Requires a local checkout of the supported pret source.
+// Use --write-test-copy only on a disposable checkout.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {sourceInventory,prepareSourceExport,makeSourceSettings} from '../dist/source-project.js';
+const [root,flag]=process.argv.slice(2);
+if(!root||flag&&flag!=='--write-test-copy')throw Error('Usage: node scripts/verify-firered-trade-options.mjs PRET_SOURCE [--write-test-copy]');
+const paths=['Makefile','src/main.c','include/global.h','data/layouts/layouts.json','src/data/pokemon/evolution.h','src/data/items.json','src/data/pokemon/item_effects.h','include/constants/items.h','src/data/item_icon_table.h','data/maps/ViridianCity_Mart/scripts.inc','src/party_menu.c','src/pokemon.c','src/play_time.c','include/play_time.h','src/wild_encounter.c','src/data/wild_encounters.json','src/data/graphics/items.h','include/graphics.h'];
+const files=new Map(paths.map(p=>[p,fs.readFileSync(path.join(root,p))]));
+const {engine,features}=sourceInventory(files);
+assert.equal(engine,'pokefirered');
+const rows=features.filter(r=>r.category==='Evolution options');
+assert.deepEqual(rows.map(r=>r.value),[false,false]);
+const [held,cable]=rows;
+const evo='src/data/pokemon/evolution.h',json='src/data/items.json';
+const count=(s,r)=>[...s.matchAll(r)].length;
+const run=(useHeld,useCable)=>{
+ const settings=makeSourceSettings(engine,'source-'+'0'.repeat(64),'Trade-free verification');
+ settings.features={[held.id]:useHeld,[cable.id]:useCable};
+ const out=prepareSourceExport(files,settings,{});
+ const e=Buffer.from(out.files.get(evo)).toString();
+ const d=JSON.parse(Buffer.from(out.files.get(json)).toString()).items;
+ assert.equal(count(e,/\{EVO_TRADE_ITEM,/g),useHeld?0:8);
+ assert.equal(count(e,/\{EVO_TRADE,/g),useCable?0:4);
+ assert.equal(count(e,/\{EVO_ITEM, ITEM_LINK_CABLE,/g),useCable?4:0);
+ assert.equal(d[240].itemId,useCable?'ITEM_LINK_CABLE':'ITEM_NONE');
+ const asset='graphics/items/icons/pokebacon_linking_cord.png';
+ assert.equal(out.files.has(asset),useCable);
+ if(useCable){
+  assert.equal(d[240].english,'LINKING CORD');
+  const png=Buffer.from(out.files.get(asset));
+  assert.equal(createHash('sha256').update(png).digest('hex'),'e564fd7520133631329521f52a36db6fd858f0cd23b93073ab46156e3c4a0c83');
+  const table=Buffer.from(out.files.get('src/data/item_icon_table.h')).toString();
+  assert.match(table,/ITEM_LINK_CABLE.*gItemIcon_PokeBaconLinkingCord, gItemIconPalette_PokeBaconLinkingCord/);
+  assert.match(table,/ITEM_VS_SEEKER.*gItemIcon_VSSeeker, gItemIconPalette_VSSeeker/);
+ }
+ assert.equal(d[199].fieldUseFunc,useHeld?'FieldUseFunc_EvoItem':'FieldUseFunc_OakStopsYou');
+ assert.equal(d[199].holdEffect,'HOLD_EFFECT_STEEL_POWER');
+ assert.equal(d.length,375);
+ assert.equal(Buffer.from(out.files.get(paths[10])).compare(files.get(paths[10])),0);
+ return out;
+};
+assert.equal(run(false,false).report.changes.length,0);
+run(true,false);run(false,true);const both=run(true,true);
+assert.equal(both.report.changes.length,9);
+const unsafe=new Map(files);unsafe.set(json,Buffer.concat([unsafe.get(json),Buffer.from(' ')]));
+assert.equal(sourceInventory(unsafe).features.some(r=>r.id===held.id),false);
+const settings=makeSourceSettings(engine,'source-'+'0'.repeat(64),'Missed guard');settings.features[cable.id]=true;
+assert.throws(()=>prepareSourceExport(unsafe,settings,{}),/Saved feature missing/);
+const clock=features.find(r=>r.name==='POKEBACON_WORLD_CLOCK');assert.ok(clock);
+const on=makeSourceSettings(engine,'source-'+'0'.repeat(64),'Clock and Trade');
+on.features={[held.id]:true,[cable.id]:true,[clock.id]:true};
+const combined=prepareSourceExport(files,on,{});
+assert.equal(combined.report.changes.length,12);
+assert.match(Buffer.from(combined.files.get('src/pokemon.c')).toString(),/!WorldClockIsDay\(\) && friendship >= 220/);
+assert.match(Buffer.from(combined.files.get('src/play_time.c')).toString(),/frames \/ 150u/);
+const timed=features.find(r=>r.name==='POKEBACON_ROUTE1_NIGHT');assert.ok(timed);
+const wild='src/wild_encounter.c';
+assert.equal(Buffer.compare(Buffer.from(combined.files.get(wild)),files.get(wild)),0);
+const timedAlone={...on,features:{[timed.id]:true}};
+assert.throws(()=>prepareSourceExport(files,timedAlone,{}),/require One-hour/);
+const withTimed={...on,features:{...on.features,[timed.id]:true}};
+const full=prepareSourceExport(files,withTimed,{});
+assert.equal(full.report.changes.length,13);
+const wildText=Buffer.from(full.files.get(wild)).toString();
+assert.equal(count(wildText,/SPECIES_HOOTHOOT/g),12);
+assert.match(wildText,/MAP_NUM\(MAP_ROUTE1\) && !WorldClockIsDay\(\)/);
+assert.equal(count(wildText,/gWildMonHeaders\[(?:headerId|headerIdx)\]\.landMonsInfo/g),0);
+for(const method of ['waterMonsInfo','fishingMonsInfo','rockSmashMonsInfo']){
+ const original=files.get(wild).toString().split('\n').filter(l=>l.includes(method));
+ assert.deepEqual(wildText.split('\n').filter(l=>l.includes(method)),original);
+}
+const occupied=new Map(files).set('graphics/items/icons/pokebacon_linking_cord.png',new Uint8Array([0]));
+assert.throws(()=>prepareSourceExport(occupied,withTimed,{}),/Saved feature missing/);
+const editedWild=new Map(files);editedWild.set(wild,Buffer.concat([files.get(wild),Buffer.from(' ')]));
+assert.throws(()=>prepareSourceExport(editedWild,withTimed,{}),/Saved feature missing/);
+if(flag)for(const item of full.report.changes)fs.writeFileSync(path.join(root,item.path),full.files.get(item.path));
+console.log('PASS verified FireRed source: trade switch combinations, unchanged defaults and non-land tables, clock dependency and layout guards.');

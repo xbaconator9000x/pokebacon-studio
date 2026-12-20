@@ -9,6 +9,9 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Safely edit an NPC with lots of dialogue](#npc-dialogue) (5 min)
 - [Find game text without opening an event pin](#find-game-text) (4 min)
 - [Edit an NPC walking sprite sheet](#npc-sprite-sheet) (4 min)
+- [Use the offline sprite library](#sprite-library) (4 min)
+- [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
+- [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -71,7 +74,7 @@ You don’t need all the export boxes ticked. Map artwork options aren’t requi
 
 1. Save your changes in Game data. Go to Export, then Save playable ROM (.gba).
 2. If Studio asks you to export only the linked maps, tick that box only if you’re happy for unlinked or copy maps to stay in the project and out of the ROM. Otherwise, link the maps you meant to include.
-3. Leave Use static tiles on edited maps and Prepare shared native palettes off. In the current source editor these are under Map artwork options; in the signed Android 4.74.7 APK they appear directly in the export dialog. These are artwork options, not switches for writing game data.
+3. Leave Use static tiles on edited maps and Prepare shared native palettes off. These are under Map artwork options in current versions; older versions may show them directly in the export dialog. These are artwork options, not switches for writing game data.
 4. Choose Compile & review. Open Game data written to this ROM and check for your changes, then choose Save .gba only for a playtest copy. Keep your editable project too.
 5. Open the exported ROM in your emulator and check the actual move, item or learnset in-game.
 
@@ -87,12 +90,11 @@ Change the words without replacing what the NPC does. Start with one message and
 
 1. Keep a clean copy of the source ROM and back up your editable project.
 2. Open the matching ROM and the imported map. Open the NPC pin and choose Edit original dialogue (keep script behaviour).
-3. In the current source editor, choose the message and type normally. Use New line, New page, Scroll line or Player name to insert controls. Existing effects stay as labelled chips.
-4. On the signed Android 4.74.7 APK, the editor uses plain text boxes instead. Leave existing player-name placeholders and text controls in place, including line, page and scroll breaks. The visual composer is not in that APK.
-5. Use the preview’s Next and Scroll line buttons to read the conversation in order. The preview uses an example name and is a layout guide, not a screenshot of the game.
-6. Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.
-7. Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.
-8. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
+3. Choose the message and type normally. Use New line, New page, Scroll line or Player name to insert controls. Existing effects stay as labelled chips.
+4. Use the preview’s Next and Scroll line buttons to read the conversation in order. The preview uses an example name and is a layout guide, not a screenshot of the game.
+5. Do not enable Use this text as in-game dialogue (press A) on the pin. That replaces the imported interaction instead of editing its original text.
+6. Choose Save messages, then Export, Save playable ROM (.gba) and Compile & review. Leave the artwork options off if you only changed text.
+7. Save a separate .gba and speak to the NPC in-game. Read every page and test the other branches you expect, such as talking again after finishing the quest.
 
 - Some decoded messages are shared, so test other interactions that use the same text. Keep long sentences short enough for the text box.
 - If Edit original dialogue is missing, first reopen the matching ROM. The event may not have editable decoded text. Don’t replace the interaction as a workaround.
@@ -106,7 +108,7 @@ Use ROM dialogue when you know the words but not the map or pin. Use Menu text f
 **Why it works this way.** ROM dialogue searches decoded scripts, including map-entry messages. It is not a whole-ROM text editor: unindexed text and unsupported menu labels are not editable here.
 
 1. Open the matching ROM. Go to Projects, then Game text and rules, then ROM dialogue.
-2. Search for a line and pick a result. Review the maps and decoded references that will use it, then edit. The current source editor offers a visual composer; the signed 4.74.7 APK uses the existing text editor.
+2. Search for a line and pick a result. Review the maps and decoded references that will use it, then edit. Use the visual composer to keep existing text controls in place.
 3. For supported interface labels, go back to Projects, then Game text and rules, then Menu text. This uses a separate editor for verified slots.
 4. Save your edit, compile and review a separate .gba, then check the relevant conversation or menu in-game.
 
@@ -120,11 +122,53 @@ From 4.74.8, you can switch between all nine walking poses on one canvas and a s
 1. Open Sprite workshop, then create a Character group or pick an existing group. Open its Overworld view.
 2. Choose Sheet. The rows are down, up and side. Each shows standing, step 1 and step 2. Tap a pose to work on it directly.
 3. Choose Single frame for a closer view. Use the Overworld frame list to pick the pose and Ghost previous to see the preceding pose in that direction. The ghost does not export.
-4. To import a whole sheet, open File, then Import / resize picture. For 16 × 32 poses, use a 144 × 32 strip or a 48 × 96 grid with no gutters. If the first three poses are standing down, up and sideways, choose Standing poses first. Check the preview before you choose Replace nine frames.
+4. To import a whole sheet, open File, then Import / resize picture. For 16 × 32 poses, use a 144 × 32 strip or a 48 × 96 grid with no gutters. Choose Standing poses first if the first three poses are standing down, up and sideways. Choose Grouped directions if each direction starts with its standing pose, followed by its steps. Check the preview before you choose Replace nine frames.
 5. Choose Save group to project. This saves the artwork; assigning it to an in-game NPC is a separate step.
 
 - Whole-sheet import is for custom groups. For an existing ROM sprite, use a custom copy for sheet import or replace its frames individually. Locked or layered frames are not overwritten by whole-sheet import.
-- A custom group shares its palette across views. Extracting a new palette can recolour its portrait too.
+- Choose Keep the current overworld palette to match existing colours, or Extract a new palette for Overworld only to use the image colours in this view and normal or shiny variant only. All overworld poses in that variant still share one palette. This does not change a portrait or battle view.
+
+## Use the offline sprite library
+<a id="sprite-library"></a>
+
+Start from a Studio template or a supported sprite from a GBA game you own. The library stays on this device and does not switch the project ROM.
+
+**Why it works this way.** The library keeps editable copies separate from your current project and checks the source layout before decoding artwork.
+
+1. Open Sprite workshop and choose Sprite library. Choose Add GBA games and select a compatible, unzipped GBA file if you want to browse its decoded sprites. No game artwork or ROMs are bundled.
+2. Select a game and artwork type. Search by name or exact #number, or use Manage selected game to rename an import on this device. Add the same GBA file again to refresh an older library entry.
+3. Choose a sprite and make an editable copy. Trainer portraits are portrait-only, not walking sprites. For an NPC, open Choose NPC appearance and use suitable walking artwork.
+
+- Only verified artwork tables can be imported. The library does not extract arbitrary assets or every sprite from every ROM.
+
+## Edit a move, its animation or an ability recipe
+<a id="battle-editing"></a>
+
+Start with an existing move slot. Studio only shows native controls that it knows how to export for the opened ROM.
+
+**Why it works this way.** A supported native preset can reuse existing game logic. A new rule needs an engine which knows how to run it.
+
+1. Open Game data, then Moves and the move slot. Choose Start from another move to copy supported settings or, where available, just its battle behaviour. The move slot, name and animation stay the same.
+2. Built-in battle behaviour writes verified engine presets, such as recharge or recoil, on supported stock FireRed, LeafGreen, Ruby, Sapphire and Emerald ROMs. Verified stock FireRed 1.0 and Emerald can also use Flail’s low-HP power bands.
+3. On Heart & Soul 2.0.6, choose Physical or Special for a damaging move and toggle Makes contact separately. The damage category applies in Modern mode; Classic keeps type-based damage categories.
+4. On supported stock ROMs, Scratch has a Battle animation control. Try Thunderbolt’s animation, or keep Default to edit impact strength. Stock Emerald also exposes Impact steps and Frames between shifts for the default shake. This does not draw a new animation.
+5. Save the change, compile and review a separate ROM, then test it in a battle.
+
+- Plan extra effects stores ordered If/Then notes in the project. It does not export new move logic. This screen does not add a new move slot.
+- Use Ability Studio to build and reuse editable rule recipes. Only recognised Shattered ROMs support native export of the allowed rules; unsupported recipes are planning data. The Fire/Water plus contact/non-contact conditions have compiler and host-runtime tests, not an emulator battle check.
+
+## Set starting options in a FireRed source project
+<a id="starting-options"></a>
+
+These switches change compatible pokefirered source. They do not modify a loaded .gba file.
+
+**Why it works this way.** Changing these mechanics needs a source build. The editor does not guess where to patch an arbitrary ROM.
+
+1. Import compatible pokefirered source. Open Engine & source, then Features and Starting options.
+2. Turn on the options you want: National Mode for new saves, original held trade items as direct-use evolution items, the Link Cable for plain trade evolutions, or the one-hour day/night gameplay clock.
+3. Review the build and rebuild the source. Start a new test save for National Mode. For trade evolutions, test the item on the intended Pokémon and make sure it does not work on the wrong species.
+
+- National Mode does not hand out an early Pokédex or add species. The clock only drives Eevee’s day/night friendship evolutions. It does not change lighting or timed encounters and does not use phone time. The options are not available on unsupported source projects.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>
