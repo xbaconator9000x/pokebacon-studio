@@ -105,3 +105,11 @@ test('verified FireRed is exposed instead of inheriting every FRLG layout',async
  assert.equal(moveAnimationSelector(hash,85,10),'');
  assert.equal(moveAnimationSelector('unverified-FRLG-header',10,85),'');
 });
+
+
+test('only the matched LeafGreen 1.0 layout gets controls',async()=>{
+ const {moveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const hash='78d310d557ceebc593bd393acc52d1b19a8f023fec40bc200e6063880d8531fc';
+ assert.match(moveAnimationSelector(hash,10,85,7),/original US LeafGreen 1\.0 ROM only/);
+ assert.equal(moveAnimationSelector(hash,33,85),'');
+});

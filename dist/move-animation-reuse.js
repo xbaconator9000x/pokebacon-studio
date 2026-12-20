@@ -15,12 +15,15 @@ const SHAKE_TASK=0x2cfd5a;
 export const emeraldScratchShakeStrengths=Object.freeze([1,3,7]);
 export const emeraldScratchShakeDefault=3;
 const SHAKE_TASK_BYTES=Object.freeze([3,0xad,0x51,0x0d,0x08,2,5,1,0,3,0,0,0,6,0,1,0]);
-const REASON='Animation reuse requires verified original US Emerald 1.0 or FireRed 1.0 ROM.';
+const REASON='Animation reuse requires verified original US Emerald 1.0, FireRed 1.0 or LeafGreen 1.0 ROM.';
 const at=id=>TABLE+id*4;
 const EMERALD=Object.freeze({name:'Emerald',table:TABLE,scratch:SCRATCH_SCRIPT,donor:THUNDERBOLT_SCRIPT,shakeAt:SHAKE_TASK,shakeBytes:SHAKE_TASK_BYTES});
 const FIRERED_SHA='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
 const FIRERED=Object.freeze({name:'FireRed',table:0x1c68f4,scratch:0x081cd97a,donor:0x081c7faa,shakeAt:0x1cd995,shakeBytes:Object.freeze([3,0xf9,0x89,0x09,0x08,2,5,1,0,3,0,0,0,6,0,1,0])});
-const byDigest=new Map([[BASELINE,EMERALD],[FIRERED_SHA,FIRERED]]);
+// Verified with the symbol ELF from pret's byte-identical LeafGreen build.
+const LEAFGREEN_SHA='78d310d557ceebc593bd393acc52d1b19a8f023fec40bc200e6063880d8531fc';
+const LEAFGREEN=Object.freeze({name:'LeafGreen',table:0x1c68d0,scratch:0x081cd956,donor:0x081c7f86,shakeAt:0x1cd971,shakeBytes:Object.freeze([3,0xcd,0x89,0x09,0x08,2,5,1,0,3,0,0,0,6,0,1,0])});
+const byDigest=new Map([[BASELINE,EMERALD],[FIRERED_SHA,FIRERED],[LEAFGREEN_SHA,LEAFGREEN]]);
 export function stockMoveAnimationGame(sourceHash,moveId){
  return moveId===SCRATCH?byDigest.get(sourceHash)?.name:null;
 }

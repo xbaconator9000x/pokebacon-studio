@@ -1,8 +1,10 @@
 // Optional private-ROM integration check; never bundle the input or output.
 import {session,fs,assert} from './qa-harness.mjs';
 import {createHash} from 'node:crypto';
-const path=process.env.PBS_STOCK_FIRERED_ROM;
-if(!path)throw Error('Set PBS_STOCK_FIRERED_ROM to your original US FireRed 1.0 ROM.');
+const leaf=process.env.PBS_STOCK_LEAFGREEN_ROM;
+const path=leaf||process.env.PBS_STOCK_FIRERED_ROM;
+const game=leaf?'LeafGreen':'FireRed';
+if(!path)throw Error('Set PBS_STOCK_FIRERED_ROM or PBS_STOCK_LEAFGREEN_ROM to the corresponding original US 1.0 ROM.');
 const bytes=fs.readFileSync(path),hash=createHash('sha256').update(bytes).digest('hex');
 let s=await session({},true);
 const openScratch=async()=>{
@@ -14,10 +16,10 @@ const openScratch=async()=>{
 await s.qa.readROM(bytes,hash);
 await openScratch();
 assert.equal(s.$('#moveAnimation').value,'');
-assert.match(s.$('#moveAnimationHint').textContent,/FireRed 1.0/);
+assert.match(s.$('#moveAnimationHint').textContent,new RegExp(game+' 1\.0'));
 s.input('#moveAnimationShake','7','change');
 s.submit();
-const impact=0x1cd99e, shaken=await s.qa.compileROM({allowUnboundMaps:true});
+const impact=leaf?0x1cd97a:0x1cd99e, shaken=await s.qa.compileROM({allowUnboundMaps:true});
 assert.equal(shaken.bytes[impact],7);
 assert.ok(bytes.subarray(0,impact).equals(shaken.bytes.subarray(0,impact)));
 assert.ok(bytes.subarray(impact+1).equals(shaken.bytes.subarray(impact+1)));
@@ -27,8 +29,8 @@ s.input('#moveAnimation','85','change');
 assert.equal(s.$('#moveAnimationShake').disabled,true);
 s.submit();
 assert.equal(s.qa.state.project.romEdits[hash].moves[10].animationDonor,85);
-const modified=await s.qa.compileROM({allowUnboundMaps:true}),slot=0x1c68f4+10*4;
-assert.equal(new DataView(modified.bytes.buffer).getUint32(slot,true),0x081c7faa);
+const modified=await s.qa.compileROM({allowUnboundMaps:true}),slot=(leaf?0x1c68d0:0x1c68f4)+10*4;
+assert.equal(new DataView(modified.bytes.buffer).getUint32(slot,true),leaf?0x081c7f86:0x081c7faa);
 assert.ok(bytes.subarray(0,slot).equals(modified.bytes.subarray(0,slot)));
 assert.ok(bytes.subarray(slot+4).equals(modified.bytes.subarray(slot+4)));
 const persisted=await s.close();
@@ -41,4 +43,4 @@ s.submit();
 const restored=await s.qa.compileROM({allowUnboundMaps:true});
 assert.ok(bytes.equals(restored.bytes));
 await s.close();
-console.log('PASS FireRed actual editor: shake/alias, save, exact exports, cold project reopen and exact Default restore.');
+console.log('PASS '+game+' actual editor: shake/alias, save, exact exports, cold project reopen and exact Default restore.');

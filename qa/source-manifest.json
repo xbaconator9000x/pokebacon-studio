@@ -1720,7 +1720,7 @@
     "dist/map-toolbox.js": "e7420b6563574109d2d88330bffb3dab4b215cdb1cb6d93aed97a166a564af77",
     "dist/memory-cache.js": "342966a65a65060605d1cb528a2fa8618eb20d879dc288649ec62ce1ff64da25",
     "dist/model.js": "e828e7ba9a5f26ebc12a753ca03e861cc27a4bec60a226fc5c495ab89999e564",
-    "dist/move-animation-reuse.js": "1b025581880b8f439b2345dc84a114b39af11ab59fea464e1a4825bfa5585413",
+    "dist/move-animation-reuse.js": "bbd2e0328991fdc5d65999d6ec4e1e7e7f462db880cf6c076ef4292f855f2512",
     "dist/move-animation-selector.js": "f9f53d1af9b79c3a2957a13ff1451d1e4b011020dcd42e794b6728e15d575ca0",
     "dist/movement-defaults.js": "caed2c86902e08f921ea4654e7afdbe2ef29464492af788b0e52a51bd4545816",
     "dist/movement-ui.js": "ac05a867b222e95cb0de2973192c69c5a2f423a35c63dcc8a30524b2baef60fe",
