@@ -61,7 +61,7 @@ export function gameWorkshop(api){
   const animationHTML=moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake);
   const effectiveNames=state.context.data.moves.map(m=>effective('moves',m.id));
   const n=(k,control,label,min,max)=>has(k)?number(control,label,v[k],min,max):'';
-  api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. Animation edits apply only when the Battle animation controls are available.</p>
+  api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. ${animationHTML?'Only the Battle animation controls below change the visuals.':'Its animation stays the same.'}</p>
   ${classic?`<details><summary>Start from another move</summary>${choice('moveTemplate','Find a move by name or number','moves',id)}<div class="field-row"><button id="copyMoveTemplate" type="button">Copy move settings</button><button id="copyMoveBehaviour" type="button">Copy battle behaviour only</button></div><p class="hint-line">Uses the other move’s built-in effect, target, flags and effect chance. Copying all settings also takes its type, power, accuracy, PP and priority. Neither option changes the name or animation. Nothing changes until you save.</p><p id="moveTemplateStatus" role="status"></p></details>`:''}
   ${presets.length?`<details><summary>Built-in battle behaviour</summary>
   <label>FireRed battle preset<select id="stockMovePreset"><option value="">Choose a behaviour</option>${presets.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></label>
