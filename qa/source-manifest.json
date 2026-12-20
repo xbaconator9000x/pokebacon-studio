@@ -2005,7 +2005,8 @@
     "dist/manual-img/src-review-build.png": "8d46c67762efa1a974d3bb06af0f4287c5af2d19651b9c7c2fd0c31b24d1f612",
     "dist/manual-img/unload-maps.png": "aab8773d26eaca08615340cbe98aaf613a6719c44aa35cf25f9a30b8df5a5c76",
     "dist/hns206-tile-animation.js": "1f0ec8ee89925214407ef08fe1a9abce52a0bb9ce522d8ea7facba18c4b0f2da",
-    "dist/native-dialogue-composer.js": "ebe52710b00baeb1beefe87b9f6cf30bf9b648e02dedb99c564ff05bfd17f8b9"
+    "dist/native-dialogue-composer.js": "ebe52710b00baeb1beefe87b9f6cf30bf9b648e02dedb99c564ff05bfd17f8b9",
+    "dist/launcher.html": "eefabe15b105c1f8a9264b81138ba8f97f056952eb8e071ea6f2c9ebdcd97148"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
