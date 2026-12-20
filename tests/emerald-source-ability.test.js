@@ -68,3 +68,18 @@ test('Fresh custom ability uses ID 320 and selected primary slot without changin
  assert.throws(()=>applyEmeraldCustomAbility(files,'pokeemerald',{...binding,description:'" injected'},project),/short plain-text/);
  assert.equal(applyEmeraldCustomAbility(files,'pokeemerald',undefined,project),files);
 });
+
+test('Emerald type and contact conditions compound while the direct ROM compiler stays locked',async()=>{
+ const {emeraldAbilityFactorTypes,supportsExtendedAbilityTypes}=await import('../dist/emerald-source-ability.js');
+ const {previewDamageRules}=await import('../dist/effect-recipes.js');
+ const {nativeAbilityRuleIssues}=await import('../dist/ability-native.js');
+ const typed=[rule('contact',50),rule('ice',50),rule('contact_electric',50),rule('ground',150)];
+ assert.deepEqual(emeraldAbilityFactorTypes(typed),['other','fire','water','ice','electric','ground']);
+ assert.deepEqual(emeraldAbilityFactors(typed),[[4096,2048],[4096,2048],[4096,2048],[2048,1024],[4096,1024],[6144,3072]]);
+ assert.equal(previewDamageRules(typed,{type:'electric',contact:true}),0.25);
+ assert.equal(previewDamageRules(typed,{type:'electric',contact:false}),1);
+ assert.equal(previewDamageRules([rule('non_contact_ground',125)],{type:'ground'}),1.25);
+ assert(nativeAbilityRuleIssues(typed)[2]);
+ assert.equal(supportsExtendedAbilityTypes(new Map(),'pokeemerald'),false);
+ assert.throws(()=>emeraldAbilityFactors([rule('fire || injected',150)]),/Rule 1/);
+});
