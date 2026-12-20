@@ -154,5 +154,29 @@ export async function installStockMoveAnimationEdits(input,moveEdits,output){
  return reports;
 }
 
+export function supportsNativeMovePreview(sourceHash,moveId){
+ return sourceHash===BASELINE&&EXPANDED_CHOICES.has(moveId);
+}
+
+// Run the chosen native script in the preview battle's Scratch slot, on a
+// disposable verified ROM copy. Neither the project nor the export is touched.
+export async function emeraldMovePreviewROM(input,moveId,edit){
+ if(!EXPANDED_CHOICES.has(moveId))throw Error('No native preview for this move.');
+ const output=copyROM(input);
+ const {profile,words}=await verify(output,true);
+ if(edit.animationDonor==null&&moveId===TACKLE){
+  if(words.getUint32(at(TACKLE),true)!==animationPointer(profile,TACKLE)||
+     ['animationShake','animationShakeSteps','animationShakeInterval'].some(k=>edit[k]!=null))
+   throw Error('The verified Tackle animation does not match.');
+  words.setUint32(at(SCRATCH),animationPointer(profile,TACKLE),true);
+ }else{
+  await installStockMoveAnimationEdits(output,{[SCRATCH]:edit},{
+   int:(address,value)=>words.setUint32(address,value,true),
+   write:(address,bytes)=>output.set(bytes,address)
+  });
+ }
+ return output;
+}
+
 // Kept for existing tests and compatibility with earlier workbench imports.
 export const installEmeraldMoveAnimationEdits=installStockMoveAnimationEdits;

@@ -2608,7 +2608,8 @@
         "dist/expanded-form-native.js",
         "dist/ability-native.js",
         "dist/move-animation-reuse.js",
-        "dist/move-animation-selector.js"
+        "dist/move-animation-selector.js",
+        "dist/move-animation-preview.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
@@ -2619,6 +2620,7 @@
         "tests/expanded-move-template.test.js",
         "docs/feature-audit/EXPANDED_MOVE_TEMPLATES_DEV.md",
         "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md",
+        "docs/feature-audit/EMERALD_MOVE_ANIMATION_PREVIEW.md",
         "docs/feature-audit/BATTLE_AUTHORING_COMPATIBILITY.md"
       ],
       "dependencies": [
@@ -2635,7 +2637,7 @@
       ],
       "verification": {
         "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered rule cards in the binary editor remain design-only. Reviewed Emerald Expansion source pins separately compile limited ordered secondary effects for eligible existing moves.",
-        "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules.",
+        "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules. In the stock US Emerald draft, the picker also previews five native animations in an isolated mGBA battle.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": "Scratch shake on exact stock US Emerald only; no general custom effect verification."
