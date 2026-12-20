@@ -58,6 +58,7 @@ export function gameWorkshop(api){
   const contact=1,fields=[['type','moveType'],['power','movePower'],['accuracy','moveAccuracy'],['pp','movePP'],['priority','movePriority'],['secondaryChance','moveChance']];
   let behaviour={effect:v.effect,target:v.target,flags:v.flags},copiedBehaviour=false;
   const presets=verifiedStockMovePresets(state.context.hash,p,state.context.data.moves);
+  const animationHTML=moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake);
   const effectiveNames=state.context.data.moves.map(m=>effective('moves',m.id));
   const n=(k,control,label,min,max)=>has(k)?number(control,label,v[k],min,max):'';
   api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. Animation edits apply only when the Battle animation controls are available.</p>
@@ -72,7 +73,7 @@ export function gameWorkshop(api){
   <div class="field-row">${n('pp','movePP','PP',1,255)}${n('priority','movePriority','Priority',-7,7)}</div>
   ${n('secondaryChance','moveChance','Secondary-effect chance',0,100)}
   ${classic?`<label class="check"><input id="moveContact" type="checkbox" ${(v.flags&contact)?'checked':''}> Makes contact</label><p class="hint-line">Charge, recharge, recoil and special damage formulas come from the game’s existing effect code. Some effects depend on the original move ID. Test the edited move in battle.</p>`:`<p class="hint-line">Only the fields shown are supported for this move table. Effects, contact and damage category are unchanged.</p>`}
-  ${moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake)}
+  ${animationHTML}
   <button id="planMoveEffects" type="button">Plan extra effects</button>
   ${resetHTML}`,()=>{
    const patch=Object.fromEntries(fields.filter(([k])=>has(k)).map(([k,control])=>[k,+$('#'+control).value]));
@@ -83,9 +84,9 @@ export function gameWorkshop(api){
     if(copiedBehaviour)Object.assign(patch,behaviour,{flags});
     else if(flags!==v.flags)patch.flags=flags;
    }
-   save('moves',id,{...patch,...readMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'))});
+   save('moves',id,{...patch,...(animationHTML?readMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake')):{})});
   },'Save move');
-  bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'));
+  if(animationHTML)bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'));
   if(classic){
    const use=whole=>{
     const status=$('#moveTemplateStatus');
