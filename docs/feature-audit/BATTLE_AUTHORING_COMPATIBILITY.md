@@ -43,7 +43,7 @@ Exact stock English FireRed 1.0 and Emerald can apply **Power rises as the userâ
 
 ### Expanded animation choices on exact FireRed and Emerald
 
-The move editor distinguishes animation export from in-app playback. On original US LeafGreen, Ruby and Sapphire, Scratch can still use the supported visual edits, but you must export and play the ROM in an emulator to see them. The in-app preview remains limited to Scratch and Tackle on original US Emerald and FireRed 1.0. Unsupported ROMs and slots get no new animation writes.
+The move editor distinguishes animation export from in-app playback. On exact original US LeafGreen 1.0, Scratch can preview its default visuals or Thunderbolt in an isolated native demo. Tackle and timing controls are unavailable there. Ruby and Sapphire Scratch edits still need an exported ROM and external emulator. Emerald and FireRed keep native Scratch and Tackle previews. Unsupported ROMs and slots get no new animation writes.
 
 In Game Data â†’ Moves, the original US 1.0 releases of FireRed and Emerald can now choose **Thunderbolt**, **Ember**, or **Water Gun** for **Scratch** and **Tackle** independently. Choosing a visual alias clears Scratch's impact overrides; clicking Default restores that move's own animation. The same move retains its name, damage rules, type, target and contact settings. LeafGreen, Ruby and Sapphire keep their existing Scratch controls; they do not get these new choices. Modified ROMs do not inherit a profile from their header.
 

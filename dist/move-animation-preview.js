@@ -1,5 +1,5 @@
 import{createIsolatedPlaytestCore,GBA_KEYS}from'./playtest-core.js';
-import{emeraldMovePreviewROM,fireRedMovePreviewROM}from'./move-animation-reuse.js';
+import{emeraldMovePreviewROM,fireRedMovePreviewROM,leafGreenMovePreviewROM}from'./move-animation-reuse.js';
 import{emeraldMoveDemoRoute,fireRedMoveDemoRoute}from'./move-animation-demo-route.js';
 
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -20,6 +20,11 @@ const emerald=config('Emerald',emeraldMoveDemoRoute,hasEmeraldMoveDemoMenu,emera
  {10:198,33:160,52:178,55:234,85:338},'Scratch');
 const fireRed=config('FireRed',fireRedMoveDemoRoute,hasFireRedMoveDemoMenu,fireRedMovePreviewROM,90,
  {10:198,33:188,52:226,55:248,85:390},'Tackle');
+
+// The same input reaches LeafGreen’s demo slot, but Bulbasaur acts first.
+const leafGreen=config('LeafGreen',fireRedMoveDemoRoute,hasFireRedMoveDemoMenu,leafGreenMovePreviewROM,510,
+ {10:620,85:815},'Tackle');
+const profiles=new Map([emerald,fireRed,leafGreen].map(p=>[p.game,p]));
 
 async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}){
  const {route,menu,cache}=profile;
@@ -47,7 +52,7 @@ async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}
 export const prepareEmeraldMoveDemo=(...args)=>prepareMoveDemo(emerald,...args);
 export const prepareFireRedMoveDemo=(...args)=>prepareMoveDemo(fireRed,...args);
 export function bindNativeMovePreview({container,game='Emerald',animation,shake,steps,interval,source,moveId,read,selectionName,loadCore=createIsolatedPlaytestCore}){
- const profile=game===fireRed.game?fireRed:game===emerald.game?emerald:null;
+ const profile=profiles.get(game);
  if(!container||!profile)return;
  const play=container.querySelector('button[data-preview-play]'),stop=container.querySelector('button[data-preview-stop]'),
   canvas=container.querySelector('canvas'),status=container.querySelector('[role="status"]'),dialog=container.closest('dialog');
@@ -98,7 +103,15 @@ export function bindNativeMovePreview({container,game='Emerald',animation,shake,
    status.textContent='Playing '+name+' in the '+profile.game+' demo battle ('+profile.demoMove+' slot).';
    // Skip the battle text before the move animates, not the native effect.
    const introFrames=profile.intro;
-   for(let i=0;i<introFrames;i++)core.frame(i<3?GBA_KEYS.a:0);
+   let introDeadline=performance.now()+14;
+   for(let i=0;i<introFrames;i++){
+    core.frame(i<3?GBA_KEYS.a:0);
+    if(performance.now()>=introDeadline){
+     await pause();
+     if(!active(r))return;
+     introDeadline=performance.now()+14;
+    }
+   }
    const extra=edit.animationDonor==null&&moveId===10?
     Math.max(0,(edit.animationShakeSteps??6)*(edit.animationShakeInterval??2)-12):0;
    const end=profile.lastFrame[edit.animationDonor??moveId]+extra;

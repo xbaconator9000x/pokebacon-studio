@@ -2617,6 +2617,7 @@
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js",
         "tests/move-animation-reuse.test.js",
+        "scripts/test-leafgreen-move-preview-native.mjs",
         "tests/expanded-move-template.test.js",
         "docs/feature-audit/EXPANDED_MOVE_TEMPLATES_DEV.md",
         "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md",

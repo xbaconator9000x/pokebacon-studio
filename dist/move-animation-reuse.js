@@ -32,7 +32,7 @@ const FIRERED_SHA='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a
 const FIRERED=Object.freeze({name:'FireRed',table:0x1c68f4,scratch:0x081cd97a,donor:0x081c7faa,extra:Object.freeze({[TACKLE]:0x081c7492,[EMBER]:0x081c7c79,[WATER_GUN]:0x081cf87a}),shakeAt:0x1cd995,shakeBytes:Object.freeze([3,0xf9,0x89,0x09,0x08,2,5,1,0,3,0,0,0,6,0,1,0])});
 // Verified with the symbol ELF from pret's byte-identical LeafGreen build.
 const LEAFGREEN_SHA='78d310d557ceebc593bd393acc52d1b19a8f023fec40bc200e6063880d8531fc';
-const LEAFGREEN=Object.freeze({name:'LeafGreen',table:0x1c68d0,scratch:0x081cd956,donor:0x081c7f86,shakeAt:0x1cd971,shakeBytes:Object.freeze([3,0xcd,0x89,0x09,0x08,2,5,1,0,3,0,0,0,6,0,1,0])});
+const LEAFGREEN=Object.freeze({name:'LeafGreen',demoTackle:0x081c746e,table:0x1c68d0,scratch:0x081cd956,donor:0x081c7f86,shakeAt:0x1cd971,shakeBytes:Object.freeze([3,0xcd,0x89,0x09,0x08,2,5,1,0,3,0,0,0,6,0,1,0])});
 // These two independent 1.0 layouts come from the exact matching pokeruby build.
 const RS_SHAKE_BYTES=Object.freeze([3,0x7d,0x7e,0x0a,0x08,2,5,1,0,3,0,0,0,6,0,1,0]);
 const RUBY_SHA='53d591215de2cab847d14fbcf8c516f0128cfa8556f1236065e0535aa5936d4e';
@@ -156,21 +156,24 @@ export async function installStockMoveAnimationEdits(input,moveEdits,output){
 }
 
 export function supportsNativeMovePreview(sourceHash,moveId){
- return (sourceHash===BASELINE||sourceHash===FIRERED_SHA)&&EXPANDED_CHOICES.has(moveId);
+ return sourceHash===LEAFGREEN_SHA?moveId===SCRATCH:
+  (sourceHash===BASELINE||sourceHash===FIRERED_SHA)&&EXPANDED_CHOICES.has(moveId);
 }
 
-// Point the demo's native Scratch (Emerald) or Tackle (FireRed) slot at a
+// Point the demo's native Scratch (Emerald) or Tackle (FRLG) slot at a
 // verified animation on a disposable copy. Move mechanics and input stay intact.
 async function previewROM(input,moveId,edit,expected){
  if(!EXPANDED_CHOICES.has(moveId))throw Error('No native preview for this move.');
  const output=copyROM(input);
  const {profile,words}=await verify(output);
- if(profile.name!==expected||![EMERALD,FIRERED].includes(profile))
+ if(profile.name!==expected||![EMERALD,FIRERED,LEAFGREEN].includes(profile))
   throw Error('No native preview for this original ROM.');
- const slot=profile===FIRERED?TACKLE:SCRATCH;
+ if(profile===LEAFGREEN&&moveId!==SCRATCH)throw Error('No native preview for this move.');
+ const slot=profile===EMERALD?SCRATCH:TACKLE;
  const pointer=id=>profile.table+id*4;
  for(const id of [slot,moveId]){
-  if(words.getUint32(pointer(id),true)!==animationPointer(profile,id))
+  const baseline=id===TACKLE&&profile===LEAFGREEN?profile.demoTackle:animationPointer(profile,id);
+  if(words.getUint32(pointer(id),true)!==baseline)
    throw Error('The verified preview animation slot does not match.');
  }
  await installStockMoveAnimationEdits(output,{[moveId]:edit},{
@@ -178,12 +181,13 @@ async function previewROM(input,moveId,edit,expected){
   write:(address,bytes)=>output.set(bytes,address)
  });
  words.setUint32(pointer(slot),words.getUint32(pointer(moveId),true),true);
- // The in-memory FireRed test changes only the demo slot, not the target move.
+ // The in-memory FRLG demo changes only the demo slot, not the target move.
  if(slot!==moveId)words.setUint32(pointer(moveId),animationPointer(profile,moveId),true);
  return output;
 }
 export const emeraldMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'Emerald');
 export const fireRedMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'FireRed');
+export const leafGreenMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'LeafGreen');
 
 // Kept for existing tests and compatibility with earlier workbench imports.
 export const installEmeraldMoveAnimationEdits=installStockMoveAnimationEdits;
