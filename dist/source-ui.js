@@ -1,3 +1,5 @@
+import {abilityDefinitions} from './ability-native.js';
+import {emeraldAbilitySupport,emeraldAbilityFactors,sourceAbilityRecipe} from './emerald-source-ability.js';
 import {engineInstaller} from './engine-install-ui.js';
 import{readSourceZip,readSourceFolder,sourceBytes,sourceText}from'./source-archive.js';import{ENGINE_NAMES,featureProblems}from'./source-features.js';import{importSourceEntries,sourceInventory,prepareSourceExport}from'./source-project.js';import{pngSize,readRawSourceSprite}from'./source-assets.js';import{studioData,makeSpriteGroup,indexRGBA}from'./sprite-workbench.js';import{musicProfile,discoverMusicTarget}from'./music-assets.js';import{makeZip}from'./zip.js';import{detectDecomp}from'./decomp-project.js';
 // One build worker for the page, so its compiled tools and last build stay in memory.
@@ -15,14 +17,14 @@ export function sourceWorkshop(api){
  async function attach(entries,name){const result=await importSourceEntries(entries,name),old=settings();await api.writeSource({id:result.settings.archiveId,entries:[...result.files]});api.change(()=>api.project().sourceEngine=old?.archiveId===result.settings.archiveId?old:result.settings);Object.assign(state,{files:result.files,archiveId:result.settings.archiveId,inventory:result.inventory});api.refresh();render();api.toast('Source attached. Original files preserved.');}
  const BASE_TABS=[['features','Features'],['sprites','Sprites'],['music','Music'],['build','Review & build']];
  const decomp=()=>state.files?detectDecomp(state.files):null;
- const tabs=()=>decomp()?[...BASE_TABS,['rom','Build ROM here']]:BASE_TABS;
+ const tabs=()=>[...BASE_TABS,...((settings()?.fluffyRecipe!==undefined||emeraldAbilitySupport(state.files,settings()?.engine))?[['abilities','Ability rules']]:[]),...(decomp()?[['rom','Build ROM here']]:[])];
  const button=(id,label,extra='')=>`<button id="${id}" type="button" ${extra}>${label}</button>`;
  const actions=html=>{const el=$('#sourceActions');if(el)el.innerHTML=html;};
  // One screen: wrapped chips on top, one bottom sheet holding the status and this tab's actions.
  // Redraws replace the dialog so switching tabs does not stack Back history.
  function render(){const s=settings(),ready=s&&state.files&&s.archiveId===state.archiveId,importers=[['sourceZip','Import source ZIP'],['sourceFolder','Import source folder'],['sourceBinary','Open / edit a GBA ROM']],more=[...(ready?importers:[]),['sourceExpanded','Create expanded FireRed ROM'],['sourceHexWorkspace','ROM hex & typed tables']];
   (document.querySelector('#sourceSheet')&&api.modal.replace||api.modal)('Engine & source',`<div class="chip-bar studio-tabs author-tabs">${ready?tabs().map(([id,name])=>`<button data-source-tab="${id}" type="button" class="${id===state.tab?'active':''}">${name}</button>`).join(''):''}<details class="more-drop"><summary aria-label="More engine and source tools">More ▾</summary><div class="more-drop-list">${more.map(([id,label])=>button(id,label)).join('')}</div></details></div><div id="sourceMain">${ready?'<div id="sourceContent"></div>':'<p>Use a compiled ROM for binary editing, or attach FireRed/Emerald decomp or CFRU source for engine configuration and asset replacements.</p>'}<details><summary>Builds and compatibility</summary><p>Source changes export as a complete project ZIP with a build helper for a computer. pokeemerald, pokefirered and pokeemerald-expansion style projects can also be built here with Build ROM here, using a compiler that runs inside the app.</p><p>Binary map/event edits and source changes have separate exports. Compile source first, then reopen its ROM for binary editing. Full source map/event authoring and automatic engine installation into arbitrary ROMs are not available.</p><p>Source files stay on this device. Project backups retain settings; export a source ZIP to back up the source files too.</p><p><a href="https://github.com/Shiny-Miner/CFRU-expansion" target="_blank" rel="noopener">Shiny’s CFRU Expansion</a> · <a href="https://github.com/Skeli789/Complete-Fire-Red-Upgrade" target="_blank" rel="noopener">CFRU</a> · <a href="https://github.com/pret/pokefirered" target="_blank" rel="noopener">FireRed decomp</a> · <a href="https://github.com/pret/pokeemerald" target="_blank" rel="noopener">Emerald decomp</a></p></details></div><input id="sourceZipInput" type="file" accept=".zip,application/zip" hidden><input id="sourceFolderInput" type="file" webkitdirectory multiple hidden><div id="sourceSheet" class="author-sheet"><p id="sourceStatus" role="status">${ready?esc(ENGINE_NAMES[s.engine])+' · '+esc(s.name)+' · '+state.files.size.toLocaleString()+' files':s?'Settings saved. Reattach the same source ZIP on this device to continue.':'Import the actual source project, not a compiled .gba file. GitHub ZIPs are supported.'}</p><div id="sourceActions">${ready?'':button('sourceZip','Import ZIP','class="primary"')+button('sourceFolder','Import folder')+button('sourceBinary','Open GBA ROM')}</div></div>`,null,'Done');
-  $('#sourceExpanded').onclick=()=>expanded.open();$('#sourceZip').onclick=()=>$('#sourceZipInput').click();$('#sourceFolder').onclick=()=>$('#sourceFolderInput').click();$('#sourceBinary').onclick=()=>api.pickROM('game');$('#sourceHexWorkspace').onclick=()=>api.hex().open();$('#sourceZipInput').onchange=task(async()=>{const f=$('#sourceZipInput').files?.[0];if(f){status('Reading source ZIP…');await attach(await readSourceZip(await f.arrayBuffer(),{progress:status}),f.name);}});$('#sourceFolderInput').onchange=task(async()=>{const files=[...$('#sourceFolderInput').files];if(files.length)await attach(await readSourceFolder(files,{progress:status}),files[0].webkitRelativePath?.split('/')[0]||'Source project');});document.querySelectorAll('[data-source-tab]').forEach(b=>b.onclick=()=>{state.tab=b.dataset.sourceTab;render();});if(ready)({features,sprites,music,build,rom}[state.tab]||features)();
+  $('#sourceExpanded').onclick=()=>expanded.open();$('#sourceZip').onclick=()=>$('#sourceZipInput').click();$('#sourceFolder').onclick=()=>$('#sourceFolderInput').click();$('#sourceBinary').onclick=()=>api.pickROM('game');$('#sourceHexWorkspace').onclick=()=>api.hex().open();$('#sourceZipInput').onchange=task(async()=>{const f=$('#sourceZipInput').files?.[0];if(f){status('Reading source ZIP…');await attach(await readSourceZip(await f.arrayBuffer(),{progress:status}),f.name);}});$('#sourceFolderInput').onchange=task(async()=>{const files=[...$('#sourceFolderInput').files];if(files.length)await attach(await readSourceFolder(files,{progress:status}),files[0].webkitRelativePath?.split('/')[0]||'Source project');});document.querySelectorAll('[data-source-tab]').forEach(b=>b.onclick=()=>{state.tab=b.dataset.sourceTab;render();});if(ready)({features,sprites,music,build,rom,abilities}[state.tab]||features)();
  }
  // Build the attached decomp into a ROM on this device: decomp-build/worker.js runs make
  // and every tool as WebAssembly. Queued source changes (features, sprites, music) are included.
@@ -37,6 +39,36 @@ export function sourceWorkshop(api){
    w.onerror=e=>{buildState.running=false;buildState.message='The build tool could not start.';buildState.error=e.message||'';if(state.tab==='rom')rom();};
    w.postMessage({files:[...input],projectKey:s.archiveId,toolchain:toolchainURL(),allowFull:!!allowFull,starters:toolchainURL().map(u=>u.replace(/toolchain\/$/,'starters/'))});};
   $('#romBuildStart').onclick=()=>start(false);if($('#romBuildScratch'))$('#romBuildScratch').onclick=()=>start(true);
+ }
+ function abilities(){
+  const s=settings(), bound=s.fluffyRecipe, supported=emeraldAbilitySupport(state.files,s.engine);
+  const recipes=abilityDefinitions(api.project());
+  const usable=recipes.filter(recipe=>{try{emeraldAbilityFactors(recipe.rules);return recipes.filter(r=>r.id===recipe.id).length===1;}catch{return false;}});
+  const missing=bound!==undefined&&!usable.some(r=>r.id===bound);
+  $('#sourceContent').innerHTML=`<p>Replace the damage rules for existing <b>Fluffy</b> on supported Emerald Expansion source. This affects every Pokémon with Fluffy. It does not create an ability ID, assign the ability to a species or alter its name or description.</p>
+  <p>Create a recipe in Ability maker, then return here to bind it. Use incoming Fire, Water or contact damage multipliers. Matching rules multiply together. Other triggers and immunity are not supported by this source adapter.</p>
+  ${supported?`<label>Ability recipe<select id="sourceFluffyRecipe"><option value="">Choose a recipe</option>${usable.map((r,i)=>`<option value="${i}"${r.id===bound?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`: '<p>This source does not match the verified stock Fluffy code.</p>'}
+  <p id="sourceAbilityPreview" role="status">${missing?'The bound recipe is no longer compatible. Choose a supported recipe or clear the binding.':''}</p>`;
+  actions((supported&&usable.length?button('sourceBindFluffy','Queue Fluffy rules','class="primary"'):'')+(bound!==undefined?button('sourceClearFluffy','Clear source binding'):''));
+  const pick=$('#sourceFluffyRecipe'), preview=$('#sourceAbilityPreview');
+  function chosen(){return pick?.value!==''?usable[Number(pick?.value)]:undefined;}
+  function show(){
+   const recipe=chosen();
+   if(recipe){
+    const f=emeraldAbilityFactors(recipe.rules),pct=n=>+(n*100/4096).toFixed(2)+'%';
+    preview.textContent=['Other','Fire','Water'].map((label,i)=>label+': '+pct(f[i][0])+' ranged / '+pct(f[i][1])+' contact').join(' · ');
+   }else if(!missing)preview.textContent=usable.length?'Select a recipe to preview its six damage factors.':'No compatible incoming damage recipe is saved in this project.';
+   if($('#sourceBindFluffy'))$('#sourceBindFluffy').disabled=!recipe;
+  }
+  if(pick)pick.onchange=show;show();
+  if($('#sourceBindFluffy'))$('#sourceBindFluffy').onclick=()=>{
+   try{const recipe=chosen();if(!recipe)return;
+    const next={...s,fluffyRecipe:recipe.id};
+    emeraldAbilityFactors(sourceAbilityRecipe(api.project(),recipe.id).rules);
+    prepareSourceExport(state.files,{...next,sprites:[],music:[]},api.project());
+    api.change(()=>s.fluffyRecipe=recipe.id);api.refresh();render();status('Fluffy rules queued. Rebuild to play.');}catch(e){api.error(e);}
+  };
+  if($('#sourceClearFluffy'))$('#sourceClearFluffy').onclick=()=>{api.change(()=>delete s.fluffyRecipe);api.refresh();render();status('Binding cleared. An unmodified source export keeps stock Fluffy.');};
  }
  function features(){const s=settings(),rows=state.inventory.features;$('#sourceContent').innerHTML=`<p>These switches are supported by the attached source. Changes take effect after rebuilding. Starting options apply to new saves. Locked options need additional source, hook or table changes.</p><div class="field-row"><label>Find a feature<input id="sourceFeatureSearch" type="search" value="${esc(state.query)}" placeholder="Followers, HM, debug, music…"></label><label>Category<select id="sourceFeatureCategory"><option value="all">All categories</option>${[...new Set(rows.map(r=>r.category))].sort().map(c=>`<option ${c===state.category?'selected':''}>${esc(c)}</option>`).join('')}</select></label></div><div id="sourceFeatureIssues" role="status"></div><div id="sourceFeatureRows"></div><details><summary>Features controlled by game events</summary><p>These symbols name saved flags or variables. Removing their definitions would break code that uses them. Enable them through engine event scripts or its debug menu.</p>${state.inventory.runtime.map(r=>`<p><b>${esc(r.label)}</b> · ${esc(r.symbol)} · ${r.kind} 0x${r.address.toString(16)}${r.symbol==='VAR_GAME_DIFFICULTY'?' · 0 Normal, 1 Easy, 2 Hard, 3 Expert':''}</p>`).join('')||'<p>No known runtime feature symbols found.</p>'}</details>`;
   actions(button('sourceResetFeatures','Restore imported settings'));
