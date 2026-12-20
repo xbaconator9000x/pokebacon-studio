@@ -2627,6 +2627,7 @@
         "event alias",
         "duplicate and edit If → Then rows",
         "duplicate a recipe without its native binding",
+        "append or replace a recipe’s rules from built-in or saved project templates without changing a ROM binding",
         "per-rule native diagnostics",
         "name",
         "description"
