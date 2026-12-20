@@ -26,3 +26,25 @@ already-modified export does not masquerade as the stock input hook.
 checks the import shape, source export, multiplier matrix, binding validation
 and rejection of already-modified source. Tests without the checkout skip the
 pinned-source export assertion.
+
+## New ability ID
+
+A separate action in **Engine & source → Ability rules** creates one distinct
+ability from the selected recipe on the verified Expansion source layout. The
+recipe name becomes the in-game name; enter a short description and choose
+Bulbasaur, Charmander or Squirtle. The action replaces only that species’
+primary ability. Hidden slots, evolutions, other species and stock ability IDs
+are preserved. Editing Fluffy remains a separate optional action.
+
+The exporter appends `ABILITY_POKEBACON_CUSTOM` (ID 320, with verified stock IDs
+through 319) to the packed enum and updates the engine's total, not its Gen 9
+sentinel. It adds a UI metadata row and a separate native defender case. It
+rejects missing or changed insertion points, a disabled target family, or a source
+already containing this generated ability.
+
+The same incoming-damage grammar applies. This is one source ability per project,
+not arbitrary ability slots or game support. True immunity and separate event
+actions are not implemented. No ROM or save is part of the source export.
+
+Run the pinned-source tests and source-workshop test above to verify source
+export, the new species assignment, independent Fluffy editing and clear.

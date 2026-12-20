@@ -1,5 +1,5 @@
 import {abilityDefinitions} from './ability-native.js';
-import {emeraldAbilitySupport,emeraldAbilityFactors,sourceAbilityRecipe} from './emerald-source-ability.js';
+import {emeraldAbilitySupport,emeraldAbilityFactors,sourceAbilityRecipe,emeraldCustomAbilitySupport,validEmeraldCustomText} from './emerald-source-ability.js';
 import {engineInstaller} from './engine-install-ui.js';
 import{readSourceZip,readSourceFolder,sourceBytes,sourceText}from'./source-archive.js';import{ENGINE_NAMES,featureProblems}from'./source-features.js';import{importSourceEntries,sourceInventory,prepareSourceExport}from'./source-project.js';import{pngSize,readRawSourceSprite}from'./source-assets.js';import{studioData,makeSpriteGroup,indexRGBA}from'./sprite-workbench.js';import{musicProfile,discoverMusicTarget}from'./music-assets.js';import{makeZip}from'./zip.js';import{detectDecomp}from'./decomp-project.js';
 // One build worker for the page, so its compiled tools and last build stay in memory.
@@ -17,7 +17,7 @@ export function sourceWorkshop(api){
  async function attach(entries,name){const result=await importSourceEntries(entries,name),old=settings();await api.writeSource({id:result.settings.archiveId,entries:[...result.files]});api.change(()=>api.project().sourceEngine=old?.archiveId===result.settings.archiveId?old:result.settings);Object.assign(state,{files:result.files,archiveId:result.settings.archiveId,inventory:result.inventory});api.refresh();render();api.toast('Source attached. Original files preserved.');}
  const BASE_TABS=[['features','Features'],['sprites','Sprites'],['music','Music'],['build','Review & build']];
  const decomp=()=>state.files?detectDecomp(state.files):null;
- const tabs=()=>[...BASE_TABS,...((settings()?.fluffyRecipe!==undefined||emeraldAbilitySupport(state.files,settings()?.engine))?[['abilities','Ability rules']]:[]),...(decomp()?[['rom','Build ROM here']]:[])];
+ const tabs=()=>[...BASE_TABS,...((settings()?.fluffyRecipe!==undefined||settings()?.customSourceAbility!==undefined||emeraldAbilitySupport(state.files,settings()?.engine))?[['abilities','Ability rules']]:[]),...(decomp()?[['rom','Build ROM here']]:[])];
  const button=(id,label,extra='')=>`<button id="${id}" type="button" ${extra}>${label}</button>`;
  const actions=html=>{const el=$('#sourceActions');if(el)el.innerHTML=html;};
  // One screen: wrapped chips on top, one bottom sheet holding the status and this tab's actions.
@@ -44,12 +44,18 @@ export function sourceWorkshop(api){
   const s=settings(), bound=s.fluffyRecipe, supported=emeraldAbilitySupport(state.files,s.engine);
   const recipes=abilityDefinitions(api.project());
   const usable=recipes.filter(recipe=>{try{emeraldAbilityFactors(recipe.rules);return recipes.filter(r=>r.id===recipe.id).length===1;}catch{return false;}});
+  const custom=s.customSourceAbility, targets=emeraldCustomAbilitySupport(state.files,s.engine);
   const missing=bound!==undefined&&!usable.some(r=>r.id===bound);
-  $('#sourceContent').innerHTML=`<p>Replace the damage rules for existing <b>Fluffy</b> on supported Emerald Expansion source. This affects every Pokémon with Fluffy. It does not create an ability ID, assign the ability to a species or alter its name or description.</p>
+  $('#sourceContent').innerHTML=`<p>Replace the damage rules for existing <b>Fluffy</b> on supported Emerald Expansion source. This affects every Pokémon with Fluffy. It does not alter Fluffy’s name or description.</p>
   <p>Create a recipe in Ability maker, then return here to bind it. Use incoming Fire, Water or contact damage multipliers. Matching rules multiply together. Other triggers and immunity are not supported by this source adapter.</p>
-  ${supported?`<label>Ability recipe<select id="sourceFluffyRecipe"><option value="">Choose a recipe</option>${usable.map((r,i)=>`<option value="${i}"${r.id===bound?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`: '<p>This source does not match the verified stock Fluffy code.</p>'}
-  <p id="sourceAbilityPreview" role="status">${missing?'The bound recipe is no longer compatible. Choose a supported recipe or clear the binding.':''}</p>`;
-  actions((supported&&usable.length?button('sourceBindFluffy','Queue Fluffy rules','class="primary"'):'')+(bound!==undefined?button('sourceClearFluffy','Clear source binding'):''));
+  ${supported?`<label>Ability recipe<select id="sourceFluffyRecipe"><option value="">Choose a recipe</option>${usable.map((r,i)=>`<option value="${i}"${r.id===(bound??custom?.recipeId)?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`: '<p>This source does not match the verified stock Fluffy code.</p>'}
+  <p id="sourceAbilityPreview" role="status">${missing?'The bound recipe is no longer compatible. Choose a supported recipe or clear the binding.':''}</p>
+  ${targets.length?`<h3>New ability</h3><p>Creates one new ability using the selected recipe’s name. It replaces the chosen species’ primary ability only. The hidden ability and evolutions are unchanged. Fluffy is not required.</p>
+  <label>Species<select id="sourceCustomSpecies">${targets.map(n=>`<option${n===custom?.species?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
+  <label>In-game description<input id="sourceCustomDescription" maxlength="26" value="${esc(custom?.description||'')}" placeholder="Up to 26 characters"></label>
+  ${custom?`<p>Queued for ${esc(custom.species)}. Select its recipe again to change the binding.</p>`:''}`
+  :custom?'<p>The queued new ability cannot be exported against this source.</p>':''}`;
+  actions((supported&&usable.length?button('sourceBindFluffy','Queue Fluffy rules','class="primary"'):'')+(bound!==undefined?button('sourceClearFluffy','Clear Fluffy binding'):'')+(targets.length&&usable.length?button('sourceBindCustomAbility','Queue new ability'):'')+(custom?button('sourceClearCustomAbility','Clear new ability'):''));
   const pick=$('#sourceFluffyRecipe'), preview=$('#sourceAbilityPreview');
   function chosen(){return pick?.value!==''?usable[Number(pick?.value)]:undefined;}
   function show(){
@@ -61,6 +67,15 @@ export function sourceWorkshop(api){
    if($('#sourceBindFluffy'))$('#sourceBindFluffy').disabled=!recipe;
   }
   if(pick)pick.onchange=show;show();
+  if($('#sourceBindCustomAbility'))$('#sourceBindCustomAbility').onclick=()=>{
+   try{const recipe=chosen(), species=$('#sourceCustomSpecies').value, description=$('#sourceCustomDescription').value.trim();
+    if(!recipe)throw Error('Select the ability recipe first.');
+    if(!validEmeraldCustomText(recipe.name,description))throw Error('Use up to 16 letters, numbers or spaces for the recipe name (starting with a letter) and a short plain-text description (up to 26 characters).');
+    const customSourceAbility={recipeId:recipe.id,species,description};
+    prepareSourceExport(state.files,{...s,customSourceAbility,sprites:[],music:[]},api.project());
+    api.change(()=>s.customSourceAbility=customSourceAbility);api.refresh();render();status('New ability queued for '+species+'. Rebuild to play.');}catch(e){api.error(e);}
+  };
+  if($('#sourceClearCustomAbility'))$('#sourceClearCustomAbility').onclick=()=>{api.change(()=>delete s.customSourceAbility);api.refresh();render();status('New source ability cleared.');};
   if($('#sourceBindFluffy'))$('#sourceBindFluffy').onclick=()=>{
    try{const recipe=chosen();if(!recipe)return;
     const next={...s,fluffyRecipe:recipe.id};
