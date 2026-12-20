@@ -4,7 +4,7 @@ import{findTutors,readTutor,TUTOR_COUNT}from'./tutor-data.js';
 import{findTmhmLearnsets,findTmhmMoves,readTmhm,tmhmLabel,TMHM_COUNT}from'./tmhm-data.js';
 import{romCapabilities}from'./rom-capabilities.js';
 import {parseTrainerTeam,exportTrainerTeam,parseEncounterTable,exportEncounterTable} from './team-import.js';
-import{TYPE_NAMES,EVOLUTION_METHODS,ENCOUNTER_KINDS,applyGameDataEdits}from'./game-data.js';
+import{TYPE_NAMES,EVOLUTION_METHODS,ENCOUNTER_KINDS,applyGameDataEdits,verifiedStockMovePresets}from'./game-data.js';
 import{gameContext}from'./game-runtime.js';
 import{inspectTrainerBattle}from'./trainer-battle-link.js';
 import{editsFor,editCount,validateMoveRules,MOVE_RULE_TRIGGERS,MOVE_RULE_CONDITIONS,MOVE_RULE_ACTIONS,MAX_MOVE_RULES}from'./game-edits.js';
@@ -56,10 +56,17 @@ export function gameWorkshop(api){
   // FLAG_MAKES_CONTACT is independent of damage category in the classic battle table.
   const contact=1,fields=[['type','moveType'],['power','movePower'],['accuracy','moveAccuracy'],['pp','movePP'],['priority','movePriority'],['secondaryChance','moveChance']];
   let behaviour={effect:v.effect,target:v.target,flags:v.flags},copiedBehaviour=false;
+  const presets=verifiedStockMovePresets(state.context.hash,p,state.context.data.moves);
+  let presetApplied=false;
   const effectiveNames=state.context.data.moves.map(m=>effective('moves',m.id));
   const n=(k,control,label,min,max)=>has(k)?number(control,label,v[k],min,max):'';
   api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. Its animation stays the same.</p>
   ${classic?`<details><summary>Start from another move</summary>${choice('moveTemplate','Find a move by name or number','moves',id)}<div class="field-row"><button id="copyMoveTemplate" type="button">Copy move settings</button><button id="copyMoveBehaviour" type="button">Copy battle behaviour only</button></div><p class="hint-line">Uses the other move’s built-in effect, target, flags and effect chance. Copying all settings also takes its type, power, accuracy, PP and priority. Neither option changes the name or animation. Nothing changes until you save.</p><p id="moveTemplateStatus" role="status"></p></details>`:''}
+  ${presets.length?`<details><summary>Built-in battle behaviour</summary>
+  <label>FireRed battle preset<select id="stockMovePreset"><option value="">Choose a behaviour</option>${presets.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></label>
+  <button id="applyStockMovePreset" type="button">Use battle preset</button>
+  <p class="hint-line">English FireRed 1.0 only. Replaces the native effect and sets the move to target one Pokémon. Power, type, contact and animation stay as they are. Give a damaging move positive power.</p>
+  <p id="stockMovePresetStatus" role="status"></p></details>`:''}
   <label>Name<input id="moveName" maxlength="12" value="${esc(v.name)}"></label>${has('type')?select('moveType','Type',typeNames(),v.type):''}
   <div class="field-row">${n('power','movePower','Power (0 depends on the effect)',0,classic?255:511)}${n('accuracy','moveAccuracy','Accuracy (0 = always hits)',0,100)}</div>
   <div class="field-row">${n('pp','movePP','PP',1,255)}${n('priority','movePriority','Priority',-7,7)}</div>
@@ -69,6 +76,7 @@ export function gameWorkshop(api){
   ${resetHTML}`,()=>{
    const patch=Object.fromEntries(fields.filter(([k])=>has(k)).map(([k,control])=>[k,+$('#'+control).value]));
    if($('#moveName').value!==state.context.data.moves[id].name||edits().moves?.[id]?.name!==undefined)patch.name=$('#moveName').value;
+   if(presetApplied&&patch.power<1)throw Error('This battle preset needs a move with positive power.');
    if(classic){
     const flags=(behaviour.flags&~contact)|Number($('#moveContact').checked);
     if(copiedBehaviour)Object.assign(patch,behaviour,{flags});
@@ -86,7 +94,7 @@ export function gameWorkshop(api){
      const copied=fields.filter(([key])=>whole||key==='secondaryChance');
      // Validate before changing the form; hacks can contain out-of-range or unverified values.
      applyGameDataEdits(state.context.reader.bytes,p,{moves:{[id]:{...picked,...Object.fromEntries(copied.map(([key])=>[key,source[key]]))}}},{write(){},int(){},allocate(){return 0x1000000;}});
-     behaviour=picked;copiedBehaviour=true;
+     behaviour=picked;copiedBehaviour=true;presetApplied=false;
      for(const [key,control] of copied)$('#'+control).value=String(source[key]);
      $('#moveContact').checked=!!(source.flags&contact);
      status.textContent=(whole?'Settings':'Battle behaviour')+' copied from '+source.name+'. Save to apply.';
@@ -95,6 +103,14 @@ export function gameWorkshop(api){
    $('#copyMoveTemplate').onclick=()=>use(true);
    $('#copyMoveBehaviour').onclick=()=>use(false);
   }
+  if(presets.length)$('#applyStockMovePreset').onclick=()=>{
+   const chosen=presets.find(x=>x.id===$('#stockMovePreset').value),status=$('#stockMovePresetStatus');
+   if(!chosen){status.textContent='Choose a battle preset first.';return;}
+   behaviour={...behaviour,effect:chosen.effect,target:chosen.target};
+   $('#moveChance').value=String(chosen.secondaryChance);
+   copiedBehaviour=true;presetApplied=true;
+   status.textContent=chosen.label+'. Save move to apply.';
+  };
   $('#planMoveEffects').onclick=()=>editMovePlan(id);
   resetButton('moves',id);
  }
