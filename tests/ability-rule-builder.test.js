@@ -1,3 +1,7 @@
+import { ABILITY_PROFILE as P } from '../dist/ability-runtime-profile.js';
+import { SHATTERED_NATIVE_PROFILE as S } from '../dist/shattered-adapter-data.js';
+import { nativeAbilityProfile, installNativeAbilities } from '../dist/ability-native.js';
+import { previewDamageRules } from '../dist/effect-recipes.js';
 import { applyAbilityRuleTemplate } from '../dist/ability-maker.js';
 import { ABILITY_TEMPLATES } from '../dist/effect-recipes.js';
 import test from 'node:test';
@@ -55,4 +59,31 @@ test('added templates map to existing guarded event aliases',()=>{
   assert.ok(nativeAbilityRuleIssues(rules).every(issue=>!issue));
   assert.doesNotThrow(()=>validateNativeAbility(recipe(rules)));
  }
+});
+
+test('compound elemental contact rules export and reimport on an exact-guard synthetic profile',()=>{
+ const combos=['non_contact_fire','contact_fire','non_contact_water','contact_water'];
+ const a=recipe(combos.map((condition,i)=>damage(condition,[75,50,200,25][i])));
+ const b=new Uint8Array(0x2000000);
+ const view=new DataView(b.buffer),base=0x8000000;
+ const read=bytes=>{const v=new DataView(bytes.buffer);return {engine:'frlg',bytes,valid:(n,l=1)=>n>=0&&n+l<=bytes.length,u8:n=>bytes[n],u16:n=>v.getUint16(n,true),u32:n=>v.getUint32(n,true),ptr:n=>v.getUint32(n,true)-base};};
+ for(const g of [...S.guards,...P.guards])b.set(Uint8Array.from(g.bytes.match(/../g),x=>parseInt(x,16)),g.at);
+ for(const n of P.flagRefs)view.setUint32(n,base+P.flags,true);
+ view.setUint16(P.speciesAbilities+a.native.species*6,a.native.originalAbility,true);
+ assert.ok(nativeAbilityProfile(read(b)));
+ const bytes=b.slice(),v=new DataView(bytes.buffer);
+ let next=0x1e00000;
+ const output={bytes,allocate(data){const at=next;next=(next+data.length+3)&~3;bytes.set(data,at);return at;},write(at,data){bytes.set(data,at);},int(at,value,width=4){if(width===2)v.setUint16(at,value,true);else v.setUint32(at,value,true);}};
+ const result=installNativeAbilities({abilityStudio:{abilities:[a]}},read(b),a.native.sourceHash,output);
+ const rulesAt=read(bytes).ptr(result.entries+12);
+ const coeff=(id,contact)=>v.getUint32(rulesAt+(id*2+Number(contact))*4,true)/65536;
+ for(const [type,id,want] of [['normal',0,[1,1]],['fire',10,[.75,.5]],['water',11,[2,.25]]]){
+  for(const contact of [false,true]){
+   assert.equal(coeff(id,contact),want[Number(contact)]);
+   assert.equal(previewDamageRules(a.rules,{type,contact}),want[Number(contact)]);
+  }
+ }
+ assert.deepEqual(nativeAbilityProfile(read(bytes))?.existing[0].spec,a);
+ bytes[rulesAt+21*4]^=1;
+ assert.equal(nativeAbilityProfile(read(bytes)),null,'mutated generated coefficient must be refused on reimport');
 });
