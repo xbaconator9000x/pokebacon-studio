@@ -59,7 +59,7 @@ export function gameWorkshop(api){
   const copyableFields=fields.filter(([k])=>has(k)),canCopySettings=copyableFields.length>0;
   let behaviour={effect:v.effect,target:v.target,flags:v.flags},copiedBehaviour=false;
   const presets=verifiedStockMovePresets(state.context.hash,p,state.context.data.moves);
-  const animationHTML=moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake);
+  const animationHTML=moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake,v.animationShakeSteps,v.animationShakeInterval);
   const effectiveNames=state.context.data.moves.map(m=>effective('moves',m.id));
   const n=(k,control,label,min,max)=>has(k)?number(control,label,v[k],min,max):'';
   api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. ${animationHTML?'Only the Battle animation controls below change the visuals.':'Its animation stays the same.'}</p>
@@ -85,9 +85,9 @@ export function gameWorkshop(api){
     if(copiedBehaviour)Object.assign(patch,behaviour,{flags});
     else if(flags!==v.flags)patch.flags=flags;
    }
-   save('moves',id,{...patch,...(animationHTML?readMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake')):{})});
+   save('moves',id,{...patch,...(animationHTML?readMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveAnimationSteps'),$('#moveAnimationInterval')):{})});
   },'Save move');
-  if(animationHTML)bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'));
+  if(animationHTML)bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'),$('#moveAnimationSteps'),$('#moveAnimationInterval'));
   if(canCopySettings){
    const use=whole=>{
     const status=$('#moveTemplateStatus');
