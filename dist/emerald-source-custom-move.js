@@ -5,6 +5,14 @@ export const CUSTOM_SOURCE_MOVE='MOVE_PB_STONE_TAP';
 export const CUSTOM_MOVE_ANIMATIONS=Object.freeze({Pound:'gBattleAnimMove_Pound', Scratch:'gBattleAnimMove_Scratch', Tackle:'gBattleAnimMove_Tackle'});
 export const CUSTOM_MOVE_TYPES=Object.freeze(['NORMAL','FIGHTING','FLYING','POISON','GROUND','ROCK','BUG','GHOST','STEEL','FIRE','WATER','GRASS','ELECTRIC','PSYCHIC','ICE','DRAGON','DARK','FAIRY']);
 export const CUSTOM_MOVE_TEMPLATE=Object.freeze({name:'Stone Tap',type:'ROCK',power:40,pp:20,animation:'Pound'});
+export const CUSTOM_MOVE_CATEGORIES=Object.freeze(['PHYSICAL','SPECIAL']);
+export const CUSTOM_MOVE_DEFAULTS=Object.freeze({accuracy:100,category:'PHYSICAL',contact:true});
+const baseFields=Object.keys(CUSTOM_MOVE_TEMPLATE);
+const allFields=[...baseFields,...Object.keys(CUSTOM_MOVE_DEFAULTS)];
+export const customMoveProfile=move=>({...CUSTOM_MOVE_DEFAULTS,...move});
+export function compactCustomMoveProfile(move){
+ return Object.fromEntries(Object.entries(move).filter(([key,value])=>!Object.hasOwn(CUSTOM_MOVE_DEFAULTS,key)||CUSTOM_MOVE_DEFAULTS[key]!==value));
+}
 export const CUSTOM_MOVE_GUARDS=Object.freeze([
  ['include/constants/moves.h',27904,0xc75816bf],
  ['src/battle_message.c',217635,0x3ca292a0],
@@ -26,11 +34,15 @@ export const supportsCustomSourceMove=(files,engine)=>engine==='pokeemerald'&&CU
 export function validateCustomSourceMove(s){
  const b=s.customSourceMove;
  if(b===undefined)return;
- if(s.engine!=='pokeemerald'||!b||Object.keys(b).length!==5
+ if(s.engine!=='pokeemerald'||!b||typeof b!=='object'||Array.isArray(b)
+   ||baseFields.some(k=>!Object.hasOwn(b,k))||Object.keys(b).some(k=>!allFields.includes(k))
    ||typeof b.name!=='string'||!/^[A-Za-z][A-Za-z0-9 ]{0,14}[A-Za-z0-9]$/.test(b.name)||/ {2}/.test(b.name)
    ||!CUSTOM_MOVE_TYPES.includes(b.type)||!Object.hasOwn(CUSTOM_MOVE_ANIMATIONS,b.animation)
    ||!Number.isInteger(b.power)||b.power<1||b.power>250
    ||!Number.isInteger(b.pp)||b.pp<1||b.pp>40)throw Error('Use a 2–16 character move name, a supported type and animation, 1–250 power and 1–40 PP.');
+ const {accuracy,category,contact}=customMoveProfile(b);
+ if(!Number.isInteger(accuracy)||accuracy<1||accuracy>100)throw Error('Accuracy must be a whole number from 1 to 100.');
+ if(!CUSTOM_MOVE_CATEGORIES.includes(category)||typeof contact!=='boolean')throw Error('Select Physical or Special and set whether the move makes contact.');
 }
 
 function once(s,a,b){
@@ -52,6 +64,7 @@ export function applyCustomSourceMove(original,files,s){
  if(!/^        \.levelUpLearnset = sBulbasaurLevelUpLearnset,$/m.test(species))
   throw Error('Bulbasaur no longer uses the reviewed native learnset.');
  const id=CUSTOM_SOURCE_MOVE;
+ const {accuracy,category,contact}=customMoveProfile(b);
  const description=b.name==='Stone Tap'&&b.type==='ROCK'?'Taps the foe with a stone.':'Strikes the foe.';
  change('include/constants/moves.h',t=>once(t,'    MOVES_COUNT_ALL = MOVES_COUNT_DYNAMAX,','    '+id+' = MOVES_COUNT_DYNAMAX,\n    MOVES_COUNT_ALL,'));
  change('src/battle_message.c',t=>{
@@ -75,11 +88,11 @@ export function applyCustomSourceMove(original,files,s){
         .effect = EFFECT_HIT,
         .type = TYPE_${b.type},
         .power = ${b.power},
-        .accuracy = 100,
+        .accuracy = ${accuracy},
         .pp = ${b.pp},
-        .category = DAMAGE_CATEGORY_PHYSICAL,
+        .category = DAMAGE_CATEGORY_${category},
         .target = TARGET_SELECTED,
-        .makesContact = TRUE,
+        .makesContact = ${contact?'TRUE':'FALSE'},
         .metronomeBanned = TRUE,
         .mirrorMoveBanned = TRUE,
         .sketchBanned = TRUE,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {CUSTOM_MOVE_TEMPLATE,applyCustomSourceMove,validateCustomSourceMove} from '../dist/emerald-source-custom-move.js';
+import {CUSTOM_MOVE_TEMPLATE,CUSTOM_MOVE_DEFAULTS,customMoveProfile,compactCustomMoveProfile,applyCustomSourceMove,validateCustomSourceMove} from '../dist/emerald-source-custom-move.js';
 
 test('source move template validates as plain data and is optional',()=>{
  assert.doesNotThrow(()=>validateCustomSourceMove({engine:'pokeemerald',customSourceMove:CUSTOM_MOVE_TEMPLATE}));
@@ -18,4 +18,19 @@ test('unsupported engines or unaudited source cannot export a move',()=>{
  const files=new Map();
  for(const engine of ['pokefirered','pokeemerald'])assert.throws(()=>applyCustomSourceMove(files,files,{engine,customSourceMove:CUSTOM_MOVE_TEMPLATE}));
  assert.equal(files.size,0);
+});
+
+test('legacy templates keep their default profile and preserve the compact saved shape',()=>{
+ const full=customMoveProfile(CUSTOM_MOVE_TEMPLATE);
+ for(const [key,value] of Object.entries(CUSTOM_MOVE_DEFAULTS))assert.equal(full[key],value);
+ assert.deepEqual(compactCustomMoveProfile(full),CUSTOM_MOVE_TEMPLATE);
+});
+test('accuracy is bounded and either damage category can make or avoid contact',()=>{
+ const validate=options=>validateCustomSourceMove({engine:'pokeemerald',customSourceMove:{...CUSTOM_MOVE_TEMPLATE,...options}});
+ for(const accuracy of [1,100,75])for(const category of ['PHYSICAL','SPECIAL'])for(const contact of [true,false]){
+  assert.doesNotThrow(()=>validate({accuracy,category,contact}));
+ }
+ for(const accuracy of [0,101,1.5,'75',NaN,undefined])assert.throws(()=>validate({accuracy}),/Accuracy/);
+ for(const category of ['STATUS','__proto__','special',null])assert.throws(()=>validate({category}),/Physical or Special/);
+ for(const contact of [0,1,'false',null,undefined])assert.throws(()=>validate({contact}),/makes contact/);
 });

@@ -2544,14 +2544,17 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/emerald-source-custom-move.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/rse-game-data.test.js",
         "tests/move-native-presets.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/emerald-source-custom-move.test.js",
+        "docs/feature-audit/EMERALD_CUSTOM_MOVE_EDITOR.md"
       ],
       "dependencies": [
         "REL"
@@ -2567,7 +2570,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded in this test.",
+        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded for that fixture. Separate pinned Emerald Expansion source authoring keeps one stable appended ID and edits accuracy, category and contact. Verified in the editor by reopen and exact exported source bytes; see the scoped native fixture in the source workshop documentation.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
