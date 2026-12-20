@@ -1,0 +1,31 @@
+// Optional real-ROM editor round-trip. Keep all private game files out of Git.
+import {session,fs,assert} from './qa-harness.mjs';
+import {createHash} from 'node:crypto';
+const file=process.env.PB_HNS206_ROM;
+if(!file)throw Error('Set PB_HNS206_ROM to the exact Heart & Soul 2.0.6 ROM.');
+const source=fs.readFileSync(file),hash=createHash('sha256').update(source).digest('hex');
+const head=0x7b5c68+33*68;
+let s=await session({},true);
+const open=async(name,id)=>{
+ await s.qa.state.gameTools.open('moves');
+ s.input('#gameSearch',name);
+ s.$('[data-game-record="'+id+'"]').click();
+};
+await s.qa.readROM(source,hash);
+await open('tackle',33);
+assert.equal(s.$('#moveDamageCategory').value,'0');
+assert.equal(s.$('#movePackedContact').checked,true);
+s.input('#moveDamageCategory','1','change');
+s.$('#movePackedContact').checked=false;
+s.submit();
+const built=await s.qa.compileROM({allowUnboundMaps:true}),expected=Buffer.from(source);
+expected[head+10]|=0x20;expected[head+22]&=0xfe;
+assert.ok(expected.equals(built.bytes),'only the independent category and contact bits may change');
+const persisted=await s.close();s=await session(persisted,true);
+await s.qa.readROM(source,hash);
+await open('tackle',33);
+assert.equal(s.$('#moveDamageCategory').value,'1');assert.equal(s.$('#movePackedContact').checked,false);
+await open('growl',45);
+assert.equal(s.$('#moveDamageCategory'),null);assert.equal(s.$('#movePackedContact'),null);
+await s.close();
+console.log('PASS exact Heart & Soul editor: category/contact, save, ROM build, cold reopen, status lock.');
