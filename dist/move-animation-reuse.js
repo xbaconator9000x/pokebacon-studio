@@ -9,6 +9,13 @@ const TABLE=0x2c8d6c;
 const SCRATCH=10,THUNDERBOLT=85;
 const SCRATCH_SCRIPT=0x082cfd3f,THUNDERBOLT_SCRIPT=0x082ca40a;
 const PAIR=Object.freeze({moveId:SCRATCH,moveName:'Scratch',donorId:THUNDERBOLT,donorName:'Thunderbolt'});
+// US Emerald's Scratch createvisualtask calls AnimTask_ShakeMon with
+// [target, x displacement, y displacement, steps, step delay].
+const SHAKE_TASK=0x2cfd5a;
+export const emeraldScratchShakeStrengths=Object.freeze([1,3,7]);
+export const emeraldScratchShakeDefault=3;
+const SHAKE_TASK_BYTES=Object.freeze([3,0xad,0x51,0x0d,0x08,2,5,1,0,3,0,0,0,6,0,1,0]);
+const SHAKE_X=SHAKE_TASK+9;
 const REASON='Animation reuse currently supports only the verified original US Emerald 1.0 ROM.';
 const at=id=>TABLE+id*4;
 
@@ -54,12 +61,23 @@ export function supportsEmeraldAnimationReuse(sourceHash,moveId){
 }
 
 export async function installEmeraldMoveAnimationEdits(input,moveEdits,output){
- const selected=Object.entries(moveEdits||{}).filter(([,edit])=>edit?.animationDonor!=null);
+ const selected=Object.entries(moveEdits||{}).filter(([,edit])=>edit?.animationDonor!=null||edit?.animationShake!=null);
  if(!selected.length)return [];
- if(selected.length!==1||selected[0][0]!==String(SCRATCH)||selected[0][1].animationDonor!==THUNDERBOLT)
+ const [[id,edit]]=selected;
+ if(selected.length!==1||id!==String(SCRATCH)||(edit.animationDonor!=null&&edit.animationDonor!==THUNDERBOLT))
   throw Error('That move and donor animation combination has not been verified.');
+ const shake=edit.animationShake;
+ if(shake!=null&&!emeraldScratchShakeStrengths.includes(shake))throw Error('Unsupported Scratch impact shake strength.');
+ if(shake!=null&&edit.animationDonor!=null)throw Error('Impact shake can only be edited on Scratch’s original animation.');
  const stock=copyROM(input);
  const words=await verify(stock);
- output.int(at(SCRATCH),words.getUint32(at(THUNDERBOLT),true));
- return ['Battle animation: Scratch uses Thunderbolt’s visuals.'];
+ if(edit.animationDonor!=null){
+  output.int(at(SCRATCH),words.getUint32(at(THUNDERBOLT),true));
+  return ['Battle animation: Scratch uses Thunderbolt’s visuals.'];
+ }
+ if(!SHAKE_TASK_BYTES.every((byte,i)=>stock[SHAKE_TASK+i]===byte))
+  throw Error('Scratch’s verified animation command does not match.');
+ if(shake===emeraldScratchShakeDefault)return [];
+ output.write(SHAKE_X,Uint8Array.of(shake));
+ return [`Battle animation: Scratch impact shake set to ${shake} pixels.`];
 }
