@@ -467,14 +467,16 @@ export const STOCK_EMERALD_MOVE_SHA='a9dec84dfe7f62ab2220bafaef7479da0929d066ece
 export const STOCK_LEAF_GREEN_MOVE_SHA='78d310d557ceebc593bd393acc52d1b19a8f023fec40bc200e6063880d8531fc';
 const STOCK_MOVE_PRESET_BASES=new Map([[STOCK_FIRE_RED_SHA,'English FireRed 1.0'],[STOCK_EMERALD_MOVE_SHA,'English Emerald'],[STOCK_LEAF_GREEN_MOVE_SHA,'English LeafGreen 1.0'],[STOCK_RUBY_MOVE_SHA,'English Ruby 1.0'],[STOCK_SAPPHIRE_MOVE_SHA,'English Sapphire 1.0']]);
 export const stockMovePresetBase=hash=>STOCK_MOVE_PRESET_BASES.get(hash)||null;
+const STOCK_LOW_HP_MOVE_BASES=new Set([STOCK_FIRE_RED_SHA,STOCK_EMERALD_MOVE_SHA]);
 const STOCK_MOVE_PRESETS=[
+ {id:'low-hp-power',label:'More power when the user has lower HP (Flail)',slot:175,effect:99,row:[99,1,0,100,15,0,0,0,0x33],power:1,bases:STOCK_LOW_HP_MOVE_BASES},
  {id:'recharge',label:'Recharge on the next turn after a hit',slot:63,effect:80,row:[80,150,0,90,5,0,0,0,0x32]},
  {id:'recoil',label:'Take recoil equal to 25% of damage dealt',slot:36,effect:48,row:[48,90,0,85,20,0,0,0,0x33]},
 ];
 export function verifiedStockMovePresets(hash,profile,moves){
  if(!stockMovePresetBase(hash)||profile?.sourceSha256!==hash||(profile.rse&&!STOCK_RS_MOVE_TABLES.has(hash))||profile.moveLayout||profile.capabilities?.moves!==true||(profile.moveStride||12)!==12)return [];
  const fields=['effect','power','type','accuracy','pp','secondaryChance','target','priority','flags'];
- return STOCK_MOVE_PRESETS.filter(p=>fields.every((k,i)=>moves[p.slot]?.[k]===p.row[i])).map(({id,label,effect})=>({id,label,effect,target:0,secondaryChance:0}));
+ return STOCK_MOVE_PRESETS.filter(p=>(!p.bases||p.bases.has(hash))&&fields.every((k,i)=>moves[p.slot]?.[k]===p.row[i])).map(({id,label,effect,power})=>({id,label,effect,target:0,secondaryChance:0,...(power===undefined?{}:{power})}));
 }
 
 function readMove(bytes, p, id) {
@@ -880,7 +882,8 @@ function applyGameDataEdits(source, p, edits, output) {
     }
     const id = integer(Number(idText), 1, p.moveCount - 1, "Move"), at = p.moves + id * (p.moveStride || 12), b = record(source, at, p.moveStride || 12);
     patchFields(b, patch, [["effect", 0, 1, 0, 213], ["power", 1, 1, 0, 255], ["type", 2, 1, 0, p.moveTypeMax||p.typeMax||17], ["accuracy", 3, 1, 0, 100], ["pp", 4, 1, 1, 255], ["secondaryChance", 5, 1, 0, 100], ["target", 6, 1, 0, 255], ["priority", 7, 1, -7, 7], ["flags", 8, 1, 0, 255]]);
-    if(stockMovePresetBase(p.sourceSha256)&&STOCK_MOVE_PRESETS.some(preset=>preset.effect===b[0])&&!b[1])throw Error('Recharge and recoil need a move with positive power.');
+    if(stockMovePresetBase(p.sourceSha256)&&[48,80].includes(b[0])&&!b[1])throw Error('Recharge and recoil need a move with positive power.');
+    if(STOCK_LOW_HP_MOVE_BASES.has(p.sourceSha256)&&b[0]===99&&b[1]!==1)throw Error('The Flail low-HP effect needs the native power marker (1).');
     if (patch.name !== void 0) {
       const n = record(source, p.moveNames + id * 13, 13);
       writeName(n, 0, 13, patch.name);
