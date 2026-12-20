@@ -37,3 +37,11 @@ In an mGBA Route 103 replay against the same Wingull, 4 steps / 2 frames produce
 ### Low-HP move rule
 
 Exact stock English FireRed 1.0 and Emerald can apply **Power rises as the user’s HP falls** under Built-in battle behaviour. This reuses Flail’s six fixed 20–200 base-power bands, not a custom percentage or general If/Then script. The ROM's power field is set to the original marker (1); type, contact and animation stay independent. Both exports passed exact native tests. In Emerald's private Route 103 mGBA replay, the same edited Scratch left the same wild Poochyena alive from full HP and knocked it out from 1 HP. FireRed's low-HP behavior was verified at native export level only.
+
+### Expanded animation choices on exact FireRed and Emerald
+
+In Game Data → Moves, the original US 1.0 releases of FireRed and Emerald can now choose **Thunderbolt**, **Ember**, or **Water Gun** for **Scratch** and **Tackle** independently. Choosing a visual alias clears Scratch's impact overrides; clicking Default restores that move's own animation. The same move retains its name, damage rules, type, target and contact settings. LeafGreen, Ruby and Sapphire keep their existing Scratch controls; they do not get these new choices. Modified ROMs do not inherit a profile from their header.
+
+This writes only the recipient's word in the original animation script table, not the donor move, script/body, or move data. Export verifies the original ROM digest and exact recipient and donor words before any assignment is staged. Tackle has no editable shake control. This is reviewed visual reuse, not arbitrary script selection or a general timeline.
+
+The exact-stock private checks verify all three donors against both slots on both games, rejection of an invalid second edit without writing the first, and preservation of every unrelated byte. The editor integration verifies menus, Scratch and Tackle saving separately, choosing different donors after cold reopen, clearing one while retaining the other, and full byte-identical reset. Reproduce using `scripts/test-stock-expanded-animation.mjs` with `PBS_STOCK_EMERALD_ROM` and/or `PBS_STOCK_FIRERED_ROM` and the normal QA runtime variables.
