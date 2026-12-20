@@ -2573,6 +2573,7 @@
       "category": "Pokémon and moves",
       "name": "Custom move effects and animations",
       "whatItDoes": [
+        "project-only ordered move rule plans",
         "effect scripts",
         "native hook",
         "animation script",
@@ -2589,6 +2590,8 @@
       "status": "missing",
       "sourceEvidence": [
         "dist/game-data.js",
+        "dist/game-ui.js",
+        "dist/rom-writer.js",
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
@@ -2596,6 +2599,7 @@
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
+        "tests/game-data-capabilities.test.js",
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js"
       ],
@@ -2613,7 +2617,7 @@
       ],
       "verification": {
         "implemented": false,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "tested": "Project-only plans verified for ordered save/reopen and warning with byte-identical ROM export. Battle rules and animations remain unimplemented.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
