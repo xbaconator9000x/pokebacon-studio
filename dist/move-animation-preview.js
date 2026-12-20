@@ -1,6 +1,6 @@
 import{createIsolatedPlaytestCore,GBA_KEYS}from'./playtest-core.js';
-import{emeraldMovePreviewROM}from'./move-animation-reuse.js';
-import{emeraldMoveDemoRoute}from'./move-animation-demo-route.js';
+import{emeraldMovePreviewROM,fireRedMovePreviewROM}from'./move-animation-reuse.js';
+import{emeraldMoveDemoRoute,fireRedMoveDemoRoute}from'./move-animation-demo-route.js';
 
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
 function signature(video){
@@ -9,19 +9,25 @@ function signature(video){
   hash=Math.imul(hash^video.pixels[(y*video.width+x)*4+c],16777619);
  return hash>>>0;
 }
-// Sample only the fixed Scratch/Growl menu text; no cursor or sprites.
+// Hash fixed move-menu text only, not the cursor or battle sprites.
 export const hasEmeraldMoveDemoMenu=video=>video.width===240&&video.height===160&&signature(video)===151490637;
-const cache=new WeakMap();
-const totalPrepFrames=emeraldMoveDemoRoute.reduce((sum,[,hold,wait,repeats])=>sum+(hold+wait)*repeats,0);
-const lastFrame={10:198,33:160,52:178,55:234,85:338};
-const introFrames=103;
+export const hasFireRedMoveDemoMenu=video=>video.width===240&&video.height===160&&signature(video)===2433623407;
+const config=(game,route,menu,rom,intro,lastFrame,demoMove)=>({
+ game,route,menu,rom,intro,lastFrame,demoMove,cache:new WeakMap(),
+ total:route.reduce((sum,[,hold,wait,repeats])=>sum+(hold+wait)*repeats,0)
+});
+const emerald=config('Emerald',emeraldMoveDemoRoute,hasEmeraldMoveDemoMenu,emeraldMovePreviewROM,103,
+ {10:198,33:160,52:178,55:234,85:338},'Scratch');
+const fireRed=config('FireRed',fireRedMoveDemoRoute,hasFireRedMoveDemoMenu,fireRedMovePreviewROM,90,
+ {10:198,33:188,52:226,55:248,85:390},'Tackle');
 
-export async function prepareEmeraldMoveDemo(core,source,active=()=>true,report=()=>{}){
+async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}){
+ const {route,menu,cache}=profile;
  const saved=cache.get(source);
  if(saved)return saved;
  core.load(source);
  let elapsed=0,deadline=performance.now()+14,lastReport=0;
- for(const [key,hold,wait,repeats] of emeraldMoveDemoRoute)
+ for(const [key,hold,wait,repeats] of route)
   for(let n=0;n<repeats;n++)for(let i=0;i<hold+wait;i++){
    if(!active())return null;
    core.frame(i<hold?(GBA_KEYS[key]||0):0);
@@ -32,14 +38,17 @@ export async function prepareEmeraldMoveDemo(core,source,active=()=>true,report=
     deadline=performance.now()+14;
    }
   }
- if(!hasEmeraldMoveDemoMenu(core.video()))throw Error('The demo battle did not reach the move menu. Your game and saves are unchanged.');
+ if(!menu(core.video()))throw Error('The demo battle did not reach the move menu. Your game and saves are unchanged.');
  const state=core.snapshot();
  cache.set(source,state);
  return state;
 }
 
-export function bindNativeMovePreview({container,animation,shake,steps,interval,source,moveId,read,loadCore=createIsolatedPlaytestCore}){
- if(!container)return;
+export const prepareEmeraldMoveDemo=(...args)=>prepareMoveDemo(emerald,...args);
+export const prepareFireRedMoveDemo=(...args)=>prepareMoveDemo(fireRed,...args);
+export function bindNativeMovePreview({container,game='Emerald',animation,shake,steps,interval,source,moveId,read,loadCore=createIsolatedPlaytestCore}){
+ const profile=game===fireRed.game?fireRed:game===emerald.game?emerald:null;
+ if(!container||!profile)return;
  const play=container.querySelector('button[data-preview-play]'),stop=container.querySelector('button[data-preview-stop]'),
   canvas=container.querySelector('canvas'),status=container.querySelector('[role="status"]'),dialog=container.closest('dialog');
  let run=null;
@@ -70,26 +79,27 @@ export function bindNativeMovePreview({container,animation,shake,steps,interval,
   canvas.hidden=true;
   status.textContent='Preparing an isolated demo battle…';
   try{
-   const edit=read(),rom=await emeraldMovePreviewROM(source,moveId,edit);
+   const edit=read(),rom=await profile.rom(source,moveId,edit);
    if(!active(r))return;
    const core=await loadCore();
    if(!active(r))return;
    r.core=core;
-   const snapshot=await prepareEmeraldMoveDemo(core,source,()=>active(r),
-    count=>{status.textContent='Preparing demo battle… '+Math.min(99,Math.floor(count*100/totalPrepFrames))+'%';});
+   const snapshot=await prepareMoveDemo(profile,core,source,()=>active(r),
+    count=>{status.textContent='Preparing demo battle… '+Math.min(99,Math.floor(count*100/profile.total))+'%';});
    if(!active(r)||!snapshot)return;
    core.load(rom);
    core.restore(snapshot);
-   if(!hasEmeraldMoveDemoMenu(core.video())){
+   if(!profile.menu(core.video())){
     // mGBA stores emulated machine state, not a guaranteed current LCD frame.
     core.frame();
-    if(!hasEmeraldMoveDemoMenu(core.video()))throw Error('The demo move menu could not be restored.');
+    if(!profile.menu(core.video()))throw Error('The demo move menu could not be restored.');
    }
    const name=animation.selectedOptions[0].textContent.replace(/^Default \((.*)\)$/,'$1');
-   status.textContent='Playing '+name+' in an Emerald demo battle.';
+   status.textContent='Playing '+name+' in the '+profile.game+' demo battle ('+profile.demoMove+' slot).';
    // Skip the battle text before the move animates, not the native effect.
+   const introFrames=profile.intro;
    for(let i=0;i<introFrames;i++)core.frame(i<3?GBA_KEYS.a:0);
-   const end=lastFrame[edit.animationDonor??moveId];
+   const end=profile.lastFrame[edit.animationDonor??moveId];
    canvas.hidden=false;
    draw(core);
    let elapsed=introFrames,base=performance.now();
@@ -97,7 +107,7 @@ export function bindNativeMovePreview({container,animation,shake,steps,interval,
     if(!active(r)){finish(r,'Preview stopped.');return;}
     try{
      const target=Math.min(end,introFrames+Math.floor((now-base)*core.fps/1000)+1,elapsed+5);
-     while(elapsed<target){core.frame();elapsed++;}
+     while(elapsed<target){core.frame(elapsed<3?GBA_KEYS.a:0);elapsed++;}
      draw(core);
      if(elapsed===end){finish(r,'Preview finished. No edits were saved.');return;}
      requestAnimationFrame(frame);

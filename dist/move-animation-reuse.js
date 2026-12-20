@@ -155,28 +155,34 @@ export async function installStockMoveAnimationEdits(input,moveEdits,output){
 }
 
 export function supportsNativeMovePreview(sourceHash,moveId){
- return sourceHash===BASELINE&&EXPANDED_CHOICES.has(moveId);
+ return (sourceHash===BASELINE||sourceHash===FIRERED_SHA)&&EXPANDED_CHOICES.has(moveId);
 }
 
-// Run the chosen native script in the preview battle's Scratch slot, on a
-// disposable verified ROM copy. Neither the project nor the export is touched.
-export async function emeraldMovePreviewROM(input,moveId,edit){
+// Point the demo's native Scratch (Emerald) or Tackle (FireRed) slot at a
+// verified animation on a disposable copy. Move mechanics and input stay intact.
+async function previewROM(input,moveId,edit,expected){
  if(!EXPANDED_CHOICES.has(moveId))throw Error('No native preview for this move.');
  const output=copyROM(input);
- const {profile,words}=await verify(output,true);
- if(edit.animationDonor==null&&moveId===TACKLE){
-  if(words.getUint32(at(TACKLE),true)!==animationPointer(profile,TACKLE)||
-     ['animationShake','animationShakeSteps','animationShakeInterval'].some(k=>edit[k]!=null))
-   throw Error('The verified Tackle animation does not match.');
-  words.setUint32(at(SCRATCH),animationPointer(profile,TACKLE),true);
- }else{
-  await installStockMoveAnimationEdits(output,{[SCRATCH]:edit},{
-   int:(address,value)=>words.setUint32(address,value,true),
-   write:(address,bytes)=>output.set(bytes,address)
-  });
+ const {profile,words}=await verify(output);
+ if(profile.name!==expected||![EMERALD,FIRERED].includes(profile))
+  throw Error('No native preview for this original ROM.');
+ const slot=profile===FIRERED?TACKLE:SCRATCH;
+ const pointer=id=>profile.table+id*4;
+ for(const id of [slot,moveId]){
+  if(words.getUint32(pointer(id),true)!==animationPointer(profile,id))
+   throw Error('The verified preview animation slot does not match.');
  }
+ await installStockMoveAnimationEdits(output,{[moveId]:edit},{
+  int:(address,value)=>words.setUint32(address,value,true),
+  write:(address,bytes)=>output.set(bytes,address)
+ });
+ words.setUint32(pointer(slot),words.getUint32(pointer(moveId),true),true);
+ // The in-memory FireRed test changes only the demo slot, not the target move.
+ if(slot!==moveId)words.setUint32(pointer(moveId),animationPointer(profile,moveId),true);
  return output;
 }
+export const emeraldMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'Emerald');
+export const fireRedMovePreviewROM=(input,id,edit)=>previewROM(input,id,edit,'FireRed');
 
 // Kept for existing tests and compatibility with earlier workbench imports.
 export const installEmeraldMoveAnimationEdits=installStockMoveAnimationEdits;

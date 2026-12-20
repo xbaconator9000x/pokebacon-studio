@@ -113,7 +113,7 @@ export function gameWorkshop(api){
    const animation=$('#moveAnimation'),shake=$('#moveAnimationShake'),steps=$('#moveAnimationSteps'),interval=$('#moveAnimationInterval');
    bindMoveAnimationSelector(animation,shake,$('#moveShakePanel'),steps,interval);
    bindNativeMovePreview({container:$('#moveAnimationPreview'),animation,shake,steps,interval,
-    source:state.context.reader.bytes,moveId:id,read:()=>readMoveAnimationSelector(animation,shake,steps,interval)});
+    game:$('#moveAnimationPreview')?.dataset.game,source:state.context.reader.bytes,moveId:id,read:()=>readMoveAnimationSelector(animation,shake,steps,interval)});
   }
   if(canCopySettings){
    const use=whole=>{
