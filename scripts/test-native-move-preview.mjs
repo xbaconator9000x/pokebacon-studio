@@ -6,9 +6,10 @@ import http from 'node:http';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
-const game=process.env.PBS_STOCK_FIRERED_ROM?'FireRed':'Emerald';
-const rom=process.env.PBS_STOCK_FIRERED_ROM||process.env.PBS_STOCK_EMERALD_ROM;
-if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM or PBS_STOCK_FIRERED_ROM.');
+const leaf=process.argv.includes('--leafgreen'),ruby=process.argv.includes('--ruby'),sapphire=process.argv.includes('--sapphire');
+const game=sapphire?'Sapphire':ruby?'Ruby':leaf?'LeafGreen':process.env.PBS_STOCK_FIRERED_ROM?'FireRed':'Emerald';
+const rom=sapphire?process.env.PBS_STOCK_SAPPHIRE_ROM:ruby?process.env.PBS_STOCK_RUBY_ROM:leaf?process.env.PBS_STOCK_LEAFGREEN_ROM:process.env.PBS_STOCK_FIRERED_ROM||process.env.PBS_STOCK_EMERALD_ROM;
+if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM or PBS_STOCK_FIRERED_ROM (or PBS_STOCK_LEAFGREEN_ROM with --leafgreen, or PBS_STOCK_RUBY_ROM with --ruby, or PBS_STOCK_SAPPHIRE_ROM with --sapphire).');
 const {chromium}=createRequire(path.resolve(runtime,'playwright/package.json'))('playwright');
 const root=path.resolve('dist'),bytes=fs.readFileSync(rom);
 const hook=`
@@ -16,7 +17,16 @@ globalThis.__movePreviewTest={
  async open(){const bytes=new Uint8Array(await (await fetch('/__rom')).arrayBuffer());
  const reader=await new GbaMaps(bytes).discover();romSession={reader,id:'private-preview-test'};
  await gameTools.open('moves');},
- edits(){return structuredClone(project.romEdits??{});}
+ showMoves(){return gameTools.open('moves');},
+ edits(){return structuredClone(project.romEdits??{});},
+ async differences(){
+  const source=romSession.reader.bytes;
+  const {bytes}=await buildRom(project,romSession.reader,{sourceId:romSession.id,renderMap:renderForRom,
+   rasterTimeline:renderNativeOpening,wallStyles:world.walls(),allowUnboundMaps:true});
+  if(bytes.length!==source.length)throw Error('Unexpected export size');
+  const offsets=[];for(let i=0;i<bytes.length;i++)if(bytes[i]!==source[i]){offsets.push([i,bytes[i]]);if(offsets.length>8)break;}
+  return offsets;
+ }
 };`;
 const server=http.createServer((req,res)=>{
  const name=new URL(req.url,'http://localhost').pathname;
@@ -64,15 +74,34 @@ try{
  const scratch=await run('');
  const thunder=await run('85');
  assert.ok(thunder.filter(h=>!scratch.includes(h)).length>=4,'A donor must render a different native sequence.');
- const ember=await run('52'),water=await run('55');
- assert.ok(ember.filter(h=>!scratch.includes(h)).length>=4);
- assert.ok(water.filter(h=>!ember.includes(h)).length>=4);
  assert.deepEqual(await page.evaluate(()=>__movePreviewTest.edits()),before);
- await page.locator('#cancelDialog').click();await edit('tackle',33);
- await run('');
- assert.deepEqual(await page.evaluate(()=>__movePreviewTest.edits()),before);
+ if(leaf||ruby||sapphire){
+  assert.deepEqual(await picker.locator('option').allTextContents(),['Default (Scratch)','Thunderbolt']);
+  assert.equal(await page.locator('#moveAnimationSteps').count(),0);
+  const save=()=>page.getByRole('button',{name:'Save move',exact:true}).click();
+  await save();
+  await page.locator('#moveAnimation').waitFor({state:'hidden'});
+  const at=sapphire?0x1c70f8:ruby?0x1c7168:0x1c68d0;
+  const expected=Array.from({length:4},(_,i)=>[at+40+i,bytes[at+85*4+i]]).filter(([offset,value])=>bytes[offset]!==value);
+  assert.deepEqual(await page.evaluate(()=>__movePreviewTest.differences()),expected);
+  await page.evaluate(()=>__movePreviewTest.showMoves());
+  await edit('scratch',10);assert.equal(await picker.inputValue(),'85');
+  await picker.selectOption('');await save();
+  await page.locator('#moveAnimation').waitFor({state:'hidden'});
+  assert.deepEqual(await page.evaluate(()=>__movePreviewTest.differences()),[]);
+  await page.evaluate(()=>__movePreviewTest.showMoves());
+  await edit('tackle',33);assert.equal(await play.count(),0);
+ }else{
+  const ember=await run('52'),water=await run('55');
+  assert.ok(ember.filter(h=>!scratch.includes(h)).length>=4);
+  assert.ok(water.filter(h=>!ember.includes(h)).length>=4);
+  assert.deepEqual(await page.evaluate(()=>__movePreviewTest.edits()),before);
+  await page.locator('#cancelDialog').click();await edit('tackle',33);
+  await run('');
+  assert.deepEqual(await page.evaluate(()=>__movePreviewTest.edits()),before);
+ }
  assert.deepEqual(errors,[]);
- console.log('PASS mobile editor: native Scratch, Tackle, Thunderbolt, Ember and Water Gun, Stop, unsaved selection and no project writes.');
+ console.log(leaf||ruby||sapphire?`PASS ${game} mobile editor: Scratch and Thunderbolt preview, Stop, no preview writes, exact export, reopen and byte-identical reset.`:'PASS mobile editor: native Scratch, Tackle, Thunderbolt, Ember and Water Gun, Stop, unsaved selection and no project writes.');
 }finally{
  await browser?.close();
  await new Promise(resolve=>server.close(resolve));

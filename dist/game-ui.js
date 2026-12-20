@@ -1,5 +1,5 @@
 import{bindNativeMovePreview}from'./move-animation-preview.js';
-import{moveAnimationSelector,bindMoveAnimationSelector,readMoveAnimationSelector}from'./move-animation-selector.js';
+import{moveAnimationAvailability,moveAnimationSelector,bindMoveAnimationSelector,readMoveAnimationSelector}from'./move-animation-selector.js';
 import{findTrainerMoneyTable,readTrainerMoney}from'./trainer-money.js';
 import{findRomConstants}from'./rom-constants.js';
 import{findTutors,readTutor,TUTOR_COUNT}from'./tutor-data.js';
@@ -82,7 +82,7 @@ export function gameWorkshop(api){
   ${n('secondaryChance','moveChance','Secondary-effect chance',0,100)}
   ${classic?`<label class="check"><input id="moveContact" type="checkbox" ${(v.flags&contact)?'checked':''}> Makes contact</label><p class="hint-line">Charge, recharge, recoil and special damage formulas come from the game’s existing effect code. Some effects depend on the original move ID. Test the edited move in battle.</p>`:`<p class="hint-line">Only the fields shown are supported for this move table. The battle effect is unchanged.</p>`}
   ${layoutDamage?`<label>Damage category<select id="moveDamageCategory"><option value="0" ${v.category===0?'selected':''}>Physical</option><option value="1" ${v.category===1?'selected':''}>Special</option></select></label><label class="check"><input id="movePackedContact" type="checkbox" ${v.contact?'checked':''}> Makes contact</label><p class="hint-line">Category and contact are separate. In Heart &amp; Soul, the Modern battle style uses the move category; Classic uses the move type. Special effects can override the category in battle.</p>`:layoutCombat&&v.category===2?'<p class="hint-line">Damage category: Status. Its existing effect stays in place.</p>':''}
-  ${animationHTML}
+  ${moveAnimationAvailability(state.context.hash,id)}${animationHTML}
   <button id="planMoveEffects" type="button">Plan extra effects</button>
   ${resetHTML}`,()=>{
    const patch=Object.fromEntries(fields.filter(([k])=>has(k)).map(([k,control])=>[k,+$('#'+control).value]));

@@ -1,4 +1,4 @@
-# Preview move animations in original US Emerald
+# Preview move animations on verified stock ROMs
 
 Open **Game data → Moves → Scratch or Tackle → Battle animation → Preview animation**.
 Try the original animation or select Thunderbolt, Ember or Water Gun before pressing Preview.
@@ -15,10 +15,13 @@ do not replay the intro. No bundled ROM, save, game state, image or network
 service is required. The ordinary playtester stays on a separate emulator
 instance and keeps its own saves.
 
-Controls are limited to exact stock US Emerald 1.0, Scratch and Tackle.
-Existing animation reuse and export elsewhere are unchanged. There is no new
-animation authoring, timeline editor or preview for other games or source
-projects in this change.
+The exact stock US Emerald and FireRed 1.0 previews cover Scratch and
+Tackle. Exact stock US LeafGreen 1.0 can preview Scratch only, with its
+default visuals or Thunderbolt. Its demo uses Squirtle’s Tackle against
+Bulbasaur; only the disposable preview copy's Tackle animation changes.
+Export still changes Scratch, not Tackle. LeafGreen has no timing editor
+or expanded donor set. No source project or modified ROM inherits a
+preview.
 
 ## Reproduction
 
@@ -29,3 +32,10 @@ projects in this change.
   real editor and bundled engine, stops a preview, opens both move slots,
   plays all five native effects and checks that the project stayed unchanged.
 - No physical Android verification or release is claimed.
+
+For LeafGreen, set `PBS_STOCK_LEAFGREEN_ROM` to the exact US 1.0
+fixture. Run `node scripts/test-leafgreen-move-preview-native.mjs` for
+the native paired sequence and settled battle check, then
+`node scripts/test-native-move-preview.mjs --leafgreen` for the 412px
+editor, Stop, no project write during preview, actual save/export, view
+reopen and byte-identical reset.

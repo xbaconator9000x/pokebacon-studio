@@ -2617,6 +2617,7 @@
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js",
         "tests/move-animation-reuse.test.js",
+        "scripts/test-leafgreen-move-preview-native.mjs",
         "tests/expanded-move-template.test.js",
         "docs/feature-audit/EXPANDED_MOVE_TEMPLATES_DEV.md",
         "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md",
@@ -2637,10 +2638,10 @@
       ],
       "verification": {
         "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered rule cards in the binary editor remain design-only. Reviewed Emerald Expansion source pins separately compile limited ordered secondary effects for eligible existing moves.",
-        "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules. In the stock US Emerald draft, the picker also previews five native animations in an isolated mGBA battle.",
+        "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules. On original US Emerald and FireRed 1.0 the picker previews native animations in an isolated mGBA battle. The Sprite Workshop previews and saves Scratch impact timing on both.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
-        "gameplayVerified": "Scratch shake on exact stock US Emerald only; no general custom effect verification."
+        "gameplayVerified": "Scratch impact timing on exact stock US Emerald and FireRed 1.0; no general custom effect verification."
       },
       "backlogGroup": "REL"
     },
