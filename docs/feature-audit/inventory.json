@@ -2521,6 +2521,9 @@
         "target",
         "priority",
         "flags",
+        "copy from existing move slot",
+        "contact toggle on classic tables",
+        "stock English FireRed 1.0 recharge and 25% recoil presets",
         "category"
       ],
       "references": [
@@ -2533,6 +2536,7 @@
       "status": "partial",
       "sourceEvidence": [
         "dist/game-data.js",
+        "dist/game-ui.js",
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
@@ -2540,6 +2544,8 @@
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
+        "tests/rse-game-data.test.js",
+        "tests/move-native-presets.test.js",
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js"
       ],
@@ -2557,7 +2563,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0: exact digest and source-table records verify the available presets; the privately supplied stock ROM exported each to Tackle with only its effect byte changed. No emulator battle verification recorded in this test.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
@@ -2569,6 +2575,7 @@
       "category": "Pokémon and moves",
       "name": "Custom move effects and animations",
       "whatItDoes": [
+        "project-only ordered move rule plans",
         "effect scripts",
         "native hook",
         "animation script",
@@ -2582,18 +2589,25 @@
         "cfru"
       ],
       "whyNeeded": "Numeric effect selection is not arbitrary effect authoring; isolate reviewed extension hooks.",
-      "status": "missing",
+      "status": "partial",
       "sourceEvidence": [
         "dist/game-data.js",
+        "dist/game-ui.js",
+        "dist/rom-writer.js",
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/move-animation-reuse.js",
+        "dist/move-animation-selector.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
+        "tests/game-data-capabilities.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/move-animation-reuse.test.js",
+        "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md"
       ],
       "dependencies": [
         "REL"
@@ -2608,11 +2622,11 @@
         "Complete applicable Import → Inspect → Edit → Save → Reopen → Export → Execute → Reimport → Validate checks; keep unsupported bytes unchanged."
       ],
       "verification": {
-        "implemented": false,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "implemented": "Stock English FireRed recoil and recharge presets, project-only ordered extra-effect rules, and a stock US Emerald Scratch animation alias and shake control. No generic script authoring.",
+        "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
-        "gameplayVerified": false
+        "gameplayVerified": "Scratch shake on exact stock US Emerald only; no general custom effect verification."
       },
       "backlogGroup": "REL"
     },
@@ -2625,6 +2639,10 @@
         "condition",
         "multiplier",
         "event alias",
+        "duplicate and edit If → Then rows",
+        "duplicate a recipe without its native binding",
+        "append or replace a recipe’s rules from built-in or saved project templates without changing a ROM binding",
+        "per-rule native diagnostics",
         "name",
         "description"
       ],
@@ -2641,12 +2659,15 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/ability-maker.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/ability-rule-builder.test.js",
+        "scripts/test-ability-design-ui.mjs"
       ],
       "dependencies": [
         "REL"
@@ -2662,7 +2683,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "tested": "Tests cover authoring behavior, JSON round-trip, native rule eligibility, and combined fixed-point coefficients. No new engine hooks or emulator acceptance in this batch.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
