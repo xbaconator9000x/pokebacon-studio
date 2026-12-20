@@ -441,14 +441,17 @@ function readSpecies(bytes, p, id) {
   return { id, name: fixedName(b, p.speciesNames + id * 11, 11), stats: Array.from(b.slice(a, a + 6)), types: [b[a + 6], b[a + 7]], catchRate: b[a + 8], baseExp: b[a + 9], evYield: Array.from({ length: 6 }, (_, i) => effort >>> i * 2 & 3), items: [v.getUint16(a + 12, true), v.getUint16(a + 14, true)], genderRatio: b[a + 16], eggCycles: b[a + 17], friendship: b[a + 18], growthRate: b[a + 19], eggGroups: [b[a + 20], b[a + 21]], abilities: p.speciesAbilities?[v.getUint16(p.speciesAbilities+id*6,true),v.getUint16(p.speciesAbilities+id*6+2,true)]:[b[a + 22], b[a + 23]], learnset: p.learnsets===null?[]:readLearnset(b, ptr(p.learnsets + id * 4), p.moveCount,p.learnsetStride), evolutions };
 }
 
-const FRLG_MOVE_PRESETS=[
+export const STOCK_EMERALD_MOVE_SHA='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
+const STOCK_MOVE_PRESET_BASES=new Map([[STOCK_FIRE_RED_SHA,'English FireRed 1.0'],[STOCK_EMERALD_MOVE_SHA,'English Emerald']]);
+export const stockMovePresetBase=hash=>STOCK_MOVE_PRESET_BASES.get(hash)||null;
+const STOCK_MOVE_PRESETS=[
  {id:'recharge',label:'Recharge on the next turn after a hit',slot:63,effect:80,row:[80,150,0,90,5,0,0,0,0x32]},
  {id:'recoil',label:'Take recoil equal to 25% of damage dealt',slot:36,effect:48,row:[48,90,0,85,20,0,0,0,0x33]},
 ];
 export function verifiedStockMovePresets(hash,profile,moves){
- if(hash!==STOCK_FIRE_RED_SHA||profile?.sourceSha256!==hash||profile.rse||profile.moveLayout||profile.capabilities?.moves!==true||(profile.moveStride||12)!==12)return [];
+ if(!stockMovePresetBase(hash)||profile?.sourceSha256!==hash||profile.rse||profile.moveLayout||profile.capabilities?.moves!==true||(profile.moveStride||12)!==12)return [];
  const fields=['effect','power','type','accuracy','pp','secondaryChance','target','priority','flags'];
- return FRLG_MOVE_PRESETS.filter(p=>fields.every((k,i)=>moves[p.slot]?.[k]===p.row[i])).map(({id,label,effect})=>({id,label,effect,target:0,secondaryChance:0}));
+ return STOCK_MOVE_PRESETS.filter(p=>fields.every((k,i)=>moves[p.slot]?.[k]===p.row[i])).map(({id,label,effect})=>({id,label,effect,target:0,secondaryChance:0}));
 }
 
 function readMove(bytes, p, id) {
@@ -854,7 +857,7 @@ function applyGameDataEdits(source, p, edits, output) {
     }
     const id = integer(Number(idText), 1, p.moveCount - 1, "Move"), at = p.moves + id * (p.moveStride || 12), b = record(source, at, p.moveStride || 12);
     patchFields(b, patch, [["effect", 0, 1, 0, 213], ["power", 1, 1, 0, 255], ["type", 2, 1, 0, p.typeMax||17], ["accuracy", 3, 1, 0, 100], ["pp", 4, 1, 1, 255], ["secondaryChance", 5, 1, 0, 100], ["target", 6, 1, 0, 255], ["priority", 7, 1, -7, 7], ["flags", 8, 1, 0, 255]]);
-    if(p.sourceSha256===STOCK_FIRE_RED_SHA&&FRLG_MOVE_PRESETS.some(preset=>preset.effect===b[0])&&!b[1])throw Error('Recharge and recoil need a move with positive power.');
+    if(stockMovePresetBase(p.sourceSha256)&&STOCK_MOVE_PRESETS.some(preset=>preset.effect===b[0])&&!b[1])throw Error('Recharge and recoil need a move with positive power.');
     if (patch.name !== void 0) {
       const n = record(source, p.moveNames + id * 13, 13);
       writeName(n, 0, 13, patch.name);
