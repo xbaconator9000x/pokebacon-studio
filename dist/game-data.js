@@ -423,6 +423,19 @@ function attachStockRsMoveTable(p,b,sha){
  Object.assign(p,table,{moveCount,moveStride,moveTypeMax:17});
  p.capabilities.moves=true;
 }
+// Heart & Soul 2.0.6 (167aa6d), include/move.h and its exact ROM.
+const HNS206_MOVE_CONFIG='cdfb9e1f83f72c05cb47af40fdf5635567b1973bcb759e070ad0971f67a49191';
+const HNS206_MOVE_CATEGORY=Object.freeze({at:10,sh:5,bits:2});
+const HNS206_MOVE_CONTACT=Object.freeze({at:22,sh:0,bits:1});
+function attachHns206MoveConfig(p,b,sha){
+ const l=p.moveLayout;
+ if(sha!==HNS206_MOVE_CONFIG||b.length!==0x2000000||p.moves!==0x7b5c68||l?.stride!==68)return;
+ // Tackle, Growl, Ember, Thunderbolt, Earthquake and Quick Attack:
+ // validate all three categories and physical contact vs non-contact.
+ const anchors=[[33,0,1],[45,2,0],[52,1,0],[85,1,0],[89,0,0],[98,0,1]];
+ if(!anchors.every(([id,k,c])=>getField(b,p.moves+id*l.stride,HNS206_MOVE_CATEGORY)===k&&getField(b,p.moves+id*l.stride,HNS206_MOVE_CONTACT)===c))return;
+ l.fields={...l.fields,category:HNS206_MOVE_CATEGORY,contact:HNS206_MOVE_CONTACT};
+}
 async function discoverGameData(reader, { sourceSha256, progress = () => {
 } } = {}) {
   const b = reader.bytes || reader;
@@ -431,11 +444,11 @@ async function discoverGameData(reader, { sourceSha256, progress = () => {
     const digest = await crypto.subtle.digest("SHA-256", b);
     sha = Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("");
   }
-  if(STOCK_RS_MOVE_TABLES.has(sha))sha=await digestBytes(b);
+  if(STOCK_RS_MOVE_TABLES.has(sha)||sha===HNS206_MOVE_CONFIG)sha=await digestBytes(b);
   const prepared=identifyEngineProfile(b,sha)?.game;if(prepared){const p={...prepared,capabilities:{...prepared.capabilities},sourceSha256:sha};p.wild=get(b).ptr(0x82990);p.wildCount=0;if(p.wild>=0){while(p.wildCount<512){const at=p.wild+p.wildCount*20;if(at+20>b.length)break;if(b[at]===255&&b[at+1]===255)break;p.wildCount++;}p.wildRefs=refsTo(b,p.wild);if(p.wildCount<512&&p.wildRefs.length){p.capabilities.encounters=true;try{readEncounters(b,p);}catch{p.capabilities.encounters=false;}}}trustedGameProfiles.set(p,b);return p;}
   const c = await discoverProfile(b, reader, progress),{ptr}=get(b);
   const caps={species:!!c.VERIFIED_TOOLS.monsters,moves:!!c.VERIFIED_TOOLS.monsters,items:!!c.VERIFIED_TOOLS.items,trainers:!!c.VERIFIED_TOOLS.trainers,encounters:!!c.VERIFIED_TOOLS.encounters};
-  if(!caps.species&&!caps.moves&&!caps.trainers&&!caps.encounters){const rse=discoverRseGameData(b,sha);if(rse){const w=rse.capabilities.species?discoverWildTable(b,rse.speciesCount,t=>refsTo(b,t).length>0):null;if(w){const refs=refsTo(b,w.table);if(refs.length){rse.wild=w.table;rse.wildCount=w.count;rse.wildRefs=refs;rse.capabilities.encounters=true;}}trustedGameProfiles.set(rse,b);return rse;}const anchored=discoverAnchoredSpecies(b,sha);if(anchored){attachStockRsMoveTable(anchored,b,sha);if(anchored.capabilities.species){const w=discoverWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),tw=w?null:discoverTodWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),hit=w?{...w,stride:20}:tw?{table:tw.table,count:tw.count,stride:TOD_WILD.stride,tod:true}:null;if(hit){const refs=refsTo(b,hit.table);if(refs.length){anchored.wild=hit.table;anchored.wildCount=hit.count;anchored.wildRefs=refs;anchored.wildStride=hit.stride;anchored.wildEmpty=!!hit.hasEmpty;anchored.wildTod=!!hit.tod;anchored.capabilities.encounters=true;}}}trustedGameProfiles.set(anchored,b);return anchored;}if(!Object.values(caps).some(Boolean))return null;}
+  if(!caps.species&&!caps.moves&&!caps.trainers&&!caps.encounters){const rse=discoverRseGameData(b,sha);if(rse){const w=rse.capabilities.species?discoverWildTable(b,rse.speciesCount,t=>refsTo(b,t).length>0):null;if(w){const refs=refsTo(b,w.table);if(refs.length){rse.wild=w.table;rse.wildCount=w.count;rse.wildRefs=refs;rse.capabilities.encounters=true;}}trustedGameProfiles.set(rse,b);return rse;}const anchored=discoverAnchoredSpecies(b,sha);if(anchored){attachStockRsMoveTable(anchored,b,sha);attachHns206MoveConfig(anchored,b,sha);if(anchored.capabilities.species){const w=discoverWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),tw=w?null:discoverTodWildTable(b,anchored.speciesCount,t=>refsTo(b,t).length>0),hit=w?{...w,stride:20}:tw?{table:tw.table,count:tw.count,stride:TOD_WILD.stride,tod:true}:null;if(hit){const refs=refsTo(b,hit.table);if(refs.length){anchored.wild=hit.table;anchored.wildCount=hit.count;anchored.wildRefs=refs;anchored.wildStride=hit.stride;anchored.wildEmpty=!!hit.hasEmpty;anchored.wildTod=!!hit.tod;anchored.capabilities.encounters=true;}}}trustedGameProfiles.set(anchored,b);return anchored;}if(!Object.values(caps).some(Boolean))return null;}
   const p={version:2,sourceSha256:sha,capabilities:caps,speciesCount:c.MONSTER_COUNT||0,moveCount:c.MOVE_COUNT||0,itemCount:c.ITEM_COUNT||0,abilityCount:c.ABILITY_COUNT||0,trainerCount:c.TRAINER_COUNT||0,trainerClassCount:c.TRAINER_CLASS_COUNT||0,speciesNames:ptr(324),moveNames:ptr(328),baseStats:ptr(444),abilityNames:ptr(448),items:ptr(456),moves:ptr(460),trainers:c.TRAINER_DATA_ADDRESS,trainerClasses:c.TRAINER_CLASS_NAMES_DIRECT,wild:c.MAP_ENCOUNTER_TABLE_DIRECT,itemIcons:c.ITEM_BITMAPS_ADDRESS,learnsets:null,evolutions:null,wildCount:0};
   if(caps.species){try{p.learnsets=discoverLearnsets(b,p.speciesCount,p.moveCount);}catch{}try{p.evolutions=discoverEvolutions(b,p.speciesCount);}catch{}for(let id=0;id<p.speciesCount;id++)fixedName(b,p.speciesNames+id*11,11);for(let id=0;id<p.abilityCount;id++)fixedName(b,p.abilityNames+id*13,13);}
   if(caps.moves)for(let id=0;id<p.moveCount;id++){const at=p.moves+id*12;if(at<0||at+12>b.length||b[at+2]>17||b[at+3]>100||b[at+5]>100){caps.moves=false;break;}fixedName(b,p.moveNames+id*13,13);}
@@ -703,6 +716,12 @@ function applyLayoutMove(source, output, p, id, patch, report) {
   for (const k of ["effect", "type", "secondaryChance", "target", "priority", "flags"])
     if (patch[k] !== void 0 && patch[k] !== now[k] && !(k === "type" && L.fields.type))
       throw Error("This ROM's move " + k + " data is not editable yet.");
+  for(const key of ['category','contact']){
+    if(patch[key]===undefined)continue;
+    if(p.sourceSha256!==HNS206_MOVE_CONFIG||!L.fields[key])throw Error("This ROM's move "+key+" is not editable.");
+    if(now.category>1||now.power<1||(patch.power??now.power)<1)throw Error('Damage category and contact edits require a damaging move with positive power.');
+    setField(b,0,L.fields[key],integer(patch[key],0,1,key));
+  }
   if (patch.name !== void 0 && patch.name !== now.name)
     layoutNameEdit(source, output, L, at, id, p.moves, b, patch.name);
   for (const k of ["power", "accuracy", "pp", "type"])
@@ -878,6 +897,7 @@ function applyGameDataEdits(source, p, edits, output) {
       applyLayoutMove(source, output, p, Number(idText), patch, report);
       continue;
     }
+    if(patch.category!==undefined||patch.contact!==undefined)throw Error("Use the verified move category and contact controls for this ROM.");
     const id = integer(Number(idText), 1, p.moveCount - 1, "Move"), at = p.moves + id * (p.moveStride || 12), b = record(source, at, p.moveStride || 12);
     patchFields(b, patch, [["effect", 0, 1, 0, 213], ["power", 1, 1, 0, 255], ["type", 2, 1, 0, p.moveTypeMax||p.typeMax||17], ["accuracy", 3, 1, 0, 100], ["pp", 4, 1, 1, 255], ["secondaryChance", 5, 1, 0, 100], ["target", 6, 1, 0, 255], ["priority", 7, 1, -7, 7], ["flags", 8, 1, 0, 255]]);
     if(stockMovePresetBase(p.sourceSha256)&&STOCK_MOVE_PRESETS.some(preset=>preset.effect===b[0])&&!b[1])throw Error('Recharge and recoil need a move with positive power.');
