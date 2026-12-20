@@ -1,0 +1,7 @@
+# FireRed and LeafGreen battle animation support (draft)
+
+Original US FireRed 1.0 and LeafGreen 1.0 support the Scratch → Thunderbolt animation choice and Scratch's original 1/3/7 pixel impact shake, alongside the original US Emerald 1.0 profile. Open a matching original and go to Game Data → Moves → Scratch. Default restores stock visuals. These are presentation edits only.
+
+Each title independently checks its complete file fingerprint and its expected Scratch and Thunderbolt pointers before staging an edit. The Scratch impact command is checked byte for byte before changing its horizontal displacement. The [pinned pret source](https://github.com/pret/pokefirered/blob/ce6406d8c2eaf46d543c8a2606de0c3cb1951982/data/battle_anim_scripts.s#L5009-L5019) identifies the visual task and argument order. LeafGreen's addresses were derived from the ELF associated with the source build that exactly matched pret's original ROM checksum, not copied from FireRed. Other revisions, hacks and languages are not assumed compatible. No ROM, ELF or save is bundled.
+
+The local integration test `scripts/test-stock-firered-animation.mjs` exercises both controls, native export, cold project reopening and byte-identical Default restoration. Set `PBS_STOCK_FIRERED_ROM` or `PBS_STOCK_LEAFGREEN_ROM` with the corresponding original and the same QA runtime variables as the other editor tests. Native emulator verification of these FireRed and LeafGreen outputs is a separate check.

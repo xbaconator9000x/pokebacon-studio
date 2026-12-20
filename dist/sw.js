@@ -1,6 +1,6 @@
-const CACHE='pokebacon-map-studio-v4.74.8-overworld-sheet';
+const CACHE='pokebacon-map-studio-v4.75.0';
 // Every recovered module remains available after an offline restart.
-const RECOVERED_CORE=['./hns206-tile-animation.js','./ui-text-colours.js','./ui-rom-assets.js','./bag-art.js','./bag-library.js','./battle-bars.js','./bag-art-ui.js','./bag-screen.js','./bag-screen-ui.js','./start-menu.js','./start-menu-ui.js','./trainer-card.js','./trainer-card-ui.js','./options-screen.js','./options-screen-ui.js','./battle-menu.js','./battle-menu-ui.js','./health-boxes.js','./health-box-ui.js','./battle-panel.js','./battle-panel-ui.js','./rom-screen-check.js','./rom-screen-check-ui.js','./long-notes.js','./map-pins.js','./wardrobe-native.js','./wardrobe-palette.js','./sha256.js','./ui-engine-source.js','./ui-native.js','./ui-screen-catalog.js','./ui-source-editor.js','./ui-theme.js','./ui-preview.js','./ui-gba.js','./sprite-mobile.js','./sprite-mobile.css'];
+const RECOVERED_CORE=['./move-animation-reuse.js','./move-animation-selector.js','./hns206-tile-animation.js','./ui-text-colours.js','./ui-rom-assets.js','./bag-art.js','./bag-library.js','./battle-bars.js','./bag-art-ui.js','./bag-screen.js','./bag-screen-ui.js','./start-menu.js','./start-menu-ui.js','./trainer-card.js','./trainer-card-ui.js','./options-screen.js','./options-screen-ui.js','./battle-menu.js','./battle-menu-ui.js','./health-boxes.js','./health-box-ui.js','./battle-panel.js','./battle-panel-ui.js','./rom-screen-check.js','./rom-screen-check-ui.js','./long-notes.js','./map-pins.js','./wardrobe-native.js','./wardrobe-palette.js','./sha256.js','./ui-engine-source.js','./ui-native.js','./ui-screen-catalog.js','./ui-source-editor.js','./ui-theme.js','./ui-preview.js','./ui-gba.js','./sprite-mobile.js','./sprite-mobile.css'];
 // Continuous route boundaries and explicit portal arrival directions.
 // Original puddle artwork is bundled with the app and available offline.
 const cacheFresh=(cache,urls)=>cache.addAll([...new Set(urls)].map(url=>new Request(url,{cache:'reload'})));
@@ -8,7 +8,7 @@ const CORE=['./ui-game-assets.js','./ui-captures.js','./music-track-style.js','.
 CORE.push('./version-ui.js','./npc-picker.js','./npc-graphics-native.js','./native-studio.js','./native-studio-code.js','./native-timeline.js');
 CORE.push('./export-doctor.js','./export-doctor-ui.js');
 CORE.push(...RECOVERED_CORE,'./native-dialogue-composer.js');
-CORE.push('./sprite-library.js');
+CORE.push('./sprite-library.js','./starter-npc-art.js');
 CORE.push('./native-story-state.js');
 CORE.push('./assets/objects/emerald-route120-puddle.png','./assets/objects/emerald-puddle-terrain.png','./assets/objects/emerald-puddle-preview.png');
 CORE.push('./gate-placement.js','./map-environment.js','./asset-browser.js','./asset-extras.js','./assets/objects/studio-puddle-blue.png','./assets/objects/studio-puddle-mud.png','./assets/objects/studio-puddle-small.png');
@@ -59,3 +59,5 @@ CORE.push('./owned-free-space.js');
 CORE.push('./door-transition-ui.js','./door-audit.js','./quick-player.js');
 CORE.push('./rom-render-snapshot.js');
 // Shell revision: desktop chip overlap fix.
+
+CORE.push('./firered-source-options.js');

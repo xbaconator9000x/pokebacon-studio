@@ -94,7 +94,7 @@ The Android app and the web editor are the same editor. The app works offline on
 4. The top row of the hub has Open GBA ROM, New project and Import project. Export is the green button at the top right of every screen.
 5. The three-line menu at the top right opens Projects: saved projects, import, rename, Build a region, Import Cartographer region, World map, ROM dialogue, Menu text, Game rules, Animated tiles, Asset usage, Help and Credits.
 
-> Help, then Open tutorials, gives short guides inside the app.
+> Help, then Open tutorials, gives short guides inside the app. Open the training manual and choose Print full manual / PDF to print all chapters.
 >
 > Back up exported projects before clearing app or browser data. Saves are on the device, not in a cloud account.
 
@@ -435,9 +435,18 @@ The rest of the data works in the same way: pick it, change it, save.
 
 ### Moves
 
-1. Moves tab, then pick a move.
-2. Change power, accuracy, PP, type and the other fields shown.
-3. Save.
+Use Plan extra effects to save up to eight rules in this project. Pick when a rule is checked, what has to be true and what it should do. Move rules up or down to change their order, then Save planned effects. These rules do not run in game and are not included in ROM exports. On verified stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald sources, Built-in battle behaviour is separate: a verified recharge or recoil preset does go into the ROM when you save the move. Stock English FireRed 1.0 and Emerald can also use Flail’s built-in rule: the user’s remaining HP selects one of six base-power bands (20–200). The editor does not add move slots. Animation controls appear only where the opened ROM and move are supported. On Heart & Soul 2.0.6, damaging moves can switch between Physical and Special and toggle Makes contact independently. Modern uses the move category; Classic uses the type. Status moves keep their existing effect.
+
+1. Open Moves and pick the slot you want to edit. Existing learnsets and trainer teams still point to it.
+2. Open Start from another move. On classic move tables, Copy move settings takes stats and behaviour; Copy battle behaviour only leaves type, power, accuracy, PP and priority alone. Makes contact can be switched separately. On expanded tables such as Heart & Soul 2.0.6, Copy move settings takes only the editable settings shown. Both keep the slot’s name and animation.
+3. Check the fields, then Save move and compile. Test the move in battle. Some charge, recharge, recoil and damage effects depend on the original move ID.
+
+### Animations and abilities
+
+On verified stock ROMs, Scratch can borrow Thunderbolt’s animation or adjust its original impact strength. Stock Emerald also lets you edit its original Impact steps and Frames between shifts. You are changing an existing animation, not drawing a new one.
+
+Ability Studio saves reusable rule recipes in the project. Only the recognised Shattered profile can compile the supported rules into the ROM. The Fire/Water and contact combinations have compiler and host-runtime verification, not an emulator battle test.
+
 
 ### Trainers
 
@@ -477,10 +486,19 @@ Pixel art tools with the palette rules built in.
 
 1. Open the Sprite workshop from Pokémon & sprites, or Sprites in the hub.
 2. Open a compatible ROM to use its sprites as a template, or start from a blank canvas.
-3. Draw, fill, add highlights and shadows. Undo a pixel edit.
-4. Change the palette. Normal and shiny palettes are kept together.
+3. Browse Sprite library for original Studio templates and supported artwork from your own GBA games. Trainer portraits are portrait-only. Imports stay local and do not change the project ROM. Draw, fill, add highlights and shadows. Undo a pixel edit.
+4. When importing art into a custom group, keep the existing palette or extract a new one for the selected view and normal or shiny variant only. An overworld import does not recolour the portrait or battle sprite. Frames within the same overworld variant share their palette.
 5. Switch between front, back, menu and walking sprites. For supported nine-pose overworld groups, choose Sheet to draw on all nine poses on one canvas, or Single frame to work up close. Ghost previous shows the preceding pose without changing the art.
 6. Save, then export.
+
+### Build a personal sprite library
+
+Coverage depends on the game’s tables. Sprite workshop can also browse verified trainer portraits. Select Trainer portraits under Type and choose a result to make an editable portrait. Portraits are separate from walking sprites and do not appear in Choose NPC appearance. If you imported a game before this option was added, add the same GBA file again to refresh its artwork. Copies are not automatically installed into another ROM.
+
+1. Open Sprite library from Sprite workshop or Choose NPC appearance.
+2. Choose Add GBA games and select one or more compatible, unzipped .gba files. Each game is scanned locally. The app keeps verified sprite art, not the input ROM.
+3. Filter by game and type, then search by sprite name, game name or #number. Choose a result to copy it without changing the game you have open.
+4. Select an imported game and open Manage selected game to give it a clearer library name or remove it. Same-name games stay separate. Copies already saved in projects are kept.
 
 > The palette limit is a GBA limit, not a Studio one. Keep to the colours the sprite is allowed.
 >
@@ -546,6 +564,8 @@ Use this route for big hacks, or when you want everything kept in the files the 
 7. When it finishes, save the ROM or open it in the playtester.
 8. Export source project ZIP keeps the edited source.
 
+> On compatible pokefirered source, Features → Starting options can start new games in National Mode, enable direct-use held trade items, add a Link Cable or turn on a one-hour gameplay clock for Eevee’s day/night evolutions. Rebuild to apply. The clock does not change lighting, use phone time or add timed encounters.
+>
 > If the starter cannot be loaded, the build stops and tells you. Choose Build from scratch only if you want a full compile. It can take hours on a phone.
 >
 > The Android app can only download the compiler and starter builds, and only from the published page.
