@@ -5,7 +5,7 @@ import{findTutors,readTutor,TUTOR_COUNT}from'./tutor-data.js';
 import{findTmhmLearnsets,findTmhmMoves,readTmhm,tmhmLabel,TMHM_COUNT}from'./tmhm-data.js';
 import{romCapabilities}from'./rom-capabilities.js';
 import {parseTrainerTeam,exportTrainerTeam,parseEncounterTable,exportEncounterTable} from './team-import.js';
-import{TYPE_NAMES,EVOLUTION_METHODS,ENCOUNTER_KINDS,applyGameDataEdits,verifiedStockMovePresets}from'./game-data.js';
+import{TYPE_NAMES,EVOLUTION_METHODS,ENCOUNTER_KINDS,applyGameDataEdits,verifiedStockMovePresets,stockMovePresetBase}from'./game-data.js';
 import{gameContext}from'./game-runtime.js';
 import{inspectTrainerBattle}from'./trainer-battle-link.js';
 import{editsFor,editCount,validateMoveRules,MOVE_RULE_TRIGGERS,MOVE_RULE_CONDITIONS,MOVE_RULE_ACTIONS,MAX_MOVE_RULES}from'./game-edits.js';
@@ -64,9 +64,9 @@ export function gameWorkshop(api){
   api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. ${animationHTML?'Only the Battle animation controls below change the visuals.':'Its animation stays the same.'}</p>
   ${classic?`<details><summary>Start from another move</summary>${choice('moveTemplate','Find a move by name or number','moves',id)}<div class="field-row"><button id="copyMoveTemplate" type="button">Copy move settings</button><button id="copyMoveBehaviour" type="button">Copy battle behaviour only</button></div><p class="hint-line">Uses the other move’s built-in effect, target, flags and effect chance. Copying all settings also takes its type, power, accuracy, PP and priority. Neither option changes the name or animation. Nothing changes until you save.</p><p id="moveTemplateStatus" role="status"></p></details>`:''}
   ${presets.length?`<details><summary>Built-in battle behaviour</summary>
-  <label>FireRed battle preset<select id="stockMovePreset"><option value="">Choose a behaviour</option>${presets.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></label>
+  <label>Battle preset<select id="stockMovePreset"><option value="">Choose a behaviour</option>${presets.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></label>
   <button id="applyStockMovePreset" type="button">Use battle preset</button>
-  <p class="hint-line">English FireRed 1.0 only. Replaces the native effect and sets the move to target one Pokémon. Power, type, contact and animation stay as they are. Give a damaging move positive power.</p>
+  <p class="hint-line">Verified for ${esc(stockMovePresetBase(state.context.hash))}. Replaces the native effect and sets the move to target one Pokémon. Power, type, contact and animation stay as they are. Give a damaging move positive power.</p>
   <p id="stockMovePresetStatus" role="status"></p></details>`:''}
   <label>Name<input id="moveName" maxlength="12" value="${esc(v.name)}"></label>${has('type')?select('moveType','Type',typeNames(),v.type):''}
   <div class="field-row">${n('power','movePower','Power (0 depends on the effect)',0,classic?255:511)}${n('accuracy','moveAccuracy','Accuracy (0 = always hits)',0,100)}</div>

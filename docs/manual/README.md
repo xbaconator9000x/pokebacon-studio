@@ -435,7 +435,7 @@ The rest of the data works in the same way: pick it, change it, save.
 
 ### Moves
 
-Use Plan extra effects to save up to eight rules in this project. Pick when a rule is checked, what has to be true and what it should do. Move rules up or down to change their order, then Save planned effects. These rules do not run in game and are not included in ROM exports. On English FireRed 1.0, Built-in battle behaviour is separate: a verified recharge or recoil preset does go into the ROM when you save the move. The editor does not add move slots or edit animations. On other supported tables, only editable fields are shown.
+Use Plan extra effects to save up to eight rules in this project. Pick when a rule is checked, what has to be true and what it should do. Move rules up or down to change their order, then Save planned effects. These rules do not run in game and are not included in ROM exports. On stock English FireRed 1.0 and English Emerald, Built-in battle behaviour is separate: a verified recharge or recoil preset does go into the ROM when you save the move. The editor does not add move slots or edit animations. On other supported tables, only editable fields are shown.
 
 1. Open Moves and pick the slot you want to edit. Existing learnsets and trainer teams still point to it.
 2. On classic move tables, open Start from another move. Copy move settings takes its stats and behaviour; Copy battle behaviour only leaves type, power, accuracy, PP and priority alone. Both keep the slot’s name and animation. Makes contact can be switched separately.

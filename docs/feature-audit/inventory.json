@@ -2523,7 +2523,7 @@
         "flags",
         "copy from existing move slot",
         "contact toggle on classic tables",
-        "stock English FireRed 1.0 recharge and 25% recoil presets",
+        "stock English FireRed 1.0 and English Emerald recharge and 25% recoil presets",
         "category"
       ],
       "references": [
@@ -2563,7 +2563,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0: exact digest and source-table records verify the available presets; the privately supplied stock ROM exported each to Tackle with only its effect byte changed. No emulator battle verification recorded in this test.",
+        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded in this test.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false

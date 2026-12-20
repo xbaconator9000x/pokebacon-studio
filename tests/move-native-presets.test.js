@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {join} from 'node:path';
 import {GbaMaps} from '../dist/rom.js';
 import {gameContext} from '../dist/game-runtime.js';
-import {readGameData,verifiedStockMovePresets} from '../dist/game-data.js';
+import {readGameData,verifiedStockMovePresets,STOCK_EMERALD_MOVE_SHA,stockMovePresetBase} from '../dist/game-data.js';
 import {STOCK_FIRE_RED_SHA} from '../dist/verified-frlg.js';
 import {buildRom} from '../dist/rom-writer.js';
 import {newProject} from '../dist/model.js';
@@ -16,6 +16,11 @@ test('stock presets require exact FireRed profile and the matching original move
  const moves=[];
  moves[36]={effect:48,power:90,type:0,accuracy:85,pp:20,secondaryChance:0,target:0,priority:0,flags:51};
  moves[63]={effect:80,power:150,type:0,accuracy:90,pp:5,secondaryChance:0,target:0,priority:0,flags:50};
+ for(const [hash,name] of [[STOCK_FIRE_RED_SHA,'English FireRed 1.0'],[STOCK_EMERALD_MOVE_SHA,'English Emerald']]){
+  assert.equal(stockMovePresetBase(hash),name);
+  assert.deepEqual(verifiedStockMovePresets(hash,{...profile,sourceSha256:hash},moves).map(x=>[x.id,x.effect]),[['recharge',80],['recoil',48]]);
+ }
+ assert.equal(stockMovePresetBase('b'.repeat(64)),null);
  assert.deepEqual(verifiedStockMovePresets(STOCK_FIRE_RED_SHA,profile,moves).map(x=>[x.id,x.effect]),[['recharge',80],['recoil',48]]);
  assert.deepEqual(verifiedStockMovePresets('A'.repeat(64),profile,moves),[]);
  assert.deepEqual(verifiedStockMovePresets(STOCK_FIRE_RED_SHA,{...profile,rse:true},moves),[]);
@@ -24,17 +29,20 @@ test('stock presets require exact FireRed profile and the matching original move
  assert.deepEqual(verifiedStockMovePresets(STOCK_FIRE_RED_SHA,profile,moves).map(x=>x.id),['recoil']);
 });
 
-const rom=process.env.PB_STOCK_FIRERED_ROM;
-test('private English FireRed 1.0 export applies only the selected native effect byte to Tackle',{skip:!rom},async()=>{
+for(const [name,hash,rom,prefix] of [
+ ['English FireRed 1.0',STOCK_FIRE_RED_SHA,process.env.PB_STOCK_FIRERED_ROM,''],
+ ['English Emerald',STOCK_EMERALD_MOVE_SHA,process.env.PB_STOCK_EMERALD_ROM,'emerald-'],
+]){
+test(name+' private export applies only the selected native effect byte to Tackle',{skip:!rom},async()=>{
  const bytes=new Uint8Array(readFileSync(rom));
- assert.equal(createHash('sha256').update(bytes).digest('hex'),STOCK_FIRE_RED_SHA);
- const reader=await new GbaMaps(bytes,'Private stock FireRed').discover();
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),hash);
+ const reader=await new GbaMaps(bytes,'Private stock '+name).discover();
  const c=await gameContext(reader),stock=c.data.moves[33];
  const presets=verifiedStockMovePresets(c.hash,c.profile,c.data.moves);
  assert.equal(stock.name.toLowerCase(),'tackle');assert.equal(presets.length,2);
  const target=c.profile.moves+33*(c.profile.moveStride||12);
  for(const {id,effect,secondaryChance,target:moveTarget} of presets){
-  const project=newProject('FireRed move preset test');project.maps=[];
+  const project=newProject(name+' move preset test');project.maps=[];
   editsFor(project,c.hash,true).moves[33]={effect,secondaryChance,target:moveTarget};
   const output=await buildRom(project,reader,{sourceId:c.hash,renderMap(){throw Error('No linked maps changed.');}});
   assert.deepEqual(output.dataReports,['Move 33']);
@@ -47,6 +55,8 @@ test('private English FireRed 1.0 export applies only the selected native effect
   const invalid=structuredClone(project);
   editsFor(invalid,c.hash,true).moves[33].power=0;
   await assert.rejects(buildRom(invalid,reader,{sourceId:c.hash,renderMap(){throw Error('No linked maps changed.');}}),/positive power/);
-  if(process.env.PB_PRIVATE_PRESET_TEST_DIR)writeFileSync(join(process.env.PB_PRIVATE_PRESET_TEST_DIR,id+'.gba'),output.bytes);
+  if(process.env.PB_PRIVATE_PRESET_TEST_DIR)writeFileSync(join(process.env.PB_PRIVATE_PRESET_TEST_DIR,prefix+id+'.gba'),output.bytes);
  }
 });
+
+}
