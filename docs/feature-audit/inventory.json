@@ -2625,6 +2625,9 @@
         "condition",
         "multiplier",
         "event alias",
+        "duplicate and edit If → Then rows",
+        "duplicate a recipe without its native binding",
+        "per-rule native diagnostics",
         "name",
         "description"
       ],
@@ -2641,12 +2644,15 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/ability-maker.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/ability-rule-builder.test.js",
+        "scripts/test-ability-design-ui.mjs"
       ],
       "dependencies": [
         "REL"
@@ -2662,7 +2668,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "tested": "Tests cover authoring behavior, JSON round-trip, native rule eligibility, and combined fixed-point coefficients. No new engine hooks or emulator acceptance in this batch.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
