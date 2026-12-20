@@ -10,7 +10,7 @@
   "preservedGitHubMusicCommit": "d59159591cb2e1c21ea13984fa821e9a9b070e59",
   "files": {
     "dist/ui-text-colours.js": "1ff307134eba437e6bd93e1d0af744ab0ce2ef615e62833ad4d2c4e7274fb2a6",
-    "dist/ability-maker.js": "1b433a456a63313663a02589dee4e820e52942894f6d37ba46d0cfee194e6967",
+    "dist/ability-maker.js": "b1679eadb86c546a858e4eb26b83c3384b9e7271247c12458a16223ab23766e1",
     "dist/ability-native.js": "34f318f18c7858902450ebb82f90b0b64acb0e20c0d01cc5ccb3b99b9690bfb9",
     "dist/ability-runtime-data.js": "e86863ce25a8a40402b4aca33292dfbc70ce912efecbe5fc01c7a8d5cda0c02f",
     "dist/ability-runtime-profile.js": "8bd8af6bb3f294175480e5d10808018feeebd29b3c6a55b3c1720ab3638ad377",
@@ -1579,7 +1579,7 @@
     "dist/edit-set-ui.js": "916f026322835dcaecc6868232314c41f16c3218a53917ac410dfaddc0d5bdea",
     "dist/edit-set.js": "ffc8950508a1fd7c336c950ba7489b3f97220043bcfe1b35c97e830a1f9715ae",
     "dist/editor-controls.css": "9d9d373d58de7e62a6279b09a9bd18923ade2ccf427316fecdbddda543db56ac",
-    "dist/effect-recipes.js": "3319e0355703f0f7854c1caab28e537a22484129c40dc3aa1d8ce84d62e09213",
+    "dist/effect-recipes.js": "7b576bbc39850bee36a364611a322648acab0b0e59ebbc1de7401bc49e8ffc6b",
     "dist/engine-install-ui.js": "ad1424132422fddf27430a891262846a77314bdda2b5dbb1da91257d3ae56fb9",
     "dist/engine-install.js": "223f7bdbfc03c2c96edbff1c5fbc5d0879d35ca9b407567f99ce50e40d1a50d4",
     "dist/engine-profiles.js": "de02ca933714301321c83389960e26b7cacb5db5f212e7122ea67c72b34c55e4",
