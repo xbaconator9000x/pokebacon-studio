@@ -2576,6 +2576,7 @@
       "name": "Custom move effects and animations",
       "whatItDoes": [
         "project-only ordered move rule plans",
+        "copy settings across verified expanded move records",
         "effect scripts",
         "native hook",
         "animation script",
@@ -2607,6 +2608,8 @@
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js",
         "tests/move-animation-reuse.test.js",
+        "tests/expanded-move-template.test.js",
+        "docs/feature-audit/EXPANDED_MOVE_TEMPLATES_DEV.md",
         "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md"
       ],
       "dependencies": [

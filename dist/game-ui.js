@@ -53,16 +53,17 @@ export function gameWorkshop(api){
  function editLearnset(id){const v=effective('species',id),entries=structuredClone(v.learnset),p=state.context.profile,minLevel=hasInlineLearnset(p)||[3,4].includes(p.learnsetStride)?0:1;api.modal('Level-up moves · '+v.name,'<p>Levels run up to 100. Expanded-engine level 0 entries are evolution moves. Several moves can share a level. New trainer parties use these moves when custom moves are off.</p><div id="learnRows"></div><button id="learnAdd" type="button">Add level-up move</button>',()=>{collect();entries.sort((a,b)=>a.level-b.level);save('species',id,{learnset:entries});},'Save moves');function collect(){document.querySelectorAll('[data-learn-row]').forEach(el=>{const i=+el.dataset.learnRow;entries[i]={level:+$('#learnLevel'+i).value,move:parseChoice('learnMove'+i,'moves')};});}function draw(){$('#learnRows').innerHTML=entries.map((e,i)=>`<div class="game-data-row" data-learn-row="${i}">${number('learnLevel'+i,'Level',e.level,minLevel,100)}${choice('learnMove'+i,'Move','moves',e.move,{empty:false})}<button type="button" data-learn-remove="${i}" aria-label="Remove move">×</button></div>`).join('');document.querySelectorAll('[data-learn-remove]').forEach(b=>b.onclick=()=>{collect();entries.splice(+b.dataset.learnRemove,1);draw();});}draw();$('#learnAdd').onclick=()=>{collect();if(entries.length>=127)throw Error('Keep at most 127 moves.');entries.push({level:entries.at(-1)?.level||1,move:1});draw();};}
  function editEvolutions(id){const v=effective('species',id),entries=structuredClone(v.evolutions),pr=state.context.profile,ui=pr.evolutionUi,itemM=ui?.itemMethods||[6,7],noneM=ui?.noParamMethods||[1,2,3,5],slots=pr.evolutionSlots||(ui?8:5),methods=ui?Array.from({length:Math.max(8,...entries.map(e=>e.method+1))},(_,i)=>ui.labels[i]||(i?'Special method '+i+' (kept as is)':'None')):pr.rse?Array.from({length:Math.max(16,...entries.map(e=>e.method+1))},(_,i)=>({0:'None',1:'Friendship',4:'Level',7:'Use item',8:'Level, Attack > Defense',9:'Level, Attack = Defense',10:'Level, Attack < Defense',23:'Level up knowing a move (move number)'})[i]||'Special method '+i+' (kept as is)'):EVOLUTION_METHODS;api.modal('Evolutions · '+v.name,'<p>Choose the native trigger and destination. For item methods, the parameter is a named item; friendship/trade need no level.</p><div id="evoRows"></div><button id="evoAdd" type="button">Add evolution</button>',()=>{collect();save('species',id,{evolutions:entries});},'Save evolutions');function collect(){document.querySelectorAll('[data-evo-row]').forEach(el=>{const i=+el.dataset.evoRow,method=+$('#evoMethod'+i).value;entries[i]={method,param:itemM.includes(method)?parseChoice('evoParam'+i,'items'):noneM.includes(method)?0:+$('#evoParam'+i).value,species:parseChoice('evoTarget'+i,'species')};});}function draw(){$('#evoRows').innerHTML=entries.map((e,i)=>`<article class="event-step" data-evo-row="${i}">${select('evoMethod'+i,'Evolve when',methods,e.method).replace('<option value="0"','<option disabled value="0"')}${choice('evoTarget'+i,'Evolves into','species',e.species,{empty:false})}${itemM.includes(e.method)?choice('evoParam'+i,'Required item','items',e.param,{empty:false}):number('evoParam'+i,e.method===15?'Beauty threshold':'Level / parameter',e.param,0,65535)}<button data-evo-remove="${i}" type="button">Remove</button></article>`).join('');entries.forEach((e,i)=>{$('#evoMethod'+i).onchange=()=>{const method=+$('#evoMethod'+i).value;$('#evoMethod'+i).value=entries[i].method;collect();entries[i].method=method;entries[i].param=noneM.includes(method)?0:1;draw();};});document.querySelectorAll('[data-evo-remove]').forEach(b=>b.onclick=()=>{collect();entries.splice(+b.dataset.evoRemove,1);draw();});}draw();$('#evoAdd').onclick=()=>{collect();if(entries.length>=slots){api.toast(slots+' native evolution slots are available.');return;}entries.push({method:ui?.defaultMethod||4,param:16,species:1});draw();};}
  function editMove(id){
-  const v=effective('moves',id),p=state.context.profile,classic=!p.moveLayout,has=k=>classic||!!p.moveLayout.fields[k];
+  const v=effective('moves',id),p=state.context.profile,classic=!p.moveLayout,has=k=>classic||(['type','power','accuracy','pp'].includes(k)&&!!p.moveLayout.fields[k]);
   // FLAG_MAKES_CONTACT is independent of damage category in the classic battle table.
   const contact=1,fields=[['type','moveType'],['power','movePower'],['accuracy','moveAccuracy'],['pp','movePP'],['priority','movePriority'],['secondaryChance','moveChance']];
+  const copyableFields=fields.filter(([k])=>has(k)),canCopySettings=copyableFields.length>0;
   let behaviour={effect:v.effect,target:v.target,flags:v.flags},copiedBehaviour=false;
   const presets=verifiedStockMovePresets(state.context.hash,p,state.context.data.moves);
   const animationHTML=moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake);
   const effectiveNames=state.context.data.moves.map(m=>effective('moves',m.id));
   const n=(k,control,label,min,max)=>has(k)?number(control,label,v[k],min,max):'';
   api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. ${animationHTML?'Only the Battle animation controls below change the visuals.':'Its animation stays the same.'}</p>
-  ${classic?`<details><summary>Start from another move</summary>${choice('moveTemplate','Find a move by name or number','moves',id)}<div class="field-row"><button id="copyMoveTemplate" type="button">Copy move settings</button><button id="copyMoveBehaviour" type="button">Copy battle behaviour only</button></div><p class="hint-line">Uses the other move’s built-in effect, target, flags and effect chance. Copying all settings also takes its type, power, accuracy, PP and priority. Neither option changes the name or animation. Nothing changes until you save.</p><p id="moveTemplateStatus" role="status"></p></details>`:''}
+  ${canCopySettings?`<details><summary>Start from another move</summary>${choice('moveTemplate','Find a move by name or number','moves',id)}<div class="field-row"><button id="copyMoveTemplate" type="button">Copy move settings</button>${classic?'<button id="copyMoveBehaviour" type="button">Copy battle behaviour only</button>':''}</div><p class="hint-line">${classic?'Uses the other move’s built-in effect, target, flags and effect chance. Copying all settings also takes its type, power, accuracy, PP and priority. Neither option changes the name or animation. Nothing changes until you save.':'Copies only the settings shown below. It keeps the destination’s move name, battle behaviour, contact and animation. Nothing changes until you save.'}</p><p id="moveTemplateStatus" role="status"></p></details>`:''}
   ${presets.length?`<details><summary>Built-in battle behaviour</summary>
   <label>FireRed battle preset<select id="stockMovePreset"><option value="">Choose a behaviour</option>${presets.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></label>
   <button id="applyStockMovePreset" type="button">Use battle preset</button>
@@ -87,24 +88,23 @@ export function gameWorkshop(api){
    save('moves',id,{...patch,...(animationHTML?readMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake')):{})});
   },'Save move');
   if(animationHTML)bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'));
-  if(classic){
+  if(canCopySettings){
    const use=whole=>{
     const status=$('#moveTemplateStatus');
     try{
      const sourceId=parseChoice('moveTemplate','moves'),source=effectiveNames[sourceId];
      if(!sourceId||!source?.name)throw Error('Choose an existing move.');
-     const picked={effect:source.effect,target:source.target,flags:source.flags};
-     const copied=fields.filter(([key])=>whole||key==='secondaryChance');
+     const picked=classic?{effect:source.effect,target:source.target,flags:source.flags}:{};
+     const copied=copyableFields.filter(([key])=>whole||key==='secondaryChance');
      // Validate before changing the form; hacks can contain out-of-range or unverified values.
      applyGameDataEdits(state.context.reader.bytes,p,{moves:{[id]:{...picked,...Object.fromEntries(copied.map(([key])=>[key,source[key]]))}}},{write(){},int(){},allocate(){return 0x1000000;}});
-     behaviour=picked;copiedBehaviour=true;
+     if(classic){behaviour=picked;copiedBehaviour=true;$('#moveContact').checked=!!(source.flags&contact);}
      for(const [key,control] of copied)$('#'+control).value=String(source[key]);
-     $('#moveContact').checked=!!(source.flags&contact);
      status.textContent=(whole?'Settings':'Battle behaviour')+' copied from '+source.name+'. Save to apply.';
     }catch(e){status.textContent=e.message;}
    };
    $('#copyMoveTemplate').onclick=()=>use(true);
-   $('#copyMoveBehaviour').onclick=()=>use(false);
+   if(classic)$('#copyMoveBehaviour').onclick=()=>use(false);
   }
   if(presets.length)$('#applyStockMovePreset').onclick=()=>{
    const chosen=presets.find(x=>x.id===$('#stockMovePreset').value),status=$('#stockMovePresetStatus');
