@@ -1,0 +1,48 @@
+// Existing battle-animation script aliases, intentionally separate from move mechanics.
+// The first supported pair must be verified on the exact baseline. Do not look
+// for a plausible table in an unknown build or offer arbitrary script pointers.
+import {sha256} from './sha256.js';
+
+const BASELINE='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
+const SIZE=0x1000000;
+const TABLE=0x2c8d6c;
+const SCRATCH=10,THUNDERBOLT=85;
+const SCRATCH_SCRIPT=0x082cfd3f,THUNDERBOLT_SCRIPT=0x082ca40a;
+const PAIR=Object.freeze({moveId:SCRATCH,moveName:'Scratch',donorId:THUNDERBOLT,donorName:'Thunderbolt'});
+const REASON='Animation reuse currently supports only the verified original US Emerald 1.0 ROM.';
+const at=id=>TABLE+id*4;
+
+export const emeraldAnimationReuseOptions=Object.freeze([PAIR]);
+
+function copyROM(input){
+ if(!(input instanceof Uint8Array))throw Error('Animation reuse needs a byte array from the original ROM.');
+ if(input.length!==SIZE)throw Error(REASON);
+ // Hash and later write the same private snapshot. The caller can continue
+ // editing its own array while hashing yields on slower devices.
+ return Uint8Array.from(input);
+}
+
+async function verify(clean){
+ const hash=globalThis.crypto?.subtle
+  ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',clean)),b=>b.toString(16).padStart(2,'0')).join('')
+  : await sha256(clean);
+ if(hash!==BASELINE)throw Error(REASON);
+ const words=new DataView(clean.buffer);
+ if(words.getUint32(at(SCRATCH),true)!==SCRATCH_SCRIPT||words.getUint32(at(THUNDERBOLT),true)!==THUNDERBOLT_SCRIPT)
+  throw Error('The verified animation table does not match its expected pointers.');
+ return words;
+}
+
+export async function inspectEmeraldAnimationReuse(input){
+ await verify(copyROM(input));
+ return emeraldAnimationReuseOptions;
+}
+
+export async function reuseEmeraldMoveAnimation(input,moveId,donorId){
+ if(moveId!==SCRATCH||donorId!==THUNDERBOLT)
+  throw Error('That move and donor animation combination has not been verified.');
+ const output=copyROM(input);
+ const words=await verify(output);
+ words.setUint32(at(moveId),words.getUint32(at(donorId),true),true);
+ return output;
+}
