@@ -52,3 +52,35 @@ make check 'TESTS=PokeBacon starter selection' \
 
 The fixture tests the engine's level-up learning routine at levels 6 and 7 and
 uses Charmander's learned move slot in battle. This is not a second Flash test.
+
+## Optional ordered effects
+
+In **Engine & source → New move**, choose **Add effect** to add up to three
+If → Then rows to the new move itself. Choose a condition, an effect and a
+whole chance from 1 to 100%. **Move earlier** changes the application order.
+Remove every row if you want a plain attack. Then queue the move and export
+from **Review & build**. Existing move edits are still in the separate
+**Move effects** tab and can be exported alongside the new move.
+
+The two reviewed Emerald Expansion revisions use the same list: burn,
+paralysis, poison, confusion and flinch. A row can run on a hit or only on
+a hit after the target raised a stat that turn. This uses the engine's
+ordinary secondary-effect and immunity rules. A changed battle runtime
+cannot export the extra rows; an otherwise supported source can still
+queue a plain move. Existing projects without effects export unchanged.
+
+For a native example, queue Ash Claw (Fire, 40 power, 20 PP, Scratch
+animation, Charmander at level 7). Add **burn at 100% if the target raised
+stats**, then **confusion at 100% on hit**. In **Move effects**, separately
+queue **Scratch → flinch on hit at 100%**. Export into a disposable 1.17.2
+checkout, apply the test-only `qa/native/emerald-custom-move-learnset-fixture.patch`,
+then copy `qa/native/emerald-new-move-effects.c` into `test/battle/ability/`.
+Run `make check TESTS="PokeBacon learned Ash Claw"` in the Expansion test
+runner. The two cases use the move from Charmander's actual learned slot:
+after Harden it burns before confusing; after Celebrate it only confuses.
+
+`PB_NATIVE_NEW_MOVE_RULES_FIXTURE` can point the actual-workshop regression
+script `scripts/test-custom-source-move-ui.mjs` at the exported fixture to
+compare the four modified source files byte for byte. The script also
+covers adding, reordering, clearing, project reload, a changed runtime,
+unchanged plain exports, and co-export with an independent ability.

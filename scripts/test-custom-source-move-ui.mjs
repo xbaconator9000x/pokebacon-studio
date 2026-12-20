@@ -19,7 +19,7 @@ let project={}, shelf=new Map(),errors=[],saved;
 const api={project:()=>project,session:()=>null,esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
  modal(_t,h){$('#modal').innerHTML=h;},change:fn=>fn(),refresh(){},readSource:async id=>shelf.get(id),writeSource:async r=>shelf.set(r.id,r),error:e=>errors.push(e),toast(){},
  save(blob,name){saved={blob,name};}};
-const files=new Map(['Makefile','src/main.c','include/global.h','include/config/battle.h','data/layouts/layouts.json',...CUSTOM_MOVE_GUARDS.map(x=>x[0])].map(p=>[p,new Uint8Array(fs.readFileSync(path.join(engine,p)))]));
+const files=new Map(['Makefile','src/main.c','include/global.h','include/config/battle.h','data/layouts/layouts.json',...CUSTOM_MOVE_GUARDS.map(x=>x[0]),...SOURCE_MOVE_EFFECT_RUNTIME.map(x=>x[0])].map(p=>[p,new Uint8Array(fs.readFileSync(path.join(engine,p)))]));
 assert(supportsCustomSourceMove(files,'pokeemerald'));
 assert(!supportsCustomSourceMove(files,'pokefirered'));
 const changed=new Map(files);
@@ -173,6 +173,56 @@ for(const [learner,level,preceding,following] of [
  assert.equal(set.replace('    LEVEL_UP_MOVE('+String(level).padStart(2,' ')+', MOVE_PB_STONE_TAP),\n',''),originalLearnset);
 }
 await reloaded.open('newMove');
+const rule=(row,field)=>$(`#customMoveRules [data-row="${row}"][data-field="${field}"]`);
+$('#customMoveAddRule').click();
+rule(0,'effect').value='confuse';rule(0,'chance').value='100';
+$('#customMoveAddRule').click();
+rule(1,'condition').value='raised';rule(1,'chance').value='0';
+$('#customMoveSave').click();
+assert.match(String(errors.pop()),/chance from 1 to 100/);
+assert.equal(project.sourceEngine.customSourceMove.rules,undefined);
+rule(1,'chance').value='100';
+$('[data-earlier="1"]').click();
+$('#customMoveAddRule').click();
+assert($('#customMoveAddRule').disabled);
+$('[data-delete="2"]').click();
+$('#customMoveSave').click();
+const rules=[{condition:'raised',effect:'burn',chance:100},{condition:'hit',effect:'confuse',chance:100}];
+assert.deepEqual(project.sourceEngine.customSourceMove.rules,rules);
+const bad=new Map(files), badPath='src/battle_set_effect.c', badBytes=files.get(badPath).slice();
+badBytes[0]^=1;bad.set(badPath,badBytes);
+assert.throws(()=>applyCustomSourceMove(files,bad,project.sourceEngine),/same reviewed Emerald Expansion battle runtime/);
+assert.throws(()=>applyCustomSourceMove(bad,bad,project.sourceEngine),/same reviewed Emerald Expansion battle runtime/);
+assert.throws(()=>validateCustomSourceMove({...project.sourceEngine,customSourceMove:{...project.sourceEngine.customSourceMove,rules:[]}}),/one to three/);
+assert.throws(()=>validateCustomSourceMove({...project.sourceEngine,customSourceMove:{...project.sourceEngine.customSourceMove,rules:[{condition:'hit',effect:'__proto__',chance:10}]}}),/supported/);
+project=JSON.parse(JSON.stringify(project));
+project.sourceEngine.moveEffects=[{move:'MOVE_SCRATCH',rules:[{condition:'hit',effect:'flinch',chance:100}]}];
+const ruleWorkshop=sourceWorkshop(api);
+await ruleWorkshop.open('newMove');
+assert.equal(rule(0,'condition').value,'raised');
+assert.equal(rule(1,'effect').value,'confuse');
+saved=null;
+await ruleWorkshop.open('build');
+$('#sourceExport').click();
+for(let i=0;!saved&&i<120;i++)await new Promise(r=>setTimeout(r,20));
+assert(saved,errors.map(String).join('\n'));
+const rulesZip=await readSourceZip(await saved.blob.arrayBuffer());
+const ruleReport=JSON.parse(new TextDecoder().decode(rulesZip.get('studio/source-report.json')));
+assert.deepEqual(ruleReport.customMove.rules,rules);
+const rows=new TextDecoder().decode(rulesZip.get('src/data/moves_info.h'));
+assert.match(rows.split('[MOVE_PB_STONE_TAP]')[0],/\[MOVE_SCRATCH\] =\s*\{\s*\.additionalEffects[\s\S]+?MOVE_EFFECT_FLINCH/);
+assert.match(rows.split('[MOVE_PB_STONE_TAP]')[1],/MOVE_EFFECT_BURN,\s*\.chance = 100,\s*\.onlyIfTargetRaisedStats = TRUE,\s*\}, \{\s*\.moveEffect = MOVE_EFFECT_CONFUSION/);
+if(process.env.PB_NATIVE_NEW_MOVE_RULES_FIXTURE)for(const p of Object.keys(native)){
+ assert.deepEqual(rulesZip.get(p),new Uint8Array(fs.readFileSync(path.join(process.env.PB_NATIVE_NEW_MOVE_RULES_FIXTURE,p))),p);
+}
+combined.sourceEngine.customSourceMove=project.sourceEngine.customSourceMove;
+const rulesAndAbility=prepareSourceExport(all,combined.sourceEngine,combined);
+assert.equal(rulesAndAbility.report.customAbility.species,'Bulbasaur');
+assert.deepEqual(rulesAndAbility.report.customMove.rules,rules);
+assert.equal(rulesAndAbility.report.moveEffects[0].move,'MOVE_SCRATCH');
+await ruleWorkshop.open('newMove');
+$('[data-delete="1"]').click();$('[data-delete="0"]').click();$('#customMoveSave').click();
+assert.equal(project.sourceEngine.customSourceMove.rules,undefined);
 $('#customMoveRemove').click();
 assert.equal(project.sourceEngine.customSourceMove,undefined);
 assert.equal(errors.length,1);

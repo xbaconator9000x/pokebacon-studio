@@ -41,3 +41,16 @@ test('a custom move accepts only a reviewed learner and level 1–100',()=>{
  for(const learner of ['Pikachu','__proto__',null])assert.throws(()=>validate({learner}),/supported starter/);
  for(const level of [0,101,2.5,'7',undefined])assert.throws(()=>validate({level}),/whole level/);
 });
+
+test('new move effect data keeps selected order and rejects unsupported rule rows',()=>{
+ const first={condition:'raised',effect:'burn',chance:100};
+ const second={condition:'hit',effect:'confuse',chance:30};
+ const rules=[first,second];
+ const wrap=rules=>({engine:'pokeemerald',customSourceMove:{...CUSTOM_MOVE_TEMPLATE,rules}});
+ assert.doesNotThrow(()=>validateCustomSourceMove(wrap(rules)));
+ assert.deepEqual(compactCustomMoveProfile(customMoveProfile(wrap(rules).customSourceMove)).rules,rules);
+ for(const value of [null,[],[first,first,second,second],[{...first,chance:0}],[{...first,chance:101}],
+   [{...first,chance:'30'}],[{...first,effect:'constructor'}],[{...first,condition:'always'}],[{...first,target:'user'}]]){
+  assert.throws(()=>validateCustomSourceMove(wrap(value)),/native move effects|supported move conditions/);
+ }
+});
