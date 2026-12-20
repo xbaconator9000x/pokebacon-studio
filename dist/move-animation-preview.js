@@ -1,6 +1,6 @@
 import{createIsolatedPlaytestCore,GBA_KEYS}from'./playtest-core.js';
-import{emeraldMovePreviewROM,fireRedMovePreviewROM,leafGreenMovePreviewROM}from'./move-animation-reuse.js';
-import{emeraldMoveDemoRoute,fireRedMoveDemoRoute}from'./move-animation-demo-route.js';
+import{emeraldMovePreviewROM,fireRedMovePreviewROM,leafGreenMovePreviewROM,rubyMovePreviewROM}from'./move-animation-reuse.js';
+import{emeraldMoveDemoRoute,fireRedMoveDemoRoute,rubyMoveDemoRoute}from'./move-animation-demo-route.js';
 
 const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
 function signature(video){
@@ -12,6 +12,7 @@ function signature(video){
 // Hash fixed move-menu text only, not the cursor or battle sprites.
 export const hasEmeraldMoveDemoMenu=video=>video.width===240&&video.height===160&&signature(video)===151490637;
 export const hasFireRedMoveDemoMenu=video=>video.width===240&&video.height===160&&signature(video)===2433623407;
+export const hasRubyMoveDemoMenu=video=>video.width===240&&video.height===160&&signature(video)===1777131471;
 const config=(game,route,menu,rom,intro,lastFrame,demoMove)=>({
  game,route,menu,rom,intro,lastFrame,demoMove,cache:new WeakMap(),
  total:route.reduce((sum,[,hold,wait,repeats])=>sum+(hold+wait)*repeats,0)
@@ -24,7 +25,9 @@ const fireRed=config('FireRed',fireRedMoveDemoRoute,hasFireRedMoveDemoMenu,fireR
 // The same input reaches LeafGreen’s demo slot, but Bulbasaur acts first.
 const leafGreen=config('LeafGreen',fireRedMoveDemoRoute,hasFireRedMoveDemoMenu,leafGreenMovePreviewROM,510,
  {10:620,85:815},'Tackle');
-const profiles=new Map([emerald,fireRed,leafGreen].map(p=>[p.game,p]));
+const ruby=config('Ruby',rubyMoveDemoRoute,hasRubyMoveDemoMenu,rubyMovePreviewROM,74,
+ {10:184,85:394},'Scratch');
+const profiles=new Map([emerald,fireRed,leafGreen,ruby].map(p=>[p.game,p]));
 
 async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}){
  const {route,menu,cache}=profile;
@@ -51,6 +54,7 @@ async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}
 
 export const prepareEmeraldMoveDemo=(...args)=>prepareMoveDemo(emerald,...args);
 export const prepareFireRedMoveDemo=(...args)=>prepareMoveDemo(fireRed,...args);
+export const prepareRubyMoveDemo=(...args)=>prepareMoveDemo(ruby,...args);
 export function bindNativeMovePreview({container,game='Emerald',animation,shake,steps,interval,source,moveId,read,selectionName,loadCore=createIsolatedPlaytestCore}){
  const profile=profiles.get(game);
  if(!container||!profile)return;

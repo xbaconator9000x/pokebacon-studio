@@ -6,10 +6,10 @@ import http from 'node:http';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
-const leaf=process.argv.includes('--leafgreen');
-const game=leaf?'LeafGreen':process.env.PBS_STOCK_FIRERED_ROM?'FireRed':'Emerald';
-const rom=leaf?process.env.PBS_STOCK_LEAFGREEN_ROM:process.env.PBS_STOCK_FIRERED_ROM||process.env.PBS_STOCK_EMERALD_ROM;
-if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM or PBS_STOCK_FIRERED_ROM (or PBS_STOCK_LEAFGREEN_ROM with --leafgreen).');
+const leaf=process.argv.includes('--leafgreen'),ruby=process.argv.includes('--ruby');
+const game=ruby?'Ruby':leaf?'LeafGreen':process.env.PBS_STOCK_FIRERED_ROM?'FireRed':'Emerald';
+const rom=ruby?process.env.PBS_STOCK_RUBY_ROM:leaf?process.env.PBS_STOCK_LEAFGREEN_ROM:process.env.PBS_STOCK_FIRERED_ROM||process.env.PBS_STOCK_EMERALD_ROM;
+if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM or PBS_STOCK_FIRERED_ROM (or PBS_STOCK_LEAFGREEN_ROM with --leafgreen, or PBS_STOCK_RUBY_ROM with --ruby).');
 const {chromium}=createRequire(path.resolve(runtime,'playwright/package.json'))('playwright');
 const root=path.resolve('dist'),bytes=fs.readFileSync(rom);
 const hook=`
@@ -75,13 +75,13 @@ try{
  const thunder=await run('85');
  assert.ok(thunder.filter(h=>!scratch.includes(h)).length>=4,'A donor must render a different native sequence.');
  assert.deepEqual(await page.evaluate(()=>__movePreviewTest.edits()),before);
- if(leaf){
+ if(leaf||ruby){
   assert.deepEqual(await picker.locator('option').allTextContents(),['Default (Scratch)','Thunderbolt']);
   assert.equal(await page.locator('#moveAnimationSteps').count(),0);
   const save=()=>page.getByRole('button',{name:'Save move',exact:true}).click();
   await save();
   await page.locator('#moveAnimation').waitFor({state:'hidden'});
-  const at=0x1c68d0;
+  const at=ruby?0x1c7168:0x1c68d0;
   const expected=Array.from({length:4},(_,i)=>[at+40+i,bytes[at+85*4+i]]).filter(([offset,value])=>bytes[offset]!==value);
   assert.deepEqual(await page.evaluate(()=>__movePreviewTest.differences()),expected);
   await page.evaluate(()=>__movePreviewTest.showMoves());
@@ -101,7 +101,7 @@ try{
   assert.deepEqual(await page.evaluate(()=>__movePreviewTest.edits()),before);
  }
  assert.deepEqual(errors,[]);
- console.log(leaf?'PASS LeafGreen mobile editor: Scratch and Thunderbolt preview, Stop, no preview writes, exact export, reopen and byte-identical reset.':'PASS mobile editor: native Scratch, Tackle, Thunderbolt, Ember and Water Gun, Stop, unsaved selection and no project writes.');
+ console.log(leaf||ruby?`PASS ${game} mobile editor: Scratch and Thunderbolt preview, Stop, no preview writes, exact export, reopen and byte-identical reset.`:'PASS mobile editor: native Scratch, Tackle, Thunderbolt, Ember and Water Gun, Stop, unsaved selection and no project writes.');
 }finally{
  await browser?.close();
  await new Promise(resolve=>server.close(resolve));
