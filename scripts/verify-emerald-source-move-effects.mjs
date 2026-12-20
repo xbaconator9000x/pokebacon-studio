@@ -16,7 +16,7 @@ const settings = makeSourceSettings(engine,'source-'+'0'.repeat(64),'Fixture');
 settings.moveEffects=[{move:'MOVE_SCRATCH',rules:[{condition:'raised',effect:'burn',chance:100},{condition:'hit',effect:'confuse',chance:100}]}];
 const moves=sourceMoveEffectMoves(files,engine);
 assert(moves.some(r=>r.id==='MOVE_SCRATCH'));
-assert(!moves.some(r=>['MOVE_DOUBLE_SLAP','MOVE_BODY_SLAM','MOVE_PROTECT','MOVE_TACKLE'].includes(r.id)));
+assert(!moves.some(r=>['MOVE_DOUBLE_SLAP','MOVE_BODY_SLAM','MOVE_PROTECT','MOVE_TACKLE','MOVE_10000000_VOLT_THUNDERBOLT','MOVE_ALL_OUT_PUMMELING','MOVE_G_MAX_RAPID_FLOW'].includes(r.id)));
 assert.deepEqual(sourceMoveEffectMoves(files,'pokefirered'),[]);
 const reloaded=JSON.parse(JSON.stringify(settings)), run=() => prepareSourceExport(files,reloaded,{sourceEngine:reloaded});
 const out=run(), result=sourceText(out.files.get(SOURCE_MOVE_TABLE));
@@ -27,6 +27,16 @@ assert.equal(result.replace(/^        \.additionalEffects = ADDITIONAL_EFFECTS\(
 const tampered=new Map(files);
 tampered.set(SOURCE_MOVE_EFFECT_RUNTIME[0][0],new Uint8Array(3));
 assert.throws(()=>applySourceMoveEffects(tampered,settings),/locked/);
+const other=process.env.PB_OTHER_REVIEWED_MOVE_SOURCE;
+if(other){
+ const hybrid=new Map(files);
+ const variantPath='src/battle_script_commands.c';
+ const otherBytes=new Uint8Array(fs.readFileSync(path.join(other,variantPath)));
+ assert.notDeepEqual(otherBytes,files.get(variantPath));
+ hybrid.set(variantPath,otherBytes);
+ assert.deepEqual(sourceMoveEffectMoves(hybrid,engine),[]);
+ assert.throws(()=>applySourceMoveEffects(hybrid,settings),/locked/);
+}
 const blocked=structuredClone(settings);
 blocked.moveEffects[0].move='MOVE_BODY_SLAM';
 assert.throws(()=>applySourceMoveEffects(files,blocked),/unambiguous/);
