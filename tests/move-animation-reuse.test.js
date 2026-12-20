@@ -124,3 +124,46 @@ test('stock Ruby and Sapphire expose the verified Scratch controls only',async()
   assert.equal(moveAnimationSelector(sha,33,85),'');
  }
 });
+
+test('Scratch impact timing is Emerald-only, bounded and unavailable for a donor',async()=>{
+ const {moveAnimationSelector,readMoveAnimationSelector,bindMoveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const sha='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af',fire='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
+ assert.match(moveAnimationSelector(sha,10,null,3,12,5),/id="moveAnimationSteps"/);
+ assert.doesNotMatch(moveAnimationSelector(fire,10,null,3,12,5),/id="moveAnimationSteps"/);
+ const anim=new EventTarget(),strength={value:'3'},steps={value:'12'},interval={value:'5'},panel={};
+ bindMoveAnimationSelector(anim,strength,panel,steps,interval);anim.value='';
+ assert.deepEqual(readMoveAnimationSelector(anim,strength,steps,interval),{animationDonor:null,animationShake:null,animationShakeSteps:12,animationShakeInterval:5});
+ anim.value='85';anim.dispatchEvent(new Event('change'));
+ assert.ok(panel.hidden&&steps.disabled&&interval.disabled);
+ assert.deepEqual(readMoveAnimationSelector(anim,strength,steps,interval),{animationDonor:85,animationShake:null,animationShakeSteps:null,animationShakeInterval:null});
+ anim.value='';anim.dispatchEvent(new Event('change'));assert.ok(!panel.hidden&&!steps.disabled&&!interval.disabled);
+ steps.value='2';assert.throws(()=>readMoveAnimationSelector(anim,strength,steps,interval),/Unsupported Scratch impact timing/);
+});
+
+test('invalid timing, conflicting donor and wrong move cannot write any bytes',async()=>{
+ const {installStockMoveAnimationEdits}=await import('../dist/move-animation-reuse.js');
+ const out={write(){assert.fail('unexpected write');},int(){assert.fail('unexpected write');}};
+ for(const edit of [{animationShakeSteps:0},{animationShakeSteps:'8'},{animationShakeInterval:1},{animationShakeInterval:99}])
+  await assert.rejects(installStockMoveAnimationEdits(new Uint8Array(),{10:edit},out),/Unsupported Scratch impact timing/);
+ await assert.rejects(installStockMoveAnimationEdits(new Uint8Array(),{10:{animationDonor:85,animationShakeSteps:12}},out),/only be edited/);
+ await assert.rejects(installStockMoveAnimationEdits(new Uint8Array(),{85:{animationShakeInterval:3}},out),/not been verified/);
+});
+
+test('native timing edits write only the expected command bytes and reset exactly', {skip:!process.env.PBS_STOCK_EMERALD_ROM},async()=>{
+ const {GbaMaps}=await import('../dist/rom.js');
+ const {buildRom}=await import('../dist/rom-writer.js');
+ const {romFingerprint}=await import('../dist/rom-project.js');
+ const source=new Uint8Array(await readFile(process.env.PBS_STOCK_EMERALD_ROM)),reader=await new GbaMaps(source,'Emerald.gba').discover();
+ const sourceId=await romFingerprint(source);
+ const build=async edit=>buildRom({maps:[],assets:[],links:[],romEdits:{[sourceId]:{moves:{10:edit}}}},reader,{sourceId,renderMap(){assert.fail('no map render expected');}});
+ const expected=Uint8Array.from(source);expected[0x2cfd67]=12;expected[0x2cfd69]=4;
+ const changed=await build({animationShakeSteps:12,animationShakeInterval:5});
+ assert.deepEqual(changed.bytes,expected);
+ assert.ok(changed.dataReports.some(s=>s.includes('12 steps, 5 frames')));
+ assert.deepEqual((await build({animationShakeSteps:6,animationShakeInterval:2})).bytes,source);
+ if(process.env.PBS_STOCK_FIRERED_ROM){
+  const {installStockMoveAnimationEdits}=await import('../dist/move-animation-reuse.js');
+  const fr=new Uint8Array(await readFile(process.env.PBS_STOCK_FIRERED_ROM));
+  await assert.rejects(installStockMoveAnimationEdits(fr,{10:{animationShakeSteps:12}},{write(){assert.fail('unexpected write');}}),/only verified/);
+ }
+});

@@ -2524,6 +2524,7 @@
         "copy from existing move slot",
         "contact toggle on classic tables",
         "stock English FireRed 1.0 and English Emerald recharge and 25% recoil presets",
+        "stock English FireRed 1.0 and English Emerald HP-scaled native Flail preset",
         "category"
       ],
       "references": [
@@ -2577,6 +2578,7 @@
       "whatItDoes": [
         "project-only ordered move rule plans",
         "copy settings across verified expanded move records",
+        "verified Heart & Soul per-move damage category and contact",
         "effect scripts",
         "native hook",
         "animation script",

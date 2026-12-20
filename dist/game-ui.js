@@ -55,11 +55,16 @@ export function gameWorkshop(api){
  function editMove(id){
   const v=effective('moves',id),p=state.context.profile,classic=!p.moveLayout,has=k=>classic||(['type','power','accuracy','pp'].includes(k)&&!!p.moveLayout.fields[k]);
   // FLAG_MAKES_CONTACT is independent of damage category in the classic battle table.
+  const layoutCombat=!classic&&!!p.moveLayout.fields.category;
+  const layoutDamage=layoutCombat&&[0,1].includes(state.context.data.moves[id].category)&&state.context.data.moves[id].power>0;
   const contact=1,fields=[['type','moveType'],['power','movePower'],['accuracy','moveAccuracy'],['pp','movePP'],['priority','movePriority'],['secondaryChance','moveChance']];
   const copyableFields=fields.filter(([k])=>has(k)),canCopySettings=copyableFields.length>0;
   let behaviour={effect:v.effect,target:v.target,flags:v.flags},copiedBehaviour=false;
   const presets=verifiedStockMovePresets(state.context.hash,p,state.context.data.moves);
-  const animationHTML=moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake);
+  const currentPreset=()=>presets.find(x=>x.effect===behaviour.effect);
+  const lowHP=presets.some(x=>x.id==='low-hp-power');
+  let fixedPower=v.power;
+  const animationHTML=moveAnimationSelector(state.context.hash,id,v.animationDonor,v.animationShake,v.animationShakeSteps,v.animationShakeInterval);
   const effectiveNames=state.context.data.moves.map(m=>effective('moves',m.id));
   const n=(k,control,label,min,max)=>has(k)?number(control,label,v[k],min,max):'';
   api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. ${animationHTML?'Only the Battle animation controls below change the visuals.':'Its animation stays the same.'}</p>
@@ -67,27 +72,43 @@ export function gameWorkshop(api){
   ${presets.length?`<details><summary>Built-in battle behaviour</summary>
   <label>Battle preset<select id="stockMovePreset"><option value="">Choose a behaviour</option>${presets.map(x=>`<option value="${x.id}">${esc(x.label)}</option>`).join('')}</select></label>
   <button id="applyStockMovePreset" type="button">Use battle preset</button>
-  <p class="hint-line">Verified for ${esc(stockMovePresetBase(state.context.hash))}. Replaces the native effect and sets the move to target one Pokémon. Power, type, contact and animation stay as they are. Give a damaging move positive power.</p>
+  <p class="hint-line">Verified for ${esc(stockMovePresetBase(state.context.hash))}. Replaces the native effect and sets the move to target one Pokémon. Type, contact and animation stay as they are. Recharge and recoil keep the base power. ${lowHP?'Flail calculates base power from the user’s HP (20–200) at execution; its six cut-offs come from the game and are not editable.':''}</p>
   <p id="stockMovePresetStatus" role="status"></p></details>`:''}
   <label>Name<input id="moveName" maxlength="12" value="${esc(v.name)}"></label>${has('type')?select('moveType','Type',typeNames(),v.type):''}
   <div class="field-row">${n('power','movePower','Power (0 depends on the effect)',0,classic?255:511)}${n('accuracy','moveAccuracy','Accuracy (0 = always hits)',0,100)}</div>
+  ${lowHP?'<p id="movePowerRule" class="hint-line" hidden>Power is set by the user’s HP in battle. 1 is the game’s table marker, not the damage or base power dealt.</p>':''}
   <div class="field-row">${n('pp','movePP','PP',1,255)}${n('priority','movePriority','Priority',-7,7)}</div>
   ${n('secondaryChance','moveChance','Secondary-effect chance',0,100)}
-  ${classic?`<label class="check"><input id="moveContact" type="checkbox" ${(v.flags&contact)?'checked':''}> Makes contact</label><p class="hint-line">Charge, recharge, recoil and special damage formulas come from the game’s existing effect code. Some effects depend on the original move ID. Test the edited move in battle.</p>`:`<p class="hint-line">Only the fields shown are supported for this move table. Effects, contact and damage category are unchanged.</p>`}
+  ${classic?`<label class="check"><input id="moveContact" type="checkbox" ${(v.flags&contact)?'checked':''}> Makes contact</label><p class="hint-line">Charge, recharge, recoil and special damage formulas come from the game’s existing effect code. Some effects depend on the original move ID. Test the edited move in battle.</p>`:`<p class="hint-line">Only the fields shown are supported for this move table. The battle effect is unchanged.</p>`}
+  ${layoutDamage?`<label>Damage category<select id="moveDamageCategory"><option value="0" ${v.category===0?'selected':''}>Physical</option><option value="1" ${v.category===1?'selected':''}>Special</option></select></label><label class="check"><input id="movePackedContact" type="checkbox" ${v.contact?'checked':''}> Makes contact</label><p class="hint-line">Category and contact are separate. In Heart &amp; Soul, the Modern battle style uses the move category; Classic uses the move type. Special effects can override the category in battle.</p>`:layoutCombat&&v.category===2?'<p class="hint-line">Damage category: Status. Its existing effect stays in place.</p>':''}
   ${animationHTML}
   <button id="planMoveEffects" type="button">Plan extra effects</button>
   ${resetHTML}`,()=>{
    const patch=Object.fromEntries(fields.filter(([k])=>has(k)).map(([k,control])=>[k,+$('#'+control).value]));
    if($('#moveName').value!==state.context.data.moves[id].name||edits().moves?.[id]?.name!==undefined)patch.name=$('#moveName').value;
-   if(presets.some(x=>x.effect===behaviour.effect)&&patch.power<1)throw Error('Recharge and recoil need a move with positive power.');
+   if(currentPreset()?.power!==undefined)patch.power=currentPreset().power;
+   else if(currentPreset()&&patch.power<1)throw Error('Recharge and recoil need a move with positive power.');
+   if(layoutDamage){
+    const category=+$('#moveDamageCategory').value,packedContact=Number($('#movePackedContact').checked);
+    if(category!==v.category||edits().moves?.[id]?.category!==undefined)patch.category=category;
+    if(packedContact!==v.contact||edits().moves?.[id]?.contact!==undefined)patch.contact=packedContact;
+   }
    if(classic){
     const flags=(behaviour.flags&~contact)|Number($('#moveContact').checked);
     if(copiedBehaviour)Object.assign(patch,behaviour,{flags});
     else if(flags!==v.flags)patch.flags=flags;
    }
-   save('moves',id,{...patch,...(animationHTML?readMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake')):{})});
+   save('moves',id,{...patch,...(animationHTML?readMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveAnimationSteps'),$('#moveAnimationInterval')):{})});
   },'Save move');
-  if(animationHTML)bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'));
+  const updatePowerRule=()=>{
+   if(!lowHP)return;
+   const field=$('#movePower'),dynamic=currentPreset()?.power;
+   field.readOnly=dynamic!==undefined;
+   $('#movePowerRule').hidden=dynamic===undefined;
+   if(dynamic!==undefined)field.value=String(dynamic);
+  };
+  updatePowerRule();
+  if(animationHTML)bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'),$('#moveAnimationSteps'),$('#moveAnimationInterval'));
   if(canCopySettings){
    const use=whole=>{
     const status=$('#moveTemplateStatus');
@@ -96,10 +117,20 @@ export function gameWorkshop(api){
      if(!sourceId||!source?.name)throw Error('Choose an existing move.');
      const picked=classic?{effect:source.effect,target:source.target,flags:source.flags}:{};
      const copied=copyableFields.filter(([key])=>whole||key==='secondaryChance');
+     const sourceDynamic=presets.find(x=>x.effect===source.effect)?.power;
+     const nextPower=sourceDynamic??(whole?source.power:currentPreset()?.power!==undefined?fixedPower:+$('#movePower')?.value);
+     if(classic&&has('power')&&!Number.isNaN(nextPower))picked.power=nextPower;
      // Validate before changing the form; hacks can contain out-of-range or unverified values.
-     applyGameDataEdits(state.context.reader.bytes,p,{moves:{[id]:{...picked,...Object.fromEntries(copied.map(([key])=>[key,source[key]]))}}},{write(){},int(){},allocate(){return 0x1000000;}});
-     if(classic){behaviour=picked;copiedBehaviour=true;$('#moveContact').checked=!!(source.flags&contact);}
+     applyGameDataEdits(state.context.reader.bytes,p,{moves:{[id]:{...Object.fromEntries(copied.map(([key])=>[key,source[key]])),...picked}}},{write(){},int(){},allocate(){return 0x1000000;}});
+     const wasDynamic=currentPreset()?.power!==undefined;
+     if(classic){
+      if(!wasDynamic)fixedPower=+$('#movePower').value;
+      behaviour={effect:picked.effect,target:picked.target,flags:picked.flags};copiedBehaviour=true;
+      $('#moveContact').checked=!!(source.flags&contact);
+     }
      for(const [key,control] of copied)$('#'+control).value=String(source[key]);
+     if(classic&&Number.isFinite(nextPower))$('#movePower').value=String(nextPower);
+     updatePowerRule();
      status.textContent=(whole?'Settings':'Battle behaviour')+' copied from '+source.name+'. Save to apply.';
     }catch(e){status.textContent=e.message;}
    };
@@ -109,7 +140,11 @@ export function gameWorkshop(api){
   if(presets.length)$('#applyStockMovePreset').onclick=()=>{
    const chosen=presets.find(x=>x.id===$('#stockMovePreset').value),status=$('#stockMovePresetStatus');
    if(!chosen){status.textContent='Choose a battle preset first.';return;}
+   const wasDynamic=currentPreset()?.power!==undefined;
+   if(!wasDynamic)fixedPower=+$('#movePower').value;
    behaviour={...behaviour,effect:chosen.effect,target:chosen.target};
+   if(wasDynamic&&chosen.power===undefined)$('#movePower').value=String(fixedPower);
+   updatePowerRule();
    $('#moveChance').value=String(chosen.secondaryChance);
    copiedBehaviour=true;
    status.textContent=chosen.label+'. Save move to apply.';
@@ -121,6 +156,7 @@ export function gameWorkshop(api){
   const hash=state.context.hash,v=effective('moves',id);
   let rules=structuredClone(edits().movePlans?.[id]||[]);
   api.modal('Planned effects · '+v.name,`<p class="callout"><b>Design only. These rules do not run in game or go into the ROM.</b> Save them in this project to keep the order and settings.</p>
+  ${verifiedStockMovePresets(state.context.hash,state.context.profile,state.context.data.moves).some(p=>p.id==='low-hp-power')?'<p>For a low-HP rule that runs in this game, use Built-in battle behaviour → More power when the user has lower HP on the move itself. The rows below never change the ROM.</p>':''}
   <div id="plannedMoveRows"></div><button id="addPlannedMoveRule" type="button">Add another rule</button><p id="plannedMoveStatus" role="status"></p>`,()=>{
    collect();validateMoveRules(rules);
    api.change(()=>{

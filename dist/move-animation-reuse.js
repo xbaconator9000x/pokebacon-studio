@@ -14,6 +14,12 @@ const PAIR=Object.freeze({moveId:SCRATCH,moveName:'Scratch',donorId:THUNDERBOLT,
 const SHAKE_TASK=0x2cfd5a;
 export const emeraldScratchShakeStrengths=Object.freeze([1,3,7]);
 export const emeraldScratchShakeDefault=3;
+export const scratchShakeStepCounts=Object.freeze([4,6,8,10,12]);
+export const scratchShakeIntervals=Object.freeze([2,3,4,5]);
+export const scratchShakeTimingDefaults=Object.freeze({steps:6,interval:2});
+export function supportsStockShakeTiming(sourceHash,moveId){
+ return sourceHash===BASELINE&&moveId===SCRATCH;
+}
 const SHAKE_TASK_BYTES=Object.freeze([3,0xad,0x51,0x0d,0x08,2,5,1,0,3,0,0,0,6,0,1,0]);
 const REASON='Animation reuse requires verified original US Emerald, FireRed, LeafGreen, Ruby or Sapphire stock ROM.';
 const at=id=>TABLE+id*4;
@@ -78,25 +84,39 @@ export function supportsEmeraldAnimationReuse(sourceHash,moveId){
 }
 
 export async function installStockMoveAnimationEdits(input,moveEdits,output){
- const selected=Object.entries(moveEdits||{}).filter(([,edit])=>edit?.animationDonor!=null||edit?.animationShake!=null);
+ const selected=Object.entries(moveEdits||{}).filter(([,edit])=>edit?.animationDonor!=null||edit?.animationShake!=null||edit?.animationShakeSteps!=null||edit?.animationShakeInterval!=null);
  if(!selected.length)return [];
  const [[id,edit]]=selected;
  if(selected.length!==1||id!==String(SCRATCH)||(edit.animationDonor!=null&&edit.animationDonor!==THUNDERBOLT))
   throw Error('That move and donor animation combination has not been verified.');
- const shake=edit.animationShake;
+ const shake=edit.animationShake,steps=edit.animationShakeSteps,interval=edit.animationShakeInterval;
+ const timing=steps!=null||interval!=null;
+ if((steps!=null&&!scratchShakeStepCounts.includes(steps))||(interval!=null&&!scratchShakeIntervals.includes(interval)))
+  throw Error('Unsupported Scratch impact timing.');
  if(shake!=null&&!emeraldScratchShakeStrengths.includes(shake))throw Error('Unsupported Scratch impact shake strength.');
- if(shake!=null&&edit.animationDonor!=null)throw Error('Impact shake can only be edited on Scratch’s original animation.');
+ if((shake!=null||timing)&&edit.animationDonor!=null)throw Error('Impact shake can only be edited on Scratch’s original animation.');
  const stock=copyROM(input);
  const {profile,words}=await verify(stock);
+ if(timing&&profile!==EMERALD)throw Error('Scratch impact timing is only verified for original US Emerald 1.0.');
  if(edit.animationDonor!=null){
   output.int(profile.table+SCRATCH*4,words.getUint32(profile.table+THUNDERBOLT*4,true));
   return ['Battle animation: Scratch uses Thunderbolt’s visuals.'];
  }
  if(!profile.shakeBytes.every((byte,i)=>stock[profile.shakeAt+i]===byte))
   throw Error('Scratch’s verified animation command does not match.');
- if(shake===emeraldScratchShakeDefault)return [];
- output.write(profile.shakeAt+9,Uint8Array.of(shake));
- return [`Battle animation: Scratch impact shake set to ${shake} pixels.`];
+ const reports=[];
+ if(shake!=null&&shake!==emeraldScratchShakeDefault){
+  output.write(profile.shakeAt+9,Uint8Array.of(shake));
+  reports.push(`Battle animation: Scratch impact shake set to ${shake} pixels.`);
+ }
+ if(steps!=null&&steps!==scratchShakeTimingDefaults.steps)
+  output.write(profile.shakeAt+13,Uint8Array.of(steps));
+ // The engine counts down to zero, so a raw delay of 1 is two frames.
+ if(interval!=null&&interval!==scratchShakeTimingDefaults.interval)
+  output.write(profile.shakeAt+15,Uint8Array.of(interval-1));
+ if((steps!=null&&steps!==scratchShakeTimingDefaults.steps)||(interval!=null&&interval!==scratchShakeTimingDefaults.interval))
+  reports.push(`Battle animation: Scratch impact uses ${steps??scratchShakeTimingDefaults.steps} steps, ${interval??scratchShakeTimingDefaults.interval} frames apart.`);
+ return reports;
 }
 
 // Kept for existing tests and compatibility with earlier workbench imports.

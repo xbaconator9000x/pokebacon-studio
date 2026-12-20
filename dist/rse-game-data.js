@@ -85,7 +85,7 @@ export function readRseItem(b,p,id,fixedName){
 }
 export function readLayoutMove(b,p,id,fixedName){
  const L=p.moveLayout,a=p.moves+id*L.stride,f=k=>L.fields[k]?getField(b,a,L.fields[k]):0;
- return{id,name:layoutName(fixedName,b,{...L,base:p.moves},id),effect:0,power:f('power'),type:f('type'),accuracy:f('accuracy'),pp:f('pp'),secondaryChance:0,target:0,priority:0,flags:0};
+ return{id,name:layoutName(fixedName,b,{...L,base:p.moves},id),effect:0,power:f('power'),type:f('type'),accuracy:f('accuracy'),pp:f('pp'),...(L.fields.category?{category:f('category'),contact:f('contact')}:{ }),secondaryChance:0,target:0,priority:0,flags:0};
 }
 
 // Party members: +0 personality (u32, 0 = random), +4 IV quality, +6 level,
