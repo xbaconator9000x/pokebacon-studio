@@ -2577,6 +2577,7 @@
       "whatItDoes": [
         "project-only ordered move rule plans",
         "copy settings across verified expanded move records",
+        "verified Heart & Soul per-move damage category and contact",
         "effect scripts",
         "native hook",
         "animation script",

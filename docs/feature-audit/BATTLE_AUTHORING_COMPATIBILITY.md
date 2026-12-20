@@ -6,7 +6,7 @@ Scope: the GBA battle editor only. A supported move table does not establish sup
 | --- | --- | --- | --- |
 | Stock English FireRed 1.0 | Classic move settings and behaviour | Exact ROM export and fresh mGBA battle | Portable design recipes, not a native custom install |
 | Stock English Emerald | Classic move settings and behaviour | Exact ROM export and mGBA battle (Scratch) verified | Portable design recipes, not a native custom install |
-| Heart & Soul 2.0.6 | Type, power, accuracy and PP. Phone-width editor, reopen and exact ROM export verified | No reviewed native preset | Portable design recipes, not a native custom install |
+| Heart & Soul 2.0.6 | Type, power, accuracy and PP; also physical/special and contact for damaging moves on the exact 2.0.6 source. Classic style still uses the move type. | No reviewed native preset | Portable design recipes, not a native custom install |
 | Stock English LeafGreen 1.0 | Classic move settings and behaviour | Exact ROM export verified against a byte-identical source build | Portable design recipes, not a native custom install |
 | Stock English Ruby and Sapphire 1.0 | Classic move fields and templates, wired to separately verified native tables | Both exact ROM exports verified against byte-identical source builds | Portable design recipes, not a native custom install |
 | Shattered | Only fields recognised by that game's adapter | No reviewed native preset | The exact existing guarded profile can install supported rule combinations only |

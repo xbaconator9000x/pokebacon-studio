@@ -55,6 +55,8 @@ export function gameWorkshop(api){
  function editMove(id){
   const v=effective('moves',id),p=state.context.profile,classic=!p.moveLayout,has=k=>classic||(['type','power','accuracy','pp'].includes(k)&&!!p.moveLayout.fields[k]);
   // FLAG_MAKES_CONTACT is independent of damage category in the classic battle table.
+  const layoutCombat=!classic&&!!p.moveLayout.fields.category;
+  const layoutDamage=layoutCombat&&[0,1].includes(state.context.data.moves[id].category)&&state.context.data.moves[id].power>0;
   const contact=1,fields=[['type','moveType'],['power','movePower'],['accuracy','moveAccuracy'],['pp','movePP'],['priority','movePriority'],['secondaryChance','moveChance']];
   const copyableFields=fields.filter(([k])=>has(k)),canCopySettings=copyableFields.length>0;
   let behaviour={effect:v.effect,target:v.target,flags:v.flags},copiedBehaviour=false;
@@ -73,13 +75,19 @@ export function gameWorkshop(api){
   <div class="field-row">${n('power','movePower','Power (0 depends on the effect)',0,classic?255:511)}${n('accuracy','moveAccuracy','Accuracy (0 = always hits)',0,100)}</div>
   <div class="field-row">${n('pp','movePP','PP',1,255)}${n('priority','movePriority','Priority',-7,7)}</div>
   ${n('secondaryChance','moveChance','Secondary-effect chance',0,100)}
-  ${classic?`<label class="check"><input id="moveContact" type="checkbox" ${(v.flags&contact)?'checked':''}> Makes contact</label><p class="hint-line">Charge, recharge, recoil and special damage formulas come from the game’s existing effect code. Some effects depend on the original move ID. Test the edited move in battle.</p>`:`<p class="hint-line">Only the fields shown are supported for this move table. Effects, contact and damage category are unchanged.</p>`}
+  ${classic?`<label class="check"><input id="moveContact" type="checkbox" ${(v.flags&contact)?'checked':''}> Makes contact</label><p class="hint-line">Charge, recharge, recoil and special damage formulas come from the game’s existing effect code. Some effects depend on the original move ID. Test the edited move in battle.</p>`:`<p class="hint-line">Only the fields shown are supported for this move table. The battle effect is unchanged.</p>`}
+  ${layoutDamage?`<label>Damage category<select id="moveDamageCategory"><option value="0" ${v.category===0?'selected':''}>Physical</option><option value="1" ${v.category===1?'selected':''}>Special</option></select></label><label class="check"><input id="movePackedContact" type="checkbox" ${v.contact?'checked':''}> Makes contact</label><p class="hint-line">Category and contact are separate. In Heart &amp; Soul, the Modern battle style uses the move category; Classic uses the move type. Special effects can override the category in battle.</p>`:layoutCombat&&v.category===2?'<p class="hint-line">Damage category: Status. Its existing effect stays in place.</p>':''}
   ${animationHTML}
   <button id="planMoveEffects" type="button">Plan extra effects</button>
   ${resetHTML}`,()=>{
    const patch=Object.fromEntries(fields.filter(([k])=>has(k)).map(([k,control])=>[k,+$('#'+control).value]));
    if($('#moveName').value!==state.context.data.moves[id].name||edits().moves?.[id]?.name!==undefined)patch.name=$('#moveName').value;
    if(presets.some(x=>x.effect===behaviour.effect)&&patch.power<1)throw Error('Recharge and recoil need a move with positive power.');
+   if(layoutDamage){
+    const category=+$('#moveDamageCategory').value,packedContact=Number($('#movePackedContact').checked);
+    if(category!==v.category||edits().moves?.[id]?.category!==undefined)patch.category=category;
+    if(packedContact!==v.contact||edits().moves?.[id]?.contact!==undefined)patch.contact=packedContact;
+   }
    if(classic){
     const flags=(behaviour.flags&~contact)|Number($('#moveContact').checked);
     if(copiedBehaviour)Object.assign(patch,behaviour,{flags});
