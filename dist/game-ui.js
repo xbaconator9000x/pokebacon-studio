@@ -1,3 +1,4 @@
+import{bindNativeMovePreview}from'./move-animation-preview.js';
 import{moveAnimationSelector,bindMoveAnimationSelector,readMoveAnimationSelector}from'./move-animation-selector.js';
 import{findTrainerMoneyTable,readTrainerMoney}from'./trainer-money.js';
 import{findRomConstants}from'./rom-constants.js';
@@ -108,7 +109,12 @@ export function gameWorkshop(api){
    if(dynamic!==undefined)field.value=String(dynamic);
   };
   updatePowerRule();
-  if(animationHTML)bindMoveAnimationSelector($('#moveAnimation'),$('#moveAnimationShake'),$('#moveShakePanel'),$('#moveAnimationSteps'),$('#moveAnimationInterval'));
+  if(animationHTML){
+   const animation=$('#moveAnimation'),shake=$('#moveAnimationShake'),steps=$('#moveAnimationSteps'),interval=$('#moveAnimationInterval');
+   bindMoveAnimationSelector(animation,shake,$('#moveShakePanel'),steps,interval);
+   bindNativeMovePreview({container:$('#moveAnimationPreview'),animation,shake,steps,interval,
+    source:state.context.reader.bytes,moveId:id,read:()=>readMoveAnimationSelector(animation,shake,steps,interval)});
+  }
   if(canCopySettings){
    const use=whole=>{
     const status=$('#moveTemplateStatus');

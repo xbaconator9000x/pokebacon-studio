@@ -152,7 +152,8 @@ Start with an existing move slot. Studio only shows native controls that it know
 2. Built-in battle behaviour writes verified engine presets, such as recharge or recoil, on supported stock FireRed, LeafGreen, Ruby, Sapphire and Emerald ROMs. Verified stock FireRed 1.0 and Emerald can also use Flail’s low-HP power bands.
 3. On Heart & Soul 2.0.6, choose Physical or Special for a damaging move and toggle Makes contact separately. The damage category applies in Modern mode; Classic keeps type-based damage categories.
 4. On supported stock ROMs, Scratch has a Battle animation control. Try Thunderbolt’s animation, or keep Default to edit impact strength. Stock Emerald also exposes Impact steps and Frames between shifts for the default shake. This does not draw a new animation.
-5. Save the change, compile and review a separate ROM, then test it in a battle.
+5. On original US Emerald, open Scratch or Tackle and press Preview animation next to the picker. This plays the current selection in a temporary demo battle, before you save. Stop cancels the preview. It does not touch saves or simulate your edited damage.
+6. Save the change, compile and review a separate ROM, then test it in a battle.
 
 - Plan extra effects stores ordered If/Then notes in the project. It does not export new move logic. This screen does not add a new move slot.
 - Use Ability Studio to build and reuse editable rule recipes. Only recognised Shattered ROMs support native export of the allowed rules; unsupported recipes are planning data. The Fire/Water plus contact/non-contact conditions have compiler and host-runtime tests, not an emulator battle check.
