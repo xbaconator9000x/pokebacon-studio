@@ -1,4 +1,5 @@
 import {sourceBytes,sourceText} from './source-archive.js';
+import {renderSourceMoveRules,sourceMoveEffectRuntime,validateSourceMoveRules} from './source-move-effects.js';
 import {crc32} from './zip.js';
 
 export const CUSTOM_SOURCE_MOVE='MOVE_PB_STONE_TAP';
@@ -9,7 +10,7 @@ export const CUSTOM_MOVE_CATEGORIES=Object.freeze(['PHYSICAL','SPECIAL']);
 export const CUSTOM_MOVE_LEARNERS=Object.freeze(['Bulbasaur','Charmander','Squirtle']);
 export const CUSTOM_MOVE_DEFAULTS=Object.freeze({accuracy:100,category:'PHYSICAL',contact:true,learner:'Bulbasaur',level:2});
 const baseFields=Object.keys(CUSTOM_MOVE_TEMPLATE);
-const allFields=[...baseFields,...Object.keys(CUSTOM_MOVE_DEFAULTS)];
+const allFields=[...baseFields,...Object.keys(CUSTOM_MOVE_DEFAULTS),'rules'];
 export const customMoveProfile=move=>({...CUSTOM_MOVE_DEFAULTS,...move});
 export function compactCustomMoveProfile(move){
  return Object.fromEntries(Object.entries(move).filter(([key,value])=>!Object.hasOwn(CUSTOM_MOVE_DEFAULTS,key)||CUSTOM_MOVE_DEFAULTS[key]!==value));
@@ -44,6 +45,7 @@ export function validateCustomSourceMove(s){
    ||!CUSTOM_MOVE_TYPES.includes(b.type)||!Object.hasOwn(CUSTOM_MOVE_ANIMATIONS,b.animation)
    ||!Number.isInteger(b.power)||b.power<1||b.power>250
    ||!Number.isInteger(b.pp)||b.pp<1||b.pp>40)throw Error('Use a 2–16 character move name, a supported type and animation, 1–250 power and 1–40 PP.');
+ if(Object.hasOwn(b,'rules'))validateSourceMoveRules(b.rules);
  const {accuracy,category,contact,learner,level}=customMoveProfile(b);
  if(!CUSTOM_MOVE_LEARNERS.includes(learner)||!Number.isInteger(level)||level<1||level>100)throw Error('Choose a supported starter and a whole level from 1 to 100.');
  if(!Number.isInteger(accuracy)||accuracy<1||accuracy>100)throw Error('Accuracy must be a whole number from 1 to 100.');
@@ -84,6 +86,11 @@ export function applyCustomSourceMove(original,files,s){
   !['src/data/moves_info.h','src/data/pokemon/species_info/gen_1_families.h'].includes(p)
   &&!allowed(files.get(p),...(p==='src/pokemon.c'&&original.get(p).length===ALT_POKEMON_GUARD[0]?ALT_POKEMON_GUARD:[n,c]))))
   throw Error('New moves require the pinned Emerald Expansion source and its reviewed Gen 9 starter learnset settings.');
+ if(b.rules){
+  const runtime=sourceMoveEffectRuntime(original,s.engine);
+  if(!runtime||runtime!==sourceMoveEffectRuntime(files,s.engine))
+   throw Error('New move effects require the same reviewed Emerald Expansion battle runtime throughout export.');
+ }
  const read=p=>sourceText(files.get(p));
  const out=new Map(files);
  const change=(p,fn)=>out.set(p,sourceBytes(fn(read(p))));
@@ -112,7 +119,7 @@ export function applyCustomSourceMove(original,files,s){
         .name = COMPOUND_STRING("${b.name}"),
         .description = COMPOUND_STRING("${description}"),
         .effect = EFFECT_HIT,
-        .type = TYPE_${b.type},
+${b.rules?renderSourceMoveRules(b.rules):''}        .type = TYPE_${b.type},
         .power = ${b.power},
         .accuracy = ${accuracy},
         .pp = ${b.pp},

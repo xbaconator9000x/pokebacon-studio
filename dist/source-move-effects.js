@@ -26,10 +26,14 @@ export const SOURCE_MOVE_CONDITIONS=Object.freeze({hit:'The move hits',raised:'T
 const sym=/^MOVE_[A-Z0-9_]{1,64}$/;
 // Mask quoted tokens and comments while retaining their positions, line breaks and braces in code.
 const masking=/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/g;
-function table(files,engine){
- if(engine!=='pokeemerald'||![SOURCE_MOVE_EFFECT_RUNTIME,SOURCE_MOVE_EFFECT_RUNTIME_1172].some(profile=>profile.every(([p,n,c])=>{
+export function sourceMoveEffectRuntime(files,engine){
+ if(engine!=='pokeemerald')return;
+ return [SOURCE_MOVE_EFFECT_RUNTIME,SOURCE_MOVE_EFFECT_RUNTIME_1172].find(profile=>profile.every(([p,n,c])=>{
   const b=files.get(p);return b?.length===n&&crc32(b)===c;
- })))return;
+ }));
+}
+function table(files,engine){
+ if(!sourceMoveEffectRuntime(files,engine))return;
  const b=files.get(SOURCE_MOVE_TABLE);
  if(!b||b.length>3e6)return;
  const raw=sourceText(b);
@@ -63,6 +67,7 @@ function candidates(raw){
  }
  return [...found.values()].filter(r=>counts.get(r.id)===1);
 }
+export const supportsSourceMoveEffects=(files,engine)=>table(files,engine)!==undefined;
 export function sourceMoveEffectMoves(files,engine){
  const raw=table(files,engine);return raw===undefined?[]:candidates(raw).map(({id,name})=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
 }
@@ -80,6 +85,18 @@ export function validateSourceMoveEffects(s){
  for(const b of s.moveEffects){if(!b||Object.keys(b).length!==2||typeof b.move!=='string'||!sym.test(b.move)||ids.has(b.move))throw Error('Invalid or duplicate source move effect binding.');ids.add(b.move);validateSourceMoveRules(b.rules);}
 }
 
+export function renderSourceMoveRules(rules,eol='\n'){
+ validateSourceMoveRules(rules);
+  const lines=['        .additionalEffects = ADDITIONAL_EFFECTS({'];
+  for(const [i,r]of rules.entries()){
+   if(i)lines.push('        }, {');
+   lines.push('            .moveEffect = '+SOURCE_MOVE_EFFECTS[r.effect][1]+',','            .chance = '+r.chance+',');
+   if(r.condition==='raised')lines.push('            .onlyIfTargetRaisedStats = TRUE,');
+  }
+  lines.push('        }),','');
+  return lines.join(eol);
+}
+
 export function applySourceMoveEffects(files,settings){
  validateSourceMoveEffects(settings);
  if(!settings.moveEffects?.length)return files;
@@ -90,14 +107,7 @@ export function applySourceMoveEffects(files,settings){
  const inserts=settings.moveEffects.map(b=>{
   const move=byId.get(b.move);
   if(!move)throw Error('Move is not an unambiguous plain damaging attack without existing additional effects: '+b.move);
-  const lines=['        .additionalEffects = ADDITIONAL_EFFECTS({'];
-  for(const [i,r]of b.rules.entries()){
-   if(i)lines.push('        }, {');
-   lines.push('            .moveEffect = '+SOURCE_MOVE_EFFECTS[r.effect][1]+',','            .chance = '+r.chance+',');
-   if(r.condition==='raised')lines.push('            .onlyIfTargetRaisedStats = TRUE,');
-  }
-  lines.push('        }),','');
-  return{at:move.start,text:lines.join(eol)};
+  return{at:move.start,text:renderSourceMoveRules(b.rules,eol)};
  }).sort((a,b)=>b.at-a.at);
  let edited=raw;
  for(const i of inserts)edited=edited.slice(0,i.at)+i.text+edited.slice(i.at);
