@@ -96,3 +96,12 @@ test('full stock Emerald export changes only one impact command byte; reset rest
  }
  assert.equal(original[0x2cfd63],3);
 });
+
+
+test('verified FireRed is exposed instead of inheriting every FRLG layout',async()=>{
+ const {moveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const hash='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
+ assert.match(moveAnimationSelector(hash,10,85,7),/original US FireRed 1\.0 ROM only/);
+ assert.equal(moveAnimationSelector(hash,85,10),'');
+ assert.equal(moveAnimationSelector('unverified-FRLG-header',10,85),'');
+});
