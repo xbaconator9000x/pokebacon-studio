@@ -2643,6 +2643,7 @@
         "duplicate a recipe without its native binding",
         "append or replace a recipe’s rules from built-in or saved project templates without changing a ROM binding",
         "per-rule native diagnostics",
+        "portable JSON ability recipes with no native bindings",
         "name",
         "description"
       ],
@@ -2667,6 +2668,7 @@
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js",
         "tests/ability-rule-builder.test.js",
+        "tests/ability-recipe-portability.test.js",
         "scripts/test-ability-design-ui.mjs"
       ],
       "dependencies": [
