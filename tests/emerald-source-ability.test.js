@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {applyEmeraldSourceAbility,emeraldAbilityFactors,emeraldAbilitySupport,EMERALD_ABILITY_PATH} from '../dist/emerald-source-ability.js';
+import {prepareSourceExport} from '../dist/source-project.js';
+import {sourceBytes,sourceText} from '../dist/source-archive.js';
+
+const rule=(condition,value)=>({when:'damage_calculation',condition,effect:'damage_multiplier',target:'self',parameter:'incoming',value});
+const rules=[rule('contact',50),rule('fire',200),rule('contact_water',50),rule('non_contact_water',75)];
+const ability={id:'guard',name:'Guard',rules}, project={abilityStudio:{abilities:[ability]}};
+test('Emerald source combines multiple incoming rules and rejects impossible coefficients',()=>{
+ assert.deepEqual(emeraldAbilityFactors(rules),[[4096,2048],[8192,4096],[3072,1024]]);
+ assert.throws(()=>emeraldAbilityFactors([rule('water',0)]),/Immunity/);
+ assert.throws(()=>emeraldAbilityFactors([rule('weather',90)]),/Rule 1/);
+ assert.throws(()=>emeraldAbilityFactors(Array.from({length:4},()=>rule('always',400))),/Q4.12/);
+ assert.throws(()=>emeraldAbilityFactors(Array.from({length:4},()=>rule('always',1))),/Q4.12/);
+});
+test('Emerald export fails closed for unknown source and leaves it intact without a binding',()=>{
+ const files=new Map([[EMERALD_ABILITY_PATH,sourceBytes('custom unknown code')]]);
+ assert.equal(applyEmeraldSourceAbility(files,'pokeemerald',undefined,project),files);
+ assert.throws(()=>applyEmeraldSourceAbility(files,'pokeemerald','guard',project),/does not match/);
+ assert.equal(sourceText(files.get(EMERALD_ABILITY_PATH)),'custom unknown code');
+ assert.equal(emeraldAbilitySupport(files,'pokefirered'),null);
+});
+test('Pinned Expansion source export: modifies only stock defender case, keeps project and refuses drift',
+ {skip:!process.env.PB_ABILITY_EXPANSION},()=>{
+ const root=process.env.PB_ABILITY_EXPANSION;
+ const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h',EMERALD_ABILITY_PATH];
+ const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
+ const settings={version:1,engine:'pokeemerald',archiveId:'source-'+'a'.repeat(64),name:'Expansion',features:{},sprites:[],music:[],fluffyRecipe:'guard'};
+ const p=JSON.parse(JSON.stringify({...project,sourceEngine:settings}));
+ const target=emeraldAbilitySupport(files,'pokeemerald');
+ assert(target);
+ const result=prepareSourceExport(files,p.sourceEngine,p);
+ const code=sourceText(result.files.get(EMERALD_ABILITY_PATH));
+ assert.match(code,/modifier = contact \? 1024 : 3072;/);
+ assert.deepEqual(result.report.ability,{slot:'ABILITY_FLUFFY',recipeId:'guard'});
+ assert.deepEqual(result.report.changes.map(c=>c.path),[EMERALD_ABILITY_PATH]);
+ assert.equal(sourceText(files.get(EMERALD_ABILITY_PATH)),target.original);
+ assert.throws(()=>prepareSourceExport(result.files,p.sourceEngine,p),/does not match/);
+ assert.throws(()=>prepareSourceExport(files,p.sourceEngine,{abilityStudio:{abilities:[]}}),/missing or duplicated/);
+});

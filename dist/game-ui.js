@@ -157,6 +157,8 @@ export function gameWorkshop(api){
   let rules=structuredClone(edits().movePlans?.[id]||[]);
   api.modal('Planned effects · '+v.name,`<p class="callout"><b>Design only. These rules do not run in game or go into the ROM.</b> Save them in this project to keep the order and settings.</p>
   ${verifiedStockMovePresets(state.context.hash,state.context.profile,state.context.data.moves).some(p=>p.id==='low-hp-power')?'<p>For a low-HP rule that runs in this game, use Built-in battle behaviour → More power when the user has lower HP on the move itself. The rows below never change the ROM.</p>':''}
+  <p>Working with compatible Emerald Expansion source? Add executable secondary effects under Engine &amp; source → Move effects. These plans are separate from that.</p>
+  ${api.source?.()?'<button id="sourceMoveEffectsLink" type="button">Open source move effects</button>':''}
   <div id="plannedMoveRows"></div><button id="addPlannedMoveRule" type="button">Add another rule</button><p id="plannedMoveStatus" role="status"></p>`,()=>{
    collect();validateMoveRules(rules);
    api.change(()=>{
@@ -191,6 +193,7 @@ export function gameWorkshop(api){
    });
    $('#addPlannedMoveRule').disabled=rules.length>=MAX_MOVE_RULES;
   }
+  if($('#sourceMoveEffectsLink'))$('#sourceMoveEffectsLink').onclick=()=>api.source().open('moves').catch(api.error);
   $('#addPlannedMoveRule').onclick=()=>{
    if(rules.length>=MAX_MOVE_RULES)return;
    collect();rules.push({trigger:0,condition:0,action:0});draw();$('#ruleTrigger'+(rules.length-1)).focus();

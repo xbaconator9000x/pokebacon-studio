@@ -1,4 +1,4 @@
-const CACHE='pokebacon-map-studio-v4.75.0';
+const CACHE='pokebacon-map-studio-v4.75.0-battle-source-draft';
 // Every recovered module remains available after an offline restart.
 const RECOVERED_CORE=['./move-animation-reuse.js','./move-animation-selector.js','./hns206-tile-animation.js','./ui-text-colours.js','./ui-rom-assets.js','./bag-art.js','./bag-library.js','./battle-bars.js','./bag-art-ui.js','./bag-screen.js','./bag-screen-ui.js','./start-menu.js','./start-menu-ui.js','./trainer-card.js','./trainer-card-ui.js','./options-screen.js','./options-screen-ui.js','./battle-menu.js','./battle-menu-ui.js','./health-boxes.js','./health-box-ui.js','./battle-panel.js','./battle-panel-ui.js','./rom-screen-check.js','./rom-screen-check-ui.js','./long-notes.js','./map-pins.js','./wardrobe-native.js','./wardrobe-palette.js','./sha256.js','./ui-engine-source.js','./ui-native.js','./ui-screen-catalog.js','./ui-source-editor.js','./ui-theme.js','./ui-preview.js','./ui-gba.js','./sprite-mobile.js','./sprite-mobile.css'];
 // Continuous route boundaries and explicit portal arrival directions.
@@ -60,4 +60,4 @@ CORE.push('./door-transition-ui.js','./door-audit.js','./quick-player.js');
 CORE.push('./rom-render-snapshot.js');
 // Shell revision: desktop chip overlap fix.
 
-CORE.push('./firered-source-options.js');
+CORE.push('./firered-source-options.js','./emerald-source-ability.js','./source-move-effects.js','./source-move-effects-ui.js');
