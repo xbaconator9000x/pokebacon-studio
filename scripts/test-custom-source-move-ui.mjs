@@ -105,6 +105,50 @@ assert.match(table,/\[MOVE_SCRATCH\] =\s*\{\s*\.additionalEffects[\s\S]*?MOVE_EF
 assert.match(table,/\[MOVE_PB_STONE_TAP\][\s\S]+COMPOUND_STRING\("Ash Claw"\),[\s\S]+COMPOUND_STRING\("Strikes the foe."\)/);
 assert.equal(together.report.customAbility.species,'Bulbasaur');
 assert.equal(together.report.customMove.learner,'Bulbasaur');
+// Alternate learner proof: default battle profile, no other create settings changed.
+$('#customMovePower').value=40; $('#customMovePP').value=20;
+$('#customMoveAccuracy').value=100; $('#customMoveCategory').value='PHYSICAL'; $('#customMoveContact').checked=true;
+$('#customMoveLearner').value='Charmander'; $('#customMoveLevel').value=7;
+$('#customMoveSave').click();
+const rev=JSON.parse(JSON.stringify(project));
+project=rev;
+const reloaded=sourceWorkshop(api);
+await reloaded.open('newMove');
+assert.equal($('#customMoveLearner').value,'Charmander');
+assert.equal($('#customMoveLevel').value,'7');
+saved=null;
+await reloaded.open('build');
+$('#sourceExport').click();
+for(let i=0;!saved&&i<120;i++)await new Promise(r=>setTimeout(r,20));
+assert(saved,errors.map(String).join('\n'));
+const starterZip=await readSourceZip(await saved.blob.arrayBuffer());
+const starterReport=JSON.parse(new TextDecoder().decode(starterZip.get('studio/source-report.json'))).customMove;
+assert.equal(starterReport.learner,'Charmander');
+assert.equal(starterReport.level,7);
+const learnsetPath='src/data/pokemon/level_up_learnsets/gen_9.h';
+const originalLearnset=new TextDecoder().decode(files.get(learnsetPath));
+const actualLearnset=new TextDecoder().decode(starterZip.get(learnsetPath));
+const insertion='    LEVEL_UP_MOVE( 7, MOVE_PB_STONE_TAP),\n';
+assert.match(actualLearnset,/sCharmanderLevelUpLearnset\[\] = \{[\s\S]+?MOVE_EMBER\),\n    LEVEL_UP_MOVE\( 7, MOVE_PB_STONE_TAP\),\n    LEVEL_UP_MOVE\( 8, MOVE_SMOKESCREEN/);
+assert.equal(actualLearnset.replace(insertion,''),originalLearnset);
+if(process.env.PB_NATIVE_STARTER_FIXTURE)for(const p of Object.keys(native)){
+ assert.deepEqual(starterZip.get(p),new Uint8Array(fs.readFileSync(path.join(process.env.PB_NATIVE_STARTER_FIXTURE,p))),p);
+}
+for(const [learner,level,preceding,following] of [
+ ['Squirtle',6,'MOVE_WITHDRAW','MOVE_RAPID_SPIN'],
+ ['Charmander',1,'MOVE_GROWL','MOVE_EMBER'],
+ ['Squirtle',100,null,'LEVEL_UP_END'],
+]){
+ const b={...CUSTOM_MOVE_TEMPLATE,learner,level};
+ const set=new TextDecoder().decode(applyCustomSourceMove(files,files,{engine:'pokeemerald',customSourceMove:b}).get(learnsetPath));
+ const m=set.split('s'+learner+'LevelUpLearnset[] = {\n')[1].split('\n};')[0].split('\n');
+ const n=m.findIndex(l=>l.includes('MOVE_PB_STONE_TAP'));
+ assert(n>=1);
+ if(preceding)assert(m[n-1].includes(preceding));
+ assert(m[n+1].includes(following));
+ assert.equal(set.replace('    LEVEL_UP_MOVE('+String(level).padStart(2,' ')+', MOVE_PB_STONE_TAP),\n',''),originalLearnset);
+}
+await reloaded.open('newMove');
 $('#customMoveRemove').click();
 assert.equal(project.sourceEngine.customSourceMove,undefined);
 assert.equal(errors.length,1);
