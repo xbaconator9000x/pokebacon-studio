@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {EMERALD_ABILITY_PATH} from '../dist/emerald-source-ability.js';
+import {SOURCE_MOVE_EFFECT_RUNTIME} from '../dist/source-move-effects.js';
+import {prepareSourceExport} from '../dist/source-project.js';
+import {sourceWorkshop} from '../dist/source-ui.js';
+import {readSourceZip} from '../dist/source-archive.js';
+import {CUSTOM_MOVE_GUARDS,CUSTOM_MOVE_TEMPLATE,applyCustomSourceMove,supportsCustomSourceMove,validateCustomSourceMove} from '../dist/emerald-source-custom-move.js';
+const engine=process.env.PB_EMERALD_EXPANSION_SOURCE,runtime=process.env.MAP_STUDIO_QA_RUNTIME;
+assert(engine&&runtime,'Set PB_EMERALD_EXPANSION_SOURCE and MAP_STUDIO_QA_RUNTIME (with jsdom installed).');
+const {JSDOM}=createRequire(path.resolve(runtime,'package.json'))('jsdom');
+const w=new JSDOM('<main id="modal"></main>').window, $=s=>w.document.querySelector(s);
+globalThis.document=w.document;
+globalThis.fetch=async()=>new Response('# isolated build helper fixture');
+let project={}, shelf=new Map(),errors=[],saved;
+const api={project:()=>project,session:()=>null,esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
+ modal(_t,h){$('#modal').innerHTML=h;},change:fn=>fn(),refresh(){},readSource:async id=>shelf.get(id),writeSource:async r=>shelf.set(r.id,r),error:e=>errors.push(e),toast(){},
+ save(blob,name){saved={blob,name};}};
+const files=new Map(['Makefile','src/main.c','include/global.h','include/config/battle.h','data/layouts/layouts.json',...CUSTOM_MOVE_GUARDS.map(x=>x[0])].map(p=>[p,new Uint8Array(fs.readFileSync(path.join(engine,p)))]));
+assert(supportsCustomSourceMove(files,'pokeemerald'));
+assert(!supportsCustomSourceMove(files,'pokefirered'));
+const changed=new Map(files);
+const altered=files.get('include/constants/moves.h').slice();altered[5]^=1;changed.set('include/constants/moves.h',altered);
+assert.throws(()=>applyCustomSourceMove(changed,changed,{engine:'pokeemerald',customSourceMove:CUSTOM_MOVE_TEMPLATE}),/pinned/);
+for(const b of [{pp:41},{name:'Injected"quote'},{type:'TYPE_FAKE'},{power:0},{animation:'__proto__'}]){
+ assert.throws(()=>validateCustomSourceMove({engine:'pokeemerald',customSourceMove:{...CUSTOM_MOVE_TEMPLATE,...b}}),/character move name/);
+}
+const ui=sourceWorkshop(api);
+await ui.attach(files,'Expansion');
+$('[data-source-tab="newMove"]').click();
+$('#customMovePower').value=0;
+$('#customMoveSave').click();
+assert.equal(errors.length,1);
+assert.equal(project.sourceEngine.customSourceMove,undefined);
+$('#customMovePower').value=40;
+$('#customMoveSave').click();
+assert.deepEqual(project.sourceEngine.customSourceMove,CUSTOM_MOVE_TEMPLATE);
+project=JSON.parse(JSON.stringify(project));
+const reopened=sourceWorkshop(api);
+await reopened.open('newMove');
+assert.match($('#sourceContent').textContent,/Queued for build: Stone Tap/);
+await reopened.open('build');
+$('#sourceExport').click();
+for(let i=0;!saved&&i<120;i++)await new Promise(r=>setTimeout(r,20));
+assert(saved,errors.map(String).join('\n'));
+assert.equal(saved.name,'PokeBacon_pokeemerald_Source.zip');
+const zip=await readSourceZip(await saved.blob.arrayBuffer());
+const out=zip instanceof Map?zip:new Map(zip);
+const native={
+ 'include/constants/moves.h':'d0668c33a6fa6e13ab61016150b713141ea2a001398a945c6c9b9d5604aab285',
+ 'src/battle_message.c':'951486ce059598318de6488cc07a1a237d6f5724326ae58d994f16b6fe6da96d',
+ 'src/data/moves_info.h':'952ca2a7762041871c9cf2275c7f5e5623ee43eb86635574d18d662c6e3d94f1',
+ 'src/data/pokemon/level_up_learnsets/gen_9.h':'900882b4146bbc331d96d62301431f32389a2a76abc63c73aec70408237bb387',
+};
+for(const [p,digest] of Object.entries(native)){
+ assert.equal(createHash('sha256').update(out.get(p)).digest('hex'),digest,p);
+ assert.deepEqual(files.get(p),new Uint8Array(fs.readFileSync(path.join(engine,p))));
+}
+const report=JSON.parse(new TextDecoder().decode(out.get('studio/source-report.json')));
+assert.deepEqual(report.changes.map(c=>c.path).sort(),Object.keys(native).sort());
+assert.equal(report.customMove.slot,'MOVE_PB_STONE_TAP');
+assert.deepEqual(JSON.parse(new TextDecoder().decode(out.get('studio/editor-project.pokebacon.json'))).sourceEngine.customSourceMove,CUSTOM_MOVE_TEMPLATE);
+await reopened.open('newMove');
+$('#customMoveName').value='Ash Claw'; $('#customMoveType').value='FIRE';
+$('#customMovePP').value=12; $('#customMovePower').value=70; $('#customMoveAnimation').value='Scratch';
+$('#customMoveSave').click();
+assert.deepEqual(project.sourceEngine.customSourceMove,{name:'Ash Claw',type:'FIRE',power:70,pp:12,animation:'Scratch'});
+const custom=applyCustomSourceMove(files,files,project.sourceEngine);
+assert.match(new TextDecoder().decode(custom.get('src/data/moves_info.h')),/MOVE_PB_STONE_TAP\][\s\S]+\.name = COMPOUND_STRING\("Ash Claw"\),[\s\S]+\.type = TYPE_FIRE,[\s\S]+\.power = 70,[\s\S]+\.pp = 12,[\s\S]+\.battleAnimScript = gBattleAnimMove_Scratch,/);
+const extra=['include/constants/abilities.h','src/data/abilities.h',EMERALD_ABILITY_PATH,...SOURCE_MOVE_EFFECT_RUNTIME.map(r=>r[0])];
+const all=new Map([...files,...extra.map(p=>[p,new Uint8Array(fs.readFileSync(path.join(engine,p)))])]);
+const combined=structuredClone(project);
+combined.abilityStudio={abilities:[{id:'custom-test',name:'Tidal Coat',rules:[{
+ when:'damage_calculation',condition:'contact_water',effect:'damage_multiplier',target:'self',parameter:'incoming',value:50
+}]}]};
+combined.sourceEngine.customSourceAbility={recipeId:'custom-test',species:'Bulbasaur',description:'Softens incoming blows.'};
+combined.sourceEngine.moveEffects=[{move:'MOVE_SCRATCH',rules:[{condition:'hit',effect:'confuse',chance:100}]}];
+const together=prepareSourceExport(all,combined.sourceEngine,combined);
+const table=new TextDecoder().decode(together.files.get('src/data/moves_info.h'));
+assert.match(table,/\[MOVE_SCRATCH\] =\s*\{\s*\.additionalEffects[\s\S]*?MOVE_EFFECT_CONFUSION/);
+assert.match(table,/\[MOVE_PB_STONE_TAP\][\s\S]+COMPOUND_STRING\("Ash Claw"\),[\s\S]+COMPOUND_STRING\("Strikes the foe."\)/);
+assert.equal(together.report.customAbility.species,'Bulbasaur');
+assert.equal(together.report.customMove.learner,'Bulbasaur');
+$('#customMoveRemove').click();
+assert.equal(project.sourceEngine.customSourceMove,undefined);
+assert.equal(errors.length,1);
+w.close();
+console.log('PASS actual workshop: invalid guard, queue, reopen, ZIP export, four native-proof byte matches, change animation and remove.');
