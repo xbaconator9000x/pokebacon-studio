@@ -2605,7 +2605,9 @@
         "dist/expanded-form-native.js",
         "dist/ability-native.js",
         "dist/move-animation-reuse.js",
-        "dist/move-animation-selector.js"
+        "dist/move-animation-selector.js",
+        "dist/move-animation-preview.js",
+        "dist/move-impact-studio.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
@@ -2613,6 +2615,8 @@
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js",
         "tests/move-animation-reuse.test.js",
+        "tests/move-animation-preview.test.js",
+        "docs/feature-audit/EMERALD_MOVE_ANIMATION_PREVIEW.md",
         "tests/expanded-move-template.test.js",
         "docs/feature-audit/EXPANDED_MOVE_TEMPLATES_DEV.md",
         "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md",
@@ -2632,10 +2636,10 @@
       ],
       "verification": {
         "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered extra-effect rules remain design-only.",
-        "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules.",
-        "integrated": "PR branch only; latest delivered APK source not reconciled.",
+        "tested": "Verified isolated native animation previews on exact original US Emerald, FireRed, LeafGreen, Ruby and Sapphire; Scratch and Tackle on Emerald and FireRed, Scratch only on the others. The broader custom effect editor is not covered by that verification.",
+        "integrated": "The preview subset is included in 4.75.1 source; the broader custom effect editor is not part of this release.",
         "released": false,
-        "gameplayVerified": "Scratch shake on exact stock US Emerald only; no general custom effect verification."
+        "gameplayVerified": "Scratch impact timing on exact stock US Emerald and FireRed 1.0; no general custom effect verification."
       },
       "backlogGroup": "REL"
     },

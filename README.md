@@ -7,6 +7,13 @@ The audit distinguishes implemented, tested, integrated and released features.
 
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
 
+## What's new in 4.75.1
+
+- **Preview move animations before saving.** Open **Game data → Moves**, select Scratch or Tackle on original US Emerald or FireRed 1.0, then tap **Preview animation**. On original US LeafGreen, Ruby and Sapphire 1.0, use Scratch. The preview runs the current visuals in a separate mGBA battle without changing your project or save.
+- **Sprite workshop → Move animation timing** lets you preview and adjust Scratch’s original impact shake on original US Emerald and FireRed 1.0. It doesn’t draw new effects or change damage.
+
+[Move animation walkthrough](docs/tutorials/README.md#battle-editing)
+
 ## What's new in 4.75.0
 
 - **Game data → Moves:** copy settings from another move and use verified built-in battle effects. Stock English GBA games support specific presets, not arbitrary battle scripting. Heart & Soul 2.0.6 lets you set Physical or Special damage in Modern mode and toggle contact separately. On supported stock ROMs, Scratch can borrow Thunderbolt's animation or adjust its original impact shake; Emerald also exposes timing controls.
