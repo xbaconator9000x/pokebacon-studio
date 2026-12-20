@@ -31,7 +31,10 @@ export const CUSTOM_MOVE_GUARDS=Object.freeze([
 ]);
 
 const allowed=(b,n,c)=>b?.length===n&&crc32(b)===c;
-export const supportsCustomSourceMove=(files,engine)=>engine==='pokeemerald'&&CUSTOM_MOVE_GUARDS.every(([p,n,c])=>allowed(files?.get(p),n,c));
+// Exact 79dd4369 alternate. All other guarded source paths match 4da9230.
+const ALT_POKEMON_GUARD=Object.freeze([238018,0x44dfeca1]);
+const matchesReviewedInput=(bytes,path,n,c)=>allowed(bytes,n,c)||(path==='src/pokemon.c'&&allowed(bytes,...ALT_POKEMON_GUARD));
+export const supportsCustomSourceMove=(files,engine)=>engine==='pokeemerald'&&CUSTOM_MOVE_GUARDS.every(([p,n,c])=>matchesReviewedInput(files?.get(p),p,n,c));
 export function validateCustomSourceMove(s){
  const b=s.customSourceMove;
  if(b===undefined)return;
@@ -78,7 +81,8 @@ export function applyCustomSourceMove(original,files,s){
  const b=s.customSourceMove;
  if(b===undefined)return files;
  if(!supportsCustomSourceMove(original,s.engine)||CUSTOM_MOVE_GUARDS.some(([p,n,c])=>
-  !['src/data/moves_info.h','src/data/pokemon/species_info/gen_1_families.h'].includes(p)&&!allowed(files.get(p),n,c)))
+  !['src/data/moves_info.h','src/data/pokemon/species_info/gen_1_families.h'].includes(p)
+  &&!allowed(files.get(p),...(p==='src/pokemon.c'&&original.get(p).length===ALT_POKEMON_GUARD[0]?ALT_POKEMON_GUARD:[n,c]))))
   throw Error('New moves require the pinned Emerald Expansion source and its reviewed Gen 9 starter learnset settings.');
  const read=p=>sourceText(files.get(p));
  const out=new Map(files);

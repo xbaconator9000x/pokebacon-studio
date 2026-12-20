@@ -1,12 +1,14 @@
 # New move in the Emerald Expansion source workshop
 
-On the audited Emerald Expansion source (rh-hideout commit `4da9230cf7c1f1d7b0d47b45783b202666fffece`), open **Engine & source → New move** after attaching the original source. Set the name, type, power, PP, accuracy (1–100%), damage category (Physical or Special) and whether it makes contact. Then choose Pound, Scratch or Tackle's existing animation. Queue it, then use **Review & build → Export source project ZIP**. Rebuild the export; the original source files are unchanged.
+On a reviewed Emerald Expansion source (rh-hideout commits `4da9230cf7c1f1d7b0d47b45783b202666fffece` or `79dd436920845ebc145577649de624f65298c209`, the 1.17.2 pin), open **Engine & source → New move** after attaching the original source. Set the name, type, power, PP, accuracy (1–100%), damage category (Physical or Special) and whether it makes contact. Then choose Pound, Scratch or Tackle's existing animation. Queue it, then use **Review & build → Export source project ZIP**. Rebuild the export; the original source files are unchanged.
 
 This supports one new, single-target damaging move per project. Contact is independent of damage category. Existing saved Stone Tap recipes still build as physical contact with 100% accuracy and emit the same engine bytes. Choose Bulbasaur, Charmander or Squirtle and a level from 1 to 100 in the pinned Gen 9 learnset. Older projects still default to Bulbasaur at level 2. The new entry goes after any stock moves at the same level, preserving their order. The ID is appended after Max Moves; it doesn't replace or renumber an existing move. The app locks this option for other engines, incompatible source or conflicting learnset configuration. Keep the original source attached to edit the backed-up Studio project; the modified output ZIP is for rebuilding.
 
 The actual editor ZIP's default-template engine files match the [native Stone Tap proof](https://github.com/xbaconator9000x/pokebacon-studio/pull/197) byte-for-byte. That proof used mGBA to verify learning, selecting and naming the move, playing Pound's animation and dealing damage, and reloading boxed Pokémon bytes with the ID intact. The default template also passed a private cold Flash Save/Continue with the exact same 600 party bytes and 20 PP. The editor checks the alternative Ash Claw fixture (Fire, 70 power, 12 PP, 75% accuracy, Special, no contact, Scratch animation) with queue/reopen and a byte-for-byte source ZIP comparison. Learners outside these three starters, editing animation frames, additional effects on the new move, contests, linking and ROM binary support are not established.
 
-Run the editor check on the pinned source with the repository's JSDOM test environment:
+These profiles differ only in the reviewed fingerprint for `src/pokemon.c`; editing or swapping that source after attaching a project is refused. The separate ordered move-effects compiler is still restricted to its own reviewed runtime and does not unlock on 1.17.2. New-move and new-ability creation can export together on either of these pins. Other games, Emerald Expansion versions, and patched binary ROMs are not accepted by this source editor.
+
+Run the editor check once per reviewed source with the repository's JSDOM test environment:
 
 ```sh
 PB_EMERALD_EXPANSION_SOURCE=/path/to/pokeemerald-expansion \
