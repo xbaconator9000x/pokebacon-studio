@@ -1,0 +1,34 @@
+// Optional private-ROM integration check; never bundle the input or output.
+import {session,fs,assert} from './qa-harness.mjs';
+import {createHash} from 'node:crypto';
+const path=process.env.PBS_STOCK_EMERALD_ROM;
+if(!path)throw Error('Set PBS_STOCK_EMERALD_ROM to your original US Emerald ROM.');
+const bytes=fs.readFileSync(path),hash=createHash('sha256').update(bytes).digest('hex');
+let s=await session({},true);
+const openScratch=async()=>{
+ await s.qa.state.gameTools.open('moves');
+ s.input('#gameSearch','scratch');
+ s.$('[data-game-record="10"]').click();
+ assert.equal(s.$('label:has(#moveAnimation)').textContent.trim(),'Battle animationDefault (Scratch)Thunderbolt');
+};
+await s.qa.readROM(bytes,hash);
+await openScratch();
+assert.equal(s.$('#moveAnimation').value,'');
+s.input('#moveAnimation','85','change');
+s.submit();
+assert.equal(s.qa.state.project.romEdits[hash].moves[10].animationDonor,85);
+const modified=await s.qa.compileROM({allowUnboundMaps:true}),slot=0x2c8d6c+10*4;
+assert.equal(new DataView(modified.bytes.buffer).getUint32(slot,true),0x082ca40a);
+assert.ok(bytes.subarray(0,slot).equals(modified.bytes.subarray(0,slot)));
+assert.ok(bytes.subarray(slot+4).equals(modified.bytes.subarray(slot+4)));
+const persisted=await s.close();
+s=await session(persisted,true);
+await s.qa.readROM(bytes,hash);
+await openScratch();
+assert.equal(s.$('#moveAnimation').value,'85');
+s.input('#moveAnimation','','change');
+s.submit();
+const restored=await s.qa.compileROM({allowUnboundMaps:true});
+assert.ok(bytes.equals(restored.bytes));
+await s.close();
+console.log('PASS in actual editor modules: chooser, save, exact export, reopen and default restore.');

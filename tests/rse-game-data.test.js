@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {discoverRseGameData} from '../dist/rse-game-data.js';
 import {readGameData,applyGameDataEdits,discoverGameData} from '../dist/game-data.js';
 import {RomOutput} from '../dist/rom-writer.js';
+import {gameWorkshop} from '../dist/game-ui.js';
+import {newProject} from '../dist/model.js';
+import {editsFor} from '../dist/game-edits.js';
 
 const enc=s=>[...s].map(c=>c===' '?0:c>='A'&&c<='Z'?0xbb+c.charCodeAt(0)-65:c>='a'&&c<='z'?0xd5+c.charCodeAt(0)-97:c==='-'?0xae:0xac);
 function rom(){
@@ -48,4 +51,50 @@ test('fields with unconfirmed layout refuse changes instead of dropping them',as
  assert.throws(()=>applyGameDataEdits(b,p,{species:{1:{baseExp:99}}},new RomOutput(b)),/not editable yet/);
  { const o=new RomOutput(b);applyGameDataEdits(b,p,{items:{5:{holdEffect:9,holdEffectParam:3}}},o);const it=readGameData(o.bytes,p).items[5];assert.equal(it.holdEffect,9);assert.equal(it.holdEffectParam,3); }
  assert.equal(discoverRseGameData(new Uint8Array(0x300000),'x'),null);
+});
+
+
+test('Moves editor uses a named template, preserves other flags, and exports the same move slot',async()=>{
+ const b=rom(),p=await discoverGameData({bytes:b,maps:[],byKey:()=>null},{sourceSha256:'a'.repeat(64)});
+ assert.equal(p.moveLayout,undefined);
+ const sa=p.moves+p.moveStride*3, da=p.moves+p.moveStride*2;
+ b.set([21,67,2,82,11,30,16,255,0b011011],sa);
+ const original=b.slice();
+ const data=readGameData(b,p),project=newProject('Move workshop');
+ const old=globalThis.document,elements=new Map();
+ const by=id=>{if(!elements.has(id))elements.set(id,{});return elements.get(id);};
+ globalThis.document={querySelector:s=>by(s.slice(1)),getElementById:id=>elements.get(id),createElement:()=>({dataset:{}}),body:{append(el){elements.set(el.id,el);}},addEventListener(){}};
+ let submit,markup;
+ try{
+  const ui=gameWorkshop({esc:String,project:()=>project,modal(_title,html,save){markup=html;submit=save;},change:fn=>fn(),refresh(){},toast(){}});
+  ui.state.context={reader:{bytes:b},profile:p,data,hash:'a'.repeat(64)};
+  ui.editMove(2);
+  assert.match(markup,/Editing move slot #2/);
+  assert.match(markup,/Its animation stays the same/);
+  by('moveTemplate').value='Not an existing move';
+  by('copyMoveTemplate').onclick();
+  assert.match(by('moveTemplateStatus').textContent,/Choose/);
+  by('moveTemplate').value=data.moves[3].name+' (#3)';
+  by('moveName').value=data.moves[2].name;
+  by('movePower').value='89';
+  by('copyMoveBehaviour').onclick();
+  assert.equal(by('movePower').value,'89');
+  assert.equal(by('moveChance').value,'30');
+  assert.equal(by('moveContact').checked,true);
+  by('copyMoveTemplate').onclick();
+  assert.equal(by('movePower').value,'67');
+  assert.match(by('moveTemplateStatus').textContent,/Save to apply/);
+  assert.equal(project.romEdits,undefined);
+  by('moveContact').checked=false;
+  submit();
+  const out=new RomOutput(b),edits=editsFor(project,'a'.repeat(64));
+  assert.deepEqual(applyGameDataEdits(b,p,edits,out),['Move 2']);
+  const after=readGameData(out.bytes,p);
+  assert.deepEqual(after.moves[2],{...data.moves[3],id:2,name:data.moves[2].name,flags:0b011010});
+  assert.deepEqual(after.moves[3],data.moves[3]);
+  assert.equal(after.moves.length,data.moves.length);
+  assert.deepEqual(out.bytes.slice(0,da),original.slice(0,da));
+  assert.deepEqual(out.bytes.slice(da+p.moveStride),original.slice(da+p.moveStride));
+  assert.deepEqual(b,original);
+ }finally{if(old===undefined)delete globalThis.document;else globalThis.document=old;}
 });
