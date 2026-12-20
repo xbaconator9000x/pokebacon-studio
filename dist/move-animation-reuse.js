@@ -15,9 +15,16 @@ const SHAKE_TASK=0x2cfd5a;
 export const emeraldScratchShakeStrengths=Object.freeze([1,3,7]);
 export const emeraldScratchShakeDefault=3;
 const SHAKE_TASK_BYTES=Object.freeze([3,0xad,0x51,0x0d,0x08,2,5,1,0,3,0,0,0,6,0,1,0]);
-const SHAKE_X=SHAKE_TASK+9;
-const REASON='Animation reuse currently supports only the verified original US Emerald 1.0 ROM.';
+const REASON='Animation reuse requires verified original US Emerald 1.0 or FireRed 1.0 ROM.';
 const at=id=>TABLE+id*4;
+const EMERALD=Object.freeze({name:'Emerald',table:TABLE,scratch:SCRATCH_SCRIPT,donor:THUNDERBOLT_SCRIPT,shakeAt:SHAKE_TASK,shakeBytes:SHAKE_TASK_BYTES});
+const FIRERED_SHA='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
+const FIRERED=Object.freeze({name:'FireRed',table:0x1c68f4,scratch:0x081cd97a,donor:0x081c7faa,shakeAt:0x1cd995,shakeBytes:Object.freeze([3,0xf9,0x89,0x09,0x08,2,5,1,0,3,0,0,0,6,0,1,0])});
+const byDigest=new Map([[BASELINE,EMERALD],[FIRERED_SHA,FIRERED]]);
+export function stockMoveAnimationGame(sourceHash,moveId){
+ return moveId===SCRATCH?byDigest.get(sourceHash)?.name:null;
+}
+
 
 export const emeraldAnimationReuseOptions=Object.freeze([PAIR]);
 
@@ -29,19 +36,20 @@ function copyROM(input){
  return Uint8Array.from(input);
 }
 
-async function verify(clean){
+async function verify(clean,emeraldOnly=false){
  const hash=globalThis.crypto?.subtle
   ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',clean)),b=>b.toString(16).padStart(2,'0')).join('')
   : await sha256(clean);
- if(hash!==BASELINE)throw Error(REASON);
+ const profile=byDigest.get(hash);
+ if(!profile||(emeraldOnly&&profile!==EMERALD))throw Error(REASON);
  const words=new DataView(clean.buffer);
- if(words.getUint32(at(SCRATCH),true)!==SCRATCH_SCRIPT||words.getUint32(at(THUNDERBOLT),true)!==THUNDERBOLT_SCRIPT)
+ if(words.getUint32(profile.table+SCRATCH*4,true)!==profile.scratch||words.getUint32(profile.table+THUNDERBOLT*4,true)!==profile.donor)
   throw Error('The verified animation table does not match its expected pointers.');
- return words;
+ return {profile,words};
 }
 
 export async function inspectEmeraldAnimationReuse(input){
- await verify(copyROM(input));
+ await verify(copyROM(input),true);
  return emeraldAnimationReuseOptions;
 }
 
@@ -49,7 +57,7 @@ export async function reuseEmeraldMoveAnimation(input,moveId,donorId){
  if(moveId!==SCRATCH||donorId!==THUNDERBOLT)
   throw Error('That move and donor animation combination has not been verified.');
  const output=copyROM(input);
- const words=await verify(output);
+ const {words}=await verify(output,true);
  words.setUint32(at(moveId),words.getUint32(at(donorId),true),true);
  return output;
 }
@@ -60,7 +68,7 @@ export function supportsEmeraldAnimationReuse(sourceHash,moveId){
  return sourceHash===BASELINE&&moveId===SCRATCH;
 }
 
-export async function installEmeraldMoveAnimationEdits(input,moveEdits,output){
+export async function installStockMoveAnimationEdits(input,moveEdits,output){
  const selected=Object.entries(moveEdits||{}).filter(([,edit])=>edit?.animationDonor!=null||edit?.animationShake!=null);
  if(!selected.length)return [];
  const [[id,edit]]=selected;
@@ -70,14 +78,17 @@ export async function installEmeraldMoveAnimationEdits(input,moveEdits,output){
  if(shake!=null&&!emeraldScratchShakeStrengths.includes(shake))throw Error('Unsupported Scratch impact shake strength.');
  if(shake!=null&&edit.animationDonor!=null)throw Error('Impact shake can only be edited on Scratch’s original animation.');
  const stock=copyROM(input);
- const words=await verify(stock);
+ const {profile,words}=await verify(stock);
  if(edit.animationDonor!=null){
-  output.int(at(SCRATCH),words.getUint32(at(THUNDERBOLT),true));
+  output.int(profile.table+SCRATCH*4,words.getUint32(profile.table+THUNDERBOLT*4,true));
   return ['Battle animation: Scratch uses Thunderbolt’s visuals.'];
  }
- if(!SHAKE_TASK_BYTES.every((byte,i)=>stock[SHAKE_TASK+i]===byte))
+ if(!profile.shakeBytes.every((byte,i)=>stock[profile.shakeAt+i]===byte))
   throw Error('Scratch’s verified animation command does not match.');
  if(shake===emeraldScratchShakeDefault)return [];
- output.write(SHAKE_X,Uint8Array.of(shake));
+ output.write(profile.shakeAt+9,Uint8Array.of(shake));
  return [`Battle animation: Scratch impact shake set to ${shake} pixels.`];
 }
+
+// Kept for existing tests and compatibility with earlier workbench imports.
+export const installEmeraldMoveAnimationEdits=installStockMoveAnimationEdits;
