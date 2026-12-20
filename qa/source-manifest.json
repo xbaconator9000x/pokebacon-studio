@@ -9,11 +9,11 @@
   "referenceAssetMismatches": 0,
   "preservedGitHubMusicCommit": "d59159591cb2e1c21ea13984fa821e9a9b070e59",
   "files": {
-    "dist/ability-maker.js": "b1679eadb86c546a858e4eb26b83c3384b9e7271247c12458a16223ab23766e1",
+    "dist/ability-maker.js": "733c50f90114abf14863597dc9f6495736c5cb23966018935af983ce91b98edb",
     "dist/ability-native.js": "34f318f18c7858902450ebb82f90b0b64acb0e20c0d01cc5ccb3b99b9690bfb9",
     "dist/ability-runtime-data.js": "e86863ce25a8a40402b4aca33292dfbc70ce912efecbe5fc01c7a8d5cda0c02f",
     "dist/ability-runtime-profile.js": "8bd8af6bb3f294175480e5d10808018feeebd29b3c6a55b3c1720ab3638ad377",
-    "dist/ability-studio-model.js": "bded3f182c6e28534ac50ab5f05cc570f3c3bed2c720eb123329157d2ee2a6a6",
+    "dist/ability-studio-model.js": "1c21d3141cc436e3ace6a7bae4b7fd482a86cd275e72748891c55486631754e0",
     "dist/app.js": "af141fb9a82933fee21e8309f03408524a9a2a436be1e740a94f2598db917f5e",
     "dist/asset-browser.js": "d22d328fc64b027d07b1897f91a18f6ab6c1bcb647103bf9cdf88f45436b5a79",
     "dist/asset-extras.js": "b5ec338dd23c6cf3538dde70240b72ae0627e328559b2a646016919b0a2eeb21",

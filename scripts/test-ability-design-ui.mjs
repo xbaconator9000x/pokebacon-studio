@@ -45,4 +45,33 @@ $('#maValue0').value='72';submit();await ui.open();
 assert.equal(project.abilityStudio.abilities[0].rules[0].value,45);
 assert.equal(project.abilityStudio.abilities[2].rules[0].value,72);
 validateProject(JSON.parse(JSON.stringify(project)),[]);
-await s.close();console.log('PASS Ability Maker template selection, append, replace, project copy, save/reopen, rule focus, and native binding guards.');
+
+const originalNative={enabled:true,id:390,species:95,slot:0,originalAbility:1,sourceHash:'a'.repeat(64)};
+const packedProject=newProject('Shattered recipe starter');
+packedProject.abilityStudio={version:1,abilities:[{id:'local-native-id',name:'Portable Shell',description:'Test recipe.',rules:[...project.abilityStudio.abilities[0].rules],native:originalNative}]};
+let p2=packedProject,crossContext=null,packed,fileName;
+const portableUI=abilityMaker({...api,project:()=>p2,session:()=>crossContext,game:()=>({context:async()=>crossContext}),save:async(blob,name)=>{packed=await blob.text();fileName=name;},error:m=>{throw Error(m);}});
+await portableUI.open();await $('#abilityMakerExportPack').onclick();
+assert.equal(fileName,'PokeBacon-Ability-Recipes.json');
+assert.equal(JSON.parse(packed).abilities[0].native,undefined);
+for(const [label,engine] of [['FireRed','frlg'],['LeafGreen','frlg'],['Emerald','emerald'],['Heart & Soul','emerald']]){
+ p2=newProject(label);
+ crossContext={reader:{engine,valid:()=>false},hash:'b'.repeat(64)};
+ await portableUI.open();
+ const file=$('#abilityMakerRecipeFile');
+ Object.defineProperty(file,'files',{value:[{size:packed.length,text:async()=>packed}]});
+ await file.onchange();
+ assert.equal(p2.abilityStudio.abilities.length,1);
+ const a=p2.abilityStudio.abilities[0];
+ assert.notEqual(a.id,'local-native-id');
+ assert.equal(a.native,undefined);
+ assert.deepEqual(a.rules,packedProject.abilityStudio.abilities[0].rules);
+ $('[data-ability-maker-edit]').click();
+ assert.equal($('#makerAbilityNative').disabled,true);
+ $('#maValue0').value='35';submit();await portableUI.open();
+ assert.equal(p2.abilityStudio.abilities[0].rules[0].value,35);
+ assert.equal(p2.abilityStudio.abilities[0].native?.enabled,false);
+ validateProject(JSON.parse(JSON.stringify(p2)),[]);
+}
+assert.equal(packedProject.abilityStudio.abilities[0].native,originalNative);
+await s.close();console.log('PASS Ability Maker templates, save/reopen and design pack transfer to four target fixtures.');
