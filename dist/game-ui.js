@@ -7,7 +7,7 @@ import {parseTrainerTeam,exportTrainerTeam,parseEncounterTable,exportEncounterTa
 import{TYPE_NAMES,EVOLUTION_METHODS,ENCOUNTER_KINDS,applyGameDataEdits}from'./game-data.js';
 import{gameContext}from'./game-runtime.js';
 import{inspectTrainerBattle}from'./trainer-battle-link.js';
-import{editsFor,editCount}from'./game-edits.js';
+import{editsFor,editCount,validateMoveRules,MOVE_RULE_TRIGGERS,MOVE_RULE_CONDITIONS,MOVE_RULE_ACTIONS,MAX_MOVE_RULES}from'./game-edits.js';
 import{editSetTools}from'./edit-set-ui.js';
 import{regionalDexTab}from'./regional-dex-ui.js';
 import{trainerWarnings,legalitySummary}from'./trainer-legality.js';
@@ -65,6 +65,7 @@ export function gameWorkshop(api){
   <div class="field-row">${n('pp','movePP','PP',1,255)}${n('priority','movePriority','Priority',-7,7)}</div>
   ${n('secondaryChance','moveChance','Secondary-effect chance',0,100)}
   ${classic?`<label class="check"><input id="moveContact" type="checkbox" ${(v.flags&contact)?'checked':''}> Makes contact</label><p class="hint-line">Charge, recharge, recoil and special damage formulas come from the game’s existing effect code. Some effects depend on the original move ID. Test the edited move in battle.</p>`:`<p class="hint-line">Only the fields shown are supported for this move table. Effects, contact and damage category are unchanged.</p>`}
+  <button id="planMoveEffects" type="button">Plan extra effects</button>
   ${resetHTML}`,()=>{
    const patch=Object.fromEntries(fields.filter(([k])=>has(k)).map(([k,control])=>[k,+$('#'+control).value]));
    if($('#moveName').value!==state.context.data.moves[id].name||edits().moves?.[id]?.name!==undefined)patch.name=$('#moveName').value;
@@ -94,7 +95,52 @@ export function gameWorkshop(api){
    $('#copyMoveTemplate').onclick=()=>use(true);
    $('#copyMoveBehaviour').onclick=()=>use(false);
   }
+  $('#planMoveEffects').onclick=()=>editMovePlan(id);
   resetButton('moves',id);
+ }
+ function editMovePlan(id){
+  const hash=state.context.hash,v=effective('moves',id);
+  let rules=structuredClone(edits().movePlans?.[id]||[]);
+  api.modal('Planned effects · '+v.name,`<p class="callout"><b>Design only. These rules do not run in game or go into the ROM.</b> Save them in this project to keep the order and settings.</p>
+  <div id="plannedMoveRows"></div><button id="addPlannedMoveRule" type="button">Add another rule</button><p id="plannedMoveStatus" role="status"></p>`,()=>{
+   collect();validateMoveRules(rules);
+   api.change(()=>{
+    if(rules.length){const e=editsFor(api.project(),hash,true);e.movePlans??={};e.movePlans[id]=structuredClone(rules);}
+    else{const e=editsFor(api.project(),hash);if(e?.movePlans){delete e.movePlans[id];if(!Object.keys(e.movePlans).length)delete e.movePlans;}}
+   });
+   api.refresh();api.toast('Planned effects saved in this project only.');
+  },'Save planned effects');
+  function collect(){
+   rules=rules.map((_,i)=>{
+    const trigger=+$('#ruleTrigger'+i).value,condition=+$('#ruleIf'+i).value,action=+$('#ruleThen'+i).value;
+    return{trigger,condition,action,...(condition?{percent:+$('#rulePercent'+i).value}:{})};
+   });
+  }
+  function draw(){
+   $('#plannedMoveRows').innerHTML=rules.length?rules.map((r,i)=>`<fieldset class="settings-card"><legend>Rule ${i+1}</legend>
+   ${select('ruleTrigger'+i,'When',MOVE_RULE_TRIGGERS,r.trigger)}${select('ruleIf'+i,'If',MOVE_RULE_CONDITIONS,r.condition)}
+   <div id="rulePercentWrap${i}" ${r.condition?'':'hidden'}>${number('rulePercent'+i,'HP below (%)',r.percent??50,1,100)}</div>
+   ${select('ruleThen'+i,'Then',MOVE_RULE_ACTIONS,r.action)}
+   <div class="field-row"><button type="button" id="ruleUp${i}" ${i===0?'disabled':''}>Move up</button><button type="button" id="ruleDown${i}" ${i===rules.length-1?'disabled':''}>Move down</button><button type="button" id="ruleRemove${i}">Remove rule</button></div></fieldset>`).join(''):'<p>No extra effects planned for this move.</p>';
+   const changeOrder=(i,j)=>{
+    if(j<0||j>=rules.length)return;
+    collect();[rules[i],rules[j]]=[rules[j],rules[i]];draw();
+    $(j>i?'#ruleDown'+j:'#ruleUp'+j).disabled?$('#ruleIf'+j).focus():$(j>i?'#ruleDown'+j:'#ruleUp'+j).focus();
+    $('#plannedMoveStatus').textContent='Moved rule to position '+(j+1)+'.';
+   };
+   rules.forEach((r,i)=>{
+    const toggle=()=>{const show=+$('#ruleIf'+i).value!==0;$('#rulePercentWrap'+i).hidden=!show;$('#rulePercent'+i).disabled=!show;};
+    toggle();$('#ruleIf'+i).onchange=toggle;
+    $('#ruleUp'+i).onclick=()=>changeOrder(i,i-1);$('#ruleDown'+i).onclick=()=>changeOrder(i,i+1);
+    $('#ruleRemove'+i).onclick=()=>{collect();rules.splice(i,1);draw();$('#addPlannedMoveRule').focus();$('#plannedMoveStatus').textContent='Removed rule '+(i+1)+'.';};
+   });
+   $('#addPlannedMoveRule').disabled=rules.length>=MAX_MOVE_RULES;
+  }
+  $('#addPlannedMoveRule').onclick=()=>{
+   if(rules.length>=MAX_MOVE_RULES)return;
+   collect();rules.push({trigger:0,condition:0,action:0});draw();$('#ruleTrigger'+(rules.length-1)).focus();
+  };
+  draw();
  }
  function editItem(id){if(state.context.data.items[id]?.editable===false)throw Error('This is an uninitialised item slot. Choose an existing item.');const v=effective('items',id);api.modal('Item · '+v.name,`<label>Name<input id="itemName" maxlength="13" value="${esc(v.name)}"></label>${number('itemPrice','Shop price',v.price,0,65535)}<label>Held-item behaviour<select id="itemEffect"><option value="keep">Keep native held effect</option>${state.context.data.items.filter(i=>i.id).map(i=>`<option value="${i.id}">Use ${esc(i.name)}’s effect</option>`).join('')}</select></label><p class="hint-line">Bag pocket and use scripts stay native. Reusing a held effect changes battle behaviour through an existing effect.</p><button id="itemIconEdit" type="button">Draw / import item icon and edit full definition</button>${resetHTML}`,()=>{const patch={price:+$('#itemPrice').value};if($('#itemName').value!==state.context.data.items[id].name)patch.name=$('#itemName').value;if($('#itemEffect').value!=='keep'){const source=effective('items',+$('#itemEffect').value);patch.holdEffect=source.holdEffect;patch.holdEffectParam=source.holdEffectParam;}save('items',id,patch);},'Save item');if(state.context.profile.itemTable?.format==='pointer-name')$('#itemEffect').disabled=true;$('#itemIconEdit').onclick=()=>api.items().edit(null,api.project().authoring?.items.find(i=>i.id==='native-item-'+state.context.hash+'-'+id)||{id:'native-item-'+state.context.hash+'-'+id,name:v.name,description:'',price:v.price,enabled:true,install:'replace',slot:id,sourceHash:state.context.hash,pocket:v.pocket||1,holdSourceId:0});resetButton('items',id);}
  function editTrainer(id,onSaved=null){const v=effective('trainers',id),party=structuredClone(v.party);api.modal('Trainer · '+v.name,`<label>Name<input id="trainerName" maxlength="11" value="${esc(v.name)}"></label>${select('trainerClass','Trainer class',state.context.data.trainerClasses,v.trainerClass)}${(()=>{const t=findTrainerMoneyTable(state.context.reader.bytes);if(!t)return'';const m=edits().trainerMoney?.[v.trainerClass]??readTrainerMoney(state.context.reader.bytes,t).entries.find(x=>x.classId===v.trainerClass)?.value;return m===undefined?'':number('trainerPay','Payout multiplier (class, x4 x last level)',m,1,255)})()}${number('trainerSprite','Native trainer portrait',v.sprite,0,147)}<div class="smart-actions"><button id="trainerPaint" type="button">View / paint portrait</button></div><label class="check"><input id="trainerDouble" type="checkbox" ${v.doubleBattle?'checked':''}> Double battle</label><label class="check"><input id="trainerCustom" type="checkbox" ${v.customMoves?'checked':''}> Set each Pokémon’s moves</label><label class="check"><input id="trainerHeld" type="checkbox" ${v.heldItems?'checked':''}> Give Pokémon held items</label><details><summary>Import / export team text</summary><textarea id="trainerTeamText" rows="8" placeholder="Rattata&#10;Level: 5&#10;- Tackle"></textarea><div class="smart-actions"><button id="trainerTeamCopy" type="button">Copy current team to text</button><button id="trainerTeamImport" type="button">Import text</button></div><p>Supports species, held items, Level, IV Quality and moves. EVs, natures and abilities are refused because this trainer format cannot preserve them.</p></details><div id="partyRows"></div><div id="partyWarnings" class="callout" role="status" aria-live="polite"></div><div class="smart-actions"><button id="partyAdd" type="button">Add Pokémon</button></div><details><summary>Copy another trainer’s team</summary><p>Enter a verified trainer ID from this same source ROM. This creates an editable copy; the original trainer is not modified.</p><div class="field-row"><label>Trainer ID<input id="trainerCopyId" type="number" min="1" max="${state.context.profile.trainerCount-1}" value="1"></label><button id="trainerCopyTeam" type="button">Copy team</button></div></details><details><summary>Trainer battle items</summary>${v.items.map((id,i)=>choice('trainerBag'+i,'Bag slot '+(i+1),'items',id)).join('')}</details><p class="hint-line">IV quality scales from 0 to 255 in native trainer data. It is separate from Pokémon base stats and EVs. Editing a trainer changes every native battle using that trainer slot.</p>${resetHTML}`,()=>{collect();const patch={trainerClass:+$('#trainerClass').value,sprite:+$('#trainerSprite').value,doubleBattle:$('#trainerDouble').checked,customMoves:$('#trainerCustom').checked,heldItems:$('#trainerHeld').checked,party,items:v.items.map((_,i)=>parseChoice('trainerBag'+i,'items'))};if($('#trainerName').value!==state.context.data.trainers[id].name)patch.name=$('#trainerName').value;save('trainers',id,patch);if($('#trainerPay')){const pay=+$('#trainerPay').value,cls=patch.trainerClass;if(Number.isInteger(pay)&&pay>=1&&pay<=255){applyGameDataEdits(state.context.reader.bytes,state.context.profile,{trainerMoney:{[cls]:pay}},{write(){},int(){},allocate(){return 0x1000000;}});api.change(()=>{const e=editsFor(api.project(),state.context.hash,true);e.trainerMoney={...(e.trainerMoney||{}),[cls]:pay};});}}if(onSaved){onSaved();return false;}},'Save trainer');let custom=v.customMoves,held=v.heldItems;$('#trainerTeamCopy').onclick=()=>{collect();$('#trainerTeamText').value=exportTrainerTeam(custom?party:party.map(m=>({...m,moves:[]})),state.context.data);};$('#trainerTeamImport').onclick=()=>{try{const parsed=parseTrainerTeam($('#trainerTeamText').value,state.context.data);party.splice(0,party.length,...parsed);custom=parsed.some(m=>m.moves.some(Boolean));held=parsed.some(m=>m.heldItem);$('#trainerCustom').checked=custom;$('#trainerHeld').checked=held;draw();}catch(e){api.error(e);}};function collect(){document.querySelectorAll('[data-party-row]').forEach(el=>{const i=+el.dataset.partyRow;party[i]={...party[i],species:parseChoice('partySpecies'+i,'species'),level:+$('#partyLevel'+i).value,ivQuality:+$('#partyIV'+i).value,heldItem:held?parseChoice('partyItem'+i,'items'):party[i].heldItem,moves:custom?[0,1,2,3].map(j=>parseChoice('partyMove'+i+'_'+j,'moves')):party[i].moves};});}function draw(){$('#partyRows').innerHTML=party.map((m,i)=>`<details class="event-step" open data-party-row="${i}"><summary>Pokémon ${i+1}</summary>${choice('partySpecies'+i,'Species','species',m.species,{empty:false})}<div class="field-row">${number('partyLevel'+i,'Level',m.level,1,100)}${number('partyIV'+i,'IV quality',m.ivQuality,0,255)}</div>${held?choice('partyItem'+i,'Held item','items',m.heldItem):''}${custom?[0,1,2,3].map(j=>choice('partyMove'+i+'_'+j,'Move '+(j+1),'moves',m.moves?.[j]||0)).join(''):''}<div class="smart-actions"><button data-party-up="${i}" type="button" ${i?'':'disabled'}>↑ Earlier</button><button data-party-down="${i}" type="button" ${i===party.length-1?'disabled':''}>↓ Later</button><button data-party-clone="${i}" type="button" ${party.length>=6?'disabled':''}>Duplicate</button><button data-party-remove="${i}" type="button">Remove Pokémon</button></div></details>`).join('');document.querySelectorAll('[data-party-up],[data-party-down]').forEach(b=>b.onclick=()=>{collect();const i=Number(b.dataset.partyUp??b.dataset.partyDown),to=i+(b.hasAttribute('data-party-up')?-1:1);if(to<0||to>=party.length)return;[party[i],party[to]]=[party[to],party[i]];draw();});
