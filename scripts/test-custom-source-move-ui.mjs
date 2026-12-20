@@ -4,7 +4,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {EMERALD_ABILITY_PATH} from '../dist/emerald-source-ability.js';
-import {SOURCE_MOVE_EFFECT_RUNTIME} from '../dist/source-move-effects.js';
+import {SOURCE_MOVE_EFFECT_RUNTIME,sourceMoveEffectMoves} from '../dist/source-move-effects.js';
 import {prepareSourceExport} from '../dist/source-project.js';
 import {sourceWorkshop} from '../dist/source-ui.js';
 import {readSourceZip} from '../dist/source-archive.js';
@@ -27,6 +27,25 @@ const altered=files.get('include/constants/moves.h').slice();altered[5]^=1;chang
 assert.throws(()=>applyCustomSourceMove(changed,changed,{engine:'pokeemerald',customSourceMove:CUSTOM_MOVE_TEMPLATE}),/pinned/);
 for(const b of [{pp:41},{name:'Injected"quote'},{type:'TYPE_FAKE'},{power:0},{animation:'__proto__'}]){
  assert.throws(()=>validateCustomSourceMove({engine:'pokeemerald',customSourceMove:{...CUSTOM_MOVE_TEMPLATE,...b}}),/character move name/);
+}
+const pokemonPath='src/pokemon.c';
+const pokemon=files.get(pokemonPath);
+const driftPokemon=new Map(files);
+const nextPokemon=pokemon.slice();
+nextPokemon[nextPokemon.length-2]^=1;
+driftPokemon.set(pokemonPath,nextPokemon);
+assert(!supportsCustomSourceMove(driftPokemon,'pokeemerald'));
+assert.throws(()=>applyCustomSourceMove(files,driftPokemon,{engine:'pokeemerald',customSourceMove:CUSTOM_MOVE_TEMPLATE}),/pinned/);
+if(process.env.PB_OTHER_REVIEWED_MOVE_SOURCE){
+ const other=new Map([...files.keys()].map(p=>[p,new Uint8Array(fs.readFileSync(path.join(process.env.PB_OTHER_REVIEWED_MOVE_SOURCE,p)))]));
+ assert(supportsCustomSourceMove(other,'pokeemerald'));
+ assert.notDeepEqual(other.get(pokemonPath),pokemon);
+ for(const [p] of CUSTOM_MOVE_GUARDS)if(p!==pokemonPath)assert.deepEqual(other.get(p),files.get(p),p);
+ // Both pins are valid independently, but source staging must not swap them.
+ const swap=new Map(files);
+ swap.set(pokemonPath,other.get(pokemonPath));
+ assert(supportsCustomSourceMove(swap,'pokeemerald'));
+ assert.throws(()=>applyCustomSourceMove(files,swap,{engine:'pokeemerald',customSourceMove:CUSTOM_MOVE_TEMPLATE}),/pinned/);
 }
 const ui=sourceWorkshop(api);
 await ui.attach(files,'Expansion');
@@ -99,9 +118,14 @@ combined.abilityStudio={abilities:[{id:'custom-test',name:'Tidal Coat',rules:[{
 }]}]};
 combined.sourceEngine.customSourceAbility={recipeId:'custom-test',species:'Bulbasaur',description:'Softens incoming blows.'};
 combined.sourceEngine.moveEffects=[{move:'MOVE_SCRATCH',rules:[{condition:'hit',effect:'confuse',chance:100}]}];
+const hasEffects=sourceMoveEffectMoves(all,'pokeemerald').length>0;
+if(!hasEffects){
+ assert.throws(()=>prepareSourceExport(all,combined.sourceEngine,combined),/Native move effects are locked/);
+ delete combined.sourceEngine.moveEffects;
+}
 const together=prepareSourceExport(all,combined.sourceEngine,combined);
 const table=new TextDecoder().decode(together.files.get('src/data/moves_info.h'));
-assert.match(table,/\[MOVE_SCRATCH\] =\s*\{\s*\.additionalEffects[\s\S]*?MOVE_EFFECT_CONFUSION/);
+if(hasEffects)assert.match(table,/\[MOVE_SCRATCH\] =\s*\{\s*\.additionalEffects[\s\S]*?MOVE_EFFECT_CONFUSION/);
 assert.match(table,/\[MOVE_PB_STONE_TAP\][\s\S]+COMPOUND_STRING\("Ash Claw"\),[\s\S]+COMPOUND_STRING\("Strikes the foe."\)/);
 assert.equal(together.report.customAbility.species,'Bulbasaur');
 assert.equal(together.report.customMove.learner,'Bulbasaur');
