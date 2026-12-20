@@ -6,8 +6,9 @@ import http from 'node:http';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
-const rom=process.env.PBS_STOCK_EMERALD_ROM;
-if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM.');
+const game=process.env.PBS_STOCK_FIRERED_ROM?'FireRed':'Emerald';
+const rom=process.env.PBS_STOCK_FIRERED_ROM||process.env.PBS_STOCK_EMERALD_ROM;
+if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM or PBS_STOCK_FIRERED_ROM.');
 const {chromium}=createRequire(path.resolve(runtime,'playwright/package.json'))('playwright');
 const root=path.resolve('dist'),bytes=fs.readFileSync(rom);
 const hook=`
@@ -29,7 +30,7 @@ const server=http.createServer((req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
- browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+ browser=await chromium.launch({headless:true,executablePath:process.env.PBS_PREVIEW_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
  const ctx=await browser.newContext({viewport:{width:412,height:915},isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
@@ -41,6 +42,7 @@ try{
  const before=await page.evaluate(()=>__movePreviewTest.edits());
  const picker=page.locator('#moveAnimation'),play=page.getByRole('button',{name:'Preview animation',exact:true}),stop=page.locator('[data-preview-stop]'),
   status=page.locator('#moveAnimationPreview [role="status"]'),canvas=page.locator('#moveAnimationPreview canvas');
+ assert.equal(await page.locator('#moveAnimationPreview').getAttribute('data-game'),game);
  assert.equal(await picker.inputValue(),'');
  assert.equal(await canvas.isVisible(),false);
  await play.click();await stop.click();
@@ -62,7 +64,9 @@ try{
  const scratch=await run('');
  const thunder=await run('85');
  assert.ok(thunder.filter(h=>!scratch.includes(h)).length>=4,'A donor must render a different native sequence.');
- await run('52');await run('55');
+ const ember=await run('52'),water=await run('55');
+ assert.ok(ember.filter(h=>!scratch.includes(h)).length>=4);
+ assert.ok(water.filter(h=>!ember.includes(h)).length>=4);
  assert.deepEqual(await page.evaluate(()=>__movePreviewTest.edits()),before);
  await page.locator('#cancelDialog').click();await edit('tackle',33);
  await run('');
