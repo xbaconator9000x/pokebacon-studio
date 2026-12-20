@@ -20,8 +20,9 @@ export const emeraldScratchShakeDefault=3;
 export const scratchShakeStepCounts=Object.freeze([4,6,8,10,12]);
 export const scratchShakeIntervals=Object.freeze([2,3,4,5]);
 export const scratchShakeTimingDefaults=Object.freeze({steps:6,interval:2});
+const supportsTimingProfile=profile=>profile===EMERALD||profile===FIRERED;
 export function supportsStockShakeTiming(sourceHash,moveId){
- return sourceHash===BASELINE&&moveId===SCRATCH;
+ return moveId===SCRATCH&&supportsTimingProfile(byDigest.get(sourceHash));
 }
 const SHAKE_TASK_BYTES=Object.freeze([3,0xad,0x51,0x0d,0x08,2,5,1,0,3,0,0,0,6,0,1,0]);
 const REASON='Animation reuse requires verified original US Emerald, FireRed, LeafGreen, Ruby or Sapphire stock ROM.';
@@ -119,7 +120,7 @@ export async function installStockMoveAnimationEdits(input,moveEdits,output){
  const stock=copyROM(input);
  const {profile,words}=await verify(stock);
  for(const {id,donor, timing} of entries){
-  if(timing&&profile!==EMERALD)throw Error('Scratch impact timing is only verified for original US Emerald 1.0.');
+  if(timing&&!supportsTimingProfile(profile))throw Error('Scratch impact timing is only verified for original US Emerald and FireRed 1.0.');
   if(donor==null){
    if(!profile.shakeBytes.every((byte,i)=>stock[profile.shakeAt+i]===byte))
     throw Error('Scratch’s verified animation command does not match.');

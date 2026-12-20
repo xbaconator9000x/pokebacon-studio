@@ -28,11 +28,14 @@ The Shattered adapter compiles the four Fire/Water × contact/non-contact condit
 
 ### Scratch impact phase timing
 
-On exact stock US Emerald 1.0 only, Game Data → Moves → Scratch → Battle animation also lets you change impact step count (4, 6, 8, 10, or 12) and the frames between shifts (2–5). The stock values are 6 steps / 2 frames. The controls are unavailable when using a donor animation. Returning both values to stock leaves the native timing unchanged.
+On exact stock US Emerald and FireRed 1.0, Game Data → Moves → Scratch → Battle animation also lets you change impact step count (4, 6, 8, 10, or 12) and the frames between shifts (2–5). The stock values are 6 steps / 2 frames. The controls are unavailable when using a donor animation. Returning both values to stock leaves the native timing unchanged.
 
 Timing writes only the two existing arguments of the anchored Scratch impact task. It does not modify animation pointers, the slash art, or battle mechanics. The [pret Emerald implementation](https://github.com/pret/pokeemerald/blob/master/src/battle_anim_mon_movement.c) alternates the target offset and resets it before destroying the task. The engine counts through zero, so the native frame delay is one less than the editor's interval.
 
 In an mGBA Route 103 replay against the same Wingull, 4 steps / 2 frames produced one visible two-frame shift, stock 6 / 2 produced two, and 12 / 5 produced six longer visible shifts. The slower option delays the damage display, but the final target HP bar and critical-hit message matched exactly in all three replays. Actual editor integration checks save, cold reopen, donor clearing, exact native bytes and a byte-identical reset. Run `scripts/test-stock-impact-timing.mjs` with `PBS_STOCK_EMERALD_ROM` and the QA runtime variables to reproduce the editor check. No ROM, save, or emulator frame is bundled.
+
+
+On FireRed, the phone-width Sprite Workshop plays Scratch's visuals in the isolated native Tackle demo. A 12-step, 5-frame, 7-pixel edit changed only ROM offsets `0x1cd99e`, `0x1cd9a2` and `0x1cd9a4`. Preview did not change the project; saving, reopening the workshop and resetting to stock restored a byte-identical ROM. Use `node scripts/test-native-impact-studio.mjs --firered` with `PBS_STOCK_FIRERED_ROM`, `MAP_STUDIO_QA_RUNTIME` and Playwright Chromium. This is not an animation scripting or drawing tool.
 
 ### Low-HP move rule
 

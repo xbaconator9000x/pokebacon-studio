@@ -1,7 +1,7 @@
 import{editsFor}from'./game-edits.js';
 import{bindNativeMovePreview}from'./move-animation-preview.js';
 import{nativeMovePreviewMarkup}from'./move-animation-selector.js';
-import{emeraldMovePreviewROM,emeraldScratchShakeDefault,emeraldScratchShakeStrengths,
+import{emeraldMovePreviewROM,fireRedMovePreviewROM,stockMoveAnimationGame,emeraldScratchShakeDefault,emeraldScratchShakeStrengths,
  supportsStockShakeTiming,scratchShakeTimingDefaults,scratchShakeStepCounts,scratchShakeIntervals}from'./move-animation-reuse.js';
 
 const MOVE=10;
@@ -20,6 +20,8 @@ const option=(items,current)=>items.map(n=>`<option value="${n}" ${n===current?'
 export function openScratchImpactStudio(api,context){
  const session=api.session(),project=api.project(),src=context?.reader;
  if(!canOpenScratchImpactStudio(context)||session?.reader!==src)return;
+ const game=stockMoveAnimationGame(context.hash,MOVE);
+ const previewROM=game==='FireRed'?fireRedMovePreviewROM:emeraldMovePreviewROM;
  const stored=editsFor(project,context.hash)?.moves?.[MOVE]??{};
  const use=(key,values,fallback)=>stored.animationDonor==null&&values.includes(stored[key])?stored[key]:fallback;
  const strengths=option(emeraldScratchShakeStrengths,use('animationShake',emeraldScratchShakeStrengths,emeraldScratchShakeDefault));
@@ -27,7 +29,7 @@ export function openScratchImpactStudio(api,context){
  const intervals=option(scratchShakeIntervals,use('animationShakeInterval',scratchShakeIntervals,scratchShakeTimingDefaults.interval));
  let panel;
  api.modal('Move animation timing · Scratch',`<section id="scratchImpactStudio">
- <p>Original US Emerald only. Change Scratch’s impact shake, not its artwork or damage.</p>
+ <p>Original US ${game} 1.0. Change Scratch’s impact shake, not its artwork or damage.</p>
  ${stored.animationDonor!=null?'<p class="callout">Scratch currently borrows another move’s animation. Saving here switches it back to its own animation. Previewing or cancelling does not change it.</p>':''}
  <div class="field-row"><label>Shake (pixels)<select id="impactStudioStrength" aria-label="Shake (pixels)">${strengths}</select></label>
  <label>Impact steps<select id="impactStudioSteps" aria-label="Impact steps">${stepsHTML}</select></label>
@@ -37,9 +39,9 @@ export function openScratchImpactStudio(api,context){
  <ol id="impactStudioTimeline" class="chip-bar" style="display:flex;flex-wrap:wrap;gap:.35rem;padding:0;list-style:none"></ol>
  </div>
  <button id="impactStudioDefault" type="button">Set stock timing</button>
- ${nativeMovePreviewMarkup('Emerald')}</section>`,async()=>{
+ ${nativeMovePreviewMarkup(game)}</section>`,async()=>{
   const patch=read();
-  await emeraldMovePreviewROM(src.bytes,MOVE,patch);
+  await previewROM(src.bytes,MOVE,patch);
   if(!panel.isConnected||api.session()!==session||api.project()!==project)throw Error('The project or ROM changed. Reopen the sprite workshop.');
   api.change(()=>{
    const e=editsFor(project,context.hash,true);e.moves??={};e.moves[MOVE]={...e.moves[MOVE],...patch};
@@ -65,7 +67,7 @@ export function openScratchImpactStudio(api,context){
    fields[i].value=String(value);
   steps.dispatchEvent(new Event('change',{bubbles:true}));
  };
- bindNativeMovePreview({container:get('moveAnimationPreview'),game:'Emerald',shake,steps,interval,
+ bindNativeMovePreview({container:get('moveAnimationPreview'),game,shake,steps,interval,
   source:src.bytes,moveId:MOVE,read,selectionName:'Scratch'});
  update();
 }

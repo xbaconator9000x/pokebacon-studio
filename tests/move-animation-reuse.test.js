@@ -125,11 +125,12 @@ test('stock Ruby and Sapphire expose the verified Scratch controls only',async()
  }
 });
 
-test('Scratch impact timing is Emerald-only, bounded and unavailable for a donor',async()=>{
+test('Scratch impact timing is Emerald and FireRed only, bounded and unavailable for a donor',async()=>{
  const {moveAnimationSelector,readMoveAnimationSelector,bindMoveAnimationSelector}=await import('../dist/move-animation-selector.js');
  const sha='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af',fire='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
  assert.match(moveAnimationSelector(sha,10,null,3,12,5),/id="moveAnimationSteps"/);
- assert.doesNotMatch(moveAnimationSelector(fire,10,null,3,12,5),/id="moveAnimationSteps"/);
+ assert.match(moveAnimationSelector(fire,10,null,3,12,5),/id="moveAnimationSteps"/);
+ assert.doesNotMatch(moveAnimationSelector(fire,33,null,3,12,5),/id="moveAnimationSteps"/);
  const anim=new EventTarget(),strength={value:'3'},steps={value:'12'},interval={value:'5'},panel={};
  bindMoveAnimationSelector(anim,strength,panel,steps,interval);anim.value='';
  assert.deepEqual(readMoveAnimationSelector(anim,strength,steps,interval),{animationDonor:null,animationShake:null,animationShakeSteps:12,animationShakeInterval:5});
@@ -149,24 +150,24 @@ test('invalid timing, conflicting donor and wrong move cannot write any bytes',a
  await assert.rejects(installStockMoveAnimationEdits(new Uint8Array(),{85:{animationShakeInterval:3}},out),/not been verified/);
 });
 
-test('native timing edits write only the expected command bytes and reset exactly', {skip:!process.env.PBS_STOCK_EMERALD_ROM},async()=>{
- const {GbaMaps}=await import('../dist/rom.js');
- const {buildRom}=await import('../dist/rom-writer.js');
- const {romFingerprint}=await import('../dist/rom-project.js');
- const source=new Uint8Array(await readFile(process.env.PBS_STOCK_EMERALD_ROM)),reader=await new GbaMaps(source,'Emerald.gba').discover();
- const sourceId=await romFingerprint(source);
- const build=async edit=>buildRom({maps:[],assets:[],links:[],romEdits:{[sourceId]:{moves:{10:edit}}}},reader,{sourceId,renderMap(){assert.fail('no map render expected');}});
- const expected=Uint8Array.from(source);expected[0x2cfd67]=12;expected[0x2cfd69]=4;
- const changed=await build({animationShakeSteps:12,animationShakeInterval:5});
- assert.deepEqual(changed.bytes,expected);
- assert.ok(changed.dataReports.some(s=>s.includes('12 steps, 5 frames')));
- assert.deepEqual((await build({animationShakeSteps:6,animationShakeInterval:2})).bytes,source);
- if(process.env.PBS_STOCK_FIRERED_ROM){
-  const {installStockMoveAnimationEdits}=await import('../dist/move-animation-reuse.js');
-  const fr=new Uint8Array(await readFile(process.env.PBS_STOCK_FIRERED_ROM));
-  await assert.rejects(installStockMoveAnimationEdits(fr,{10:{animationShakeSteps:12}},{write(){assert.fail('unexpected write');}}),/only verified/);
- }
-});
+for(const [game,rom,command] of [
+ ['Emerald',process.env.PBS_STOCK_EMERALD_ROM,0x2cfd5a],
+ ['FireRed',process.env.PBS_STOCK_FIRERED_ROM,0x1cd995],
+]){
+ test(game+' native timing edits write only the expected command bytes and reset exactly',{skip:!rom},async()=>{
+  const {GbaMaps}=await import('../dist/rom.js');
+  const {buildRom}=await import('../dist/rom-writer.js');
+  const {romFingerprint}=await import('../dist/rom-project.js');
+  const source=new Uint8Array(await readFile(rom)),reader=await new GbaMaps(source,game+'.gba').discover();
+  const sourceId=await romFingerprint(source);
+  const build=async edit=>buildRom({maps:[],assets:[],links:[],romEdits:{[sourceId]:{moves:{10:edit}}}},reader,{sourceId,renderMap(){assert.fail('no map render expected');}});
+  const expected=Uint8Array.from(source);expected[command+13]=12;expected[command+15]=4;
+  const changed=await build({animationShakeSteps:12,animationShakeInterval:5});
+  assert.deepEqual(changed.bytes,expected);
+  assert.ok(changed.dataReports.some(s=>s.includes('12 steps, 5 frames')));
+  assert.deepEqual((await build({animationShakeSteps:6,animationShakeInterval:2})).bytes,source);
+ });
+}
 
 test('reviewed donor menu extends to Tackle only on exact Emerald and FireRed',async()=>{
  const {stockAnimationReuseOptions}=await import('../dist/move-animation-reuse.js');

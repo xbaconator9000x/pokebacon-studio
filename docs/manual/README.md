@@ -443,9 +443,9 @@ Use Plan extra effects to save up to eight rules in this project. Pick when a ru
 
 ### Animations and abilities
 
-On verified stock ROMs, Scratch can borrow Thunderbolt’s animation or adjust its original impact strength. Stock Emerald also lets you edit its original Impact steps and Frames between shifts. You are changing an existing animation, not drawing a new one.
+On verified stock ROMs, Scratch can borrow Thunderbolt’s animation or adjust its original impact strength. Stock US Emerald and FireRed 1.0 also let you edit its original Impact steps and Frames between shifts. You are changing an existing animation, not drawing a new one.
 
-On original US Emerald and FireRed 1.0, Scratch and Tackle have a Preview animation button beside the picker. It plays the current selection in an isolated demo battle before you save. The first preview prepares the battle; Stop cancels it. The preview only shows the animation, not changes to damage or effects. With original US Emerald open, the Sprite workshop also has Move animation timing in the sprite group menu. Use it to see Scratch’s impact steps and spacing, preview without saving, then save just the timing. This does not edit animation artwork or other moves.
+On original US Emerald and FireRed 1.0, Scratch and Tackle have a Preview animation button beside the picker. It plays the current selection in an isolated demo battle before you save. The first preview prepares the battle; Stop cancels it. The preview only shows the animation, not changes to damage or effects. With original US Emerald or FireRed 1.0 open, the Sprite workshop also has Move animation timing in the sprite group menu. Use it to see Scratch’s impact steps and spacing, preview without saving, then save just the timing. This does not edit animation artwork or other moves.
 
 Ability Studio saves reusable rule recipes in the project. Only the recognised Shattered profile can compile the supported rules into the ROM. The Fire/Water and contact combinations have compiler and host-runtime verification, not an emulator battle test.
 

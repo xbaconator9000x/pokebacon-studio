@@ -1,13 +1,16 @@
 // Actual phone-width Sprite workshop and native export. Serve only a private
-// exact stock Emerald fixture on loopback and never write the compiled ROM.
+// exact stock Emerald or FireRed fixture on loopback and never write the compiled ROM.
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
-const rom=process.env.PBS_STOCK_EMERALD_ROM;
-if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM.');
+const fire=process.argv.includes('--firered');
+const rom=fire?process.env.PBS_STOCK_FIRERED_ROM:process.env.PBS_STOCK_EMERALD_ROM;
+const game=fire?'FireRed':'Emerald';
+const command=fire?0x1cd995:0x2cfd5a;
+if(!runtime||!rom)throw Error('Set MAP_STUDIO_QA_RUNTIME and PBS_STOCK_EMERALD_ROM (or PBS_STOCK_FIRERED_ROM with --firered).');
 const {chromium}=createRequire(path.resolve(runtime,'playwright/package.json'))('playwright');
 const root=path.resolve('dist'),bytes=fs.readFileSync(rom);
 const hook=`
@@ -51,27 +54,49 @@ try{
  await open();
  const steps=page.getByLabel('Impact steps',{exact:true}),spacing=page.getByLabel('Frames between shifts',{exact:true}),
     strength=page.getByLabel('Shake (pixels)',{exact:true}),timeline=page.locator('#impactStudioTimeline li');
+ assert.equal(await page.locator('#moveAnimationPreview').getAttribute('data-game'),game);
  assert.equal(await timeline.count(),6);
+ const play=page.getByRole('button',{name:'Preview animation',exact:true});
+ const status=page.locator('#moveAnimationPreview [role="status"]');
+ await page.evaluate(()=>{
+  const c=document.querySelector('#moveAnimationPreview canvas'),ctx=c.getContext('2d');
+  const draw=ctx.putImageData.bind(ctx);
+  ctx.putImageData=(frame,...args)=>{
+   let h=2166136261;
+   for(let y=32;y<99;y++)for(let x=120;x<222;x++)for(let k=0;k<3;k++)
+    h=Math.imul(h^frame.data[(y*frame.width+x)*4+k],16777619);
+   globalThis.__impactFrames.add(h>>>0);
+   return draw(frame,...args);
+  };
+ });
+ async function run(){
+  await page.evaluate(()=>globalThis.__impactFrames=new Set());
+  await play.click();
+  await page.waitForFunction(()=>{
+   const play=document.querySelector('[data-preview-play]');
+   return !play.disabled&&document.querySelector('#moveAnimationPreview [role="status"]').textContent.trim()!=='';
+  },{},{timeout:180_000});
+  assert.match(await status.textContent(),/Preview finished/);
+  return await page.evaluate(()=>[...__impactFrames]);
+ }
+ const stock=await run();
  await steps.selectOption('12');await spacing.selectOption('5');await strength.selectOption('7');
  assert.equal(await timeline.count(),12);
  assert.match(await page.locator('#impactStudioSummary').textContent(),/12 shifts, 5 frames/);
- await page.evaluate(()=>{globalThis.__impactFrames=new Set();
-  function capture(){const c=document.querySelector('#moveAnimationPreview canvas');if(!c.hidden){
-   const v=c.getContext('2d').getImageData(140,32,72,72).data;
-   let h=2166136261;for(let i=0;i<v.length;i+=8)h=Math.imul(h^v[i],16777619);__impactFrames.add(h>>>0);}
-   if(document.querySelector('[data-preview-play]')?.disabled)requestAnimationFrame(capture);}
-  document.querySelector('[data-preview-play]').click();requestAnimationFrame(capture);});
- await page.waitForFunction(()=>/Preview finished/.test(document.querySelector('#moveAnimationPreview [role="status"]')?.textContent),{},{timeout:120_000});
- assert.ok(await page.evaluate(()=>__impactFrames.size>=4),'Changed native impact is animated');
+ const edited=await run();
+ assert.ok(edited.filter(x=>!stock.includes(x)).length>=2,'Edited impact must render different native target positions.');
  assert.deepEqual(await page.evaluate(()=>__impactTest.edits()),before);
  assert.ok(await page.locator('#scratchImpactStudio').evaluate(x=>x.scrollWidth<=x.clientWidth+2));
+ const box=await page.locator('#moveAnimationPreview canvas').boundingBox();
+ assert.ok(box&&box.x>=0&&box.x+box.width<=412,'Native preview fits phone width.');
  await page.getByRole('button',{name:'Save impact timing',exact:true}).click();
  const dialog=page.locator('#scratchImpactStudio');await dialog.waitFor({state:'hidden'});
- assert.deepEqual(await page.evaluate(()=>__impactTest.writes()),[[0x2cfd63,7],[0x2cfd67,12],[0x2cfd69,4]]);
+ assert.deepEqual(await page.evaluate(()=>__impactTest.writes()),[[command+9,7],[command+13,12],[command+15,4]]);
  await page.evaluate(()=>__impactTest.reopen());
  await open();
  assert.equal(await steps.inputValue(),'12');
  assert.equal(await spacing.inputValue(),'5');
+ assert.equal(await strength.inputValue(),'7');
  await page.getByRole('button',{name:'Set stock timing',exact:true}).click();
  assert.equal(await timeline.count(),6);
  await page.getByRole('button',{name:'Save impact timing',exact:true}).click();
