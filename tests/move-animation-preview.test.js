@@ -40,3 +40,24 @@ test('The offline demo contains only bounded GBA input and validates the target 
  assert.equal(menu({width:0,height:0}),false);
  }
 });
+
+test('move editors explain unavailable previews without offering unsupported controls',async()=>{
+ const {moveAnimationAvailability}=await import('../dist/move-animation-selector.js');
+ const split=[
+  ['LeafGreen','78d310d557ceebc593bd393acc52d1b19a8f023fec40bc200e6063880d8531fc'],
+  ['Ruby','53d591215de2cab847d14fbcf8c516f0128cfa8556f1236065e0535aa5936d4e'],
+  ['Sapphire','c36c1b899503e8823ee7eb607eea583adcef7ea92ff804838b193c227f2c6657']
+ ];
+ for(const [game,digest] of split){
+  assert.match(moveAnimationAvailability(digest,10),new RegExp(game+'.*exported ROM'));
+  assert.match(moveAnimationSelector(digest,10),/Battle animation/);
+  assert.doesNotMatch(moveAnimationSelector(digest,10),/data-preview-play/);
+  assert.match(moveAnimationAvailability(digest,33),/existing animation stays unchanged/);
+  assert.equal(moveAnimationSelector(digest,33),'');
+ }
+ for(const digest of [emerald,fireRed])
+  for(const id of [10,33])assert.equal(moveAnimationAvailability(digest,id),'');
+ assert.match(moveAnimationAvailability('<img src=x>',10),/no verified animation editor or preview/);
+ assert.doesNotMatch(moveAnimationAvailability('<img src=x>',10),/<img/);
+ assert.equal(moveAnimationAvailability('unknown',99),'');
+});
