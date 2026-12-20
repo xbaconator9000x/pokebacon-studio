@@ -18,13 +18,19 @@ node scripts/test-custom-source-move-ui.mjs
 
 Export the Ash Claw settings above, rebuild against the exact reviewed Emerald
 Expansion source, and copy `qa/native/emerald-custom-move-profile.c` into its
-`test/battle/ability/` directory. With that engine's normal test toolchain:
+`test/battle/ability/` directory. In that disposable engine checkout, apply
+`qa/native/emerald-custom-move-learnset-fixture.patch` with `patch -p1` first.
+The test-only patch restores the real learnset in the battle harness, which
+otherwise strips learned moves and refuses non-stock numeric IDs. The game
+code is unchanged by the fixture. With that engine's normal test toolchain:
 
 ```sh
 make check 'TESTS=PokeBacon Ash Claw' \
   'TEST_SRCS=test/test_test_runner.c test/test_runner_battle.c test/test_runner_args.c test/test_runner.c test/battle/ability/emerald-custom-move-profile.c'
 ```
 
-The fixture exercises hit/miss frequency, damage with contrasting Attack and
-Special Attack, and whether the target's Rocky Helmet damages the user.
-It is not a playthrough or a second Flash check.
+Both tests passed in the engine's mGBA runner. The actual level-2 move slot
+played Scratch's donor animation, landed on 75 of 100 controlled accuracy
+rolls, dealt greater damage with higher Special Attack despite lower Attack,
+and did not trigger the target's Rocky Helmet. This is not a playthrough or
+a second Flash check.

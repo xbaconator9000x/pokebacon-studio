@@ -2570,7 +2570,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded for that fixture. Separate pinned Emerald Expansion source authoring keeps one stable appended ID and edits accuracy, category and contact. Verified in the editor by reopen and exact exported source bytes; see the scoped native fixture in the source workshop documentation.",
+        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded for that fixture. Separate pinned Emerald Expansion source authoring keeps one stable appended ID and edits accuracy, category and contact. Editor reopen and exact exported source bytes verified. The alternate move passed two mGBA tests confirming its 75% accuracy, special damage and no Rocky Helmet recoil. No broader compatibility is claimed.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
