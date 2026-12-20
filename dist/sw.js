@@ -60,4 +60,4 @@ CORE.push('./door-transition-ui.js','./door-audit.js','./quick-player.js');
 CORE.push('./rom-render-snapshot.js');
 // Shell revision: desktop chip overlap fix.
 
-CORE.push('./firered-source-options.js','./emerald-source-ability.js','./source-move-effects.js','./source-move-effects-ui.js');
+CORE.push('./firered-source-options.js','./emerald-source-ability.js','./source-move-effects.js','./source-move-effects-ui.js','./emerald-source-custom-move.js','./emerald-source-custom-move-ui.js');
