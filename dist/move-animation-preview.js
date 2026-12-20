@@ -46,7 +46,7 @@ async function prepareMoveDemo(profile,core,source,active=()=>true,report=()=>{}
 
 export const prepareEmeraldMoveDemo=(...args)=>prepareMoveDemo(emerald,...args);
 export const prepareFireRedMoveDemo=(...args)=>prepareMoveDemo(fireRed,...args);
-export function bindNativeMovePreview({container,game='Emerald',animation,shake,steps,interval,source,moveId,read,loadCore=createIsolatedPlaytestCore}){
+export function bindNativeMovePreview({container,game='Emerald',animation,shake,steps,interval,source,moveId,read,selectionName,loadCore=createIsolatedPlaytestCore}){
  const profile=game===fireRed.game?fireRed:game===emerald.game?emerald:null;
  if(!container||!profile)return;
  const play=container.querySelector('button[data-preview-play]'),stop=container.querySelector('button[data-preview-stop]'),
@@ -94,12 +94,14 @@ export function bindNativeMovePreview({container,game='Emerald',animation,shake,
     core.frame();
     if(!profile.menu(core.video()))throw Error('The demo move menu could not be restored.');
    }
-   const name=animation.selectedOptions[0].textContent.replace(/^Default \((.*)\)$/,'$1');
+   const name=selectionName??animation.selectedOptions[0].textContent.replace(/^Default \((.*)\)$/,'$1');
    status.textContent='Playing '+name+' in the '+profile.game+' demo battle ('+profile.demoMove+' slot).';
    // Skip the battle text before the move animates, not the native effect.
    const introFrames=profile.intro;
    for(let i=0;i<introFrames;i++)core.frame(i<3?GBA_KEYS.a:0);
-   const end=profile.lastFrame[edit.animationDonor??moveId];
+   const extra=edit.animationDonor==null&&moveId===10?
+    Math.max(0,(edit.animationShakeSteps??6)*(edit.animationShakeInterval??2)-12):0;
+   const end=profile.lastFrame[edit.animationDonor??moveId]+extra;
    canvas.hidden=false;
    draw(core);
    let elapsed=introFrames,base=performance.now();

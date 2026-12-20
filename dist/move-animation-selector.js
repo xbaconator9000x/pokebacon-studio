@@ -1,12 +1,17 @@
 import {stockMoveAnimationGame,stockAnimationReuseOptions,emeraldScratchShakeDefault,emeraldScratchShakeStrengths,supportsStockShakeTiming,scratchShakeTimingDefaults,scratchShakeStepCounts,scratchShakeIntervals,supportsNativeMovePreview} from './move-animation-reuse.js';
 
+export function nativeMovePreviewMarkup(game){
+ if(game!=='Emerald'&&game!=='FireRed')return '';
+ return `<section id="moveAnimationPreview" data-game="${game}" aria-label="Native move animation preview"><div class="field-row"><button type="button" data-preview-play>Preview animation</button><button type="button" data-preview-stop disabled>Stop</button></div><p class="hint-line">Plays the selected visuals in a short ${game} demo battle using your ROM. Preparing the first preview can take a while. Contains flashes; nothing is saved.</p><p class="hint-line" role="status"></p><canvas hidden width="240" height="160" aria-label="Demo battle replay" style="width:100%;max-width:480px;image-rendering:pixelated"></canvas></section>`;
+}
+
 export function moveAnimationSelector(sourceHash,moveId,savedDonor,savedShake,savedSteps,savedInterval){
  const game=stockMoveAnimationGame(sourceHash,moveId);
  if(!game)return '';
  const options=stockAnimationReuseOptions(sourceHash,moveId);
  const donors=options.map(({donorId,donorName})=>`<option value="${donorId}" ${savedDonor===donorId?'selected':''}>${donorName}</option>`).join('');
  const select=`<label>Battle animation<select id="moveAnimation" aria-describedby="moveAnimationHint"><option value="">Default (${options[0].moveName})</option>${donors}</select></label><p id="moveAnimationHint" class="hint-line">Changes the visuals, not damage or effects. These settings are for the original US ${game} 1.0 ROM only.</p>`;
- const preview=supportsNativeMovePreview(sourceHash,moveId)?`<section id="moveAnimationPreview" data-game="${game}" aria-label="Native move animation preview"><div class="field-row"><button type="button" data-preview-play>Preview animation</button><button type="button" data-preview-stop disabled>Stop</button></div><p class="hint-line">Plays the selected visuals in a short ${game} demo battle using your ROM. Preparing the first preview can take a while. Contains flashes; nothing is saved.</p><p class="hint-line" role="status"></p><canvas hidden width="240" height="160" aria-label="Demo battle replay" style="width:100%;max-width:480px;image-rendering:pixelated"></canvas></section>`:'';
+ const preview=supportsNativeMovePreview(sourceHash,moveId)?nativeMovePreviewMarkup(game):'';
  if(moveId!==10)return select+preview;
  const showShake=savedDonor==null;
  const strengthOptions=emeraldScratchShakeStrengths.map((strength,i)=>`<option value="${strength}" ${(savedShake??emeraldScratchShakeDefault)===strength?'selected':''}>${['Subtle','Original','Strong'][i]} (${strength} px)</option>`).join('');
