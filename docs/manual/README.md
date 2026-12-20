@@ -445,6 +445,8 @@ Use Plan extra effects to save up to eight rules in this project. Pick when a ru
 
 On verified stock ROMs, Scratch can borrow Thunderbolt’s animation or adjust its original impact strength. Stock Emerald also lets you edit its original Impact steps and Frames between shifts. You are changing an existing animation, not drawing a new one.
 
+On original US Emerald, Scratch and Tackle have a Preview animation button beside the picker. It plays the current selection in an isolated demo battle before you save. The first preview prepares the battle; Stop cancels it. The preview only shows the animation, not changes to damage or effects.
+
 Ability Studio saves reusable rule recipes in the project. Only the recognised Shattered profile can compile the supported rules into the ROM. The Fire/Water and contact combinations have compiler and host-runtime verification, not an emulator battle test.
 
 
