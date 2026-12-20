@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {applyEmeraldSourceAbility,emeraldAbilityFactors,emeraldAbilitySupport,EMERALD_ABILITY_PATH} from '../dist/emerald-source-ability.js';
+import {applyEmeraldSourceAbility,emeraldCustomAbilitySupport,applyEmeraldCustomAbility,emeraldAbilityFactors,emeraldAbilitySupport,EMERALD_ABILITY_PATH} from '../dist/emerald-source-ability.js';
 import {prepareSourceExport} from '../dist/source-project.js';
 import {sourceBytes,sourceText} from '../dist/source-archive.js';
 
@@ -39,4 +39,32 @@ test('Pinned Expansion source export: modifies only stock defender case, keeps p
  assert.equal(sourceText(files.get(EMERALD_ABILITY_PATH)),target.original);
  assert.throws(()=>prepareSourceExport(result.files,p.sourceEngine,p),/does not match/);
  assert.throws(()=>prepareSourceExport(files,p.sourceEngine,{abilityStudio:{abilities:[]}}),/missing or duplicated/);
+});
+
+test('Fresh custom ability uses ID 320 and selected primary slot without changing stock names or Fluffy',
+ {skip:!process.env.PB_ABILITY_EXPANSION},()=>{
+ const root=process.env.PB_ABILITY_EXPANSION;
+ const en='include/constants/abilities.h', info='src/data/abilities.h', species='src/data/pokemon/species_info/gen_1_families.h', config='include/config/species_enabled.h';
+ const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h',EMERALD_ABILITY_PATH,en,info,species,config];
+ const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
+ assert.deepEqual(emeraldCustomAbilitySupport(files,'pokeemerald'),['Bulbasaur','Charmander','Squirtle']);
+ const binding={recipeId:'guard',species:'Squirtle',description:'Softens incoming blows.'};
+ const settings={version:1,engine:'pokeemerald',archiveId:'source-'+'a'.repeat(64),name:'Expansion',features:{},sprites:[],music:[],customSourceAbility:binding};
+ const build=prepareSourceExport(files,settings,project);
+ function txt(path){return sourceText(build.files.get(path));}
+ assert.match(txt(en),/ABILITY_AURA_GUARD = 319,\s+ABILITIES_COUNT_GEN9,\s+ABILITY_POKEBACON_CUSTOM = ABILITIES_COUNT_GEN9,\s+ABILITIES_COUNT,/);
+ assert.match(txt(info),/\[ABILITY_POKEBACON_CUSTOM\] =\s+\{\s+\.name = _\("Guard"\),\s+\.description = COMPOUND_STRING\("Softens incoming blows\."\),/);
+ const old=sourceText(files.get(species));
+ assert.equal(txt(species).replace('ABILITY_POKEBACON_CUSTOM, ABILITY_NONE, ABILITY_RAIN_DISH','ABILITY_TORRENT, ABILITY_NONE, ABILITY_RAIN_DISH'),old);
+ assert(txt(EMERALD_ABILITY_PATH).includes(emeraldAbilitySupport(files,'pokeemerald').anchor));
+ assert.match(txt(EMERALD_ABILITY_PATH),/case ABILITY_POKEBACON_CUSTOM:[\s\S]*?modifier = contact \? 1024 : 3072;/);
+ assert.deepEqual(build.report.customAbility,{slot:'ABILITY_POKEBACON_CUSTOM',...binding});
+ assert.equal(prepareSourceExport(files,{...settings,fluffyRecipe:'guard'},project).report.ability.recipeId,'guard');
+ assert.throws(()=>applyEmeraldCustomAbility(build.files,'pokeemerald',binding,project),/does not match/);
+ const disabled=new Map(files);
+ disabled.set(config,sourceBytes(sourceText(files.get(config)).replace(/(P_FAMILY_SQUIRTLE\s+)P_GEN_1_POKEMON/,'$1FALSE')));
+ assert.deepEqual(emeraldCustomAbilitySupport(disabled,'pokeemerald'),['Bulbasaur','Charmander']);
+ assert.throws(()=>applyEmeraldCustomAbility(disabled,'pokeemerald',binding,project),/does not match/);
+ assert.throws(()=>applyEmeraldCustomAbility(files,'pokeemerald',{...binding,description:'" injected'},project),/short plain-text/);
+ assert.equal(applyEmeraldCustomAbility(files,'pokeemerald',undefined,project),files);
 });
