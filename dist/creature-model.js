@@ -1,6 +1,6 @@
 import{studioData,spriteId,nearestPixels,indexRGBA}from'./sprite-workbench.js';
 export const ABILITY_TRIGGERS=['always','damage_calculation','switch_in','turn_start','hit_received','move_used','turn_end'];
-export const ABILITY_CONDITIONS=['contact','non_contact','contact_non_fire','fire','water','always','hp_below','move_type','weather','status'];
+export const ABILITY_CONDITIONS=['contact','non_contact','contact_non_fire','contact_fire','non_contact_fire','contact_water','non_contact_water','fire','water','always','hp_below','move_type','weather','status'];
 export const ABILITY_EFFECTS=['pp_multiplier','critical_stage','damage_multiplier','heal_percent','stat_stage','status','weather'];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 export function validateCreature(c){
