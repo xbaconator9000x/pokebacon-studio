@@ -80,3 +80,29 @@ node scripts/test-emerald-source-ability-ui.mjs` tests the actual Ability
 maker and source workshop, including project reopen and co-export with
 new and existing move edits. Set `PB_NATIVE_ABILITY_TYPES_FIXTURE` to the
 disposable build to compare all four authored ability files byte for byte.
+
+
+## Switch-in rain for a new ability
+
+Use Ability maker’s **Drizzle** template and give the recipe a new name.
+Leaving the template’s default amount of 5 selects native rain behaviour;
+it is not an editable timer in this source adapter. Choose the recipe in
+**Engine & source → Ability rules → Queue new ability**. It can be combined
+with the existing incoming damage conditions for that new ability, but cannot
+be queued as Fluffy. Extra unsupported triggers (including Rain Cycle’s
+end-of-turn healing) are rejected, not dropped.
+
+The export adds the new ability’s label to the existing Drizzle switch-in
+case. It retains the stock name and ID for Drizzle, the source's weather
+configuration and the other species abilities. It does not import new weather
+scripts or guarantee AI or outside-battle interactions for the new ability.
+Both the original and staged dispatcher must match the reviewed source.
+
+To reproduce the test recipe, run the same Ability maker/source workshop test
+with `PB_RAIN_NATIVE_OUTPUT` set to a separate, clean matching checkout.
+That optional step writes the editor-exported source changes to the disposable
+checkout, including the co-exported move changes. Copy
+`qa/native/emerald-source-ability-rain.c` into `test/battle/ability/` and run
+`make check TESTS="PokeBacon"` there. The fixture checks the new ability on a
+switch, native rain expiry, an ordinary Rain Dish control, and contact protection
+alongside a stock Drizzle control. Do not share the test ROM.

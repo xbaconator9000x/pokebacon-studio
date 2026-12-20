@@ -1,7 +1,7 @@
 import {customSourceMoveUI} from './emerald-source-custom-move-ui.js';
 import {sourceMoveEffectsUI} from './source-move-effects-ui.js';
 import {abilityDefinitions} from './ability-native.js';
-import {emeraldAbilitySupport,emeraldAbilityFactors,emeraldAbilityFactorTypes,supportsExtendedAbilityTypes,usesExtendedAbilityTypes,sourceAbilityRecipe,emeraldCustomAbilitySupport,validEmeraldCustomText} from './emerald-source-ability.js';
+import {emeraldAbilitySupport,emeraldAbilityFactors,emeraldAbilityFactorTypes,supportsExtendedAbilityTypes,usesExtendedAbilityTypes,sourceAbilityRecipe,emeraldCustomAbilitySupport,validEmeraldCustomText,emeraldCustomAbilityPlan,supportsEmeraldSwitchRain} from './emerald-source-ability.js';
 import {engineInstaller} from './engine-install-ui.js';
 import{readSourceZip,readSourceFolder,sourceBytes,sourceText}from'./source-archive.js';import{ENGINE_NAMES,featureProblems}from'./source-features.js';import{importSourceEntries,sourceInventory,prepareSourceExport}from'./source-project.js';import{pngSize,readRawSourceSprite}from'./source-assets.js';import{studioData,makeSpriteGroup,indexRGBA}from'./sprite-workbench.js';import{musicProfile,discoverMusicTarget}from'./music-assets.js';import{makeZip}from'./zip.js';import{detectDecomp}from'./decomp-project.js';
 // One build worker for the page, so its compiled tools and last build stay in memory.
@@ -45,14 +45,25 @@ export function sourceWorkshop(api){
  function abilities(){
   const s=settings(), bound=s.fluffyRecipe, supported=emeraldAbilitySupport(state.files,s.engine);
   const recipes=abilityDefinitions(api.project());
-  const usable=recipes.filter(recipe=>{try{emeraldAbilityFactors(recipe.rules);return (!usesExtendedAbilityTypes(recipe.rules)||supportsExtendedAbilityTypes(state.files,s.engine))&&recipes.filter(r=>r.id===recipe.id).length===1;}catch{return false;}});
   const custom=s.customSourceAbility, targets=emeraldCustomAbilitySupport(state.files,s.engine);
-  const missing=bound!==undefined&&!usable.some(r=>r.id===bound);
+  const typedAvailable=supportsExtendedAbilityTypes(state.files,s.engine);
+  const rainAvailable=typedAvailable&&targets.length>0&&supportsEmeraldSwitchRain(state.files,s.engine);
+  const plans=new Map();
+  const usable=recipes.filter(recipe=>{
+   if(recipes.filter(r=>r.id===recipe.id).length!==1)return false;
+   try{
+    const plan=emeraldCustomAbilityPlan(recipe.rules);
+    if((plan.rain&&!rainAvailable)||(usesExtendedAbilityTypes(plan.damage)&&!typedAvailable))return false;
+    plans.set(recipe.id,plan);
+    return true;
+   }catch{return false;}
+  });
+  const missing=bound!==undefined&&!usable.some(r=>r.id===bound&&!plans.get(r.id).rain);
   $('#sourceContent').innerHTML=`<p>Replace the damage rules for existing <b>Fluffy</b> on supported Emerald Expansion source. This affects every Pokémon with Fluffy. It does not alter Fluffy’s name or description.</p>
-  <p>Create a recipe in Ability maker, then return here to bind it. Use incoming Fire, Water or contact multipliers. Ice, Electric and Ground rules also work on the exact reviewed builds. Matching rules multiply together. Other triggers and immunity are not supported by this source adapter.</p>
+  <p>Create a recipe in Ability maker, then return here to bind it. Use incoming Fire, Water or contact multipliers. Ice, Electric and Ground rules also work on the exact reviewed builds. Matching rules multiply together. Immunity is not supported.</p>
   ${supported?`<label>Ability recipe<select id="sourceFluffyRecipe"><option value="">Choose a recipe</option>${usable.map((r,i)=>`<option value="${i}"${r.id===(bound??custom?.recipeId)?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`: '<p>This source does not match the verified stock Fluffy code.</p>'}
   <p id="sourceAbilityPreview" role="status">${missing?'The bound recipe is no longer compatible. Choose a supported recipe or clear the binding.':''}</p>
-  ${targets.length?`<h3>New ability</h3><p>Creates one new ability using the selected recipe’s name. It replaces the chosen species’ primary ability only. The hidden ability and evolutions are unchanged. Fluffy is not required.</p>
+  ${targets.length?`<h3>New ability</h3><p>Creates one new ability using the selected recipe’s name. It replaces the chosen species’ primary ability only. The hidden ability and evolutions are unchanged. Fluffy is not required.</p>${rainAvailable?'<p>New abilities can also use a single switch-in rain rule. Start with the Drizzle template. The game handles normal weather duration and held items.</p>':''}
   <label>Species<select id="sourceCustomSpecies">${targets.map(n=>`<option${n===custom?.species?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
   <label>In-game description<input id="sourceCustomDescription" maxlength="26" value="${esc(custom?.description||'')}" placeholder="Up to 26 characters"></label>
   ${custom?`<p>Queued for ${esc(custom.species)}. Select its recipe again to change the binding.</p>`:''}`
@@ -63,10 +74,13 @@ export function sourceWorkshop(api){
   function show(){
    const recipe=chosen();
    if(recipe){
-    const f=emeraldAbilityFactors(recipe.rules),pct=n=>+(n*100/4096).toFixed(2)+'%';
-    preview.textContent=emeraldAbilityFactorTypes(recipe.rules).map((type,i)=>type[0].toUpperCase()+type.slice(1)+': '+pct(f[i][0])+' ranged / '+pct(f[i][1])+' contact').join(' · ');
-   }else if(!missing)preview.textContent=usable.length?'Select a recipe to preview its damage factors.':'No compatible incoming damage recipe is saved in this project.';
-   if($('#sourceBindFluffy'))$('#sourceBindFluffy').disabled=!recipe;
+    const plan=plans.get(recipe.id),f=plan.factors,pct=n=>+(n*100/4096).toFixed(2)+'%';
+    const lines=plan.rain?['Sets rain on switch-in (new ability only). Duration follows the game’s weather settings and held items.']:[];
+    if(f)lines.push(...emeraldAbilityFactorTypes(plan.damage).map((type,i)=>type[0].toUpperCase()+type.slice(1)+': '+pct(f[i][0])+' ranged / '+pct(f[i][1])+' contact'));
+    preview.textContent=lines.join(' · ');
+   }else if(!missing)preview.textContent=usable.length?'Select a recipe to preview what it does.':'No compatible ability recipe is saved in this project.';
+   if($('#sourceBindFluffy'))$('#sourceBindFluffy').disabled=!recipe||plans.get(recipe.id).rain;
+   if($('#sourceBindCustomAbility'))$('#sourceBindCustomAbility').disabled=!recipe;
   }
   if(pick)pick.onchange=show;show();
   if($('#sourceBindCustomAbility'))$('#sourceBindCustomAbility').onclick=()=>{

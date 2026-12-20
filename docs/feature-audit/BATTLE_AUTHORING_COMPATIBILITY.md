@@ -58,6 +58,15 @@ The combined test saves and restores both bindings, exports them to distinct nat
 
 The source Ability rules tab can also allocate one new ID with an original name and description, then install it as the primary ability of one of three checked source entries: Bulbasaur, Charmander or Squirtle. It does not overwrite Fluffy, other slots or later evolutions. Native proof is on the exact Emerald Expansion 1.17.2 pin (`79dd4369`) using an instrumented mGBA boot probe, not a full trainer battle. The combined source regression also checked allocation, a separate Fluffy override and edited moves in the same `4da9230` source export. See [the ability note](EMERALD_SOURCE_ABILITY_DEV.md) for scope, guard and proof.
 
+On the two reviewed Emerald Expansion source revisions, a new ability can
+also run the stock switch-in rain effect. In Ability maker use the Drizzle
+template, give the recipe its own name, then queue it as a **new ability**.
+You can keep supported incoming damage rules in the same recipe. Rain is
+not available for the Fluffy override. The native weather system decides its
+duration, item extension and when other weather blocks it. This does not
+compile Rain Cycle's end-of-turn healing or change the direct ROM adapter.
+
+
 The `4da9230` mGBA engine test exercised both versions of the same Scratch rule: when the foe used Harden, burn applied before confusion; when the foe used Celebrate, only confusion applied. Scratch kept its own animation. The two selected compiler edits also linked together in an uninstrumented `4da9230` production build. This does not add a new move ID or prove unrestricted emitted rules.
 
 Move allocation remains distinct. In the audited engine, appending after the Z/Max ranges can bypass ordinary selection and substitute a type name in battle messages (the native code checks `MOVES_COUNT`); inserting before the ranges would renumber existing IDs. The guarded source workshop now allocates one stable appended move ID without renumbering existing moves on the pinned 4da9230 or Emerald Expansion 1.17.2 (79dd4369) builds. The separate ordered-effect compiler accepts both audited runtimes for eligible existing moves. This does not support a general range or arbitrary engines. See [new move creation](EMERALD_CUSTOM_MOVE_EDITOR.md) for learner, accuracy and category controls and emulator evidence.

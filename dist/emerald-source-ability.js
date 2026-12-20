@@ -49,6 +49,42 @@ export function supportsExtendedAbilityTypes(files,engine){
  const battle=files.get(EMERALD_ABILITY_PATH);
  return matchesBytes(battle,424256,0x3d450eb9)||matchesBytes(battle,424086,0x4805134f);
 }
+// Reuse the existing Drizzle case only in the switch-in dispatcher, not
+// weather checks scattered through the engine (forms, AI, field, or move logic).
+const rainSwitchCase='        case ABILITY_DRIZZLE:\n'
+ +'            if (shouldAbilityTrigger && TryChangeWeatherWithAbility(battler, BATTLE_WEATHER_RAIN, gLastUsedAbility))\n'
+ +'                effect++;\n'
+ +'            break;\n';
+const rainSwitchHead='    case ABILITYEFFECT_ON_SWITCHIN:\n        gBattleScripting.battler = battler;\n        switch (gLastUsedAbility)\n        {\n';
+const rainSwitchEnd='    case ABILITYEFFECT_ENDTURN:';
+function rainSwitchSite(text,eol='\n'){
+ const head=rainSwitchHead.replaceAll('\n',eol),anchor=rainSwitchCase.replaceAll('\n',eol);
+ if(!once(text,head)||!once(text,anchor)||!once(text,rainSwitchEnd))return null;
+ const i=text.indexOf(anchor);
+ return text.indexOf(head)<i&&i<text.indexOf(rainSwitchEnd)?anchor:null;
+}
+export function supportsEmeraldSwitchRain(files,engine){
+ if(!supportsExtendedAbilityTypes(files,engine))return false;
+ const site=emeraldAbilitySupport(files,engine);
+ return !!site&&!!rainSwitchSite(site.original,site.eol);
+}
+export function isEmeraldSwitchRainRule(rule){
+ return rule?.when==='switch_in'&&rule.condition==='always'&&rule.target==='field'
+  &&rule.effect==='weather'&&rule.parameter==='rain'&&rule.value===5;
+}
+export function emeraldCustomAbilityPlan(rules){
+ if(!Array.isArray(rules)||rules.length<1||rules.length>32)throw Error('Use 1–32 rules.');
+ let rain=false;
+ const damage=[];
+ for(const r of rules){
+  if(r?.when!=='switch_in'){damage.push(r);continue;}
+  if(rain||!isEmeraldSwitchRainRule(r))
+   throw Error('Use one unconditional switch-in rain rule with the Drizzle template’s default value of 5. Duration follows native weather settings.');
+  rain=true;
+ }
+ const factors=damage.length?emeraldAbilityFactors(damage):null;
+ return {rain,damage,factors};
+}
 function guardExtendedAbilityTypes(original,files,engine,rules){
  if(usesExtendedAbilityTypes(rules)&&(!supportsExtendedAbilityTypes(original,engine)
     ||!matchesBytes(files?.get(extendedTypesHeader),15671,0x47d61a97)))
@@ -155,13 +191,21 @@ export function applyEmeraldCustomAbility(files,engine,binding,project,original=
  const recipe=sourceAbilityRecipe(project,binding.recipeId);
  if(!validEmeraldCustomText(recipe.name,binding.description))throw Error('Use a name of up to 16 letters, numbers or spaces starting with a letter and a short plain-text description (up to 26 characters).');
  guardExtendedAbilityTypes(original,files,engine,recipe.rules);
- const battle=emeraldAbilitySupport(files,engine), factors=emeraldAbilityFactors(recipe.rules);
+ const battle=emeraldAbilitySupport(files,engine), {rain,damage,factors}=emeraldCustomAbilityPlan(recipe.rules);
+ const rainAnchor=rain?rainSwitchSite(battle.original,battle.eol):null;
+ if(rain&&(!rainAnchor||!supportsEmeraldSwitchRain(original,engine)
+      ||battle.original!==sourceText(original.get(EMERALD_ABILITY_PATH))
+      ||!matchesBytes(files?.get(extendedTypesHeader),15671,0x47d61a97)))
+  throw Error('Switch-in rain requires the exact reviewed Emerald Expansion weather dispatcher.');
  const en=sourceText(files.get(enumPath)), info=sourceText(files.get(infoPath)), sp=sourceText(files.get(speciesPath));
  const site=customSpeciesSite(sp,binding.species), next=new Map(files), symbol=EMERALD_CUSTOM_ABILITY;
  next.set(enumPath,sourceBytes(en.replace(enumTail,()=>enumTail.replace('    ABILITIES_COUNT = ABILITIES_COUNT_GEN9,','    '+symbol+' = ABILITIES_COUNT_GEN9,\n    ABILITIES_COUNT,'))));
  const entry='    ['+symbol+'] =\n    {\n        .name = _("'+recipe.name+'"),\n        .description = COMPOUND_STRING("'+binding.description+'"),\n    },\n';
  next.set(infoPath,sourceBytes(info.replace(infoTail,()=>infoTail.slice(0,-2)+'\n'+entry+'};')));
  next.set(speciesPath,sourceBytes(sp.slice(0,site.at)+site.row.replace(site.old,symbol)+sp.slice(site.at+site.row.length)));
- next.set(EMERALD_ABILITY_PATH,sourceBytes(battle.original.replace(battle.anchor,()=>emeraldAbilityCase(symbol,factors,battle.eol,emeraldAbilityFactorTypes(recipe.rules))+battle.anchor)));
+ let body=battle.original;
+ if(factors)body=body.replace(battle.anchor,()=>emeraldAbilityCase(symbol,factors,battle.eol,emeraldAbilityFactorTypes(damage))+battle.anchor);
+ if(rainAnchor)body=body.replace(rainAnchor,()=>('        case '+symbol+':'+battle.eol+rainAnchor));
+ next.set(EMERALD_ABILITY_PATH,sourceBytes(body));
  return next;
 }
