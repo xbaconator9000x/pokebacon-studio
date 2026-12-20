@@ -96,3 +96,31 @@ test('full stock Emerald export changes only one impact command byte; reset rest
  }
  assert.equal(original[0x2cfd63],3);
 });
+
+
+test('verified FireRed is exposed instead of inheriting every FRLG layout',async()=>{
+ const {moveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const hash='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
+ assert.match(moveAnimationSelector(hash,10,85,7),/original US FireRed 1\.0 ROM only/);
+ assert.equal(moveAnimationSelector(hash,85,10),'');
+ assert.equal(moveAnimationSelector('unverified-FRLG-header',10,85),'');
+});
+
+
+test('only the matched LeafGreen 1.0 layout gets controls',async()=>{
+ const {moveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const hash='78d310d557ceebc593bd393acc52d1b19a8f023fec40bc200e6063880d8531fc';
+ assert.match(moveAnimationSelector(hash,10,85,7),/original US LeafGreen 1\.0 ROM only/);
+ assert.equal(moveAnimationSelector(hash,33,85),'');
+});
+
+test('stock Ruby and Sapphire expose the verified Scratch controls only',async()=>{
+ const {moveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ for(const [sha,game] of [
+  ['53d591215de2cab847d14fbcf8c516f0128cfa8556f1236065e0535aa5936d4e','Ruby'],
+  ['c36c1b899503e8823ee7eb607eea583adcef7ea92ff804838b193c227f2c6657','Sapphire'],
+ ]){
+  assert.match(moveAnimationSelector(sha,10,null,7),new RegExp('original US '+game+' 1'));
+  assert.equal(moveAnimationSelector(sha,33,85),'');
+ }
+});

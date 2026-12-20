@@ -2523,7 +2523,7 @@
         "flags",
         "copy from existing move slot",
         "contact toggle on classic tables",
-        "stock English FireRed 1.0 recharge and 25% recoil presets",
+        "stock English FireRed 1.0 and English Emerald recharge and 25% recoil presets",
         "category"
       ],
       "references": [
@@ -2563,7 +2563,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0: exact digest and source-table records verify the available presets; the privately supplied stock ROM exported each to Tackle with only its effect byte changed. No emulator battle verification recorded in this test.",
+        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded in this test.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
@@ -2576,6 +2576,7 @@
       "name": "Custom move effects and animations",
       "whatItDoes": [
         "project-only ordered move rule plans",
+        "copy settings across verified expanded move records",
         "effect scripts",
         "native hook",
         "animation script",
@@ -2607,7 +2608,10 @@
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js",
         "tests/move-animation-reuse.test.js",
-        "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md"
+        "tests/expanded-move-template.test.js",
+        "docs/feature-audit/EXPANDED_MOVE_TEMPLATES_DEV.md",
+        "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md",
+        "docs/feature-audit/BATTLE_AUTHORING_COMPATIBILITY.md"
       ],
       "dependencies": [
         "REL"
@@ -2622,7 +2626,7 @@
         "Complete applicable Import → Inspect → Edit → Save → Reopen → Export → Execute → Reimport → Validate checks; keep unsupported bytes unchanged."
       ],
       "verification": {
-        "implemented": "Stock English FireRed recoil and recharge presets, project-only ordered extra-effect rules, and a stock US Emerald Scratch animation alias and shake control. No generic script authoring.",
+        "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered extra-effect rules remain design-only.",
         "tested": "Verified bounded native exports on exact stock ROMs, mGBA Scratch shake replay, and warning with byte-identical export for project-only rules.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
@@ -2643,6 +2647,7 @@
         "duplicate a recipe without its native binding",
         "append or replace a recipe’s rules from built-in or saved project templates without changing a ROM binding",
         "per-rule native diagnostics",
+        "portable JSON ability recipes with no native bindings",
         "name",
         "description"
       ],
@@ -2667,6 +2672,7 @@
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js",
         "tests/ability-rule-builder.test.js",
+        "tests/ability-recipe-portability.test.js",
         "scripts/test-ability-design-ui.mjs"
       ],
       "dependencies": [
