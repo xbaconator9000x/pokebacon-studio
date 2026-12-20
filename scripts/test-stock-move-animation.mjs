@@ -9,7 +9,7 @@ const openScratch=async()=>{
  await s.qa.state.gameTools.open('moves');
  s.input('#gameSearch','scratch');
  s.$('[data-game-record="10"]').click();
- assert.equal(s.$('label:has(#moveAnimation)').textContent.trim(),'Battle animationDefault (Scratch)Thunderbolt');
+ assert.deepEqual([...s.$('#moveAnimation').options].map(x=>x.textContent),['Default (Scratch)','Thunderbolt','Ember','Water Gun']);
 };
 await s.qa.readROM(bytes,hash);
 await openScratch();

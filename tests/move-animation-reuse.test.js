@@ -31,7 +31,7 @@ test('stock Emerald export changes only the selected pointer and not move mechan
  await assert.rejects(reuseEmeraldMoveAnimation(output,10,85),/original US Emerald/);
 });
 
-test('the editor only offers Thunderbolt to verified Emerald Scratch and supports reset',async()=>{
+test('the editor offers reviewed visual aliases and supports reset',async()=>{
  const {moveAnimationSelector,readMoveAnimationSelector}=await import('../dist/move-animation-selector.js');
  const hash='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
  assert.equal(moveAnimationSelector('wrong',10,85),'');
@@ -165,5 +165,47 @@ test('native timing edits write only the expected command bytes and reset exactl
   const {installStockMoveAnimationEdits}=await import('../dist/move-animation-reuse.js');
   const fr=new Uint8Array(await readFile(process.env.PBS_STOCK_FIRERED_ROM));
   await assert.rejects(installStockMoveAnimationEdits(fr,{10:{animationShakeSteps:12}},{write(){assert.fail('unexpected write');}}),/only verified/);
+ }
+});
+
+test('reviewed donor menu extends to Tackle only on exact Emerald and FireRed',async()=>{
+ const {stockAnimationReuseOptions}=await import('../dist/move-animation-reuse.js');
+ const {moveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const emerald='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
+ const fire='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
+ for(const hash of [emerald,fire])for(const id of [10,33]){
+  assert.deepEqual(stockAnimationReuseOptions(hash,id).map(x=>x.donorId),[85,52,55]);
+  assert.match(moveAnimationSelector(hash,id,55),/value="55" selected>Water Gun/);
+  assert.match(moveAnimationSelector(hash,id,52),/value="52" selected>Ember/);
+  assert.equal(moveAnimationSelector(hash,id,null).includes('Impact shake'),id===10);
+ }
+ assert.equal(moveAnimationSelector(emerald,52,85),'');
+ assert.deepEqual(stockAnimationReuseOptions('unknown',33),[]);
+});
+
+test('all reviewed assignments are guarded, atomic and independent', {skip:!process.env.PBS_STOCK_EMERALD_ROM}, async()=>{
+ const {installStockMoveAnimationEdits}=await import('../dist/move-animation-reuse.js');
+ for(const [path,table] of [[process.env.PBS_STOCK_EMERALD_ROM,0x2c8d6c],[process.env.PBS_STOCK_FIRERED_ROM,0x1c68f4]]){
+  if(!path)continue;
+  const original=await readFile(path);
+  const plan=(input,edits)=>{
+   let writes=[];
+   const result=installStockMoveAnimationEdits(input,edits,{int:(...args)=>writes.push(args),write(){assert.fail('Unexpected non-pointer write');}});
+   return {result,writes};
+  };
+  for(const [a,b] of [[52,55],[55,85],[85,52]]){
+   const {result,writes}=plan(original,{10:{animationDonor:a},33:{animationDonor:b}});
+   assert.equal((await result).length,2);
+   assert.deepEqual(writes,[[table+10*4,original.readUInt32LE(table+a*4)],[table+33*4,original.readUInt32LE(table+b*4)]]);
+  }
+  for(const ref of [{animationDonor:999},{animationDonor:33},{animationShake:3}]){
+   const {result,writes}=plan(original,{10:{animationDonor:52},33:ref});
+   await assert.rejects(result,/not been verified/);
+   assert.deepEqual(writes,[]);
+  }
+  const different=Buffer.from(original);different[0xa0]^=1;
+  const {result,writes}=plan(different,{10:{animationDonor:52},33:{animationDonor:55}});
+  await assert.rejects(result,/original US Emerald/);
+  assert.deepEqual(writes,[]);
  }
 });
