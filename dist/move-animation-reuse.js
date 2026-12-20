@@ -46,3 +46,20 @@ export async function reuseEmeraldMoveAnimation(input,moveId,donorId){
  words.setUint32(at(moveId),words.getUint32(at(donorId),true),true);
  return output;
 }
+
+// gameContext supplies the digest of the opened source, not a header-based ID.
+// Export verifies the original bytes again before staging the pointer write.
+export function supportsEmeraldAnimationReuse(sourceHash,moveId){
+ return sourceHash===BASELINE&&moveId===SCRATCH;
+}
+
+export async function installEmeraldMoveAnimationEdits(input,moveEdits,output){
+ const selected=Object.entries(moveEdits||{}).filter(([,edit])=>edit?.animationDonor!=null);
+ if(!selected.length)return [];
+ if(selected.length!==1||selected[0][0]!==String(SCRATCH)||selected[0][1].animationDonor!==THUNDERBOLT)
+  throw Error('That move and donor animation combination has not been verified.');
+ const stock=copyROM(input);
+ const words=await verify(stock);
+ output.int(at(SCRATCH),words.getUint32(at(THUNDERBOLT),true));
+ return ['Battle animation: Scratch uses Thunderbolt’s visuals.'];
+}
