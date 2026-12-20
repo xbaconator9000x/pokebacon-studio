@@ -30,3 +30,69 @@ test('stock Emerald export changes only the selected pointer and not move mechan
  assert.ok(original.subarray(pointer+4).equals(output.subarray(pointer+4)));
  await assert.rejects(reuseEmeraldMoveAnimation(output,10,85),/original US Emerald/);
 });
+
+test('the editor only offers Thunderbolt to verified Emerald Scratch and supports reset',async()=>{
+ const {moveAnimationSelector,readMoveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const hash='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
+ assert.equal(moveAnimationSelector('wrong',10,85),'');
+ assert.equal(moveAnimationSelector(hash,85,10),'');
+ assert.match(moveAnimationSelector(hash,10,85),/value="85" selected>Thunderbolt/);
+ assert.deepEqual(readMoveAnimationSelector(null),{});
+ assert.deepEqual(readMoveAnimationSelector({value:'85'}),{animationDonor:85});
+ assert.deepEqual(readMoveAnimationSelector({value:''}),{animationDonor:null});
+});
+
+test('transaction rejects a forged animation ID before writing',async()=>{
+ const {installEmeraldMoveAnimationEdits}=await import('../dist/move-animation-reuse.js');
+ let mutated=false;
+ const out={int(){mutated=true;}};
+ await assert.rejects(installEmeraldMoveAnimationEdits(new Uint8Array(),{10:{animationDonor:33}},out),/not been verified/);
+ assert.deepEqual(await installEmeraldMoveAnimationEdits(new Uint8Array(),{10:{animationDonor:null}},out),[]);
+ assert.equal(mutated,false);
+});
+
+test('impact shake is a bounded original-animation edit; donor hides and clears it',async()=>{
+ const {moveAnimationSelector,bindMoveAnimationSelector,readMoveAnimationSelector}=await import('../dist/move-animation-selector.js');
+ const hash='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
+ assert.match(moveAnimationSelector(hash,10,null,7),/value="7" selected>Strong/);
+ assert.match(moveAnimationSelector(hash,10,85,null),/id="moveShakePanel" hidden/);
+ assert.doesNotMatch(moveAnimationSelector(hash,11,null,7),/Impact shake/);
+ const anim=new EventTarget();anim.value='';
+ const shake={value:'7',disabled:false},panel={hidden:false};
+ bindMoveAnimationSelector(anim,shake,panel);
+ assert.deepEqual(readMoveAnimationSelector(anim,shake),{animationDonor:null,animationShake:7});
+ anim.value='85';anim.dispatchEvent(new Event('change'));
+ assert.equal(panel.hidden,true);assert.equal(shake.disabled,true);
+ assert.deepEqual(readMoveAnimationSelector(anim,shake),{animationDonor:85,animationShake:null});
+ anim.value='';anim.dispatchEvent(new Event('change'));
+ assert.equal(panel.hidden,false);assert.equal(shake.disabled,false);
+ shake.value='3';
+ assert.deepEqual(readMoveAnimationSelector(anim,shake),{animationDonor:null,animationShake:null});
+ shake.value='99';
+ assert.throws(()=>readMoveAnimationSelector(anim,shake),/Unsupported Scratch/);
+});
+
+test('forged, cross-source and conflicting impact edits never stage a write',async()=>{
+ const {installEmeraldMoveAnimationEdits}=await import('../dist/move-animation-reuse.js');
+ const out={write(){assert.fail('unexpected write');},int(){assert.fail('unexpected write');}};
+ await assert.rejects(installEmeraldMoveAnimationEdits(new Uint8Array(),{10:{animationShake:'7'}},out),/Unsupported Scratch/);
+ await assert.rejects(installEmeraldMoveAnimationEdits(new Uint8Array(),{10:{animationDonor:85,animationShake:7}},out),/only be edited/);
+ await assert.rejects(installEmeraldMoveAnimationEdits(new Uint8Array(),{11:{animationShake:7}},out),/not been verified/);
+ await assert.rejects(installEmeraldMoveAnimationEdits(new Uint8Array(),{10:{animationShake:7}},out),/original US Emerald/);
+});
+
+test('full stock Emerald export changes only one impact command byte; reset restores original', {skip:!process.env.PBS_STOCK_EMERALD_ROM},async()=>{
+ const {GbaMaps}=await import('../dist/rom.js');
+ const {buildRom}=await import('../dist/rom-writer.js');
+ const {romFingerprint}=await import('../dist/rom-project.js');
+ const original=new Uint8Array(await readFile(process.env.PBS_STOCK_EMERALD_ROM)),reader=await new GbaMaps(original,'Emerald.gba').discover();
+ const sourceId=await romFingerprint(original);
+ const build=async strength=>buildRom({maps:[],assets:[],links:[],romEdits:{[sourceId]:{moves:{10:{animationShake:strength}}}}},reader,{sourceId,renderMap(){assert.fail('no map render expected');}});
+ for(const strength of [1,7,null]){
+  const {bytes,dataReports}=await build(strength),expected=Uint8Array.from(original);
+  expected[0x2cfd63]=strength??3;
+  assert.deepEqual(bytes,expected);
+  assert.equal(dataReports.some(report=>report.includes('impact shake')),strength!=null);
+ }
+ assert.equal(original[0x2cfd63],3);
+});

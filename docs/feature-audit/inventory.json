@@ -2582,18 +2582,22 @@
         "cfru"
       ],
       "whyNeeded": "Numeric effect selection is not arbitrary effect authoring; isolate reviewed extension hooks.",
-      "status": "missing",
+      "status": "partial",
       "sourceEvidence": [
         "dist/game-data.js",
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/move-animation-reuse.js",
+        "dist/move-animation-selector.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/move-animation-reuse.test.js",
+        "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md"
       ],
       "dependencies": [
         "REL"
@@ -2608,11 +2612,11 @@
         "Complete applicable Import → Inspect → Edit → Save → Reopen → Export → Execute → Reimport → Validate checks; keep unsupported bytes unchanged."
       ],
       "verification": {
-        "implemented": false,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "implemented": "Stock US Emerald Scratch impact shake and one native animation alias only; no generic script authoring.",
+        "tested": "Full stock ROM output byte diff and mGBA Scratch replay verified for the bounded shake control.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
-        "gameplayVerified": false
+        "gameplayVerified": "Scratch shake on exact stock US Emerald only; no general custom effect verification."
       },
       "backlogGroup": "REL"
     },
