@@ -34,3 +34,10 @@ test('accuracy is bounded and either damage category can make or avoid contact',
  for(const category of ['STATUS','__proto__','special',null])assert.throws(()=>validate({category}),/Physical or Special/);
  for(const contact of [0,1,'false',null,undefined])assert.throws(()=>validate({contact}),/makes contact/);
 });
+
+test('a custom move accepts only a reviewed learner and level 1–100',()=>{
+ const validate=options=>validateCustomSourceMove({engine:'pokeemerald',customSourceMove:{...CUSTOM_MOVE_TEMPLATE,...options}});
+ for(const learner of ['Bulbasaur','Charmander','Squirtle'])for(const level of [1,7,100])assert.doesNotThrow(()=>validate({learner,level}));
+ for(const learner of ['Pikachu','__proto__',null])assert.throws(()=>validate({learner}),/supported starter/);
+ for(const level of [0,101,2.5,'7',undefined])assert.throws(()=>validate({level}),/whole level/);
+});
