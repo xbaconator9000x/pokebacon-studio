@@ -1,12 +1,16 @@
 import fs from 'node:fs';
 import {session,assert} from './qa-harness.mjs';
 import {sourceWorkshop} from '../dist/source-ui.js';
+import {abilityMaker} from '../dist/ability-maker.js';
+import {SOURCE_MOVE_EFFECT_RUNTIME} from '../dist/source-move-effects.js';
+import {CUSTOM_MOVE_GUARDS,CUSTOM_MOVE_TEMPLATE} from '../dist/emerald-source-custom-move.js';
+import {prepareSourceExport} from '../dist/source-project.js';
 import {EMERALD_ABILITY_PATH} from '../dist/emerald-source-ability.js';
 import {readSourceZip,sourceText} from '../dist/source-archive.js';
 
 const root=process.env.PB_ABILITY_EXPANSION;
 if(!root)throw Error('Set PB_ABILITY_EXPANSION to the pinned Expansion checkout.');
-const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h','include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h',EMERALD_ABILITY_PATH];
+const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h','include/constants/pokemon.h','include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h',EMERALD_ABILITY_PATH,...SOURCE_MOVE_EFFECT_RUNTIME.map(x=>x[0]),...CUSTOM_MOVE_GUARDS.map(x=>x[0])];
 const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
 const s=await session({},true),{$,w}=s;
 globalThis.document=w.document;
@@ -51,5 +55,58 @@ try{
  assert.equal(project.sourceEngine.customSourceAbility,undefined);
  $('#sourceClearFluffy').onclick();
  assert.equal(project.sourceEngine.fluffyRecipe,undefined);
- console.log('PASS Ability rules tab, preview, queue, project reopen, exported ZIP and clear.');
+ let submit;
+ const maker=abilityMaker({...api,modal(t,h,fn){api.modal(t,h);submit=fn;}});
+ await maker.open();$('#abilityMakerNew').click();
+ $('#makerAbilityName').value='Static Shell';
+ const conditions=[['contact',50],['ice',50],['contact_electric',50],['ground',150]];
+ for(const [i,[type,value]] of conditions.entries()){
+  $('#makerAbilityRuleAdd').click();
+  $('#maWhen'+i).value='damage_calculation';
+  $('#maIf'+i).value=type;
+  $('#maTarget'+i).value='self';
+  $('#maEffect'+i).value='damage_multiplier';
+  $('#maValue'+i).value=value;
+  $('#maParam'+i).value='incoming';
+  $('#maValue'+i).onchange();
+ }
+ assert.match($('#makerAbilityPreview').textContent,/electric contact ×0.25/);
+ assert.match($('#maStatus2').textContent,/Not supported for direct ROM install/);
+ submit();
+ const ab=project.abilityStudio.abilities.find(x=>x.name==='Static Shell');
+ assert.deepEqual(ab.rules,conditions.map(([type,value])=>r(type,value)));
+ project.sourceEngine.moveEffects=[{move:'MOVE_SCRATCH',rules:[{condition:'hit',effect:'confuse',chance:100}]}];
+ project.sourceEngine.customSourceMove=CUSTOM_MOVE_TEMPLATE;
+ await reopened.open('abilities');
+ const choice=$('#sourceFluffyRecipe');
+ choice.value=[...choice.options].find(o=>o.textContent==='Static Shell').value;
+ choice.onchange();
+ assert.match($('#sourceAbilityPreview').textContent,/Ice: 50% ranged \/ 25% contact/);
+ assert.match($('#sourceAbilityPreview').textContent,/Electric: 100% ranged \/ 25% contact/);
+ assert.match($('#sourceAbilityPreview').textContent,/Ground: 150% ranged \/ 75% contact/);
+ $('#sourceCustomSpecies').value='Squirtle';
+ $('#sourceCustomDescription').value='Softens incoming blows.';
+ $('#sourceBindCustomAbility').onclick();
+ assert.equal(project.sourceEngine.customSourceAbility.recipeId,ab.id);
+ project=JSON.parse(JSON.stringify(project));
+ const withTypes=sourceWorkshop(api);
+ await withTypes.open('abilities');
+ assert.match($('#sourceAbilityPreview').textContent,/Electric: 100% ranged \/ 25% contact/);
+ await withTypes.open('build');
+ await $('#sourceExport').onclick();
+ assert.deepEqual(errors,[]);
+ const extended=await readSourceZip(await exports[1].arrayBuffer());
+ const code=sourceText(extended.get(EMERALD_ABILITY_PATH));
+ assert.match(code,/TYPE_ICE\)\s*modifier = contact \? 1024 : 2048/);
+ assert.match(code,/TYPE_ELECTRIC\)\s*modifier = contact \? 1024 : 4096/);
+ assert.match(code,/TYPE_GROUND\)\s*modifier = contact \? 3072 : 6144/);
+ assert.match(sourceText(extended.get('src/data/moves_info.h')),/MOVE_PB_STONE_TAP/);
+ const drift=new Map(files);
+ const path='include/constants/pokemon.h', bad=files.get(path).slice();
+ bad[0]^=1;drift.set(path,bad);
+ assert.throws(()=>prepareSourceExport(drift,project.sourceEngine,project),/exact reviewed Emerald Expansion/);
+ if(process.env.PB_NATIVE_ABILITY_TYPES_FIXTURE)for(const p of [EMERALD_ABILITY_PATH,'include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h']){
+  assert.deepEqual(extended.get(p),new Uint8Array(fs.readFileSync(process.env.PB_NATIVE_ABILITY_TYPES_FIXTURE+'/'+p)),p);
+ }
+ console.log('PASS editable ability rules, typed preview, queue, project reopen, exact ZIP/source bytes, move co-export, and unsupported source guard.');
 }finally{await s.close();}

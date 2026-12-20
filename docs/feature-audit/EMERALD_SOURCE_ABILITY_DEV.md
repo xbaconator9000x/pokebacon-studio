@@ -9,7 +9,7 @@ adapter is checked against rh-hideout/pokeemerald-expansion at
 
 1. Save a recipe in **Ability maker** with incoming damage multiplier rules.
 2. Attach the matching source in **Engine & source → Ability rules**.
-3. Pick the recipe, review the six damage factors, and choose **Queue Fluffy rules**.
+3. Pick the recipe, review the damage factors, and choose **Queue Fluffy rules**.
 4. Build the ROM or export the source ZIP and rebuild externally.
 
 Contact uses the engine’s existing effective-contact helper, including
@@ -48,3 +48,35 @@ actions are not implemented. No ROM or save is part of the source export.
 
 Run the pinned-source tests and source-workshop test above to verify source
 export, the new species assignment, independent Fluffy editing and clear.
+
+## Ice, Electric and Ground
+
+On the exact reviewed Emerald Expansion 4da9230 and 1.17.2 source, **Ability
+maker** also supports incoming Ice, Electric and Ground damage rules. Each
+type can match all hits of that type, contact hits only, or non-contact hits
+only. Keep the trigger on **Damage calculation**, target **Self**, effect
+**Damage multiplier** and parameter `incoming`. A 50% contact rule and a
+50% contact Electric rule reduce an Electric contact hit to 25% of its
+otherwise calculated damage. An Electric non-contact hit is unaffected.
+
+These conditions work with either **Queue Fluffy rules** or **Queue new
+ability**. The new ability replaces only the selected starter's primary
+ability, at a distinct ability ID; the hidden ability remains. The added
+types are not supported by the direct ROM compiler. The additional source
+types are also locked if the reviewed battle code or type definitions have
+changed. Existing Fire, Water and contact recipes retain their original
+exported code unless a new type is used.
+
+The original **Static Shell** test recipe has contact 50%, Ice 50%, contact
+Electric 50% and Ground 150%. Queue it for Squirtle with in-game description
+`Softens incoming blows.` and export into a disposable 1.17.2 checkout.
+Copy `qa/native/emerald-source-ability-types.c` into `test/battle/ability/`
+and run `make check TESTS="PokeBacon allocated ability"` in the native
+Expansion test runner. The fixture compares Ice Beam, Thunder Punch,
+Thunderbolt, Earthquake and Swift against stock Rain Dish.
+
+`PB_ABILITY_EXPANSION=CLEAN_EXPANSION MAP_STUDIO_QA_RUNTIME=NODE_MODULES
+node scripts/test-emerald-source-ability-ui.mjs` tests the actual Ability
+maker and source workshop, including project reopen and co-export with
+new and existing move edits. Set `PB_NATIVE_ABILITY_TYPES_FIXTURE` to the
+disposable build to compare all four authored ability files byte for byte.

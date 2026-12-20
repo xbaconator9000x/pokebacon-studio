@@ -1,5 +1,6 @@
 import {abilityDefinitions} from './ability-native.js';
-import {matchesIncomingAbilityCondition} from './effect-recipes.js';
+import {crc32} from './zip.js';
+import {EXTRA_SOURCE_DAMAGE_TYPES,EXTRA_SOURCE_DAMAGE_CONDITIONS,matchesIncomingAbilityCondition} from './effect-recipes.js';
 import {sourceBytes, sourceText} from './source-archive.js';
 
 // Verified with pokeemerald-expansion 79dd436920845ebc145577649de624f65298c209.
@@ -24,7 +25,7 @@ const originalCase=[
  '        }',
  '        break;',
 ].join('\n')+'\n';
-const conditions=new Set(['always','contact','non_contact','contact_non_fire','contact_fire','non_contact_fire','contact_water','non_contact_water','fire','water']);
+const conditions=new Set(['always','contact','non_contact','contact_non_fire','contact_fire','non_contact_fire','contact_water','non_contact_water','fire','water',...EXTRA_SOURCE_DAMAGE_CONDITIONS]);
 const once=(s,v)=>s.indexOf(v)>=0&&s.indexOf(v)===s.lastIndexOf(v);
 export function emeraldAbilitySupport(files,engine){
  if(engine!=='pokeemerald'||!files?.has('include/config/battle.h')||!files.has(EMERALD_ABILITY_PATH))return null;
@@ -39,13 +40,28 @@ export function emeraldAbilitySupport(files,engine){
  const eol=original.includes('\r\n')?'\r\n':'\n',anchor=originalCase.replaceAll('\n',eol);
  return once(original,anchor)?{original,anchor,eol}:null;
 }
+const extraConditions=new Set(EXTRA_SOURCE_DAMAGE_CONDITIONS);
+const extendedTypesHeader='include/constants/pokemon.h';
+const matchesBytes=(bytes,size,checksum)=>bytes?.length===size&&crc32(bytes)===checksum;
+export const usesExtendedAbilityTypes=rules=>rules?.some(r=>extraConditions.has(r?.condition))||false;
+export function supportsExtendedAbilityTypes(files,engine){
+ if(engine!=='pokeemerald'||!matchesBytes(files?.get(extendedTypesHeader),15671,0x47d61a97))return false;
+ const battle=files.get(EMERALD_ABILITY_PATH);
+ return matchesBytes(battle,424256,0x3d450eb9)||matchesBytes(battle,424086,0x4805134f);
+}
+function guardExtendedAbilityTypes(original,files,engine,rules){
+ if(usesExtendedAbilityTypes(rules)&&(!supportsExtendedAbilityTypes(original,engine)
+    ||!matchesBytes(files?.get(extendedTypesHeader),15671,0x47d61a97)))
+  throw Error('Ice, Electric and Ground rules require the exact reviewed Emerald Expansion battle source.');
+}
+export const emeraldAbilityFactorTypes=rules=>['other','fire','water',...EXTRA_SOURCE_DAMAGE_TYPES.filter(type=>rules.some(r=>[type,'contact_'+type,'non_contact_'+type].includes(r?.condition)))];
 export function emeraldAbilityFactors(rules){
  if(!Array.isArray(rules)||rules.length<1||rules.length>32)throw Error('Use 1–32 incoming damage rules.');
  for(const [i,r] of rules.entries())if(!r||!['damage_calculation','always'].includes(r.when)||r.effect!=='damage_multiplier'
   ||r.parameter!=='incoming'||(r.target&&r.target!=='self')||!conditions.has(r.condition)
   ||!Number.isFinite(r.value)||r.value<1||r.value>400)
-   throw Error('Rule '+(i+1)+': use incoming Fire, Water or contact damage rules from 1% to 400%. Immunity and event effects are not supported.');
- return ['other','fire','water'].map(type=>[false,true].map(contact=>{
+   throw Error('Rule '+(i+1)+': use incoming Fire, Water, Ice, Electric, Ground or contact damage rules from 1% to 400%. Immunity and event effects are not supported.');
+ return emeraldAbilityFactorTypes(rules).map(type=>[false,true].map(contact=>{
   const value=rules.reduce((factor,r)=>matchesIncomingAbilityCondition(r.condition,type,contact)?factor*r.value/100:factor,1);
   const coefficient=Math.round(value*4096);
   if(coefficient<1||coefficient>65535)throw Error('Combined rules must fit Emerald’s Q4.12 damage multiplier.');
@@ -57,26 +73,29 @@ export function sourceAbilityRecipe(project,id){
  if(matching.length!==1)throw Error('The selected ability recipe is missing or duplicated. Choose it again in Engine & source.');
  return matching[0];
 }
-export function applyEmeraldSourceAbility(files,engine,id,project){
+export function applyEmeraldSourceAbility(files,engine,id,project,original=files){
  if(id===undefined)return files;
  const target=emeraldAbilitySupport(files,engine);
  if(!target)throw Error('The attached source does not match the verified stock Emerald Expansion Fluffy case. Remove the binding or reattach supported source.');
- const factors=emeraldAbilityFactors(sourceAbilityRecipe(project,id).rules);
- const body=emeraldAbilityCase('ABILITY_FLUFFY',factors,target.eol);
+ const {rules}=sourceAbilityRecipe(project,id);
+ guardExtendedAbilityTypes(original,files,engine,rules);
+ const factors=emeraldAbilityFactors(rules);
+ const body=emeraldAbilityCase('ABILITY_FLUFFY',factors,target.eol,emeraldAbilityFactorTypes(rules));
  const next=new Map(files);
  next.set(EMERALD_ABILITY_PATH,sourceBytes(target.original.replace(target.anchor,()=>body)));
  return next;
 }
-function emeraldAbilityCase(symbol,factors,eol){
+function emeraldAbilityCase(symbol,factors,eol,types){
  return [
   '    case '+symbol+':',
   '    {',
-  '        // PokeBacon: incoming rules compiled to six Q4.12 coefficients.',
+  '        // PokeBacon: incoming rules compiled to '+(types.length===3?'six':types.length*2)+' Q4.12 coefficients.',
   '        bool32 contact = '+contactCall+';',
   '        if (ctx->moveType == TYPE_FIRE)',
   '            modifier = contact ? '+factors[1][1]+' : '+factors[1][0]+';',
   '        else if (ctx->moveType == TYPE_WATER)',
   '            modifier = contact ? '+factors[2][1]+' : '+factors[2][0]+';',
+  ...types.slice(3).flatMap((type,i)=>['        else if (ctx->moveType == TYPE_'+type.toUpperCase()+')','            modifier = contact ? '+factors[i+3][1]+' : '+factors[i+3][0]+';']),
   '        else',
   '            modifier = contact ? '+factors[0][1]+' : '+factors[0][0]+';',
   '        recordAbility = (modifier != UQ_4_12(1.0));',
@@ -129,12 +148,13 @@ export function validEmeraldCustomText(name,description){
  return typeof name==='string'&&/^[A-Za-z][A-Za-z0-9 ]{0,15}$/.test(name)&&name===name.trim()
   &&typeof description==='string'&&/^[A-Za-z0-9 .,!?-]{1,26}$/.test(description)&&description===description.trim();
 }
-export function applyEmeraldCustomAbility(files,engine,binding,project){
+export function applyEmeraldCustomAbility(files,engine,binding,project,original=files){
  if(binding===undefined)return files;
  if(!emeraldCustomAbilitySupport(files,engine).includes(binding.species))
   throw Error('This source does not match the stock Emerald Expansion custom ability sites.');
  const recipe=sourceAbilityRecipe(project,binding.recipeId);
  if(!validEmeraldCustomText(recipe.name,binding.description))throw Error('Use a name of up to 16 letters, numbers or spaces starting with a letter and a short plain-text description (up to 26 characters).');
+ guardExtendedAbilityTypes(original,files,engine,recipe.rules);
  const battle=emeraldAbilitySupport(files,engine), factors=emeraldAbilityFactors(recipe.rules);
  const en=sourceText(files.get(enumPath)), info=sourceText(files.get(infoPath)), sp=sourceText(files.get(speciesPath));
  const site=customSpeciesSite(sp,binding.species), next=new Map(files), symbol=EMERALD_CUSTOM_ABILITY;
@@ -142,6 +162,6 @@ export function applyEmeraldCustomAbility(files,engine,binding,project){
  const entry='    ['+symbol+'] =\n    {\n        .name = _("'+recipe.name+'"),\n        .description = COMPOUND_STRING("'+binding.description+'"),\n    },\n';
  next.set(infoPath,sourceBytes(info.replace(infoTail,()=>infoTail.slice(0,-2)+'\n'+entry+'};')));
  next.set(speciesPath,sourceBytes(sp.slice(0,site.at)+site.row.replace(site.old,symbol)+sp.slice(site.at+site.row.length)));
- next.set(EMERALD_ABILITY_PATH,sourceBytes(battle.original.replace(battle.anchor,()=>emeraldAbilityCase(symbol,factors,battle.eol)+battle.anchor)));
+ next.set(EMERALD_ABILITY_PATH,sourceBytes(battle.original.replace(battle.anchor,()=>emeraldAbilityCase(symbol,factors,battle.eol,emeraldAbilityFactorTypes(recipe.rules))+battle.anchor)));
  return next;
 }
