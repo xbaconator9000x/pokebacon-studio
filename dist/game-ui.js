@@ -58,7 +58,6 @@ export function gameWorkshop(api){
   const contact=1,fields=[['type','moveType'],['power','movePower'],['accuracy','moveAccuracy'],['pp','movePP'],['priority','movePriority'],['secondaryChance','moveChance']];
   let behaviour={effect:v.effect,target:v.target,flags:v.flags},copiedBehaviour=false;
   const presets=verifiedStockMovePresets(state.context.hash,p,state.context.data.moves);
-  let presetApplied=false;
   const effectiveNames=state.context.data.moves.map(m=>effective('moves',m.id));
   const n=(k,control,label,min,max)=>has(k)?number(control,label,v[k],min,max):'';
   api.modal('Move · '+v.name,`<p class="hint-line">Editing move slot #${id}. Any Pokémon or trainer using this slot will get the edited move. Animation edits apply only when the Battle animation controls are available.</p>
@@ -78,7 +77,7 @@ export function gameWorkshop(api){
   ${resetHTML}`,()=>{
    const patch=Object.fromEntries(fields.filter(([k])=>has(k)).map(([k,control])=>[k,+$('#'+control).value]));
    if($('#moveName').value!==state.context.data.moves[id].name||edits().moves?.[id]?.name!==undefined)patch.name=$('#moveName').value;
-   if(presetApplied&&patch.power<1)throw Error('This battle preset needs a move with positive power.');
+   if(presets.some(x=>x.effect===behaviour.effect)&&patch.power<1)throw Error('Recharge and recoil need a move with positive power.');
    if(classic){
     const flags=(behaviour.flags&~contact)|Number($('#moveContact').checked);
     if(copiedBehaviour)Object.assign(patch,behaviour,{flags});
@@ -97,7 +96,7 @@ export function gameWorkshop(api){
      const copied=fields.filter(([key])=>whole||key==='secondaryChance');
      // Validate before changing the form; hacks can contain out-of-range or unverified values.
      applyGameDataEdits(state.context.reader.bytes,p,{moves:{[id]:{...picked,...Object.fromEntries(copied.map(([key])=>[key,source[key]]))}}},{write(){},int(){},allocate(){return 0x1000000;}});
-     behaviour=picked;copiedBehaviour=true;presetApplied=false;
+     behaviour=picked;copiedBehaviour=true;
      for(const [key,control] of copied)$('#'+control).value=String(source[key]);
      $('#moveContact').checked=!!(source.flags&contact);
      status.textContent=(whole?'Settings':'Battle behaviour')+' copied from '+source.name+'. Save to apply.';
@@ -111,7 +110,7 @@ export function gameWorkshop(api){
    if(!chosen){status.textContent='Choose a battle preset first.';return;}
    behaviour={...behaviour,effect:chosen.effect,target:chosen.target};
    $('#moveChance').value=String(chosen.secondaryChance);
-   copiedBehaviour=true;presetApplied=true;
+   copiedBehaviour=true;
    status.textContent=chosen.label+'. Save move to apply.';
   };
   $('#planMoveEffects').onclick=()=>editMovePlan(id);

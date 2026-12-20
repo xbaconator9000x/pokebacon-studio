@@ -44,6 +44,9 @@ test('private English FireRed 1.0 export applies only the selected native effect
   assert.equal(Buffer.compare(output.bytes.subarray(target+1),bytes.subarray(target+1)),0);
   const edited=readGameData(output.bytes,c.profile).moves[33];
   assert.deepEqual(edited,{...stock,effect});
+  const invalid=structuredClone(project);
+  editsFor(invalid,c.hash,true).moves[33].power=0;
+  await assert.rejects(buildRom(invalid,reader,{sourceId:c.hash,renderMap(){throw Error('No linked maps changed.');}}),/positive power/);
   if(process.env.PB_PRIVATE_PRESET_TEST_DIR)writeFileSync(join(process.env.PB_PRIVATE_PRESET_TEST_DIR,id+'.gba'),output.bytes);
  }
 });

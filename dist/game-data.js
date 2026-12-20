@@ -854,6 +854,7 @@ function applyGameDataEdits(source, p, edits, output) {
     }
     const id = integer(Number(idText), 1, p.moveCount - 1, "Move"), at = p.moves + id * (p.moveStride || 12), b = record(source, at, p.moveStride || 12);
     patchFields(b, patch, [["effect", 0, 1, 0, 213], ["power", 1, 1, 0, 255], ["type", 2, 1, 0, p.typeMax||17], ["accuracy", 3, 1, 0, 100], ["pp", 4, 1, 1, 255], ["secondaryChance", 5, 1, 0, 100], ["target", 6, 1, 0, 255], ["priority", 7, 1, -7, 7], ["flags", 8, 1, 0, 255]]);
+    if(p.sourceSha256===STOCK_FIRE_RED_SHA&&FRLG_MOVE_PRESETS.some(preset=>preset.effect===b[0])&&!b[1])throw Error('Recharge and recoil need a move with positive power.');
     if (patch.name !== void 0) {
       const n = record(source, p.moveNames + id * 13, 13);
       writeName(n, 0, 13, patch.name);
