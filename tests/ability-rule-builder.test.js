@@ -1,3 +1,5 @@
+import { applyAbilityRuleTemplate } from '../dist/ability-maker.js';
+import { ABILITY_TEMPLATES } from '../dist/effect-recipes.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nativeAbilityRuleIssues, validateNativeAbility, abilityMultipliers } from '../dist/ability-native.js';
@@ -31,4 +33,26 @@ test('unsupported rows and excessive stacked coefficients are both rejected befo
  const a=recipe([damage('always',401)]);
  assert.throws(()=>validateNativeAbility(a),/Rule 1: No verified native hook/);
  assert.throws(()=>validateNativeAbility(recipe(Array.from({length:3},()=>damage('always',400)))),/zero through ×32/);
+});
+
+test('template selection supports detached rule append/replace and a hard 32-rule cap',()=>{
+ const previous=[damage('always',73)];
+ const template=ABILITY_TEMPLATES.rain_cycle.rules;
+ const appended=applyAbilityRuleTemplate(previous,template,'append');
+ const replaced=applyAbilityRuleTemplate(previous,template,'replace');
+ assert.equal(appended.length,3);
+ assert.deepEqual(replaced,template);
+ assert.deepEqual(nativeAbilityRuleIssues(appended),['','','']);
+ appended[0].value=15;replaced[0].parameter='hail';
+ assert.equal(previous[0].value,73);
+ assert.equal(template[0].parameter,'rain');
+ assert.throws(()=>applyAbilityRuleTemplate(Array(31).fill(previous[0]),template,'append'),/32 rules/);
+});
+
+test('added templates map to existing guarded event aliases',()=>{
+ for(const key of ['drizzle','snow_warning','speed_boost','rain_cycle']){
+  const { rules }=ABILITY_TEMPLATES[key];
+  assert.ok(nativeAbilityRuleIssues(rules).every(issue=>!issue));
+  assert.doesNotThrow(()=>validateNativeAbility(recipe(rules)));
+ }
 });
