@@ -435,9 +435,11 @@ The rest of the data works in the same way: pick it, change it, save.
 
 ### Moves
 
-1. Moves tab, then pick a move.
-2. Change power, accuracy, PP, type and the other fields shown.
-3. Save.
+This does not add a move slot, edit animations or create new battle rules. On other supported tables, only editable fields are shown.
+
+1. Open Moves and pick the slot you want to edit. Existing learnsets and trainer teams still point to it.
+2. On classic move tables, open Start from another move. Copy move settings takes its stats and behaviour; Copy battle behaviour only leaves type, power, accuracy, PP and priority alone. Both keep the slot’s name and animation. Makes contact can be switched separately.
+3. Check the fields, then Save move and compile. Test the move in battle. Some charge, recharge, recoil and damage effects depend on the original move ID.
 
 ### Trainers
 

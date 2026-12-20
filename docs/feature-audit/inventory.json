@@ -2521,6 +2521,8 @@
         "target",
         "priority",
         "flags",
+        "copy from existing move slot",
+        "contact toggle on classic tables",
         "category"
       ],
       "references": [
@@ -2533,6 +2535,7 @@
       "status": "partial",
       "sourceEvidence": [
         "dist/game-data.js",
+        "dist/game-ui.js",
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
@@ -2540,6 +2543,7 @@
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
+        "tests/rse-game-data.test.js",
         "tests/creature-import.test.js",
         "tests/sprite-workbench.test.js"
       ],
@@ -2557,7 +2561,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. No emulator battle verification.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
