@@ -15,3 +15,9 @@ Source that differs in the reviewed files is rejected rather than patched.
 This does not add a new item or form, change a species into an unrelated species,
 modify a compiled GBA ROM, or enable the rule on Heart & Soul. Olliwat holding
 Snag remains a target for a future source adapter with both records available.
+
+The prototype was built from exported tables with a test-only boot probe.
+mGBA returned the expected results for both new triggers, the old Dialga
+item no longer triggering, retaining Origin Forme while the new item is held,
+and reverting both entries when the item is removed. This probe calls the
+native resolver; it is not a party menu, battle or save/reload playtest.
