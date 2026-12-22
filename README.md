@@ -5,9 +5,17 @@ Development tracking: [capability audit and current roadmap](docs/feature-audit/
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
 The audit distinguishes implemented, tested, integrated and released features.
 
-Development draft: [player throwing animation editing](docs/tutorials/player-throwing-sprites.md) (not in 4.75.1).
-
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
+
+## What's new in 4.75.2
+
+- **Engine settings:** in **Game workshop → More → Engine settings**, turn on National Mode for new games, change Safari Zone steps (1–65,535), or simplify Hoenn fishing so only one successful hook is needed. Availability depends on a verified native code layout. These edit the exported ROM, not just a Studio project note. National Mode doesn't hand out the Pokédex early or remove other story restrictions.
+- **Player throwing animations:** open a compatible ROM, then **Sprite workshop → ROM · Player throwing animations** (or **Player & custom characters**). Edit each original throwing pose, use the original pose as a trace ghost, copy a template or use a blank frame, and preview the game's original sequence. Trace ghosts don't appear in your export. The throwing palette is separate from your other sprites.
+- Checked native slots for FireRed US 1.0/1.1, LeafGreen US 1.1, Emerald US 1.0, Ruby US 1.1 and Sapphire US 1.2. ROM slots stay separate, and the source ROM stays untouched. Unsupported revisions and custom frame layouts are not guessed.
+
+Compatible FireRed and Emerald source options are also available in **Engine & source → Features**. Rebuild the source to use them; source export checks are separate from the compiled-ROM gameplay tests.
+
+[Engine settings walkthrough](docs/tutorials/README.md#native-engine-settings) · [Player throwing animation walkthrough](docs/tutorials/player-throwing-sprites.md)
 
 ## What's new in 4.75.1
 

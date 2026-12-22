@@ -1,4 +1,4 @@
-# Player throwing animations (development draft)
+# Player throwing animations (4.75.2)
 
 This is separate from a Pokémon's battle back sprite, a trainer portrait, or a walking NPC.
 
@@ -28,4 +28,4 @@ Frames are 64 × 64 indexed 4bpp; colour zero is transparent. A throw sequence h
 - Private original ROM checks: extract all existing slots, edit a frame, export and rediscover it; other poses remain identical. The FireRed 1.0 mobile component test uses an actual ROM, selects another template, checks the blank frame's exported PNG contains no reference pixels, changes frames, copies a pose, uses per-frame undo, cancels all-pose replacement, then confirms it.
 - For the local mobile browser test, provide your own authorised ROM using `PB_THROW_TEST_ROM`, and the existing browser QA dependencies using `MAP_STUDIO_QA_RUNTIME` and `MAP_STUDIO_CHROMIUM`, then run `node scripts/test-throwing-sprite-ui.mjs`. The test serves the ROM only to loopback and does not upload or publish it.
 - Emerald 1.0 private mGBA proof: original save fixture, native encounter and four visibly distinct test pose colours during the normal trainer send-out. This is not a new battle animation engine.
-- Browser/ROM tests are not evidence of an installed Android release. This feature is not in the 4.75.1 public release.
+- Browser and native ROM tests cover the stated layouts. A physical Android install and complete send-out playthrough on each supported game remains unverified.

@@ -1,0 +1,9 @@
+# Simplified fishing native acceptance
+
+Prior actual-ROM validation: BPEE rev 0 (US Emerald), AXVE rev 1 (US Ruby), AXPE rev 2 (US Sapphire). Only two bytes differ after enable, the import reads back enabled, and reset restores all ROM bytes exactly. Sites: 0x8cc16/0x5a686/0x5a68a respectively. Original opcode 0x2020 is replaced by 0xe01e, skipping repeated round checks after the first successful input; branch returns FALSE from the same native routine. The regular bite test, timeout, rod and encounter data are untouched.
+
+Prior actual mGBA acceptance (Emerald only): disposable generated Route 103 save, seed Super Rod in registered item and key pocket. No player position mutation in successful test. Cold Continue, right 64 frames, idle 24, up 48, idle 24, right 128, idle 40 reached shoreline. At same starting state and same timing, both stock and patched ROMs showed "Oh! A bite!". One timely A press: stock returned to fishing dots, patched displayed "A POKéMON's on the hook!", and advancing the non-timed dialogue opened actual Lv. 39 female Wailmer battle. Different seed on patched ROM showed "Not even a nibble..."; withholding A after bite showed "It got away...". Native capture verified these on LCD frames, not simulated.
+
+Temporary capture files and ROM test fixtures from that execution did not survive the workspace reset. They were not published. Ruby/Sapphire actual fishing gameplay is untested; reversible byte-patch checks only. FireRed/LeafGreen already use simpler stock fishing, and no new option is provided. This is not a claim for unrecognised ROMs or versions.
+
+New reconstructed tests pass for all three exact instruction patterns, preserving all other bytes, checking branch target, exact reset, rejection of unknown ROM/revision, truncated ROM, malformed fingerprint, chance table, opcode, unsupported values and unrelated IDs.
