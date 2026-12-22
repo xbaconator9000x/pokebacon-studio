@@ -12,7 +12,7 @@ Scope: the GBA battle editor only. A supported move table does not establish sup
 | Shattered | Only fields recognised by that game's adapter | No reviewed native preset | The exact guarded profile can install supported rule combinations, including Fire/Water × contact/non-contact |
 | Tested Jessie & James English 1.1 and Unbound 2.1.1.1 | Writable move table not recognised; no writes | Not available | Portable design recipes, not a native custom install |
 
-Ordered move **When / If / Then** plans are project-only. Exporting an ability recipe carries editable conditions and actions, not native assignment IDs or bindings. Ability recipe transfer was exercised with FireRed, LeafGreen, Emerald and Heart & Soul profile fixtures; this does not establish game execution.
+Ordered move **When / If / Then** plans in the ROM editor are project-only. The pinned source adapter below is a separate path. Exporting an ability recipe carries editable conditions and actions, not native assignment IDs or bindings. Ability recipe transfer was exercised with FireRed, LeafGreen, Emerald and Heart & Soul profile fixtures; this does not establish game execution.
 
 LeafGreen proof: build the pinned [pret/pokefirered source](https://github.com/pret/pokefirered/tree/ce6406d8c2eaf46d543c8a2606de0c3cb1951982) with its original compiler using `make compare_leafgreen`. It must match the upstream LeafGreen checksum. Run the private exact-file regression with `PB_STOCK_LEAFGREEN_ROM`. This checks both native exports and rejects zero-power presets. It is not a LeafGreen battle replay. Ruby and Sapphire use pinned [pret/pokeruby source](https://github.com/pret/pokeruby/tree/5784633ce4ef7ade1a7f2d2d0c288e3d5e6cdd7f), with `make compare_ruby` and `make compare_sapphire`. The exact-byte private regressions use `PB_STOCK_RUBY_ROM` and `PB_STOCK_SAPPHIRE_ROM`. These stock source hashes gate the native move table; modified Ruby/Sapphire headers cannot inherit it.
 
@@ -54,3 +54,31 @@ This writes only the recipient's word in the original animation script table, no
 The exact-stock private checks verify all three donors against both slots on both games, rejection of an invalid second edit without writing the first, and preservation of every unrelated byte. The editor integration verifies menus, Scratch and Tackle saving separately, choosing different donors after cold reopen, clearing one while retaining the other, and full byte-identical reset. Reproduce using `scripts/test-stock-expanded-animation.mjs` with `PBS_STOCK_EMERALD_ROM` and/or `PBS_STOCK_FIRERED_ROM` and the normal QA runtime variables.
 
 Ruby preview proof: the exact Ruby source build replays original input into Torchic’s Scratch menu against Poochyena. The three native variants (original, Thunderbolt visuals, stronger original shake) show distinct effects, with move ID 10, the same damage and 34 PP, and matching settled HP for both battlers. The 412px editor regression uses the same exact ROM and verifies Stop, no preview writes, visual export, reopening and byte-identical reset. Run `scripts/test-ruby-move-preview-native.mjs` and `scripts/test-native-move-preview.mjs --ruby` with `PBS_STOCK_RUBY_ROM` pointing to the exact private build. No ROM, save or state is bundled.
+## Source build: native secondary effects and Fluffy
+
+The ROM move editor's extra-effect plans and the source editor are separate. An ordinary ROM plan is not executable. With matching Emerald Expansion source, open **Engine & source → Move effects** to attach one to three ordered effects to an eligible existing damaging move. Each row has a chance and either the hit condition or hit plus target raised stats this turn. The supported actions are burn, paralysis, poison, confusion, and flinch. The tool does not replace existing scripted or multi-target behaviour. See [source move effect verification](EMERALD_SOURCE_MOVE_EFFECTS_DEV.md).
+
+In **Ability maker**, build an incoming damage recipe, then use **Engine & source → Ability rules** to bind it to the verified existing Fluffy slot. Multiple matching Fire, Water and contact rules combine. This changes all existing Fluffy users; it does not create or rename an ability, change a species slot, or export immunity or turn triggers on this adapter. See [source ability verification](EMERALD_SOURCE_ABILITY_DEV.md). Stock GBA ROMs and other engine layouts do not inherit either source adapter.
+
+The combined test saves and restores both bindings, exports them to distinct native source files, and verifies that removing either binding leaves the other export intact. Run `PB_COMBINED_EXPANSION=/path/to/audited-4da9230 node --test tests/battle-source-authoring-integration.test.js` privately. The imported files remain unchanged. Rebuild the edited source before playtesting.
+
+### Allocation and in-engine acceptance
+
+The source Ability rules tab can also allocate one new ID with an original name and description, then install it as the primary ability of one of three checked source entries: Bulbasaur, Charmander or Squirtle. It does not overwrite Fluffy, other slots or later evolutions. Native proof is on the exact Emerald Expansion 1.17.2 pin (`79dd4369`) using an instrumented mGBA boot probe, not a full trainer battle. The combined source regression also checked allocation, a separate Fluffy override and edited moves in the same `4da9230` source export. See [the ability note](EMERALD_SOURCE_ABILITY_DEV.md) for scope, guard and proof.
+
+On the two reviewed Emerald Expansion source revisions, a new ability can
+also run the stock switch-in rain effect. In Ability maker use the Drizzle
+template, give the recipe its own name, then queue it as a **new ability**.
+You can keep supported incoming damage rules in the same recipe. Rain is
+not available for the Fluffy override. The native weather system decides its
+duration, item extension and when other weather blocks it. This does not
+compile Rain Cycle's end-of-turn healing or change the direct ROM adapter.
+
+
+The `4da9230` mGBA engine test exercised both versions of the same Scratch rule: when the foe used Harden, burn applied before confusion; when the foe used Celebrate, only confusion applied. Scratch kept its own animation. The two selected compiler edits also linked together in an uninstrumented `4da9230` production build. This does not add a new move ID or prove unrestricted emitted rules.
+
+Move allocation remains distinct. In the audited engine, appending after the Z/Max ranges can bypass ordinary selection and substitute a type name in battle messages (the native code checks `MOVES_COUNT`); inserting before the ranges would renumber existing IDs. The guarded source workshop now allocates one stable appended move ID without renumbering existing moves on the pinned 4da9230 or Emerald Expansion 1.17.2 (79dd4369) builds. The separate ordered-effect compiler accepts both audited runtimes for eligible existing moves. This does not support a general range or arbitrary engines. See [new move creation](EMERALD_CUSTOM_MOVE_EDITOR.md) for learner, accuracy and category controls and emulator evidence.
+
+The fully combined `4da9230` export (new Squirtle ability, separate Fluffy override, ordered Scratch) linked as an ordinary 32 MiB ROM. In a separate mGBA battle-test build using that exact generated source, the allocated ability halved Scratch’s damage while Scratch still confused the opposing Squirtle, and increased Water Gun damage by 50%. Both tests matched a same-species Rain Dish control. The independent Harden/Celebrate fixture covers the conditional-burn path; the combined Scratch case used Celebrate.
+
+To reproduce the combined test, export a Squirtle primary recipe with incoming contact ×0.5 and incoming Water ×1.5, plus Scratch guaranteed confusion on hit and conditional burn if the target raised stats. Copy `qa/native/emerald-combined-battle-authoring.c` into the exported engine's `test/battle/ability/` directory and run `make check TESTS="PokeBacon combined"` with its normal ARM and mGBA test tools. This is a scripted battle fixture, not a manual campaign or a saved-game migration proof.

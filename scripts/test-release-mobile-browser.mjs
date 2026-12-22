@@ -8,7 +8,7 @@ import {createRequire} from 'node:module';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
-const root=path.resolve('dist'),screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
+const candidateRoot=path.resolve('dist');let root=process.env.PB_UPGRADE_OLD_DIST?path.resolve(process.env.PB_UPGRADE_OLD_DIST):candidateRoot;const screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
 const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
@@ -37,6 +37,27 @@ const leaveHome=async()=>{await page.locator('#home').waitFor({state:'visible'})
 try{
  await page.goto('http://127.0.0.1:'+server.address().port);try{await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden,{},{timeout:15000});}catch(error){throw Error('Editor did not open: '+errors.join('; ')+' / pending '+JSON.stringify([...pending])+' / '+await page.evaluate(()=>JSON.stringify({project:globalThis.__releaseQA?.project()?.name,images:[...document.images].map(i=>({src:i.src,complete:i.complete}))}))+' / '+await page.locator('body').innerText());}
  await page.screenshot({path:path.join(screens,'home-launch.png')});await leaveHome();
+ if(process.env.PB_UPGRADE_OLD_DIST){
+  const before=await page.evaluate(async()=>{
+    const qa=globalThis.__releaseQA,{makeSpriteGroup}=await import('/sprite-workbench.js'),g=makeSpriteGroup('Upgrade fixture');
+    g.views.front.frames[0][11*64+12]=5;
+    qa.change(()=>{qa.project().spriteStudio={version:1,groups:[g],palettes:[],drafts:{}};});
+    await qa.persist();
+    return [qa.project().id,g.id,g.name,g.views.front.frames[0][11*64+12]];
+  });
+  assert.match(await page.locator('.brand').getAttribute('aria-label'),/4\.75\.2/);
+  // Same origin, same existing IndexedDB. Change only the served app files.
+  root=candidateRoot;
+  await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);
+  await leaveHome();
+  assert.match(await page.locator('.brand').getAttribute('aria-label'),/4\.75\.3/);
+  assert.deepEqual(await page.evaluate(id=>{
+    const p=__releaseQA.project(),g=p.spriteStudio.groups.find(g=>g.id===id);
+    return [p.id,g.id,g.name,g.views.front.frames[0][11*64+12]];
+  },before[1]),before);
+  console.log('PASS existing 4.75.2 IndexedDB project and original pixel preserved on 4.75.3 reload');
+ }
+
  await page.evaluate(async()=>{
   const {chooseNPCAppearance}=await import('/npc-picker.js');
   const qa=globalThis.__releaseQA;

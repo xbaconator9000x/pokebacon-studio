@@ -1,3 +1,5 @@
+export const EXTRA_SOURCE_DAMAGE_TYPES=Object.freeze(['ice','electric','ground']);
+export const EXTRA_SOURCE_DAMAGE_CONDITIONS=Object.freeze(EXTRA_SOURCE_DAMAGE_TYPES.flatMap(type=>[type,'contact_'+type,'non_contact_'+type]));
 export function matchesIncomingAbilityCondition(condition,type,contact){
  switch(condition){
   case 'always':return true;
@@ -9,7 +11,7 @@ export function matchesIncomingAbilityCondition(condition,type,contact){
   case 'non_contact_fire':return !contact&&type==='fire';
   case 'contact_water':return contact&&type==='water';
   case 'non_contact_water':return !contact&&type==='water';
-  default:return false;
+  default:return EXTRA_SOURCE_DAMAGE_TYPES.includes(type)&&(condition===type||(condition==='contact_'+type&&contact)||(condition==='non_contact_'+type&&!contact));
  }
 }
 export const ITEM_TEMPLATES={potion:{name:'Potion',effects:[{kind:'restore',resource:'HP',amountMode:'flat',amount:20,target:'single',context:'both'}],itemType:'consumable',reusable:false},ether:{name:'Ether',effects:[{kind:'restore',resource:'PP',amountMode:'flat',amount:10,target:'single',context:'both'}],itemType:'consumable',reusable:false},revive:{name:'Revive',effects:[{kind:'revive',resource:'HP',amountMode:'percent',amount:50,target:'single',context:'both'}],itemType:'consumable',reusable:false},max_revive:{name:'Max Revive',effects:[{kind:'revive',resource:'HP',amountMode:'percent',amount:100,target:'single',context:'both'}],itemType:'consumable',reusable:false},tm:{name:'TM',effects:[{kind:'teach',moveId:343}],itemType:'tm',reusable:false},hm:{name:'HM',effects:[{kind:'teach',moveId:343}],itemType:'hm',reusable:true}};
