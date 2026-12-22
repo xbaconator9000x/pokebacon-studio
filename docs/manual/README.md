@@ -441,6 +441,15 @@ Use Plan extra effects to save up to eight rules in this project. Pick when a ru
 2. Open Start from another move. On classic move tables, Copy move settings takes stats and behaviour; Copy battle behaviour only leaves type, power, accuracy, PP and priority alone. Makes contact can be switched separately. On expanded tables such as Heart & Soul 2.0.6, Copy move settings takes only the editable settings shown. Both keep the slot’s name and animation.
 3. Check the fields, then Save move and compile. Test the move in battle. Some charge, recharge, recoil and damage effects depend on the original move ID.
 
+### Native engine settings
+
+Verified original US layouts for National Mode and Safari steps: FireRed 1.0/1.1, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2. Fishing is only available on the checked three Hoenn layouts. No arbitrary hacks or revisions are presumed compatible.
+
+1. Open Game workshop, then More → Engine settings. These options edit verified compiled game code, not source-only switches.
+2. Switch National Pokédex from the start Off or On for a new game. The Pokédex is still handed out at the normal story event.
+3. Set Safari Zone step limit between 1 and 65,535 for new visits, and on supported Hoenn ROMs choose On for Good Rod or Super Rod fishing.
+4. Save the individual setting, compile a separate ROM, and test. Reopen the exported ROM to inspect the value or restore the original settings.
+
 ### Animations and abilities
 
 On verified stock ROMs, Scratch can borrow Thunderbolt’s animation or adjust its original impact strength. Stock US Emerald and FireRed 1.0 also let you edit its original Impact steps and Frames between shifts. You are changing an existing animation, not drawing a new one.
@@ -492,6 +501,14 @@ Pixel art tools with the palette rules built in.
 4. When importing art into a custom group, keep the existing palette or extract a new one for the selected view and normal or shiny variant only. An overworld import does not recolour the portrait or battle sprite. Frames within the same overworld variant share their palette.
 5. Switch between front, back, menu and walking sprites. For supported nine-pose overworld groups, choose Sheet to draw on all nine poses on one canvas, or Single frame to work up close. Ghost previous shows the preceding pose without changing the art.
 6. Save, then export.
+
+### Player throwing animations
+
+The original native sequence isn’t the same as a Pokémon back sprite or NPC walking sprite. Checked US originals: FireRed 1.0/1.1, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2. Unsupported custom layouts and new animation IDs are not enabled.
+
+1. Choose a throwing slot and the pose you want to work on. Frame count and timing stay as they are in the game.
+2. Under Trace or Throwing pose template, pick a compatible reference and set ghost opacity. The guide never exports. You can blank a frame to trace it, copy a single pose, or confirm replacing the whole sequence with the reference and its palette.
+3. Choose Animate to preview the native timing. Save the project and export a separate ROM, then test a send-out in the game.
 
 ### Build a personal sprite library
 

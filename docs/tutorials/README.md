@@ -9,7 +9,9 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Safely edit an NPC with lots of dialogue](#npc-dialogue) (5 min)
 - [Find game text without opening an event pin](#find-game-text) (4 min)
 - [Edit an NPC walking sprite sheet](#npc-sprite-sheet) (4 min)
+- [Edit player throwing animations](#player-throwing-sprites) (5 min)
 - [Use the offline sprite library](#sprite-library) (4 min)
+- [Change the National Pokédex, Safari steps and fishing](#native-engine-settings) (5 min)
 - [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
@@ -128,6 +130,22 @@ From 4.74.8, you can switch between all nine walking poses on one canvas and a s
 - Whole-sheet import is for custom groups. For an existing ROM sprite, use a custom copy for sheet import or replace its frames individually. Locked or layered frames are not overwritten by whole-sheet import.
 - Choose Keep the current overworld palette to match existing colours, or Extract a new palette for Overworld only to use the image colours in this view and normal or shiny variant only. All overworld poses in that variant still share one palette. This does not change a portrait or battle view.
 
+## Edit player throwing animations
+<a id="player-throwing-sprites"></a>
+
+Edit the player’s original battle send-out sequence, not a Pokémon battle back sprite or an overworld walking sprite.
+
+**Why it works this way.** Each supported ROM slot keeps its native frame count and timing. Your trace ghost is a guide only and does not appear in exported artwork.
+
+1. Open a compatible ROM and go to Sprite workshop. Choose ROM · Player throwing animations, or go to Player & custom characters, and select a throwing slot.
+2. Use the pose arrows or pose selector to edit individual 64 × 64 frames. You can change pixels and the sequence palette.
+3. Open Trace on a phone or Throwing pose template on a desktop. Choose a compatible template, enable the ghost and adjust the opacity.
+4. Choose Blank current frame & trace, Copy template pose to current frame, or Use template as base for all poses. The last option replaces the whole sequence and its palette after you confirm.
+5. Choose Animate to preview the original frame timing. Save your edits to the project, compile a separate ROM and test the send-out in a battle.
+
+- Checked layouts: FireRed US 1.0/1.1, LeafGreen US 1.1, Emerald US 1.0, Ruby US 1.1 and Sapphire US 1.2. Other revisions and unsupported custom layouts are not enabled.
+- The frame count, animation script, coordinates and other trainer slots stay unchanged. This is a sprite editor, not a new animation engine.
+
 ## Use the offline sprite library
 <a id="sprite-library"></a>
 
@@ -140,6 +158,22 @@ Start from a Studio template or a supported sprite from a GBA game you own. The 
 3. Choose a sprite and make an editable copy. Trainer portraits are portrait-only, not walking sprites. For an NPC, open Choose NPC appearance and use suitable walking artwork.
 
 - Only verified artwork tables can be imported. The library does not extract arbitrary assets or every sprite from every ROM.
+
+## Change the National Pokédex, Safari steps and fishing
+<a id="native-engine-settings"></a>
+
+These options change verified native game code in an exported ROM. You do not need the original source project for them.
+
+**Why it works this way.** Studio checks each code layout before enabling a setting. Pick the option you want, save, compile a separate ROM and test it.
+
+1. Open your compatible ROM. Go to Game workshop, then More and Engine settings.
+2. National Pokédex from the start: choose On and save the setting. Start a new save in the exported ROM. This does not give you the Pokédex early or change unrelated story requirements.
+3. Safari Zone step limit: enter a number from 1 to 65,535 and save. It applies on a new Safari visit, not while already playing. The admission fee, ball count and entrance text are unchanged.
+4. Simplified fishing: on supported Hoenn ROMs choose On and save. Good Rod and Super Rod no longer require repeated successful hook rounds, but the bite and timing still matter.
+5. Compile and review a separate .gba. Reopen it to inspect the saved setting or change back to the original values. The source ROM stays untouched.
+
+- National Mode and Safari steps were checked on original US FireRed 1.0/1.1, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2. Fishing supports the checked Emerald, Ruby and Sapphire layouts; FireRed/LeafGreen are unchanged. Other versions and hacks are not assumed to work.
+- National Mode was tested in New Game on all six layouts, and cold Save/Continue on FireRed 1.0 and Emerald 1.0. Safari expiry and the Super Rod one-hook battle were tested in Emerald. Ruby/Sapphire fishing gameplay is not claimed.
 
 ## Edit a move, its animation or an ability recipe
 <a id="battle-editing"></a>
@@ -169,6 +203,7 @@ These switches change compatible pokefirered source. They do not modify a loaded
 2. Turn on the options you want: National Mode for new saves, original held trade items as direct-use evolution items, the Link Cable for plain trade evolutions, or the one-hour day/night gameplay clock.
 3. Review the build and rebuild the source. Start a new test save for National Mode. For trade evolutions, test the item on the intended Pokémon and make sure it does not work on the wrong species.
 
+- The source Features screen also recognises compatible FireRed and Emerald Safari step limits, and compatible Emerald simplified fishing and National Mode. Source changes require rebuilding; source text export and reset are checked, but native playthroughs of these new source recipes are not yet verified.
 - National Mode does not hand out an early Pokédex or add species. The clock only drives Eevee’s day/night friendship evolutions. It does not change lighting or timed encounters and does not use phone time. The options are not available on unsupported source projects.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)

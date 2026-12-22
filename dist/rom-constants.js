@@ -2,6 +2,11 @@
 // surrounding instructions rather than a fixed address. Only recognised builds
 // get a constant; everything else is left alone.
 
+import {findNationalMode,nationalModeWrites} from './native-national-mode.js';
+import {findSafariSteps,safariStepWrites} from './native-safari-steps.js';
+import {findSimpleFishing,simpleFishingWrites} from './native-simple-fishing.js';
+const ADAPTERS = [{find:findNationalMode,writes:nationalModeWrites},{find:findSafariSteps,writes:safariStepWrites},{find:findSimpleFishing,writes:simpleFishingWrites}];
+
 const u16 = (r, a) => r[a] | (r[a + 1] << 8);
 const hex = (s) => Uint8Array.from(s.replace(/\s+/g, '').match(/../g).map((x) => parseInt(x, 16)));
 function matchAt(rom, at, bytes) { if (at + bytes.length > rom.length) return false; for (let i = 0; i < bytes.length; i++) if (rom[at + i] !== bytes[i]) return false; return true; }
@@ -43,18 +48,39 @@ const SHINY = {
 export function findRomConstants(rom) {
   const out = [], s = shinySites(rom);
   if (s) out.push({ ...SHINY, address: s.standalone, sites: 1 + s.inline.length, value: s.value + 1 });
+  for(const a of ADAPTERS)out.push(...a.find(rom));
   return out;
 }
 
 // Returns [{address, bytes}] writes for the requested values; throws on unknown ids or bad values.
 export function romConstantWrites(rom, values) {
-  const writes = [];
+  const writes = [], supported = new Map(ADAPTERS.flatMap(a=>a.find(rom).map(row=>[row.id,{a,row}])));
   for (const [id, value] of Object.entries(values || {})) {
+    if(supported.has(id)){
+      const {a,row}=supported.get(id);
+      if(!Number.isInteger(value)||value<row.min||value>row.max)throw Error(row.label+' must be a whole number from '+row.min+' to '+row.max+'.');
+      writes.push(...a.writes(rom,{[id]:value}));continue;
+    }
     const s = id === SHINY.id ? shinySites(rom) : null;
     if (!s) throw new Error('This ROM does not have the "' + id + '" constant, or its code was not recognised.');
     if (!Number.isInteger(value) || value < SHINY.min || value > SHINY.max) throw new Error(SHINY.label + ' must be a whole number from ' + SHINY.min + ' to ' + SHINY.max + '.');
     writes.push({ address: s.standalone, bytes: Uint8Array.of(value - 1) });
     for (const at of s.inline) writes.push({ address: at, bytes: Uint8Array.of(value - 1) });
   }
+  const ranges=[];
+  for(const w of writes){
+    if(!Number.isInteger(w.address)||w.address<0||!(w.bytes instanceof Uint8Array)||!w.bytes.length||w.address+w.bytes.length>rom.length)throw Error('An engine setting contains an invalid native write.');
+    if(ranges.some(([start,end])=>w.address<end&&w.address+w.bytes.length>start))throw Error('Two engine settings overlap. Apply only compatible settings.');
+    ranges.push([w.address,w.address+w.bytes.length]);
+  }
   return writes;
+}
+
+// Independent from species/table discovery; the native code guards above are
+// the authority for these options. All writes are checked before committing.
+export function applyRomConstants(source,values,output){
+  const writes=romConstantWrites(source,values);
+  for(const w of writes)if(output.bytes&&w.bytes.some((_,i)=>output.bytes[w.address+i]!==source[w.address+i]))throw Error('An engine setting conflicts with another compiled change.');
+  for(const w of writes)output.write(w.address,w.bytes);
+  return Object.keys(values||{}).length?['ROM constants: '+Object.keys(values).join(', ')]:[];
 }
