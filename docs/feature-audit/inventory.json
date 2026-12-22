@@ -2544,14 +2544,17 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/emerald-source-custom-move.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/rse-game-data.test.js",
         "tests/move-native-presets.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/emerald-source-custom-move.test.js",
+        "docs/feature-audit/EMERALD_CUSTOM_MOVE_EDITOR.md"
       ],
       "dependencies": [
         "REL"
@@ -2567,7 +2570,7 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded in this test.",
+        "tested": "Classic move-table fixture verifies editor template selection, independent contact, byte-level native write, unchanged source slot and move count, and reread. Stock English FireRed 1.0 and English Emerald: exact digest and source-table records verify the available presets; the privately supplied stock ROMs exported each to Tackle with only its effect byte changed. No emulator battle verification recorded for that fixture. Separate pinned Emerald Expansion source authoring keeps one stable appended ID and edits accuracy, category and contact. Editor reopen and exact exported source bytes verified. The alternate move passed two mGBA tests confirming its 75% accuracy, special damage and no Rocky Helmet recoil. The source editor now also inserts a new move into one of three verified starter learnsets at a chosen level, preserving existing move order and the legacy default export. No broader compatibility is claimed.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
@@ -2620,6 +2623,7 @@
         "tests/expanded-move-template.test.js",
         "docs/feature-audit/EXPANDED_MOVE_TEMPLATES_DEV.md",
         "docs/feature-audit/EMERALD_SCRATCH_IMPACT_DEV.md",
+        "docs/feature-audit/EMERALD_MOVE_ANIMATION_PREVIEW.md",
         "docs/feature-audit/BATTLE_AUTHORING_COMPATIBILITY.md"
       ],
       "dependencies": [
@@ -2635,9 +2639,9 @@
         "Complete applicable Import → Inspect → Edit → Save → Reopen → Export → Execute → Reimport → Validate checks; keep unsupported bytes unchanged."
       ],
       "verification": {
-        "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered extra-effect rules remain design-only.",
-        "tested": "Verified isolated native animation previews on exact original US Emerald, FireRed, LeafGreen, Ruby and Sapphire; Scratch and Tackle on Emerald and FireRed, Scratch only on the others. The broader custom effect editor is not covered by that verification.",
-        "integrated": "The preview subset is included in 4.75.1 source; the broader custom effect editor is not part of this release.",
+        "implemented": "Recoil, recharge, and reviewed Scratch animation controls for exact stock English FireRed, LeafGreen, Ruby, Sapphire and Emerald. Settings-only templates on Heart & Soul 2.0.6. Ordered binary-editor extra-effect rules remain design-only. The reviewed Emerald Expansion source adapter compiles bounded ordered effects, one allocated move and one allocated ability; other source profiles are not enabled.",
+        "tested": "Verified isolated native animation previews on exact original US Emerald, FireRed, LeafGreen, Ruby and Sapphire; Scratch and Tackle on Emerald and FireRed, Scratch only on the others. Source authoring has separate pinned-source regression and native proof fixtures; these are not claims about other ROMs.",
+        "integrated": "The preview subset is live in 4.75.2. The combined source authoring lane remains a candidate and is not released.",
         "released": false,
         "gameplayVerified": "Scratch impact timing on exact stock US Emerald and FireRed 1.0; no general custom effect verification."
       },

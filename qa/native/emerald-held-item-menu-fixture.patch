@@ -1,0 +1,27 @@
+--- a/src/new_game.c
++++ b/src/new_game.c
+@@ -236,0 +237,9 @@
++    // Test fixture only: a fictional new adventure in Oldale Center.
++    // No form handling or save/continue logic is changed by this fixture.
++    CreateMonWithIVs(&gParties[B_TRAINER_PLAYER][0], SPECIES_DIALGA, 40, 12345, OTID_STRUCT_PLAYER_ID, 20);
++    gPartiesCount[B_TRAINER_PLAYER] = 1;
++    AddBagItem(ITEM_PB_SNAG, 1);
++    FlagSet(FLAG_SYS_POKEMON_GET);
++    SetWarpDestination(MAP_GROUP(MAP_OLDALE_TOWN_POKEMON_CENTER_1F),
++        MAP_NUM(MAP_OLDALE_TOWN_POKEMON_CENTER_1F), WARP_ID_NONE, 7, 7);
++    WarpIntoMap();
+--- a/src/main.c
++++ b/src/main.c
+@@ -24,0 +25 @@
++#include "pokemon.h"
+@@ -133,0 +135,2 @@
++// Test-only readout: never writes Pokémon, bag or save data.
++EWRAM_DATA volatile u32 gPokeBaconUiObserved[4] = {0};
+@@ -169,0 +173,7 @@
++        if (gPartiesCount[B_TRAINER_PLAYER] == 1)
++        {
++            gPokeBaconUiObserved[0] = GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_SPECIES);
++            gPokeBaconUiObserved[1] = GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_HELD_ITEM);
++            gPokeBaconUiObserved[2] = GetMonData(&gParties[B_TRAINER_PLAYER][0], MON_DATA_LEVEL);
++            gPokeBaconUiObserved[3] = gPartiesCount[B_TRAINER_PLAYER];
++        }

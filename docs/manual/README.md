@@ -441,6 +441,16 @@ Use Plan extra effects to save up to eight rules in this project. Pick when a ru
 2. Open Start from another move. On classic move tables, Copy move settings takes stats and behaviour; Copy battle behaviour only leaves type, power, accuracy, PP and priority alone. Makes contact can be switched separately. On expanded tables such as Heart & Soul 2.0.6, Copy move settings takes only the editable settings shown. Both keep the slot’s name and animation.
 3. Check the fields, then Save move and compile. Test the move in battle. Some charge, recharge, recoil and damage effects depend on the original move ID.
 
+### Native source battle authoring
+
+These source controls are limited to the reviewed Emerald Expansion layouts. The different ROM editor still keeps unrestricted effect plans as project notes. Existing game IDs are not renumbered; this adapter allocates one new move and one new ability, not an unlimited list. Unsupported source, effects and species remain unavailable.
+
+1. Import matching Emerald Expansion source in Engine & source. Open New move to queue one new stable ID, select a starter and level, and set type, power, accuracy, PP, physical or special and contact. Pick a supported animation.
+2. Move effects adds one to three ordered chance-based burn, paralysis, poison, confusion or flinch effects to eligible attacks. A condition can require the target to have raised stats this turn. The New move tab supports those same ordered rows.
+3. In Ability maker, create a recipe, then queue it under Engine & source, Ability rules. Use supported incoming damage conditions or switch-in rain for a new primary ability on one checked starter.
+4. Held-item forms binds the supported Dialga or Palkia forms to an eligible item, including Snag. Removing the item reverts the form.
+5. Save the project, review the queued changes, export the source ZIP and rebuild. Open the new ROM separately. Always use a copied save or new test save first.
+
 ### Native engine settings
 
 Verified original US layouts for National Mode and Safari steps: FireRed 1.0/1.1, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2. Fishing is only available on the checked three Hoenn layouts. No arbitrary hacks or revisions are presumed compatible.

@@ -7,6 +7,10 @@ The audit distinguishes implemented, tested, integrated and released features.
 
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
 
+## Battle authoring integration candidate
+
+This draft combines the reviewed source move, ability and held-item work on the current 4.75.2 base. It is not a new public APK. See the [compatibility and build checks](docs/feature-audit/BATTLE_AUTHORING_INTEGRATION.md). The live features below remain unchanged.
+
 ## What's new in 4.75.2
 
 - **Engine settings:** in **Game workshop → More → Engine settings**, turn on National Mode for new games, change Safari Zone steps (1–65,535), or simplify Hoenn fishing so only one successful hook is needed. Availability depends on a verified native code layout. These edit the exported ROM, not just a Studio project note. National Mode doesn't hand out the Pokédex early or remove other story restrictions.

@@ -1,0 +1,55 @@
+--- a/src/intro.c
++++ b/src/intro.c
+@@ -31,0 +32 @@
++#include "item.h"
+@@ -1138,0 +1140,48 @@
++// Test-only probe: the normal boot path has already loaded the Flash save.
++EWRAM_DATA volatile u32 gPokeBaconHeldSaveProbe[4] = {0};
++static void PokeBaconHeldSaveProbe(void)
++{
++    struct Pokemon *mon = &gParties[B_TRAINER_PLAYER][0];
++    enum Item item = ITEM_PB_SNAG;
++    u32 stage = 0;
++    if (gSaveFileStatus == SAVE_STATUS_EMPTY)
++    {
++        NewGameInitData();
++        CreateMon(mon, SPECIES_DIALGA, 40, 12345, OTID_STRUCT_PLAYER_ID);
++        gPartiesCount[B_TRAINER_PLAYER] = 1;
++        SetMonData(mon, MON_DATA_HELD_ITEM, &item);
++        if (!TryFormChange(mon, FORM_CHANGE_ITEM_HOLD, B_TRAINER_PLAYER))
++            stage = 0xE1;
++        else if (GetMonData(mon, MON_DATA_SPECIES) != SPECIES_DIALGA_ORIGIN
++              || GetMonData(mon, MON_DATA_HELD_ITEM) != ITEM_PB_SNAG)
++            stage = 0xE2;
++        else
++            stage = TrySavingData(SAVE_NORMAL) == SAVE_STATUS_OK ? 1 : 0xE3;
++    }
++    else if (gSaveFileStatus == SAVE_STATUS_OK && gPartiesCount[B_TRAINER_PLAYER] == 1)
++    {
++        if (GetMonData(mon, MON_DATA_SPECIES) == SPECIES_DIALGA_ORIGIN
++         && GetMonData(mon, MON_DATA_HELD_ITEM) == ITEM_PB_SNAG)
++        {
++            item = ITEM_NONE;
++            SetMonData(mon, MON_DATA_HELD_ITEM, &item);
++            if (!TryFormChange(mon, FORM_CHANGE_ITEM_HOLD, B_TRAINER_PLAYER)
++             || GetMonData(mon, MON_DATA_SPECIES) != SPECIES_DIALGA)
++                stage = 0xE4;
++            else
++                stage = TrySavingData(SAVE_NORMAL) == SAVE_STATUS_OK ? 2 : 0xE5;
++        }
++        else if (GetMonData(mon, MON_DATA_SPECIES) == SPECIES_DIALGA
++              && GetMonData(mon, MON_DATA_HELD_ITEM) == ITEM_NONE)
++            stage = 3;
++        else
++            stage = 0xE6;
++    }
++    else
++        stage = 0xE7;
++    gPokeBaconHeldSaveProbe[1] = GetMonData(mon, MON_DATA_SPECIES);
++    gPokeBaconHeldSaveProbe[2] = GetMonData(mon, MON_DATA_HELD_ITEM);
++    gPokeBaconHeldSaveProbe[3] = gSaveFileStatus;
++    gPokeBaconHeldSaveProbe[0] = stage;
++}
++
+@@ -1148,0 +1198 @@
++        PokeBaconHeldSaveProbe();
