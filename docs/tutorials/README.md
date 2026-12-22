@@ -11,7 +11,8 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Edit an NPC walking sprite sheet](#npc-sprite-sheet) (4 min)
 - [Use the offline sprite library](#sprite-library) (4 min)
 - [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
-- [Set starting options in a FireRed source project](#starting-options) (5 min)
+- [Change starting options and gameplay in a compiled ROM](#binary-engine-settings) (5 min)
+- [Set starting options in a FireRed or Emerald source project](#starting-options) (5 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -158,18 +159,35 @@ Start with an existing move slot. Studio only shows native controls that it know
 - Plan extra effects stores ordered If/Then notes in the project. It does not export new move logic. This screen does not add a new move slot.
 - Use Ability Studio to build and reuse editable rule recipes. Only recognised Shattered ROMs support native export of the allowed rules; unsupported recipes are planning data. The Fire/Water plus contact/non-contact conditions have compiler and host-runtime tests, not an emulator battle check.
 
-## Set starting options in a FireRed source project
+## Change starting options and gameplay in a compiled ROM
+<a id="binary-engine-settings"></a>
+
+You can enable National Mode from the start, change the Safari Zone step limit, and simplify fishing in supported originals without needing the source code.
+
+**Why it works this way.** Studio verifies the actual game code for these settings before making any changes. A supported setting can be edited on its own, even if other game-data tables are unavailable.
+
+1. Open your own .gba. Choose Game data, then Engine settings from Overview or More.
+2. Toggle National Pokédex from the start for new games. Save. Oak or Birch still gives you the Pokédex in the normal story.
+3. Set the Safari Zone step limit (1–65,535). It applies on your next Safari visit; the door dialogue and 30-ball limit are unchanged.
+4. On supported Hoenn games, enable Simplified fishing. A single successful A press after a bite is enough, but you can still miss a bite. Rod encounters remain the same. FireRed and LeafGreen do not need this option.
+5. Save the settings you changed, then compile and review a separate ROM. To undo a setting, Restore source value. Start a fresh test game for National Mode.
+
+- Draft feature; not in the 4.75.1 public build. Verified English US FireRed 1.0/1.1, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2. Other builds only show an option if its exact code layout is recognised.
+- National Mode does not create extra Pokémon or remove unrelated trade/story restrictions. New options do not modify existing save files.
+
+## Set starting options in a FireRed or Emerald source project
 <a id="starting-options"></a>
 
-These switches change compatible pokefirered source. They do not modify a loaded .gba file.
+These switches change compatible pokefirered or pokeemerald source. For a compiled ROM, use Game data → Engine settings instead.
 
-**Why it works this way.** Changing these mechanics needs a source build. The editor does not guess where to patch an arbitrary ROM.
+**Why it works this way.** Studio recognises the source implementation before editing it, then rebuilds your game. Other custom implementations are left alone.
 
-1. Import compatible pokefirered source. Open Engine & source, then Features and Starting options.
-2. Turn on the options you want: National Mode for new saves, original held trade items as direct-use evolution items, the Link Cable for plain trade evolutions, or the one-hour day/night gameplay clock.
-3. Review the build and rebuild the source. Start a new test save for National Mode. For trade evolutions, test the item on the intended Pokémon and make sure it does not work on the wrong species.
+1. Import compatible pokefirered or pokeemerald source. Open Engine & source, then Features and Starting options.
+2. Turn on National Mode for new saves. FireRed also offers original held trade items as direct-use evolution items, Link Cable and the one-hour day/night gameplay clock.
+3. Under World & travel, supported stock sources offer the Safari Zone step limit, and Emerald offers Simplified fishing.
+4. Review the build and rebuild the source. Start a new test save for National Mode. For trade evolutions, test the intended Pokémon and make sure it does not work on the wrong species.
 
-- National Mode does not hand out an early Pokédex or add species. The clock only drives Eevee’s day/night friendship evolutions. It does not change lighting or timed encounters and does not use phone time. The options are not available on unsupported source projects.
+- The additional Emerald starting and gameplay switches are draft features. National Mode does not hand out an early Pokédex or add species. The clock only drives Eevee’s day/night friendship evolutions. It does not change lighting or timed encounters and does not use phone time.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>

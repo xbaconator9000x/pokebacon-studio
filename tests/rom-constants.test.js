@@ -33,3 +33,25 @@ test('project validation', () => {
   validateGameEdits({ romEdits: { [id]: { romConstants: { 'shiny-odds': 16 } } } });
   assert.throws(() => validateGameEdits({ romEdits: { [id]: { romConstants: { 'shiny-odds': 'x' } } } }));
 });
+
+test('engine-settings-only project compiles through production writer without species tables', async () => {
+  const {syntheticROM}=await import('../scripts/synthetic-map-rom.mjs');
+  const {GbaMaps}=await import('../dist/rom.js');
+  const {buildRom}=await import('../dist/rom-writer.js');
+  const {digestBytes}=await import('../dist/playtest-core.js');
+  const bytes=syntheticROM();bytes.set(rom(),0x1a000);
+  const sourceId=await digestBytes(bytes),reader=await new GbaMaps(bytes).discover();
+  const project={maps:[],links:[],assets:[],romEdits:{[sourceId]:{romConstants:{'shiny-odds':17}}}};
+  const expected=bytes.slice();for(const w of romConstantWrites(bytes,project.romEdits[sourceId].romConstants))expected.set(w.bytes,w.address);
+  const result=await buildRom(project,reader,{sourceId,renderMap(){assert.fail('No map changes requested.');}});
+  assert.deepEqual(result.bytes,expected);assert.equal(findRomConstants(result.bytes)[0].value,17);
+  assert.ok(result.dataReports.includes('ROM constants: shiny-odds'));
+  assert.deepEqual(reader.bytes,bytes);
+});
+test('engine settings refuse overlap before making partial writes', async () => {
+  const {applyRomConstants}=await import('../dist/rom-constants.js');
+  const source=rom(),bytes=source.slice(),writes=romConstantWrites(source,{'shiny-odds':17});
+  bytes[writes.at(-1).address]^=1;let writesMade=0;
+  assert.throws(()=>applyRomConstants(source,{'shiny-odds':17},{bytes,write(){writesMade++;}}),/conflicts/);
+  assert.equal(writesMade,0);
+});

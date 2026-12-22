@@ -398,6 +398,7 @@ Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encoun
 2. Tabs run along the top: Overview, Pokémon, Moves, Items, Trainers, Wild Pokémon, and, where the ROM supports them, Abilities, Regional dex, Engine settings and Sprites.
 3. Overview shows what Studio recognised, such as how many Pokémon, moves and trainers.
 4. Change things and save. Nothing is written to a ROM until you export.
+5. In the development draft, Game data → Engine settings lets you toggle National Mode for new games and simplified Hoenn fishing, or set a Safari Zone step limit, on ROMs whose code is recognised.
 
 > If a tab is missing, your ROM layout is not recognised for it yet. Heart & Soul builds are recognised for Pokémon, moves, trainers and wild encounters.
 >
@@ -566,7 +567,7 @@ Use this route for big hacks, or when you want everything kept in the files the 
 7. When it finishes, save the ROM or open it in the playtester.
 8. Export source project ZIP keeps the edited source.
 
-> On compatible pokefirered source, Features → Starting options can start new games in National Mode, enable direct-use held trade items, add a Link Cable or turn on a one-hour gameplay clock for Eevee’s day/night evolutions. Rebuild to apply. The clock does not change lighting, use phone time or add timed encounters.
+> On compatible pokefirered source, Features → Starting options can start new games in National Mode, enable direct-use held trade items, add a Link Cable or turn on a one-hour gameplay clock for Eevee’s day/night evolutions. In the development draft, compatible Emerald source also has National Mode; World & travel has Safari steps and simplified fishing where supported. Rebuild to apply. The clock does not change lighting, use phone time or add timed encounters.
 >
 > If the starter cannot be loaded, the build stops and tells you. Choose Build from scratch only if you want a full compile. It can take hours on a phone.
 >
