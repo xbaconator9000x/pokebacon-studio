@@ -5,6 +5,8 @@ Development tracking: [capability audit and current roadmap](docs/feature-audit/
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
 The audit distinguishes implemented, tested, integrated and released features.
 
+Development draft: [player throwing animation editing](docs/tutorials/player-throwing-sprites.md) (not in 4.75.1).
+
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
 
 ## What's new in 4.75.1
