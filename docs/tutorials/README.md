@@ -190,7 +190,7 @@ Start with an existing move slot. Studio only shows native controls that it know
 6. Save the change, compile and review a separate ROM, then test it in a battle.
 
 - Plan extra effects stores ordered If/Then notes in the project. It does not export new move logic. This screen does not add a new move slot.
-- Use Ability Studio to build and reuse editable rule recipes. Only recognised Shattered ROMs support native export of the allowed rules; unsupported recipes are planning data. The Fire/Water plus contact/non-contact conditions have compiler and host-runtime tests, not an emulator battle check.
+- Use Ability Studio to build and reuse editable rule recipes. Only recognised Shattered ROMs support direct ROM export of the allowed rules; unsupported recipes are planning data. For reviewed Emerald Expansion source and exact Heart & Soul 2.0.6 source, Engine & source → Ability rules can bind incoming damage recipes to Fluffy. H&S supports only this existing ability; new ability IDs and switch-in effects remain unavailable. Export the source ZIP and rebuild using its H&S build helper (studio/build-source-project.py --build). The Fire/Water plus contact/non-contact conditions have compiler and host-runtime tests, not an emulator battle check.
 
 ## Set starting options in a FireRed source project
 <a id="starting-options"></a>

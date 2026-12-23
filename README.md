@@ -38,6 +38,10 @@ Compatible FireRed and Emerald source options are also available in **Engine & s
 
 [Battle editing tutorial](docs/tutorials/README.md#battle-editing) · [Sprite library tutorial](docs/tutorials/README.md#sprite-library) · [FireRed starting options](docs/tutorials/README.md#starting-options)
 
+### Source ability support (development draft)
+
+- On the exact Heart & Soul 2.0.6 source, Ability rules can replace Fluffy’s incoming damage conditions. The new primary ability and switch-in tools remain specific to the reviewed Emerald Expansion sources. Export a source ZIP and rebuild with its included helper; no direct H&S binary ability patch or new ability ID is enabled. [Technical evidence](docs/feature-audit/HNS206_ABILITY_CANDIDATE.md).
+
 ### Earlier updates
 
 - Edit nine overworld poses on one canvas or switch to a single frame with a previous-pose guide. Import a whole walking sheet into a custom Character group without shrinking it.

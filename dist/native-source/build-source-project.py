@@ -14,12 +14,18 @@ from pathlib import Path
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--build', action='store_true')
+    parser.add_argument('--jobs', type=int, default=2, choices=range(1,17), metavar='1..16', help='Parallel make jobs (default: 2)')
     parser.add_argument('--rom', type=Path, help='CFRU base ROM; never modified')
     parser.add_argument('--output', type=Path, default=Path('Studio_Build.gba'))
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     report = json.loads((root / 'studio/source-report.json').read_text())
     cfru = report['engine'] in ('cfru', 'shiny')
+    hns = report.get('sourceProfile') == 'heart-soul-2.0.6'
+    if hns and (report['engine'] != 'pokeemerald' or
+                'POKEMON_HNS' not in (root / 'Makefile').read_text() or
+                not (root / 'check_history.sh').is_file()):
+        raise SystemExit('Expected an H&S 2.0.6 source project with its native build target.')
     tools = ['arm-none-eabi-gcc', 'arm-none-eabi-as', 'arm-none-eabi-ld',
              'arm-none-eabi-objcopy', 'grit'] if cfru else ['make', 'gcc']
     missing = [t for t in tools if not shutil.which(t)]
@@ -34,7 +40,15 @@ def main():
         raise SystemExit('Choose a new output filename; existing ROMs are not overwritten.')
     with tempfile.TemporaryDirectory(prefix='studio-source-build-') as temp:
         working = Path(temp) / 'project'
-        shutil.copytree(root, working, ignore=shutil.ignore_patterns('.git', 'build', '*.gba', '*.sav'))
+        # Source-native multiboot images under data/ are build inputs, not
+        # playable exported ROMs. Match the source archive importer.
+        def ignore(directory, names):
+            rel = Path(directory).relative_to(root)
+            return {name for name in names
+                    if name in ('.git', 'build') or name.lower().endswith('.sav')
+                    or (name.lower().endswith('.gba') and
+                        'data' not in rel.parts)}
+        shutil.copytree(root, working, ignore=ignore)
         if cfru:
             if not args.rom or not args.rom.is_file():
                 raise SystemExit('CFRU requires --rom /path/to/BPRE0.gba')
@@ -50,8 +64,15 @@ def main():
             command = [sys.executable, 'scripts/make.py']
             expected = working / product[1]
         else:
-            command = ['make', '-j2']
-            expected = None
+            if hns:
+                # Exported ZIPs intentionally contain no Git history. H&S's
+                # upstream check_history.sh explicitly documents this marker.
+                (working / '.histignore').touch()
+                command = ['make', '-j'+str(args.jobs), 'hns']
+                expected = working / 'pokehns.gba'
+            else:
+                command = ['make', '-j'+str(args.jobs)]
+                expected = None
         result = subprocess.run(command, cwd=working, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)
         print(result.stdout)

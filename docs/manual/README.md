@@ -443,7 +443,7 @@ Use Plan extra effects to save up to eight rules in this project. Pick when a ru
 
 ### Native source battle authoring
 
-These source controls are limited to the reviewed Emerald Expansion layouts. The different ROM editor still keeps unrestricted effect plans as project notes. Existing game IDs are not renumbered; this adapter allocates one new move and one new ability, not an unlimited list. Unsupported source, effects and species remain unavailable.
+These advanced source controls are limited to reviewed Emerald Expansion layouts. On the exact Heart & Soul 2.0.6 source, Ability rules also supports replacing the incoming damage rules for Fluffy, with Fire, Water, Ice, Electric, Ground and contact conditions. This affects every Pokémon with Fluffy. H&S new abilities, switch-in effects and new move authoring are not enabled. Export the source ZIP and run the included build helper with --build to select the original H&S target. Use a copied save. The different ROM editor still keeps unrestricted effect plans as project notes. Existing game IDs are not renumbered; this adapter allocates one new move and one new ability, not an unlimited list. Unsupported source, effects and species remain unavailable.
 
 1. Import matching Emerald Expansion source in Engine & source. Open New move to queue one new stable ID, select a starter and level, and set type, power, accuracy, PP, physical or special and contact. Pick a supported animation.
 2. Move effects adds one to three ordered chance-based burn, paralysis, poison, confusion or flinch effects to eligible attacks. A condition can require the target to have raised stats this turn. The New move tab supports those same ordered rows.

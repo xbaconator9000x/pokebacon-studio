@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import {compileHnsFluffyCandidate,hnsFluffyCandidateSupport} from '../../dist/hns-source-ability.candidate.js';
+const src=process.argv[2],out=process.argv[3];
+if(!src||!out)throw Error('Usage: node compile-witness.mjs path/to/HNS /tmp/candidate-battle_util.c');
+const pins=['src/battle_util.c','include/constants/pokemon.h','include/battle.h','include/battle_util.h','include/constants/abilities.h','include/config/battle.h'];
+const files=new Map(pins.map(p=>[p,new Uint8Array(fs.readFileSync(src+'/'+p))]));
+if(!hnsFluffyCandidateSupport(files))throw Error('exact reviewed H&S sources required');
+const r=(condition,value)=>({when:'damage_calculation',condition,effect:'damage_multiplier',target:'self',parameter:'incoming',value});
+const rules=[r('contact',50),r('fire',200),r('ice',50),r('contact_electric',50),r('ground',150),r('non_contact_water',75)];
+const result=compileHnsFluffyCandidate(files,rules);
+if(pins.filter(p=>files.get(p)!==result.get(p)).join()!=='src/battle_util.c')throw Error('unexpected source edits');
+fs.writeFileSync(out,result.get(pins[0]),{flag:'wx'});
