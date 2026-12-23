@@ -7,9 +7,15 @@ The audit distinguishes implemented, tested, integrated and released features.
 
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
 
-## Battle authoring integration candidate
+## What's new in 4.75.4
 
-This draft combines the reviewed source move, ability and held-item work on the current 4.75.2 base. It is not a new public APK. See the [compatibility and build checks](docs/feature-audit/BATTLE_AUTHORING_INTEGRATION.md). The live features below remain unchanged.
+- **Heart & Soul 2.0.6 source:** in **Engine & source → Ability rules**, bind an incoming damage recipe to Fluffy. Combine Fire, Water, Ice, Electric, Ground and contact conditions. This replaces the existing ability for every Pokémon that has it. It does not create a new ability ID, implement arbitrary switch-in effects or patch a compiled H&S ROM.
+- **Heart & Soul source ZIP builds:** the included external build helper now selects the correct H&S target, keeps native source multiboot files, and handles ZIPs without Git history in a temporary copy. Export, then use `python3 studio/build-source-project.py --build` on a computer with the project toolchain. Always try a copied save first.
+- Verified 20 native battle cases (10 stock and 10 edited), the phone-sized source editor, project reopen, complete source export, actual native build and Save/Continue. [Technical evidence](docs/feature-audit/HNS206_ABILITY_CANDIDATE.md).
+
+## What's new in 4.75.3
+
+Reviewed Emerald Expansion source supports new move and ability slots, ordered secondary effects, animation selection, switch-in rain rules, and held-item forms including the Snag test binding. See [compatibility and build checks](docs/feature-audit/BATTLE_AUTHORING_INTEGRATION.md).
 
 ## What's new in 4.75.2
 
@@ -37,10 +43,6 @@ Compatible FireRed and Emerald source options are also available in **Engine & s
 - **Help:** print the entire training manual or [download the PDF](docs/manual/PokeBacon-Studio-Training-Manual.pdf?raw=true).
 
 [Battle editing tutorial](docs/tutorials/README.md#battle-editing) · [Sprite library tutorial](docs/tutorials/README.md#sprite-library) · [FireRed starting options](docs/tutorials/README.md#starting-options)
-
-### Source ability support (development draft)
-
-- On the exact Heart & Soul 2.0.6 source, Ability rules can replace Fluffy’s incoming damage conditions. The new primary ability and switch-in tools remain specific to the reviewed Emerald Expansion sources. Export a source ZIP and rebuild with its included helper; no direct H&S binary ability patch or new ability ID is enabled. [Technical evidence](docs/feature-audit/HNS206_ABILITY_CANDIDATE.md).
 
 ### Earlier updates
 

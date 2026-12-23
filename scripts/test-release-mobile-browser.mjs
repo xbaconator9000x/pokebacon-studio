@@ -55,7 +55,7 @@ try{
     const p=__releaseQA.project(),g=p.spriteStudio.groups.find(g=>g.id===id);
     return [p.id,g.id,g.name,g.views.front.frames[0][11*64+12]];
   },before[1]),before);
-  console.log('PASS existing 4.75.2 IndexedDB project and original pixel preserved on 4.75.3 reload');
+  console.log('PASS existing 4.75.3 IndexedDB project and original pixel preserved on 4.75.4 reload');
  }
 
  await page.evaluate(async()=>{
