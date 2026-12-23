@@ -1,4 +1,6 @@
 import { Make } from './make.js';
+import {reviewedGeneratedMake,reviewedMapVersionRecipe,reviewedIncFind,literalSed} from './generated-shell.js';
+import {reviewedExpansionGenerator} from './expansion-generators.js';
 // Decomp build worker: builds a pret-style decomp project in the browser with every tool
 // in WebAssembly. make.js reads the project's Makefile; recipes run through a small shell.
 // Project files come from the page; the toolchain (compiler, binutils, helper tools,
@@ -218,6 +220,7 @@ function tokenize(s) {
     if (s.startsWith('<(', i)) { push(); let depth = 1, j = i + 2; while (j < s.length && depth) { if (s[j] === '(') depth++; else if (s[j] === ')') depth--; j++; } toks.push({ proc: s.slice(i + 2, j - 1) }); i = j; continue; }
     if (s.startsWith('>>', i)) { push(); toks.push({ op: '>>' }); i += 2; continue; }
     if (c === '>') { push(); toks.push({ op: '>' }); i++; continue; }
+    if (c === '<') { push(); toks.push({ op: '<' }); i++; continue; }
     if (c === '|') { push(); toks.push({ op: '|' }); i++; continue; }
     if (c === '"' || c === "'") { const j = s.indexOf(c, i + 1); cur = (cur ?? '') + s.slice(i + 1, j); i = j + 1; continue; }
     cur = (cur ?? '') + c; i++;
@@ -280,6 +283,7 @@ async function runStage(argv, cwd, stdin) {
   if (WASI_TOOLS[cmd]) return done(runWasi(await toolModule(WASI_TOOLS[cmd]), [WASI_TOOLS[cmd], ...a], cwd, stdin), cmd);
   const tm = /^(?:\.\/)?(?:.*\/)?tools\/([\w-]+)\/([\w-]+?)(?:\.exe)?$/.exec(cmd);
   if (tm && tm[1] === tm[2]) return done(runWasi(await toolModule(tm[1]), [tm[1], ...a], cwd, stdin), tm[1]);
+  if(cmd==='python3'&&a.length===1){try{if(await reviewedExpansionGenerator(a[0],p=>readFile(cwd+'/'+p),(p,b)=>writeFile(cwd+'/'+p,b)))return done({code:0,stdout:new Uint8Array(0),stderr:''},'reviewed-generator');}catch(e){return {code:1,stdout:new Uint8Array(0),stderr:e.message};}}
   if (cmd === 'cat') {
     const parts = a.map(x => x === '-' ? stdin : x.startsWith('\u0000proc:') ? enc.encode(x.slice(6)) : readFile(cwd + '/' + x));
     if (parts.some(p => !p)) return { code: 1, stdout: new Uint8Array(0), stderr: 'cat: missing input' };
@@ -303,7 +307,7 @@ async function runStage(argv, cwd, stdin) {
   if (cmd === 'rm') { for (const x of a) if (!x.startsWith('-')) { const p = norm(cwd + '/' + x); files.delete(p); mtimes.delete(p); } return { code: 0, stdout: new Uint8Array(0), stderr: '' }; }
   if (cmd === 'cp') { const d = readFile(cwd + '/' + a[0]); if (!d) return { code: 1, stderr: 'cp: missing ' + a[0], stdout: new Uint8Array(0) }; writeFile(cwd + '/' + a[1], d.slice()); return { code: 0, stdout: new Uint8Array(0), stderr: '' }; }
   if (cmd === 'head' && a[0] === '-c' && a[2] === '/dev/zero') return { code: 0, stdout: new Uint8Array(Number(a[1])), stderr: '' };
-  if (cmd === 'sed') { const m = /^s#(.*)#(.*)#g$/.exec(a[0]); const t = dec.decode(readFile(cwd + '/' + a[1])); return { code: 0, stdout: enc.encode(t.split(m[1]).join(m[2])), stderr: '' }; }
+  if (cmd === 'sed') { try{if(a.length<1||a.length>2)throw Error('Unsupported sed arguments');const bytes=a.length===2?readFile(cwd+'/'+a[1]):stdin;if(!bytes)throw Error('sed: missing input');return {code:0,stdout:enc.encode(literalSed(a[0],dec.decode(bytes))),stderr:''};}catch(e){return {code:1,stdout:new Uint8Array(0),stderr:e.message};} }
   if (cmd === 'arm-none-eabi-ar') { const out = a[1], mem = {}; for (const o of a.slice(2)) mem[o] = readFile(cwd + '/' + o); writeFile(cwd + '/' + out, arPack(mem)); return done({ code: 0, stdout: new Uint8Array(0), stderr: '' }, 'ar'); }
   if (cmd === 'CPP') {
     const user = [], dirs = new Set(); let input = null;
@@ -384,6 +388,7 @@ async function runStage(argv, cwd, stdin) {
 }
 
 async function runLine(cmd, cwd0) {
+  const mapVersion=reviewedMapVersionRecipe(cmd);if(mapVersion){const name=norm(cwd0+'/.map_version'),bytes=enc.encode(mapVersion+'\n');if(!same(readFile(name),bytes))writeFile(name,bytes);return {code:0,log:''};}
   let cwd = cwd0;
   const toks = tokenize(cmd);
   const lists = [[]]; for (const t of toks) { if (t.op === '&&') lists.push([]); else lists[lists.length - 1].push(t); }
@@ -393,14 +398,16 @@ async function runLine(cmd, cwd0) {
     const stages = [[]]; for (const t of list) { if (t.op === '|') stages.push([]); else stages[stages.length - 1].push(t); }
     let data = null, last = null;
     for (const st of stages) {
-      const argv = []; let redir = null;
+      const argv = []; let redir = null, inputRedirect = null;
       for (let i = 0; i < st.length; i++) {
         const t = st[i];
         if (t.op === '>' || t.op === '>>') { redir = { op: t.op, path: st[++i] }; continue; }
+        if(t.op==='<'){inputRedirect=st[++i];if(typeof inputRedirect!=='string')return {code:1,log:'Missing input redirection file'};continue;}
         if (typeof t === 'string' && t.startsWith('>') && t.length > 1) { redir = { op: '>', path: t.slice(1) }; continue; }
         if (t.proc) { const pt = tokenize(t.proc); const ea = pt.slice(1).filter(x => x !== '-e'); argv.push('\u0000proc:' + echoE(ea.join(' ')) + '\n'); continue; }
         argv.push(t);
       }
+      if(inputRedirect!==null){data=readFile(cwd+'/'+inputRedirect);if(!data)return {code:1,log:'Missing redirected input '+inputRedirect};}
       const r = await runStage(argv, cwd, data);
       log += r.stderr || '';
       // like sh, a pipeline's status is its last command's (grep -v with nothing left is still fine mid-pipe)
@@ -418,8 +425,12 @@ const PRINT_FILE = {
   'libgcc.a': '/toolchain/lib/libgcc.a', 'libnosys.a': '/toolchain/lib/libnosys.a', 'libc.a': '/toolchain/lib/libc.a',
 };
 let scanincMod = null; const makeLog = []; const preGoals = new Set();
+let reviewedMapVersion = null;
+// Make sees a reviewed WASI tool as an available executable prerequisite.
+// No empty placeholder is ever written into the source or exported ROM.
+const toolDependency=p=>{const m=/^tools\/([\w-]+)\/([\w-]+?)(?:\.exe)?$/.exec(norm(p));return !!m&&m[1]===m[2]&&Object.hasOwn(chosen,m[1])&&!chosen[m[1]].endsWith(' (closest)');};
 const host = {
-  exists: p => files.has(norm(p)),
+  exists: p => files.has(norm(p))||toolDependency(p),
   mtime: p => { p = norm(p); if (mtimes.has(p)) return mtimes.get(p); return host.exists(p) ? 0 : undefined; },
   now: () => ++clock,
   list: () => files.keys(),
@@ -432,6 +443,9 @@ const host = {
     if (/command -v sha1sum/.test(cmd)) return 'sha1sum';
     if (/^\s*mkdir\b/.test(cmd)) return '';
     if (/make_tools\.mk/.test(cmd)) return '';
+    const mapVersion=reviewedGeneratedMake(cmd);if(mapVersion&&chosenFingerprints.mapjson==='49573b14697d3ec6'){reviewedMapVersion=mapVersion;return '';}
+    const includes=reviewedIncFind(cmd,files.keys(),cwd);if(includes!==null)return includes;
+    if(/^\s*command -v mgba-rom-test-hydra 2>\/dev\/null \|\| echo tools\/mgba-rom-test-hydra\/mgba-rom-test-hydra\s*$/.test(cmd))return 'tools/mgba-rom-test-hydra/mgba-rom-test-hydra';
     const sub = /^\s*make\s+([\w./-]+)\s*(\|.*)?$/.exec(cmd); if (sub) { preGoals.add(sub[1]); return ''; }
     const cs = /^\s*cat\s+(\S+)\s*\|\s*sed\s+"s\/ \/(\w+)\/g"\s*$/.exec(cmd); if (cs) { const b = readFile(norm(cwd + '/' + cs[1])); return b ? dec.decode(b).split(' ').join(cs[2]) : ''; }
     if (/scaninc\b/.test(cmd)) { const t0 = performance.now(); const argv = tokenize(cmd).filter(x => typeof x === 'string'); argv[0] = 'scaninc'; const r = runWasi(scanincMod, argv, cwd, null); const s = stats.byTool.SCANINC ??= { n: 0, ms: 0 }; s.n++; s.ms += performance.now() - t0; return dec.decode(r.stdout); }
@@ -445,9 +459,23 @@ for (const n of 'CPP CC1 AS LD OBJCOPY'.split(' ')) VARS[n] = n; // the project'
 async function makeBuild() {
   await chooseTools(); scanincMod = await toolModule('scaninc');
   const t0 = performance.now();
-  preGoals.clear();
+  preGoals.clear(); reviewedMapVersion=null;
   let mk = new Make(host, { vars: VARS, goals: [] });
   mk.include('Makefile');
+  // Expansion's reviewed versioned recursive make executes generated data
+  // before dependency scanning. Map groups are independent prerequisites;
+  // make them first so downstream generated work sees current map constants.
+  if(reviewedMapVersion){
+    const mapVersion=reviewedMapVersion;
+    if(chosen.mapjson!=='expansion-1.17.2')return {ok:false,error:'The verified Emerald Expansion mapjson helper is required for generated map prerequisites.',parseMs:performance.now()-t0,tools:{...chosen}};
+    const goals=['include/constants/map_groups.h','generated'];
+    const oldMarker=readFile('.map_version'),newMarker=enc.encode(mapVersion+'\n');
+    if(oldMarker&&!same(oldMarker,newMarker))writeFile('.map_version',newMarker);
+    const pre=new Make(host,{vars:{...VARS,MAP_VERSION:mapVersion},goals:['generated']});
+    pre.include('Makefile');
+    try{await pre.build(goals);}catch(e){return {ok:false,error:String(e.message||e).slice(0,2000),parseMs:performance.now()-t0,ms:performance.now()-t0,recipes:pre.stats.recipes,makeLog:makeLog.splice(0,20),tools:{...chosen}};}
+    reviewedMapVersion=null;preGoals.clear();mk=new Make(host,{vars:VARS,goals:[]});mk.include('Makefile');
+  }
   for (let pass = 0; pass < 4 && await mk.remakeMakefiles(); pass++) { mk = new Make(host, { vars: VARS, goals: [] }); mk.include('Makefile'); }
   // pret Makefiles run `$(MAKE) generated` while being read, so scaninc sees generated
   // headers: build those goals first, then read the Makefile again.
@@ -538,7 +566,7 @@ let toolCache = null;
 // Helper tools come in sets built from known upstreams (Heart & Soul / expansion, pokeemerald,
 // pokefirered). Each tool is matched to the set whose source is identical to the project's
 // tools/<name>/ files; otherwise the set for the project's family is used.
-let toolSets = null; const chosen = {}; const toolMods = new Map();
+let toolSets = null; const chosen = {},chosenFingerprints={}; const toolMods = new Map();
 const TOOL_EXT = /\.(c|cpp|h|hpp|inc|def)$/;
 async function fingerprint(prefix) {
   const list = [...files.keys()].filter(p => p.startsWith(prefix) && TOOL_EXT.test(p)).sort();
@@ -553,9 +581,9 @@ function family() {
 }
 async function chooseTools() {
   toolSets ??= JSON.parse(dec.decode(await fetchTool('tools.json')));
-  const fam = family(); for (const k in chosen) delete chosen[k];
+  const fam = family(); for (const k in chosen){delete chosen[k];delete chosenFingerprints[k];}
   for (const t of Object.keys(toolSets.tools)) {
-    const fp = await fingerprint('tools/' + t + '/');
+    const fp = await fingerprint('tools/' + t + '/');chosenFingerprints[t]=fp;
     const exact = fp && Object.entries(toolSets.tools[t]).find(([set, f]) => f === fp);
     chosen[t] = exact ? exact[0] : (toolSets.tools[t][toolSets.family[fam]] ? toolSets.family[fam] : Object.keys(toolSets.tools[t])[0]);
     if (!exact) chosen[t] += ' (closest)';

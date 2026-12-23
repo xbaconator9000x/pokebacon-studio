@@ -45,3 +45,23 @@ PB_WASM_HELPERS_DIR=/private/helpers PB_EXPECT_OVERLAY_ERROR="map_groups.h: No s
 MAP_STUDIO_CHROMIUM=/path/to/chromium node --use-env-proxy tools/species-native/wasm-qa.mjs /private/emerald /private/local-test.gba /private/pack.json
 ```
 The last command is an expected-failure diagnostic that requires the exact helper selection, the stated missing-header failure and no ROM. Omit `PB_EXPECT_OVERLAY_ERROR` to require a successful full build. The helper overlay is local test scaffolding only; no proprietary source, ROM or Flash enters the repository.
+
+### Exact generated prerequisite milestone
+
+The next local overlay now also builds the reviewed mapjson (`49573b14697d3ec6`) and trainerproc (`7b5b8c0b8a08b2d5`) from the same pinned source and WASI SDK. Their locally tested binaries had SHA256 `ab325aa8b90b865a9e6ff1b4a22b3bb249798b5e1d31b53202e2539ac32e12c3` and `d66cf7b3e7b546fa113486a9ab843f6e613188f79345cc0eabd8bdab69c9f188`. These remain local overlay tools, not shipped tools.
+
+The worker now recognises the reviewed `make MAP_VERSION=emerald generated | sed "s/ /__SPACE__/g"` form only for the matching mapjson source fingerprint; it runs generated prerequisites before dependency scanning and requires the matching helper. It generates the independent map group target first, handles the native compare-and-update `.map_version` recipe without unnecessary timestamp churn, supports the exact data-inc find and literal sed forms, and reads virtual stdin redirection required by the trainer recipe. Matching WASI tools are virtual executable prerequisites, not fake files included in the source. Unmatched fallback tools are not treated as generated executable prerequisites.
+
+Native g++ mapjson and the browser worker's actual virtual WASI host produced **14 byte-identical outputs over 939 map inputs**: group header/count, map groups/connections/headers/events, heal locations, layout constants/table/data, event IDs and Littleroot map files. All six trainer-table outputs from the actual native trainerproc were also byte-identical in the WASI host. The worker's virtual marker recipe and input redirection passed. Two fingerprint-gated browser equivalents generate script-command constants and wild encounter headers without executing imported Python. Native Python outputs matched byte-for-byte for the complete reviewed data and the enabled day/night encounter configuration; altered generator source is refused and arbitrary Python commands remain unsupported. Source files and supplied source-build settings are not overwritten by the editor.
+
+The first real Chromium run with the exact three helpers generated map prerequisites successfully (mapjson ran once, 292.5ms), and stopped at the native Python wild-encounter recipe with no ROM returned. After implementing the two tested generator equivalents and the matching trainerproc, the second complete-source Chromium run (30,234 entries, no starter) passed generated map, wild encounters, script commands, layout, JSON and trainer prerequisites, scanned dependencies and compiled the formerly blocked `AgbRfu_LinkManager.o`. It was still progressing through native battle animation objects, at 467 recipes / 176 seconds (`battle_anim_effects_1.o`), at checkpoint time. A full browser ROM and gameplay acceptance are **not verified**. The existing source-export-only guard and failed-build-no-ROM rule remain unchanged. The exact source-export regression (three tests, including both pinned-source cases), all 16 other focused regression checks (two fixture-gated cases ran separately), previous exact preproc/scaninc parity, and the 2,022 deployed fingerprint/Android identity gate passed.
+
+Reproduce privately using the same helper build command above plus:
+```sh
+node scripts/wasm-tools/test-expansion-mapjson.mjs /private/emerald /private/helpers
+node scripts/wasm-tools/test-expansion-trainer.mjs /private/emerald /private/helpers
+node scripts/wasm-tools/test-expansion-generators.mjs /private/emerald
+PB_NATIVE_SPECIES_SOURCE=/private/emerald PB_NATIVE_SPECIES_FULL_SOURCE=/private/emerald node --test tests/emerald-native-species-candidate.test.js
+PB_WASM_HELPERS_DIR=/private/helpers MAP_STUDIO_CHROMIUM=/path/to/chromium node --use-env-proxy tools/species-native/wasm-qa.mjs /private/emerald /private/local-test.gba /private/pack.json
+```
+A full fresh build can take many minutes. The harness requires a successful actual output unless an explicit expected next failure is set. No ROM, extracted art or Flash is part of these source changes.

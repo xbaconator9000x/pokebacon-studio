@@ -33,7 +33,7 @@ if(process.argv[2]==='--wasi'){
   // Exercise the real browser worker's virtual WASI host (no native filesystem).
   const workerPath=path.resolve(path.dirname(script),'../../dist/decomp-build/worker.js');
   const makeURL=pathToFileURL(path.join(path.dirname(workerPath),'make.js')).href;
-  const source=fs.readFileSync(workerPath,'utf8').replace("'./make.js'",JSON.stringify(makeURL))+'\nexport {runWasi,writeFile,readFile};';
+  const source=fs.readFileSync(workerPath,'utf8').replace("'./make.js'",JSON.stringify(makeURL)).replace("'./generated-shell.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'generated-shell.js')).href)).replace("'./expansion-generators.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'expansion-generators.js')).href))+'\nexport {runWasi,writeFile,readFile};';
   globalThis.onmessage=null;
   const host=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
   for(const file of ['charmap.txt','fixture.c','include/demo.h','graphics/pixel.png','build/assets/graphics/pixel.png.4bpp'])host.writeFile(file,new Uint8Array(fs.readFileSync(path.join(tmp,file))));
