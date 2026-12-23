@@ -2,7 +2,8 @@ import {heldFormSourceSupported,HELD_FORM_PAIRS,HELD_FORM_ITEMS} from './source-
 import {customSourceMoveUI} from './emerald-source-custom-move-ui.js';
 import {sourceMoveEffectsUI} from './source-move-effects-ui.js';
 import {abilityDefinitions} from './ability-native.js';
-import {emeraldAbilitySupport,emeraldAbilityFactors,emeraldAbilityFactorTypes,supportsExtendedAbilityTypes,usesExtendedAbilityTypes,sourceAbilityRecipe,emeraldCustomAbilitySupport,validEmeraldCustomText,emeraldCustomAbilityPlan,supportsEmeraldSwitchRain} from './emerald-source-ability.js';
+import {sourceFluffyProfile,sourceFluffyExtendedTypes} from './source-fluffy-profile.js';
+import {emeraldAbilityFactors,emeraldAbilityFactorTypes,usesExtendedAbilityTypes,sourceAbilityRecipe,emeraldCustomAbilitySupport,validEmeraldCustomText,emeraldCustomAbilityPlan,supportsEmeraldSwitchRain} from './emerald-source-ability.js';
 import {engineInstaller} from './engine-install-ui.js';
 import{readSourceZip,readSourceFolder,sourceBytes,sourceText}from'./source-archive.js';import{ENGINE_NAMES,featureProblems}from'./source-features.js';import{importSourceEntries,sourceInventory,prepareSourceExport}from'./source-project.js';import{pngSize,readRawSourceSprite}from'./source-assets.js';import{studioData,makeSpriteGroup,indexRGBA}from'./sprite-workbench.js';import{musicProfile,discoverMusicTarget}from'./music-assets.js';import{makeZip}from'./zip.js';import{detectDecomp}from'./decomp-project.js';
 // One build worker for the page, so its compiled tools and last build stay in memory.
@@ -20,7 +21,7 @@ export function sourceWorkshop(api){
  async function attach(entries,name){const result=await importSourceEntries(entries,name),old=settings();await api.writeSource({id:result.settings.archiveId,entries:[...result.files]});api.change(()=>api.project().sourceEngine=old?.archiveId===result.settings.archiveId?old:result.settings);Object.assign(state,{files:result.files,archiveId:result.settings.archiveId,inventory:result.inventory});api.refresh();render();api.toast('Source attached. Original files preserved.');}
  const BASE_TABS=[['features','Features'],['moves','Move effects'],['newMove','New move'],['heldForms','Held-item forms'],['sprites','Sprites'],['music','Music'],['build','Review & build']];
  const decomp=()=>state.files?detectDecomp(state.files):null;
- const tabs=()=>[...BASE_TABS,...((settings()?.fluffyRecipe!==undefined||settings()?.customSourceAbility!==undefined||emeraldAbilitySupport(state.files,settings()?.engine))?[['abilities','Ability rules']]:[]),...(decomp()?[['rom','Build ROM here']]:[])];
+ const tabs=()=>[...BASE_TABS,...((settings()?.fluffyRecipe!==undefined||settings()?.customSourceAbility!==undefined||sourceFluffyProfile(state.files,settings()?.engine))?[['abilities','Ability rules']]:[]),...(decomp()?[['rom','Build ROM here']]:[])];
  const button=(id,label,extra='')=>`<button id="${id}" type="button" ${extra}>${label}</button>`;
  const actions=html=>{const el=$('#sourceActions');if(el)el.innerHTML=html;};
  // One screen: wrapped chips on top, one bottom sheet holding the status and this tab's actions.
@@ -44,10 +45,10 @@ export function sourceWorkshop(api){
   $('#romBuildStart').onclick=()=>start(false);if($('#romBuildScratch'))$('#romBuildScratch').onclick=()=>start(true);
  }
  function abilities(){
-  const s=settings(), bound=s.fluffyRecipe, supported=emeraldAbilitySupport(state.files,s.engine);
+  const s=settings(), bound=s.fluffyRecipe, supported=sourceFluffyProfile(state.files,s.engine);
   const recipes=abilityDefinitions(api.project());
   const custom=s.customSourceAbility, targets=emeraldCustomAbilitySupport(state.files,s.engine);
-  const typedAvailable=supportsExtendedAbilityTypes(state.files,s.engine);
+  const typedAvailable=sourceFluffyExtendedTypes(state.files,s.engine);
   const rainAvailable=typedAvailable&&targets.length>0&&supportsEmeraldSwitchRain(state.files,s.engine);
   const plans=new Map();
   const usable=recipes.filter(recipe=>{
@@ -60,8 +61,9 @@ export function sourceWorkshop(api){
    }catch{return false;}
   });
   const missing=bound!==undefined&&!usable.some(r=>r.id===bound&&!plans.get(r.id).rain);
-  $('#sourceContent').innerHTML=`<p>Replace the damage rules for existing <b>Fluffy</b> on supported Emerald Expansion source. This affects every Pokémon with Fluffy. It does not alter Fluffy’s name or description.</p>
+  $('#sourceContent').innerHTML=`<p>Replace the damage rules for existing <b>Fluffy</b> on ${supported==='heart-soul-2.0.6'?'the reviewed Heart &amp; Soul 2.0.6 source':'supported Emerald Expansion source'}. This affects every Pokémon with Fluffy. It does not alter Fluffy’s name or description.</p>
   <p>Create a recipe in Ability maker, then return here to bind it. Use incoming Fire, Water or contact multipliers. Ice, Electric and Ground rules also work on the exact reviewed builds. Matching rules multiply together. Immunity is not supported.</p>
+  ${supported==='heart-soul-2.0.6'?'<p>This profile supports replacing Fluffy’s incoming damage rules only, not creating new ability IDs or switch-in effects. Export the source and rebuild with the H&amp;S toolchain.</p>':''}
   ${supported?`<label>Ability recipe<select id="sourceFluffyRecipe"><option value="">Choose a recipe</option>${usable.map((r,i)=>`<option value="${i}"${r.id===(bound??custom?.recipeId)?' selected':''}>${esc(r.name)}</option>`).join('')}</select></label>`: '<p>This source does not match the verified stock Fluffy code.</p>'}
   <p id="sourceAbilityPreview" role="status">${missing?'The bound recipe is no longer compatible. Choose a supported recipe or clear the binding.':''}</p>
   ${targets.length?`<h3>New ability</h3><p>Creates one new ability using the selected recipe’s name. It replaces the chosen species’ primary ability only. The hidden ability and evolutions are unchanged. Fluffy is not required.</p>${rainAvailable?'<p>New abilities can also use a single switch-in rain rule. Start with the Drizzle template. The game handles normal weather duration and held items.</p>':''}
