@@ -59,6 +59,7 @@ export const TUTORIALS=[
  why:'Both views edit the same frames. Importing a nine-frame sheet into a custom group splits it into poses instead of shrinking it onto one frame.',
  steps:[
  'Open Sprite workshop, then create a Character group or pick an existing group. Open its Overworld view.',
+ 'To move selected pixels, choose Select and drag a box, then drag inside it. Open Tools for Copy, Cut, Paste or Paste as layer; tap or drag to place a paste. Drawing layers flatten on game export.',
  'Choose Sheet. The rows are down, up and side. Each shows standing, step 1 and step 2. Tap a pose to work on it directly.',
  'Choose Single frame for a closer view. Use the Overworld frame list to pick the pose and Ghost previous to see the preceding pose in that direction. The ghost does not export.',
  'To import a whole sheet, open File, then Import / resize picture. For 16 × 32 poses, use a 144 × 32 strip or a 48 × 96 grid with no gutters. Choose Standing poses first if the first three poses are standing down, up and sideways. Choose Grouped directions if each direction starts with its standing pose, followed by its steps. Check the preview before you choose Replace nine frames.',

@@ -63,7 +63,11 @@ jobs:
         env:
           MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
           MAP_STUDIO_SCREENSHOTS: ${{ runner.temp }}/pokebacon-mobile-screens
-        run: MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)" node scripts/test-release-mobile-browser.mjs
+        run: |
+          export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          node scripts/test-release-mobile-browser.mjs
+          node scripts/test-sprite-rotation-browser.mjs
+          node scripts/test-sprite-selection-browser.mjs
       - name: Keep mobile acceptance screenshots
         if: always()
         uses: actions/upload-artifact@v4

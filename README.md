@@ -7,6 +7,11 @@ The audit distinguishes implemented, tested, integrated and released features.
 
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
 
+## What's new in 4.75.5
+
+- **Sprite workshop:** choose **Select**, drag a box, then drag inside it to move pixels. Open **Tools** for Copy, Cut and Paste; after choosing Paste, tap or drag to place it. **Paste as layer** keeps the drawing editable separately. Only flattened visible pixels are saved to the game, transparent copied pixels preserve existing art, and sprite dimensions and palette limits stay unchanged. [Step-by-step guide](docs/SPRITE_PIXEL_SELECTION.md).
+- **Mobile layout:** rotating from portrait to landscape and back retains the active canvas, selection and open tools. The Pokémon editor's **More** menu stays inside the visible page.
+
 ## What's new in 4.75.4
 
 - **Heart & Soul 2.0.6 source:** in **Engine & source → Ability rules**, bind an incoming damage recipe to Fluffy. Combine Fire, Water, Ice, Electric, Ground and contact conditions. This replaces the existing ability for every Pokémon that has it. It does not create a new ability ID, implement arbitrary switch-in effects or patch a compiled H&S ROM.

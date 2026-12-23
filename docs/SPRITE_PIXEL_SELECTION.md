@@ -1,0 +1,8 @@
+# Moving and copying sprite pixels
+
+1. In Sprite Workshop choose **Select**, then drag a box around the pixels you want. Drag inside the dotted box to move them on the current layer. Drag outside it to select a different area. Use **Pan** when you want to move the view instead.
+2. On a phone, open **Tools** for **Copy pixels**, **Cut pixels**, **Paste pixels**, and **Clear pixels**. On desktop the same controls sit beneath the selection tools. Copy uses the active layer. Choose Paste, then tap or drag where you want the copied pixels. A paste is one undoable edit, not a series of paint strokes. Transparent copied pixels keep the artwork underneath. You can cancel an armed paste or use two fingers to zoom without committing the preview.
+3. **Paste as layer** places the pixels into a new editable drawing layer instead of overwriting the current one. A layer can be moved, locked, hidden, clipped to the base silhouette or deleted. The existing eight-layer limit remains. The PNG/game export still flattens visible layers into the ordinary indexed sprite; the drawing layers remain in the editable project only.
+4. Copying between frames or sprite views works with matching existing palette colours. If a colour is missing, select a matching palette first. No new palette colours are silently created. Moving or pasting a selection into a clipped layer refuses positions that would lose opaque pixels. The original frame size and 16-colour palette limits stay unchanged.
+
+Use Undo/Redo to reverse a move or paste (Ctrl/Cmd+C, X or V and Delete are also available while the canvas has keyboard focus).
