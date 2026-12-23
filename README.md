@@ -258,6 +258,8 @@ Edit supported Pokémon data, trainers, encounters, items and text. Change each 
 
 ### Import, export and backups
 
+- **Development preview:** [Portable Pokémon JSON/ZIP packages](docs/POKEMON_SPECIES_PACK.md) import editable semantic designs and sprites for one Pokémon or a line. Native species installation is a separate, not-yet-verified step. This preview is not in the published 4.75.4 APK.
+
 - Import supported ROM maps with editable layout and movement data instead of treating them as one flat picture.
 - Save editable project backups, review export warnings, and compile a separate edited ROM where the source supports it. Your original ROM stays untouched.
 - In-app help and shortcuts. Compatibility checks make unsupported native features explicit instead of pretending they were exported.

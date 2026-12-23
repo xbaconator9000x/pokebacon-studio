@@ -651,7 +651,9 @@ onmessage = async e => {
     let recipeCount = 0;
     const r = await makeBuild();
     const sv = await saveState().catch(err => ({ error: String(err) }));
-    const rom = findRom(startClock) || findRom(-1); // nothing to rebuild: hand back the ROM that is already there
+    // A starter can contain an unrelated, intact .gba before the first recipe.
+    // Never include that cached ROM (or a partial output) in a failed-build result.
+    const rom = r.ok ? (findRom(startClock) || findRom(-1)) : null; // successful no-op builds may return the existing ROM
     post('done', { ok: r.ok, error: r.error, tools: r.tools, starter, recipes: recipeCount, ms: performance.now() - t0, parseMs: r.parseMs, save: sv, stats, rom: rom ? { name: rom[0], bytes: rom[1].slice() } : null, makeLog: r.makeLog });
   } catch (err) { post('done', { ok: false, error: String(err && err.stack || err) }); }
   finally { busy = false; }

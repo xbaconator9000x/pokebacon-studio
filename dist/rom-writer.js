@@ -1,3 +1,4 @@
+import{validatePortableSpeciesProject,nativeSpeciesDraftWarning}from'./species-pack.js';
 import{installStockMoveAnimationEdits}from'./move-animation-reuse.js';
 import{protectedHns206TileSlots,verifiedHns206Tiles}from './hns206-tile-animation.js';
 import{describeTilesetStorage,packedStorageCount}from'./tileset-storage.js';
@@ -245,6 +246,7 @@ export async function findPackedPointerSites(reader,progress=()=>{}){
  return allocationGraph.notices.some(n=>/limit reached|cancelled/i.test(n.message))?null:packedPointerSites;
 }
 export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],staticArtwork=false,gateRedrawSpecial=null,rasterTimeline=null,allowUnboundMaps=false,progress=()=>{}}={}){
+ validatePortableSpeciesProject(project);
  if(!supportsCapability(adapterForRomEngine(reader.engine),'romExport'))throw Error('This ROM has no verified map adapter. JSON edits were retained; no ROM was written.');
  assertProjectLayers(project);assertProjectPortals(project);if(auditNativeExits(project,reader,sourceId).length)throw Error('Resolve JSON/native exit behavior differences in the export review before compiling.');
  if(project.romRefresh?.status==='blocked')throw Error('Resolve the ROM refresh conflicts before compiling. The authored project has not been overwritten.');
@@ -256,7 +258,7 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
 
  const allocationSites=await findPackedPointerSites(reader,progress);
  const output=new RomOutput(reader.bytes,{packedPointerSites:allocationSites}),bound=project.maps.filter(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)),byId=new Map(),resolvedDoorBindings=new Map(),reports=[],warnings=[],verificationPlans=[],generated=bound.filter(m=>m.rom.generated),newSupport=generated.length?discoverNewMapSupport(reader):null;
- const planned=movePlanWarning(project,sourceId);if(planned)warnings.push(planned);
+ const planned=movePlanWarning(project,sourceId);if(planned)warnings.push(planned);const speciesDrafts=nativeSpeciesDraftWarning(project);if(speciesDrafts)warnings.push(speciesDrafts);
  const footer=reader.bytes.length-40,oldMetadata='PBCN-EDITOR-0001';if(footer>=512&&[...oldMetadata].every((c,i)=>reader.bytes[footer+i]===c.charCodeAt(0))){output.write(footer,new Uint8Array(40).fill(255));warnings.push('The old embedded editor footer was removed from the playable copy. Save its matching project or editable archive to retain the current editing data.');}
  const globalHM=hasHMRules(project);
  const nativeAbilityCount=abilityDefinitions(project).filter(a=>a.native?.enabled).length;const textChanges=nativeAbilityCount+nativeStoryEditCount(project,sourceId)+Object.keys(project.textEdits?.[sourceId]||{}).length+(project.regionMaps?.[sourceId]?1:0)+(project.travelEdits?.[sourceId]?1:0)+(project.tilesetAnimations?.[sourceId]?1:0)+(project.doorAnimations?.[sourceId]?1:0)+(Object.keys(project.cryEdits?.[sourceId]||{}).length)+(globalHM?1:0);

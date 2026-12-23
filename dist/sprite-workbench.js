@@ -13,6 +13,8 @@ export function spriteViewPalette(g,role,shiny=false){
 }
 export function setSpriteViewPalette(g,role,shiny,palette,{isolate=false}={}){
  const key=shiny?'shiny':'normal',v=g.views[role];
+ if(g.portableSpecies&&shiny&&(isolate||spriteViewPalette(g,role,true).some((c,i)=>c!==palette[i]))&&!g.portableShinyRoles.includes(role))g.portableShinyRoles.push(role);
+ if(g.portableSpecies)isolate=true;
  if(isolate||v[key]!==undefined)v[key]=[...palette];
  else g[key]=[...palette];
 }
