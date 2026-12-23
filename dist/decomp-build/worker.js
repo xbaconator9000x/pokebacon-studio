@@ -274,15 +274,37 @@ function arPack(members) {
   return concat(parts);
 }
 
-const WASI_TOOLS = { GFX: 'gbagfx', AIF: 'aif2pcm', MID: 'mid2agb', MAPJSON: 'mapjson', JSONPROC: 'jsonproc', FIX: 'gbafix', PREPROC: 'preproc', RAMSCRGEN: 'ramscrgen' };
+const WASI_TOOLS = { GFX: 'gbagfx', AIF: 'aif2pcm', MID: 'mid2agb', MAPJSON: 'mapjson', JSONPROC: 'jsonproc', FIX: 'gbafix', PREPROC: 'preproc', RAMSCRGEN: 'ramscrgen', SMOL: 'compresSmol', SMOLTM: 'compresSmolTilemap' };
+// The reviewed upstream compresSmol directory has two distinct executables.
+const sourceToolDirectory=tool=>tool==='compresSmolTilemap'?'compresSmol':tool;
+function helperForPath(path){const m=/^(?:\.\/)?(?:.*\/)?tools\/([\w-]+)\/([\w-]+?)(?:\.exe)?$/.exec(path);return m&&sourceToolDirectory(m[2])===m[1]?m[2]:null;}
+async function runSelectedHelper(tool,args,cwd,stdin){
+  if(tool!=='compresSmol'&&tool!=='compresSmolTilemap')return runWasi(await toolModule(tool),[tool,...args],cwd,stdin);
+  const failure=stderr=>({code:1,stdout:new Uint8Array(0),stderr});
+  // The native image compressor can exit 0 after reporting missing input or
+  // failing to write output. A stale asset must not satisfy a successful step.
+  const tilemap=tool==='compresSmolTilemap';
+  if(tilemap?args.length!==2:(!['-w','-d'].includes(args[0])||args.length<3))return failure('Unsupported '+tool+' invocation');
+  const input=norm(cwd+'/'+args[tilemap?0:1]),output=norm(cwd+'/'+args[tilemap?1:2]);
+  if(input===output||sources.has(output))return failure(tool+': output must be a separate generated asset');
+  // Invalidate failed/generated output in the virtual build cache as well, so
+  // another build cannot accept a half-written or obsolete compressed asset.
+  const invalidate=()=>{files.delete(output);mtimes.delete(output);unsaved.add(output);version.set(output,(version.get(output)||0)+1);};
+  if(!readFile(input)?.length){invalidate();return failure(tool+': missing or invalid input '+input);}
+  const before=mtimes.get(output);
+  let result;try{result=runWasi(await toolModule(tool),[tool,...args],cwd,stdin);}catch(error){invalidate();throw error;}
+  if(result.code){invalidate();return result;}
+  if(!readFile(output)?.length||mtimes.get(output)===before){invalidate();return failure(tool+': no fresh output '+output);}
+  return result;
+}
 
 async function runStage(argv, cwd, stdin) {
   const [cmd, ...a] = argv;
   const t0 = performance.now();
   const done = (r, tool) => { const s = stats.byTool[tool] ??= { n: 0, ms: 0 }; s.n++; s.ms += performance.now() - t0; return r; };
-  if (WASI_TOOLS[cmd]) return done(runWasi(await toolModule(WASI_TOOLS[cmd]), [WASI_TOOLS[cmd], ...a], cwd, stdin), cmd);
-  const tm = /^(?:\.\/)?(?:.*\/)?tools\/([\w-]+)\/([\w-]+?)(?:\.exe)?$/.exec(cmd);
-  if (tm && tm[1] === tm[2]) return done(runWasi(await toolModule(tm[1]), [tm[1], ...a], cwd, stdin), tm[1]);
+  if (WASI_TOOLS[cmd]) return done(await runSelectedHelper(WASI_TOOLS[cmd],a,cwd,stdin),cmd);
+  const tool=helperForPath(cmd);
+  if(tool)return done(await runSelectedHelper(tool,a,cwd,stdin),tool);
   if(cmd==='python3'&&a.length===1){try{if(await reviewedExpansionGenerator(a[0],p=>readFile(cwd+'/'+p),(p,b)=>writeFile(cwd+'/'+p,b)))return done({code:0,stdout:new Uint8Array(0),stderr:''},'reviewed-generator');}catch(e){return {code:1,stdout:new Uint8Array(0),stderr:e.message};}}
   if (cmd === 'cat') {
     const parts = a.map(x => x === '-' ? stdin : x.startsWith('\u0000proc:') ? enc.encode(x.slice(6)) : readFile(cwd + '/' + x));
@@ -428,7 +450,7 @@ let scanincMod = null; const makeLog = []; const preGoals = new Set();
 let reviewedMapVersion = null;
 // Make sees a reviewed WASI tool as an available executable prerequisite.
 // No empty placeholder is ever written into the source or exported ROM.
-const toolDependency=p=>{const m=/^tools\/([\w-]+)\/([\w-]+?)(?:\.exe)?$/.exec(norm(p));return !!m&&m[1]===m[2]&&Object.hasOwn(chosen,m[1])&&!chosen[m[1]].endsWith(' (closest)');};
+const toolDependency=p=>{const rel=norm(p),tool=rel.startsWith('tools/')?helperForPath(rel):null;return !!tool&&Object.hasOwn(chosen,tool)&&!chosen[tool].endsWith(' (closest)');};
 const host = {
   exists: p => files.has(norm(p))||toolDependency(p),
   mtime: p => { p = norm(p); if (mtimes.has(p)) return mtimes.get(p); return host.exists(p) ? 0 : undefined; },
@@ -583,7 +605,7 @@ async function chooseTools() {
   toolSets ??= JSON.parse(dec.decode(await fetchTool('tools.json')));
   const fam = family(); for (const k in chosen){delete chosen[k];delete chosenFingerprints[k];}
   for (const t of Object.keys(toolSets.tools)) {
-    const fp = await fingerprint('tools/' + t + '/');chosenFingerprints[t]=fp;
+    const fp = await fingerprint('tools/' + sourceToolDirectory(t) + '/');chosenFingerprints[t]=fp;
     const exact = fp && Object.entries(toolSets.tools[t]).find(([set, f]) => f === fp);
     chosen[t] = exact ? exact[0] : (toolSets.tools[t][toolSets.family[fam]] ? toolSets.family[fam] : Object.keys(toolSets.tools[t])[0]);
     if (!exact) chosen[t] += ' (closest)';
