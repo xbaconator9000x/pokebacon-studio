@@ -510,7 +510,8 @@ Pixel art tools with the palette rules built in.
 3. Browse Sprite library for original Studio templates and supported artwork from your own GBA games. Trainer portraits are portrait-only. Imports stay local and do not change the project ROM. Draw, fill, add highlights and shadows. Undo a pixel edit.
 4. When importing art into a custom group, keep the existing palette or extract a new one for the selected view and normal or shiny variant only. An overworld import does not recolour the portrait or battle sprite. Frames within the same overworld variant share their palette.
 5. Switch between front, back, menu and walking sprites. For supported nine-pose overworld groups, choose Sheet to draw on all nine poses on one canvas, or Single frame to work up close. Ghost previous shows the preceding pose without changing the art.
-6. Save, then export.
+6. Select pixels by dragging a box, then drag inside the box to move them. In Tools, Copy or Cut, choose Paste and tap or drag where the pixels should go. Paste as layer creates a separate drawing layer. Transparent copied pixels preserve artwork underneath. Undo reverses an edit; exported sprites flatten visible layers.
+7. Save, then export.
 
 ### Player throwing animations
 
