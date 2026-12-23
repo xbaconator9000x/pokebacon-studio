@@ -1588,6 +1588,7 @@
     "dist/edit-set.js": "ffc8950508a1fd7c336c950ba7489b3f97220043bcfe1b35c97e830a1f9715ae",
     "dist/editor-controls.css": "9d9d373d58de7e62a6279b09a9bd18923ade2ccf427316fecdbddda543db56ac",
     "dist/effect-recipes.js": "ebc97e493c579140ea1cafa7133e71a561ee7883026969aee993d52c86e2fff3",
+    "dist/emerald-native-species-profile.candidate.js": "028035874a0e6b8083a4d9dd1b1f01cdbcb990f384b2520e47fcb64b5eaa1aff",
     "dist/emerald-source-ability.js": "fcff8ccf3b429be6a9684a59f490980bc1309ac9963d31c7452031ae93a769ce",
     "dist/emerald-source-custom-move-ui.js": "6a67da4f15601a846d370cffe16f2efd5e1aaa1fed580fab74632ac64a911a58",
     "dist/emerald-source-custom-move.js": "d3f325b4befaf8dce7d1f53c50882201668f780e6f32fae52a3ac060131654f9",
