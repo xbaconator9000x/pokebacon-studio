@@ -16,11 +16,11 @@ export function validateCreature(c){
  return c;
 }
 export function creatureDefaults(g){const c=g.creature??={};Object.assign(c,{category:c.category||'new',parent:c.parent??null,types:c.types||[1,1],stats:c.stats||[50,50,50,50,50,50],abilities:[...(c.abilities||[0,0]),0].slice(0,3),catchRate:c.catchRate??45,baseExp:c.baseExp??64,friendship:c.friendship??70,height:c.height??10,weight:c.weight??100,description:c.description||'',dexCategory:c.dexCategory||'',nativeName:c.nativeName||g.name.slice(0,12),learnset:c.learnset||[],evolutions:c.evolutions||[],abilityDesigns:c.abilityDesigns||[]});return c;}
-export function formRecord(g,slot){const c=validateCreature(creatureDefaults(g));if(!c.parent)throw Error('Choose an existing parent before adding a native form.');return{slot,parent:c.parent,groupId:g.id,name:c.nativeName||g.name.slice(0,12),...(c.dexCategory?{category:c.dexCategory}:{}),dexText:c.description,stats:[...c.stats],types:[...c.types],abilities:[...c.abilities],height:c.height,weight:c.weight,catchRate:c.catchRate,friendship:c.friendship,baseExp:c.baseExp,learnset:structuredClone(c.learnset),evolutions:structuredClone(c.evolutions)};}
+export function formRecord(g,slot){if(g.portableSpecies)throw Error('Portable Pokémon require a reviewed source adapter before native installation.');const c=validateCreature(creatureDefaults(g));if(!c.parent)throw Error('Choose an existing parent before adding a native form.');return{slot,parent:c.parent,groupId:g.id,name:c.nativeName||g.name.slice(0,12),...(c.dexCategory?{category:c.dexCategory}:{}),dexText:c.description,stats:[...c.stats],types:[...c.types],abilities:[...c.abilities],height:c.height,weight:c.weight,catchRate:c.catchRate,friendship:c.friendship,baseExp:c.baseExp,learnset:structuredClone(c.learnset),evolutions:structuredClone(c.evolutions)};}
 /** Installation always reads current group art; clothing stays editable in the project. */
 export function formSpriteEdits(project,forms,readRecord){
  const groups=studioData(project).groups,edits=[],pixelsDone=new Set(),palettesDone=new Map();
- for(const f of forms){const g=groups.find(g=>g.id===f.groupId);if(!g)throw Error('A queued native form is missing its sprite group.');
+ for(const f of forms){const g=groups.find(g=>g.id===f.groupId);if(!g)throw Error('A queued native form is missing its sprite group.');if(g.portableSpecies)throw Error('Portable Pokémon cannot be compiled through the native form adapter.');
   for(const role of['front','back','icon','overworld'])for(const female of[false,true]){
    const view=g.views[role];if(!view)continue;
    const kind=role==='icon'?'icon':role==='overworld'?'overworld':'mon',choice={kind,id:f.slot,side:role==='back'?'back':'front',female};let record;

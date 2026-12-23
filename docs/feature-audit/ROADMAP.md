@@ -33,7 +33,7 @@ CUBHMA follow-through is assigned to these existing batches, without a second wr
 
 **Headline goal remains 100% HMA parity** ([101-item checklist](HMA_PARITY.md); all 101 are still `not_verified`). First pass on the 16 Pokémon/trainer/move/encounter items: [HMA_MON_AUDIT_2026-12-02.md](HMA_MON_AUDIT_2026-12-02.md) (5 have code, 7 partial, 4 missing; none verified). Everything below is extra to that goal.
 
-Direction: PokéBacon is the one program that builds a whole game. Project-specific content (for example an Australian dex) is imported, never built in.
+Direction: PokéBacon is the one program that builds a whole game. Project-specific content (for example an Australian dex) is imported, never built in. The [portable Pokémon package draft](../POKEMON_SPECIES_PACK.md) adds a lossless project-only interchange; the next gate is explicit native source integration and actual playtesting.
 
 ### Done
 - [x] Exports never stop to ask: event overlaps, moved exits, layer overlaps and palette overflow resolve automatically, with recoverable records and notices (EXPORT_NEVER_BLOCKS_DEV.md). Verified headlessly on the Shattered project and experimental ROM; not yet played in an emulator.

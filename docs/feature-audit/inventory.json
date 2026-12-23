@@ -2320,12 +2320,15 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/species-pack.js",
+        "dist/species-pack-ui.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/species-pack.test.js"
       ],
       "dependencies": [
         "REL"
@@ -2341,8 +2344,8 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
-        "integrated": "PR branch only; latest delivered APK source not reconciled.",
+        "tested": "Portable Pokémon package draft: focused model tests verify semantic identity and fields, indexed art, transparent PNG ZIP, conflicts, project save/reopen and rejection of unsafe/native bindings. No portable native compiler or gameplay proof.",
+        "integrated": "Portable project-only import/export wired to Pokémon & forms in development candidate; not yet released.",
         "released": false,
         "gameplayVerified": false
       },
@@ -2373,13 +2376,16 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/species-pack.js",
+        "dist/species-pack-ui.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/game-data-capabilities.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/species-pack.test.js"
       ],
       "dependencies": [
         "REL"
@@ -2395,8 +2401,8 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
-        "integrated": "PR branch only; latest delivered APK source not reconciled.",
+        "tested": "Portable Pokémon package draft: focused model tests verify semantic identity and fields, indexed art, transparent PNG ZIP, conflicts, project save/reopen and rejection of unsafe/native bindings. No portable native compiler or gameplay proof.",
+        "integrated": "Portable project-only import/export wired to Pokémon & forms in development candidate; not yet released.",
         "released": false,
         "gameplayVerified": false
       },
@@ -2429,12 +2435,15 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/species-pack.js",
+        "dist/species-pack-ui.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/species-pack.test.js"
       ],
       "dependencies": [
         "REL"
@@ -2450,8 +2459,8 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
-        "integrated": "PR branch only; latest delivered APK source not reconciled.",
+        "tested": "Portable Pokémon package draft: focused model tests verify semantic identity and fields, indexed art, transparent PNG ZIP, conflicts, project save/reopen and rejection of unsafe/native bindings. No portable native compiler or gameplay proof.",
+        "integrated": "Portable project-only import/export wired to Pokémon & forms in development candidate; not yet released.",
         "released": false,
         "gameplayVerified": false
       },
@@ -2484,12 +2493,15 @@
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/species-pack.js",
+        "dist/species-pack-ui.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/species-pack.test.js"
       ],
       "dependencies": [
         "REL"
@@ -2505,8 +2517,8 @@
       ],
       "verification": {
         "implemented": true,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
-        "integrated": "PR branch only; latest delivered APK source not reconciled.",
+        "tested": "Portable Pokémon package draft: focused model tests verify semantic identity and fields, indexed art, transparent PNG ZIP, conflicts, project save/reopen and rejection of unsafe/native bindings. No portable native compiler or gameplay proof.",
+        "integrated": "Portable project-only import/export wired to Pokémon & forms in development candidate; not yet released.",
         "released": false,
         "gameplayVerified": false
       },

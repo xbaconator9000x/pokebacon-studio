@@ -1,0 +1,40 @@
+{
+  "format": "pokebacon-species-pack",
+  "version": 1,
+  "species": [
+    {
+      "key": "my-region:demopup",
+      "name": "Demopup",
+      "kind": "new",
+      "types": ["water"],
+      "stats": {"hp": 45, "attack": 50, "defense": 40, "speed": 55, "specialAttack": 50, "specialDefense": 45},
+      "abilities": {"primary": "Torrent", "secondary": null, "hidden": "Swift Swim"},
+      "learnsets": {
+        "levelUp": [{"level": 1, "move": "Tackle"}, {"level": 5, "move": "Water Gun"}],
+        "tm": ["Protect"],
+        "hm": ["Surf"],
+        "tutor": [],
+        "egg": ["Growl"]
+      },
+      "evolutions": [{"method": "level", "level": 16, "target": "my-region:demoevo"}],
+      "breeding": {"eggGroups": ["Field", "Water 1"], "genderRatio": 50, "eggCycles": 20},
+      "dex": {"category": "Example", "entry": "A fictional package example, not a final game design.", "heightDm": 4, "weightHg": 65},
+      "catchRate": 45,
+      "baseExperience": 50,
+      "friendship": 70,
+      "growthRate": "medium-slow",
+      "evYield": {"hp": 0, "attack": 0, "defense": 0, "speed": 1, "specialAttack": 0, "specialDefense": 0},
+      "heldItems": [],
+      "art": {}
+    },
+    {
+      "key": "my-region:demoevo",
+      "name": "Demo Evo",
+      "kind": "evolution",
+      "parent": "my-region:demopup",
+      "types": ["water", "steel"],
+      "evolutions": [],
+      "art": {}
+    }
+  ]
+}
