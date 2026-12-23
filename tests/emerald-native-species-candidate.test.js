@@ -12,3 +12,8 @@ test('reviewed source package roundtrip, compiler output, malformed data and dri
  assert.match(out,/PASS candidate \+ 8 malformed packages \+ 33 per-file drift cases/);
  assert.match(out,/"slot":1573/);assert.match(out,/"dex":1027/);
 });
+
+test('full reviewed source workshop export matches native compiler bytes', {skip:!process.env.PB_NATIVE_SPECIES_FULL_SOURCE},()=>{
+ const out=execFileSync(process.execPath,['tools/species-native/fixture.mjs',process.env.PB_NATIVE_SPECIES_FULL_SOURCE,'--dry-run','--source-export'],{encoding:'utf8',timeout:180000});
+ assert.match(out,/PASS full source import 30216 files/);
+});

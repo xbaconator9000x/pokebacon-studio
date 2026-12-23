@@ -129,7 +129,7 @@ export const PROFILE_FILES={
     216488258
   ]
 };
-// Reviewed candidate only: no UI/export binding until native evidence is complete.
+// Reviewed source-export candidate; native binary and on-device build remain guarded.
 import {parseSpeciesPack,speciesPackJSON} from './species-pack.js';
 import {crc32} from './zip.js';
 import {sourceBytes,sourceText} from './source-archive.js';
@@ -219,5 +219,5 @@ export function compileEmeraldSpeciesCandidate(files,packInput){
  set('src/data/object_events/object_event_pic_tables_followers.h',get('src/data/object_events/object_event_pic_tables_followers.h')+pics);
  replace('src/pokemon.c','#include "data/pokemon/species_info.h"',learnsets+'\n#include "data/pokemon/species_info.h"');
  replace('src/data/pokemon/species_info.h','    /* You may add any custom species below this point based on the following structure: */',records+'\n    /* You may add any custom species below this point based on the following structure: */');
- return{changes:result,species:defs.map(({r,id,slot,dex})=>({key:r.key,symbol:'SPECIES_'+id,slot,dex})),profile:EMERALD_SPECIES_PIN,limitations:['Candidate only: no existing-save compatibility claim','Native sort insertion is source-reviewed, not yet runtime-tested','Cry/footprint use explicit native placeholders','Follower assets supplied, engine follower system off by default','No distinct shiny icon (native shared palette)','No regional dex, held items, forms, custom abilities or other evolutions']};
+ return{changes:result,species:defs.map(({r,id,slot,dex})=>({key:r.key,symbol:'SPECIES_'+id,slot,dex})),profile:EMERALD_SPECIES_PIN,limitations:['Candidate only: no existing-save compatibility claim','National Dex listing verified; alternative sort modes still need runtime tests','Cry/footprint use explicit native placeholders','Follower assets supplied, engine follower system off by default','No distinct shiny icon (native shared palette)','No regional dex, held items, forms, custom abilities or other evolutions']};
 }

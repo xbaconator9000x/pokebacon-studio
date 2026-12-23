@@ -1,4 +1,4 @@
-import fs from 'node:fs';import path from 'node:path';
+import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';
 import {PROFILE_FILES,compileEmeraldSpeciesCandidate} from '../../dist/emerald-native-species-profile.candidate.js';
 import {applySpeciesPack,exportSpeciesPack,speciesPackJSON} from '../../dist/species-pack.js';
 const root=process.argv[2];if(!root)throw Error('Usage: node fixture.mjs <pristine exact source checkout>');
@@ -12,6 +12,7 @@ const pack={format:'pokebacon-species-pack',version:1,species:[make('PB Seed','f
 const project={assets:[],maps:[],spriteStudio:{version:1,groups:[],palettes:[],drafts:{}}};
 applySpeciesPack(project,JSON.parse(speciesPackJSON(pack)));const exported=exportSpeciesPack(project.spriteStudio.groups);
 const compiled=compileEmeraldSpeciesCandidate(files,exported);
+if(process.env.PB_PACK_JSON)fs.writeFileSync(process.env.PB_PACK_JSON,speciesPackJSON(exported));
 if(!process.argv.includes("--dry-run"))for(const[p,b]of compiled.changes){const dest=path.join(process.env.PB_OUTPUT_DIR||root,p);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b);}
 if(process.argv.includes('--self-test')){
  const {default:assert}=await import('node:assert/strict');
@@ -30,5 +31,25 @@ if(process.argv.includes('--self-test')){
  for(const symbol of ['NATIONAL_DEX_PB_FIXTURE_PBSEED','NATIONAL_DEX_PB_FIXTURE_PBLOOM'])assert.equal(order.split(symbol).length-1,3);
  assert.equal(compiled.species[0].slot,1573);assert.equal(compiled.species[1].dex,1027);
  console.log('PASS candidate + 8 malformed packages + '+Object.keys(PROFILE_FILES).length+' per-file drift cases');
+}
+if(process.argv.includes('--source-export')){
+ const {default:assert}=await import('node:assert/strict');
+ const {importSourceEntries,prepareSourceExport}=await import('../../dist/source-project.js');
+ const entries=new Map(execFileSync('git',['-C',root,'ls-files','-z'],{maxBuffer:32*1024*1024}).toString().split('\0').filter(Boolean).map(p=>[p,new Uint8Array(fs.readFileSync(path.join(root,p)))]));
+ const imported=await importSourceEntries(entries,'Reviewed Emerald Expansion fixture'),settings=imported.settings;
+ project.sourceEngine=settings;
+ const before=prepareSourceExport(imported.files,settings,project);
+ assert.equal(before.report.nativeSpecies,undefined);assert.ok(before.report.notes.some(n=>n.includes('project only')));
+ settings.nativeSpecies={keys:exported.species.map(s=>s.key),confirmedNewGame:true};
+ const reopened=JSON.parse(JSON.stringify(project)),out=prepareSourceExport(imported.files,reopened.sourceEngine,reopened);
+ assert.deepEqual(out.report.nativeSpecies.species,compiled.species);
+ assert.equal(out.report.nativeSpecies.freshGameOnly,true);
+ for(const [path,b] of compiled.changes)assert.deepEqual(out.files.get(path),b,path);
+ assert.ok(!out.report.notes.some(n=>n.includes('project only')));
+ assert.throws(()=>prepareSourceExport(imported.files,{...settings,nativeSpecies:{keys:['fixture:absent'],confirmedNewGame:true}},project),/missing or has unfinished/);
+ assert.throws(()=>prepareSourceExport(imported.files,{...settings,nativeSpecies:{keys:settings.nativeSpecies.keys,confirmedNewGame:false}},project),/Invalid native Pokémon selection/);
+ assert.equal(imported.files.has('graphics/pokemon/pb_fixture_pbseed/anim_front.png'),false);
+ console.log('PASS full source import '+imported.files.size+' files, project reopening, unselected warning, selected source ZIP entries byte-identical to native-tested output, fresh-save guard and missing selection rejection');
+ if(process.env.PB_EXPORT_DIR){for(const [p,b] of out.files){const dest=path.join(process.env.PB_EXPORT_DIR,p);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b);}}
 }
 console.log(JSON.stringify({species:compiled.species,changed:compiled.changes.size,limitations:compiled.limitations}));
