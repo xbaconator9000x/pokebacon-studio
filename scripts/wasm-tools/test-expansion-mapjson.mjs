@@ -15,7 +15,7 @@ try{
  const args=['groups','emerald','data/maps/map_groups.json',...maps,'data/maps','include/constants'];
  must(run(path.join(tmp,'mapjson'),args));
  const outputs=['include/constants/map_groups.h','src/data/map_group_count.h','data/maps/groups.inc','data/maps/connections.inc','data/maps/headers.inc','data/maps/events.inc','src/data/heal_locations.json'];
- const workerSource=fs.readFileSync(workerPath,'utf8').replace("'./make.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'make.js')).href)).replace("'./generated-shell.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'generated-shell.js')).href)).replace("'./expansion-generators.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'expansion-generators.js')).href))+'\nexport {runWasi,writeFile,readFile,runLine,host,chosen};';
+ const workerSource=fs.readFileSync(workerPath,'utf8').replace("'./make.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'make.js')).href)).replace("'./generated-shell.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'generated-shell.js')).href)).replace("'./expansion-generators.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'expansion-generators.js')).href)).replace("'./learnset-generators.js'",JSON.stringify(pathToFileURL(path.join(path.dirname(workerPath),'learnset-generators.js')).href))+'\nexport {runWasi,writeFile,readFile,runLine,host,chosen};';
  globalThis.onmessage=null;const host=await import('data:text/javascript;base64,'+Buffer.from(workerSource).toString('base64'));
  for(const [f,b] of files)host.writeFile(f,b);
  const wasm=await WebAssembly.compile(fs.readFileSync(path.join(helpers,'mapjson.wasm')));

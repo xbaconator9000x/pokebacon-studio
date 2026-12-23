@@ -1,5 +1,6 @@
 import { Make } from './make.js';
 import {reviewedGeneratedMake,reviewedMapVersionRecipe,reviewedIncFind,literalSed} from './generated-shell.js';
+import {reviewedLearnsetGenerator} from './learnset-generators.js';
 import {reviewedExpansionGenerator} from './expansion-generators.js';
 // Decomp build worker: builds a pret-style decomp project in the browser with every tool
 // in WebAssembly. make.js reads the project's Makefile; recipes run through a small shell.
@@ -305,6 +306,7 @@ async function runStage(argv, cwd, stdin) {
   if (WASI_TOOLS[cmd]) return done(await runSelectedHelper(WASI_TOOLS[cmd],a,cwd,stdin),cmd);
   const tool=helperForPath(cmd);
   if(tool)return done(await runSelectedHelper(tool,a,cwd,stdin),tool);
+  if(cmd==='python3'){try{if(await reviewedLearnsetGenerator(a,p=>readFile(cwd+'/'+p),(p,b)=>writeFile(cwd+'/'+p,b),()=>[...files.keys()].filter(p=>!cwd||p.startsWith(cwd+'/')).map(p=>cwd?p.slice(cwd.length+1):p),p=>{const b=readFile(cwd+'/'+p);if(!b)throw Error('Missing touched script '+p);writeFile(cwd+'/'+p,b);}))return done({code:0,stdout:new Uint8Array(0),stderr:''},'reviewed-generator');}catch(e){return {code:1,stdout:new Uint8Array(0),stderr:e.message};}}
   if(cmd==='python3'&&a.length===1){try{if(await reviewedExpansionGenerator(a[0],p=>readFile(cwd+'/'+p),(p,b)=>writeFile(cwd+'/'+p,b)))return done({code:0,stdout:new Uint8Array(0),stderr:''},'reviewed-generator');}catch(e){return {code:1,stdout:new Uint8Array(0),stderr:e.message};}}
   if (cmd === 'cat') {
     const parts = a.map(x => x === '-' ? stdin : x.startsWith('\u0000proc:') ? enc.encode(x.slice(6)) : readFile(cwd + '/' + x));

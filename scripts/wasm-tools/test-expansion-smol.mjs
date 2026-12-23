@@ -5,7 +5,7 @@ try{
  const code=path.join(src,'tools/compresSmol');
  for(const [name,inputs] of [['compresSmol',['compresSmol.cpp','compressAlgo.cpp','tANS.cpp']],['compresSmolTilemap',['mainTiles.cpp','compressSmolTiles.cpp','tANS.cpp','compressAlgo.cpp']]])must(run('g++',['-std=c++17','-O2',...inputs.map(f=>path.join(code,f)),'-o',path.join(tmp,name)]));
  const workerPath=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../dist/decomp-build/worker.js'),dir=path.dirname(workerPath);let text=fs.readFileSync(workerPath,'utf8');
- for(const f of ['make.js','generated-shell.js','expansion-generators.js'])text=text.replace("'./"+f+"'",JSON.stringify(pathToFileURL(path.join(dir,f)).href));
+ for(const f of ['make.js','generated-shell.js','expansion-generators.js','learnset-generators.js'])text=text.replace("'./"+f+"'",JSON.stringify(pathToFileURL(path.join(dir,f)).href));
  globalThis.onmessage=null;const host=await import('data:text/javascript;base64,'+Buffer.from(text+'\nexport {runLine,writeFile,readFile,chosen,toolMods,host,helperForPath,sourceToolDirectory,sources};').toString('base64'));
  for(const name of ['compresSmol','compresSmolTilemap']){host.chosen[name]='expansion-1.17.2';host.toolMods.set('expansion-1.17.2/'+name,await WebAssembly.compile(fs.readFileSync(path.join(helpers,name+'.wasm'))));}
  assert.equal(host.sourceToolDirectory('compresSmolTilemap'),'compresSmol');assert.equal(host.helperForPath('tools/compresSmol/compresSmolTilemap'),'compresSmolTilemap');assert.equal(host.helperForPath('tools/compresSmol/unknown'),null);

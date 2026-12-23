@@ -4,7 +4,7 @@ const run=(cmd,args,cwd,input)=>spawnSync(cmd,args,{cwd,input,maxBuffer:32*1024*
 try{
  const native=path.join(tmp,'trainerproc');must(run('gcc',['-std=gnu17','-O2',path.join(src,'tools/trainerproc/main.c'),'-o',native],tmp));
  const workerPath=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../dist/decomp-build/worker.js'),dir=path.dirname(workerPath);
- let workerSource=fs.readFileSync(workerPath,'utf8');for(const file of ['make.js','generated-shell.js','expansion-generators.js'])workerSource=workerSource.replace("'./"+file+"'",JSON.stringify(pathToFileURL(path.join(dir,file)).href));
+ let workerSource=fs.readFileSync(workerPath,'utf8');for(const file of ['make.js','generated-shell.js','expansion-generators.js','learnset-generators.js'])workerSource=workerSource.replace("'./"+file+"'",JSON.stringify(pathToFileURL(path.join(dir,file)).href));
  globalThis.onmessage=null;const host=await import('data:text/javascript;base64,'+Buffer.from(workerSource+'\nexport {runWasi,writeFile,readFile};').toString('base64'));
  const wasm=await WebAssembly.compile(fs.readFileSync(path.join(helpers,'trainerproc.wasm')));
  const parties=['src/data/trainers.party','src/data/trainers_frlg.party','src/data/battle_partners.party','test/battle/trainer_control.party','test/battle/partner_control.party','src/data/debug_trainers.party'];
