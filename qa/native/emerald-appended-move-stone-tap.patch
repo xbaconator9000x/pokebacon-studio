@@ -1,0 +1,133 @@
+--- a/include/constants/moves.h
++++ b/include/constants/moves.h
+@@ -1008,7 +1008,8 @@
+     MOVE_G_MAX_RAPID_FLOW,
+     LAST_MAX_MOVE = MOVE_G_MAX_RAPID_FLOW,
+     MOVES_COUNT_DYNAMAX,
+-    MOVES_COUNT_ALL = MOVES_COUNT_DYNAMAX,
++    MOVE_PB_STONE_TAP = MOVES_COUNT_DYNAMAX,
++    MOVES_COUNT_ALL,
+ };
+ 
+ #define MOVE_DEFAULT     0x3FFF // Used when creating a mon to be replaced by a level-up move (needs to be less than that 0x4000 because of VarGet)
+--- a/src/battle_message.c
++++ b/src/battle_message.c
+@@ -2721,6 +2721,7 @@
+         break;
+     case STRINGID_USEDMOVE: // Pokémon used a move msg
+         if (gBattleMsgDataPtr->currentMove >= MOVES_COUNT
++                 && gBattleMsgDataPtr->currentMove != MOVE_PB_STONE_TAP
+          && !IsZMove(gBattleMsgDataPtr->currentMove)
+          && !IsMaxMove(gBattleMsgDataPtr->currentMove))
+             StringCopy(gBattleTextBuff3, gTypesInfo[*(&gBattleStruct->stringMoveType)].generic);
+@@ -3213,6 +3214,7 @@
+                 break;
+             case B_TXT_CURRENT_MOVE: // current move name
+                 if (gBattleMsgDataPtr->currentMove >= MOVES_COUNT
++                 && gBattleMsgDataPtr->currentMove != MOVE_PB_STONE_TAP
+                  && !IsZMove(gBattleMsgDataPtr->currentMove)
+                  && !IsMaxMove(gBattleMsgDataPtr->currentMove))
+                     toCpy = gTypesInfo[gBattleStruct->stringMoveType].generic;
+@@ -3221,6 +3223,7 @@
+                 break;
+             case B_TXT_LAST_MOVE: // originally used move name
+                 if (gBattleMsgDataPtr->originallyUsedMove >= MOVES_COUNT
++                 && gBattleMsgDataPtr->originallyUsedMove != MOVE_PB_STONE_TAP
+                  && !IsZMove(gBattleMsgDataPtr->currentMove)
+                  && !IsMaxMove(gBattleMsgDataPtr->currentMove))
+                     toCpy = gTypesInfo[gBattleStruct->stringMoveType].generic;
+--- a/src/data/moves_info.h
++++ b/src/data/moves_info.h
+@@ -23793,4 +23793,23 @@
+         .ignoresProtect = TRUE,
+         .battleAnimScript = gBattleAnimMove_GMaxRapidFlow,
+     },
++    [MOVE_PB_STONE_TAP] =
++    {
++        .name = COMPOUND_STRING("Stone Tap"),
++        .description = COMPOUND_STRING("Taps the foe with a stone."),
++        .effect = EFFECT_HIT,
++        .type = TYPE_ROCK,
++        .power = 40,
++        .accuracy = 100,
++        .pp = 20,
++        .category = DAMAGE_CATEGORY_PHYSICAL,
++        .target = TARGET_SELECTED,
++        .makesContact = TRUE,
++        .metronomeBanned = TRUE,
++        .mirrorMoveBanned = TRUE,
++        .sketchBanned = TRUE,
++        .assistBanned = TRUE,
++        .battleAnimScript = gBattleAnimMove_Pound,
++    },
++
+ };
+--- a/src/data/pokemon/level_up_learnsets/gen_9.h
++++ b/src/data/pokemon/level_up_learnsets/gen_9.h
+@@ -10,6 +10,7 @@
+ static const struct LevelUpMove sBulbasaurLevelUpLearnset[] = {
+     LEVEL_UP_MOVE( 1, MOVE_TACKLE),
+     LEVEL_UP_MOVE( 1, MOVE_GROWL),
++    LEVEL_UP_MOVE( 2, MOVE_PB_STONE_TAP),
+     LEVEL_UP_MOVE( 3, MOVE_VINE_WHIP),
+     LEVEL_UP_MOVE( 6, MOVE_GROWTH),
+     LEVEL_UP_MOVE( 9, MOVE_LEECH_SEED),
+--- a/test/test_runner_battle.c
++++ b/test/test_runner_battle.c
+@@ -2675,6 +2675,12 @@
+     }
+ }
+ 
++// Prototype fixture: the stock harness deliberately clears every learned move.
++void PokeBaconTestRefreshMovesFromLearnset(void)
++{
++    GiveMonInitialMoveset(DATA.currentMon);
++}
++
+ void Moves_(u32 sourceLine, u16 moves[MAX_MON_MOVES])
+ {
+     s32 i;
+--- /dev/null
++++ b/test/battle/move_effect_secondary/pokebacon_new_move.c
+@@ -0,0 +1,41 @@
++#include "global.h"
++#include "pokemon.h"
++#include "test/battle.h"
++
++extern void PokeBaconTestRefreshMovesFromLearnset(void);
++
++STATIC_ASSERT(MOVE_PB_STONE_TAP == MOVES_COUNT_DYNAMAX, StartsAfterSpecialMoves);
++STATIC_ASSERT(MOVE_G_MAX_RAPID_FLOW + 1 == MOVE_PB_STONE_TAP, OriginalIdsUnchanged);
++
++TEST("PokeBacon Stone Tap naturally enters learnset and survives boxed bytes reload")
++{
++    struct Pokemon created, restored;
++    struct BoxPokemon diskBytes;
++    CreateRandomMonWithIVs(&created, SPECIES_BULBASAUR, 2, 0);
++    EXPECT_EQ(GetMonData(&created, MON_DATA_MOVE3), MOVE_PB_STONE_TAP);
++    EXPECT_EQ(GetMonData(&created, MON_DATA_PP3), 20);
++    memcpy(&diskBytes, &created.box, sizeof(diskBytes));
++    memset(&created, 0, sizeof(created));
++    BoxMonToMon(&diskBytes, &restored);
++    EXPECT_EQ(GetMonData(&restored, MON_DATA_SPECIES), SPECIES_BULBASAUR);
++    EXPECT_EQ(GetMonData(&restored, MON_DATA_MOVE3), MOVE_PB_STONE_TAP);
++    EXPECT_EQ(GetMonData(&restored, MON_DATA_PP3), 20);
++}
++
++SINGLE_BATTLE_TEST("PokeBacon Stone Tap is selectable and named in battle with its donor animation")
++{
++    s16 damage;
++    GIVEN {
++        ASSUME(GetMoveAnimationScript(MOVE_PB_STONE_TAP) == GetMoveAnimationScript(MOVE_POUND));
++        PLAYER(SPECIES_BULBASAUR) { Level(2); PokeBaconTestRefreshMovesFromLearnset(); }
++        OPPONENT(SPECIES_WOBBUFFET) { Level(2); }
++    } WHEN {
++        TURN { MOVE(player, moveSlot: 2); MOVE(opponent, MOVE_CELEBRATE); }
++    } SCENE {
++        MESSAGE("Bulbasaur used Stone Tap!");
++        ANIMATION(ANIM_TYPE_MOVE, MOVE_PB_STONE_TAP, player);
++        HP_BAR(opponent, captureDamage: &damage);
++    } THEN {
++        EXPECT_GT(damage, 0);
++    }
++}

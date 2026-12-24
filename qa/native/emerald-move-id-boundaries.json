@@ -1,0 +1,325 @@
+{
+  "pin": "4da9230cf7c1f1d7b0d47b45783b202666fffece",
+  "files": {
+    "include/constants/battle.h": {
+      "sha256": "123829779023ddd1148784c2fb78d3815f2b1d70bed737b126754f9f64e5f332",
+      "uses": [
+        {
+          "line": 215,
+          "code": "F(VOLATILE_WRAPPED_MOVE,                wrappedMove,                   (u32, MOVES_COUNT_ALL - 1)) \\",
+          "classification": "volatile-id-width"
+        },
+        {
+          "line": 263,
+          "code": "F(VOLATILE_DISABLED_MOVE,               disabledMove,                  (u32, MOVES_COUNT_ALL)) \\",
+          "classification": "volatile-id-width"
+        },
+        {
+          "line": 264,
+          "code": "F(VOLATILE_ENCORED_MOVE,                encoredMove,                   (u32, MOVES_COUNT_ALL)) \\",
+          "classification": "volatile-id-width"
+        }
+      ]
+    },
+    "include/constants/moves.h": {
+      "sha256": "d86e4d5d5b94b838625a9d1c5c5bbce2e57556a171d66028eab1993f4fa44200",
+      "uses": [
+        {
+          "line": 906,
+          "code": "MOVES_COUNT_GEN9,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 910,
+          "code": "MOVES_COUNT = MOVES_COUNT_GEN9,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 913,
+          "code": "FIRST_Z_MOVE = MOVES_COUNT,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 914,
+          "code": "MOVE_BREAKNECK_BLITZ = FIRST_Z_MOVE,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 951,
+          "code": "LAST_Z_MOVE = MOVE_SOUL_STEALING_7_STAR_STRIKE,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 952,
+          "code": "MOVES_COUNT_Z,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 955,
+          "code": "FIRST_MAX_MOVE = MOVES_COUNT_Z,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 956,
+          "code": "MOVE_MAX_GUARD = FIRST_MAX_MOVE,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 1009,
+          "code": "LAST_MAX_MOVE = MOVE_G_MAX_RAPID_FLOW,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 1010,
+          "code": "MOVES_COUNT_DYNAMAX,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 1011,
+          "code": "MOVES_COUNT_ALL = MOVES_COUNT_DYNAMAX,",
+          "classification": "enum-boundary"
+        },
+        {
+          "line": 1015,
+          "code": "#define MOVE_RANDOM_TEACHABLE      (MOVES_COUNT_ALL + 1)",
+          "classification": "random-teachable-sentinel"
+        }
+      ]
+    },
+    "include/move.h": {
+      "sha256": "c609603874265a5daa75d80a7d3ddc902f0d42cd28577c37e7c410d20dbff930",
+      "uses": [
+        {
+          "line": 232,
+          "code": "extern const struct MoveInfo gMovesInfo[MOVES_COUNT_ALL];",
+          "classification": "table-bound"
+        },
+        {
+          "line": 246,
+          "code": "assertf(moveId < MOVES_COUNT_ALL, \"invalid move: %d\", moveId)",
+          "classification": "id-validation"
+        }
+      ]
+    },
+    "src/battle_debug.c": {
+      "sha256": "af966080d0c3054a02cfb25af01a15c9519a04767c88f0a05b71b6f0a9eb43a1",
+      "uses": [
+        {
+          "line": 1889,
+          "code": "data->modifyArrows.maxValue = MOVES_COUNT - 1;",
+          "classification": "selector-max"
+        }
+      ]
+    },
+    "src/battle_dynamax.c": {
+      "sha256": "a1054fbd6ec666a3193ef9c53bede644a0de1a636823ad4e3acd391c39f4e0b3",
+      "uses": [
+        {
+          "line": 405,
+          "code": "return move >= FIRST_MAX_MOVE && move <= LAST_MAX_MOVE;",
+          "classification": "max-classification"
+        }
+      ]
+    },
+    "src/battle_message.c": {
+      "sha256": "07642f3fea1b7bea564c801a8ef8ec4a03e49a925b537579af814782ffc916a9",
+      "uses": [
+        {
+          "line": 2723,
+          "code": "if (gBattleMsgDataPtr->currentMove >= MOVES_COUNT",
+          "classification": "display-normal-or-special"
+        },
+        {
+          "line": 3215,
+          "code": "if (gBattleMsgDataPtr->currentMove >= MOVES_COUNT",
+          "classification": "display-normal-or-special"
+        },
+        {
+          "line": 3223,
+          "code": "if (gBattleMsgDataPtr->originallyUsedMove >= MOVES_COUNT",
+          "classification": "display-normal-or-special"
+        }
+      ]
+    },
+    "src/battle_move_resolution.c": {
+      "sha256": "cc0a6af0c37621759fa633ab131e82c608ed032b52b1b5be25daa63dda1eb9de",
+      "uses": [
+        {
+          "line": 5976,
+          "code": "u32 moveCount = MOVES_COUNT_GEN9;",
+          "classification": "random-normal-ceiling"
+        }
+      ]
+    },
+    "src/battle_z_move.c": {
+      "sha256": "3ba71021eba8c5fe5b50ab362e904f400c4c69b53d737b4f88a012d49148c93c",
+      "uses": [
+        {
+          "line": 110,
+          "code": "return move >= FIRST_Z_MOVE && move <= LAST_Z_MOVE;",
+          "classification": "z-classification"
+        }
+      ]
+    },
+    "src/contest.c": {
+      "sha256": "3efae10e71858b177ed0d61b98d883727064b48befb1ecba447208b5b8613c69",
+      "uses": [
+        {
+          "line": 1923,
+          "code": "if (eContestantStatus[contestant].currMove < MOVES_COUNT)",
+          "classification": "contest-normal-ceiling"
+        },
+        {
+          "line": 5363,
+          "code": "assertf(move < MOVES_COUNT, \"invalid move: %d\", move)",
+          "classification": "contest-normal-ceiling"
+        }
+      ]
+    },
+    "src/data/bard_music/moves.h": {
+      "sha256": "50201804026a6ec3aeae9e2ed0c4021b2a12eaea1567a016aa0de3ca67cf171d",
+      "uses": [
+        {
+          "line": 6,
+          "code": "const enum Move gNumBardWords_Moves = MOVES_COUNT;",
+          "classification": "bard-stock-count"
+        },
+        {
+          "line": 8,
+          "code": "static const struct BardSoundTemplate sBardSoundTemplates_Moves[MOVES_COUNT][MAX_BARD_SOUNDS_PER_WORD] = {",
+          "classification": "bard-stock-table"
+        }
+      ]
+    },
+    "src/data/moves_info.h": {
+      "sha256": null,
+      "uses": [
+        {
+          "line": 23,
+          "code": "const struct MoveInfo gMovesInfo[MOVES_COUNT_ALL] =",
+          "classification": "table-bound"
+        }
+      ]
+    },
+    "src/debug.c": {
+      "sha256": "0d00d7d15a6a2ba852496d449d47c43637bef062067937207af6716f23ef4903",
+      "uses": [
+        {
+          "line": 2587,
+          "code": "if (moveId == MOVES_COUNT)",
+          "classification": "debug-no-move-sentinel"
+        },
+        {
+          "line": 2599,
+          "code": "if (moveId != MOVE_NONE && moveId != MOVES_COUNT)",
+          "classification": "debug-no-move-sentinel"
+        },
+        {
+          "line": 2634,
+          "code": ".maxValue = MOVES_COUNT,",
+          "classification": "selector-max"
+        },
+        {
+          "line": 2711,
+          "code": "if (moveId < MOVES_COUNT)",
+          "classification": "debug-normal-validation"
+        }
+      ]
+    },
+    "src/mass_outbreak.c": {
+      "sha256": "eaa324ef04b8796b6ff7d41af27294df347ef2875912625970e092a7834ab127",
+      "uses": [
+        {
+          "line": 204,
+          "code": "assertf(moves[i] < MOVES_COUNT, \"Trying to call setdynamicoutbreak with invalid move %d\", moves[i])",
+          "classification": "outbreak-normal-validation"
+        },
+        {
+          "line": 262,
+          "code": "if (moves[i] != MOVES_COUNT)",
+          "classification": "outbreak-no-move-sentinel"
+        },
+        {
+          "line": 264,
+          "code": "if (moves[i] < MOVES_COUNT)",
+          "classification": "outbreak-normal-validation"
+        }
+      ]
+    },
+    "src/pokemon.c": {
+      "sha256": "71ba1102b4f8ae253ed067613ef29dd8273ea59a995e38f315666655051aecf3",
+      "uses": [
+        {
+          "line": 741,
+          "code": ".move1 = MOVES_COUNT_ALL - 1,",
+          "classification": "boxed-move-capacity"
+        },
+        {
+          "line": 742,
+          "code": ".move2 = MOVES_COUNT_ALL - 1,",
+          "classification": "boxed-move-capacity"
+        },
+        {
+          "line": 743,
+          "code": ".move3 = MOVES_COUNT_ALL - 1,",
+          "classification": "boxed-move-capacity"
+        },
+        {
+          "line": 744,
+          "code": ".move4 = MOVES_COUNT_ALL - 1,",
+          "classification": "boxed-move-capacity"
+        },
+        {
+          "line": 2316,
+          "code": "while (moves[i] != MOVES_COUNT)",
+          "classification": "wild-move-list-sentinel"
+        }
+      ]
+    },
+    "src/pokemon_storage_system.c": {
+      "sha256": "fc840105c44a42cde19dfa3c5a9d0ac4e733b8b30fd3ebddf18fb765521dd629",
+      "uses": [
+        {
+          "line": 6634,
+          "code": "*moves = MOVES_COUNT;",
+          "classification": "wild-move-list-sentinel"
+        },
+        {
+          "line": 9717,
+          "code": "enum Move moves[] = {move, MOVES_COUNT};",
+          "classification": "wild-move-list-sentinel"
+        }
+      ]
+    },
+    "src/random_mon_generation.c": {
+      "sha256": "5a5c08c2c6a686311bd1ebc1028622c6444656fdc7c04b5b65711172481773cb",
+      "uses": [
+        {
+          "line": 429,
+          "code": "if (moveA == MOVE_RANDOM_TEACHABLE)",
+          "classification": "random-teachable-sentinel"
+        },
+        {
+          "line": 525,
+          "code": "if (moves[i] < MOVES_COUNT)",
+          "classification": "random-normal-validation"
+        },
+        {
+          "line": 536,
+          "code": "if (specialMove == MOVE_RANDOM_TEACHABLE)",
+          "classification": "random-teachable-sentinel"
+        }
+      ]
+    },
+    "src/rom_header_rhh.c": {
+      "sha256": "f52e6cc7670ef8994326bdc7cd351677cff125d95c6876350be8ea0267ef9c5c",
+      "uses": [
+        {
+          "line": 37,
+          "code": ".movesCount = MOVES_COUNT,",
+          "classification": "external-tool-metadata"
+        }
+      ]
+    }
+  }
+}

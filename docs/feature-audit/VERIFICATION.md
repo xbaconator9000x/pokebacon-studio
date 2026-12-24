@@ -66,3 +66,7 @@ Reported by the author on their Android phone, by hand and without screenshots: 
 ### Heart & Soul 2.0.6: Johto General animation update
 
 See [native export guard](HNS206-ANIMATED-EXPORT.md) and [verified animation loops](HNS206-JOHTO-ANIMATION.md). This release candidate packages only the animation changes and leaves the distinct event and quest drafts out. Route 39 and Route 47 mGBA evidence applies to the guarded animation implementation; physical Android installation is not claimed.
+
+## NPC01 · 4.76.0
+
+Map events and Sprite library share the same NPC creator. The mixer reads local field art and optional private parts, combines nine poses and saves an independent indexed overworld group. Run `node --test tests/npc-mixer.test.js` for frame order, palette and project validation. The Android placement workflow uses a disposable copy of the native shell with a test script. It creates an event at (2,3), saves, force-stops and checks the sprite reference after relaunch. The release build contains no injected script. ROM gameplay, every head/body combination and physical-device file pickers require separate evidence.

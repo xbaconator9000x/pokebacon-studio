@@ -2031,6 +2031,7 @@
       "whyNeeded": "Verify expanded Pokémon OW profiles and distinguish missing artwork from unsupported engine format.",
       "status": "partial",
       "sourceEvidence": [
+        "dist/npc-mixer.js",
         "dist/game-data.js",
         "dist/game-ui.js",
         "dist/npc-picker.js",
@@ -2039,6 +2040,8 @@
         "dist/game-edits.js"
       ],
       "testEvidence": [
+        "tests/npc-mixer.test.js",
+        "scripts/android-npc-smoke.sh",
         "tests/game-tools.test.js",
         "tests/rom-items.test.js",
         "tests/field.test.js"
