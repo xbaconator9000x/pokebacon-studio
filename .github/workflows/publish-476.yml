@@ -2,7 +2,7 @@ name: Publish 4.76.0
 on:
   push:
     branches: [main]
-    paths: ['release-notes/v4.76.0.md']
+    paths: [".github/workflows/publish-476.yml"]
 permissions:
   contents: write
   actions: read
@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   release:
-    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Publish PokéBacon Studio 4.76.0'
+    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Sign PokéBacon Studio 4.76.0 after Android restart QA'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -46,14 +46,14 @@ jobs:
         run: |
           set -eu
           for i in {1..60}; do
-            outcome=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51610988774" --jq '.head_sha + ":" + (.conclusion // "pending")')
+            outcome=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/51611604482" --jq '.head_sha + ":" + (.conclusion // "pending")')
             case "$outcome" in
-              4eba3b6fc1507332445063f53943becd6ca1a43e:success) break ;;
+              abc74353386b3cfe3bc33b3d4be59865850cdbee:success) break ;;
               *:pending) sleep 10 ;;
               *) echo "$outcome"; exit 1 ;;
             esac
           done
-          test "$outcome" = '4eba3b6fc1507332445063f53943becd6ca1a43e:success'
+          test "$outcome" = 'abc74353386b3cfe3bc33b3d4be59865850cdbee:success'
       - name: Sign and verify
         env:
           KEYSTORE_BASE64: ${{ secrets.POKEBACON_KEYSTORE_BASE64 }}
