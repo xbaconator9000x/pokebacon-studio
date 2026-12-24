@@ -18,6 +18,8 @@ cat >>dist/app.js <<'JS'
  await new Promise(r=>setTimeout(r,1500))
  const find=()=>m().markers.find(n=>n.npc?.name==='Mixer Android QA')
  if(find()){
+  const image=await ensureImage(find().npc.assetId)
+  if(!image||image.height!==32)throw Error('missing preview')
   const group=project.spriteStudio.groups.find(g=>g.id===find().npc.spriteGroupId)
   if(group.views.overworld.frames.length!==9||find().x!==2||find().y!==3)throw Error('reopen mismatch')
   console.log('MIXER_REOPEN_OK')

@@ -277,7 +277,7 @@ function draw() {
   else {
     const map=m(),mw=map.width*TILE,mh=map.height*TILE;
     ctx.shadowColor='#273c282a';ctx.shadowBlur=22/Math.max(cam.scale,.5);ctx.shadowOffsetY=4;ctx.fillStyle=map.background;ctx.fillRect(0,0,mw,mh);ctx.shadowColor='transparent';
-    drawMapContent(ctx,map,visible);for(const n of map.markers)if((n.npc||n.rom?.npcAppearance?.assetId)&&n.runtime?.enabled!==false){const position=world?.state.play?.actorPositions?.get(n.id)||sceneUI?.state.test?.actorPositions?.get(n.id)||n,im=imageNow(n.npc?.assetId||n.rom.npcAppearance.assetId);if(im&&!position.hidden)ctx.drawImage(im,(position.x+.5)*TILE-im.width/2,(position.y+1)*TILE-im.height,im.width,im.height);}
+    drawMapContent(ctx,map,visible);for(const n of map.markers)if((n.npc||n.rom?.npcAppearance?.assetId)&&n.runtime?.enabled!==false){const position=world?.state.play?.actorPositions?.get(n.id)||sceneUI?.state.test?.actorPositions?.get(n.id)||n,im=imageNow(n.npc?.assetId||n.rom?.npcAppearance?.assetId);if(im&&!position.hidden)ctx.drawImage(im,(position.x+.5)*TILE-im.width/2,(position.y+1)*TILE-im.height,im.width,im.height);}
     drawWeatherPreview(ctx,map,{x:-cam.x/cam.scale,y:-cam.y/cam.scale,w:w/cam.scale,h:h/cam.scale});
     if(grid&&cam.scale>=.65){ctx.beginPath();for(let x=0;x<=map.width;x++){ctx.moveTo(x*TILE,0);ctx.lineTo(x*TILE,mh);}for(let y=0;y<=map.height;y++){ctx.moveTo(0,y*TILE);ctx.lineTo(mw,y*TILE);}ctx.lineWidth=.7/cam.scale;ctx.strokeStyle='#193b2530';ctx.stroke();}
     ctx.lineWidth=1/cam.scale;ctx.strokeStyle='#72905a';ctx.strokeRect(0,0,mw,mh);
