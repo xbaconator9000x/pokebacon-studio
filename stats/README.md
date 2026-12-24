@@ -1,14 +1,14 @@
 # PokéBacon Studio stats
 
-Last snapshot: 2026-12-23. Change is since the previous snapshot. History is in [history.csv](history.csv).
+Last snapshot: 2026-12-24. Change is since the previous snapshot. History is in [history.csv](history.csv).
 
 | | Now | Change |
 | --- | --- | --- |
-| APK downloads, all releases | 454 |  (+13) |
-| APK downloads, latest release (v4.75.5) | 5 |  (-2) |
+| APK downloads, all releases | 481 |  (+27) |
+| APK downloads, latest release (v4.76.0) | 5 |  (0) |
 | Stars | 14 |  (0) |
 | Forks | 0 |  (0) |
-| Open issues | 50 |  (+1) |
+| Open issues | 50 |  (0) |
 | Repo views, last 14 days | n/a |  |
 | Unique visitors, last 14 days | n/a |  |
 | Clones, last 14 days | n/a |  |
