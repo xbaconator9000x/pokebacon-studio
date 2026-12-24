@@ -1,0 +1,54 @@
+// Actual 412px editor, local synthetic species only. Run with Playwright and
+// Chromium installed; no original ROM or external site needed.
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {makeZip} from '../dist/zip.js';
+import {speciesFramePNG,parseSpeciesPack,exportSpeciesPackZip} from '../dist/species-pack.js';
+const require=createRequire(process.env.MAP_STUDIO_QA_RUNTIME?path.resolve(process.env.MAP_STUDIO_QA_RUNTIME,'package.json'):import.meta.url),{chromium}=require('playwright');
+const root=path.resolve('dist'),hook='\nglobalThis.__speciesQA={project:()=>project,persist,openWorkspace,workspaceMenu};';
+const server=http.createServer((req,res)=>{
+ const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
+ if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
+ const file=path.resolve(root,name);
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);res.end();return;}
+ res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream');
+ const bytes=fs.readFileSync(file);res.end(name==='app.js'?bytes.toString()+hook:bytes);
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',...(process.env.PB_SINGLE_PROCESS?['--single-process']:[])]});
+const context=await browser.newContext({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[];
+page.on('pageerror',e=>{errors.push(e.message);console.log('pageerror',e.message);});page.on('requestfailed',r=>console.log('failed request',r.url(),r.failure()?.errorText));
+const screenshots=process.env.MAP_STUDIO_SCREENSHOTS;if(screenshots)fs.mkdirSync(screenshots,{recursive:true});
+const snap=async name=>{if(screenshots)await page.screenshot({path:path.join(screenshots,name),animations:'disabled'});};
+const ready=async()=>{await page.waitForFunction(()=>globalThis.__speciesQA&&document.querySelector('#loading')?.hidden,{},{timeout:60000});await page.locator('#home').waitFor({state:'visible'});await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);};
+const open=()=>page.evaluate(()=>__speciesQA.openWorkspace('creatures'));
+const importFile=async(buffer,name)=>{const chooser=page.waitForEvent('filechooser');await page.locator('#creaturePackImport').click();await(await chooser).setFiles({name,mimeType:name.endsWith('.zip')?'application/zip':'application/json',buffer});await page.locator('#portableApply').waitFor();};
+const projectView=()=>page.evaluate(()=>{const p=__speciesQA.project();return{id:p.id,groups:p.spriteStudio?.groups.map(g=>({id:g.id,key:g.portableSpecies?.key,name:g.name,metadata:g.portableSpecies,views:g.views,shiny:g.portableShinyRoles})),romEdits:p.romEdits||{}};});
+try{
+ const manifest=JSON.parse(fs.readFileSync('docs/examples/pokemon-species-line.json','utf8')),v={width:64,height:64,normal:['#000000','#ff0000','#33bb44'],shiny:['#000000','#3355ff','#ffcc55'],frames:[Array.from({length:4096},(_,i)=>i===2079?1:i===2080?2:0)]};
+ manifest.species[0].art.front={width:64,height:64,frames:['sprites/front.png'],shinyFrames:['sprites/front-shiny.png']};
+ const zip=Buffer.from(await makeZip([['pokemon.json',JSON.stringify(manifest)],['sprites/front.png',speciesFramePNG(v,0)],['sprites/front-shiny.png',speciesFramePNG(v,0,'shiny')]]).arrayBuffer());
+ await page.goto('http://127.0.0.1:'+server.address().port,{waitUntil:'commit',timeout:60000});console.log('Editor navigation started');await ready();await open();console.log('Actual Pokémon workshop opened');
+ const before=await projectView();
+ await importFile(zip,'external-line.zip');assert.match(await page.locator('#dialogBody').innerText(),/2 new/);assert.match(await page.locator('#dialogBody').innerText(),/Project drafts only/);await snap('portable-review.png');
+ assert.deepEqual(await projectView(),before,'review does not mutate the project');
+ await page.locator('#portableApply').click();await page.locator('[data-creature]').first().waitFor();let current=await projectView();
+ assert.equal(current.groups.length,2);assert.equal(current.groups[0].views.front.frames[0][2079],1);assert.equal(current.groups[0].views.front.normal[2],'#33bb44');assert.equal(current.groups[0].views.front.shiny[2],'#ffcc55');assert.equal(current.groups[0].metadata.evolutions[0].target,'my-region:demoevo');assert.deepEqual(current.romEdits,before.romEdits);
+ await page.locator('[data-creature]').first().click();await page.locator('#portableEditMetadata').click();await page.getByLabel('Display name',{exact:true}).fill('Demo Pup Edited');await page.getByLabel('HP',{exact:true}).fill('57');await page.locator('#portableFieldsSave').click();await page.locator('#portableSingleZIP').waitFor();assert.match(await page.locator('#dialogBody').innerText(),/Demo Pup|HP|hp 57/);await snap('portable-detail.png');
+ // Native actions are not present even when legacy creature installation exists.
+ assert.equal(await page.locator('#creatureInstall').count(),0);
+ // Make a genuine exported PNG-containing ZIP via actual UI. Then reopen
+ // project and import same package to verify identical review.
+ const downloadPromise=page.waitForEvent('download');await page.locator('#portableSingleZIP').click();const download=await downloadPromise,filePath=await download.path(),exported=fs.readFileSync(filePath);
+ assert.match(download.suggestedFilename(),/Demo_Pup_Edited.zip/);
+ await page.locator('#portableEditBack').click();await page.evaluate(()=>__speciesQA.persist());current=await projectView();assert.equal(current.groups[0].metadata.stats.hp,57);assert.equal(current.groups[0].name,'Demo Pup Edited');
+ await page.reload({waitUntil:'commit',timeout:60000});await ready();await open();assert.deepEqual(await projectView(),current,'actual IndexedDB project cold reload preserves species, metadata and sprite art');
+ await importFile(exported,'same-line.zip');assert.match(await page.locator('#dialogBody').innerText(),/1 identical/);assert.equal(await page.locator('#portableApply').isEnabled(),false);await page.locator('#portableCancel').click();
+ // JSON import is independent of the ZIP path.
+ const other={format:'pokebacon-species-pack',version:1,species:[{key:'my-region:third',name:'Third',kind:'new',art:{}}]};
+ await importFile(Buffer.from(JSON.stringify(other)),'third.json');assert.match(await page.locator('#dialogBody').innerText(),/1 new/);await page.locator('#portableApply').click();assert.equal((await projectView()).groups.length,3);
+ assert.deepEqual(errors,[]);console.log('PASS 412px actual Pokémon workshop: external PNG ZIP review/import, preview, edit fields, ZIP export, native install unavailable, IndexedDB cold reopen, identical review and JSON import.');
+}finally{await browser.close();await new Promise(r=>server.close(r));}

@@ -1,0 +1,17 @@
+import fs from 'node:fs';import path from 'node:path';import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';
+import {importSourceEntries,prepareSourceExport} from '../../dist/source-project.js';import {applySpeciesPack} from '../../dist/species-pack.js';import {exactCheckpointKey} from '../../dist/decomp-build/checkpoint-cache.js';
+import {stableQaProjectIds} from './stable-qa-project.mjs';
+const [root,fixture,cache,manifests,helpers]=process.argv.slice(2);
+const src=new Map(execFileSync('git',['-C',root,'ls-files','-z'],{maxBuffer:32*1024*1024}).toString().split('\0').filter(Boolean).map(p=>[p,new Uint8Array(fs.readFileSync(path.join(root,p)))]));const {files,settings}=await importSourceEntries(src,'Reviewed Emerald Expansion');const project={assets:[],maps:[],spriteStudio:{version:1,groups:[],palettes:[],drafts:{}},sourceEngine:settings};const pack=JSON.parse(fs.readFileSync(fixture,'utf8'));applySpeciesPack(project,pack);stableQaProjectIds(project);settings.nativeSpecies={keys:pack.species.map(s=>s.key),confirmedNewGame:true};const source=prepareSourceExport(files,settings,project);
+const engine=['worker.js','make.js','generated-shell.js','expansion-generators.js','learnset-generators.js','checkpoint-cache.js'].map(p=>[p,new Uint8Array(fs.readFileSync('dist/decomp-build/'+p))]);
+const fileManifest=fs.readFileSync(path.join(manifests,'files.json')),toolsManifest=JSON.parse(fs.readFileSync(path.join(manifests,'tools.json'),'utf8')),overlay=JSON.parse(fs.readFileSync(path.join(helpers,'exact-tools.json'),'utf8'));
+for(const [tool,sets] of Object.entries(overlay.tools))toolsManifest.tools[tool]={...toolsManifest.tools[tool],...sets};
+const toolchain=[['files.json',fileManifest],['tools.json',Buffer.from(JSON.stringify(toolsManifest))]];
+const resolved={'aif2pcm':'hns','bin2c':'hns','gbafix':'hns','gbagfx':'hns','jsonproc':'pokeemerald','mapjson':'expansion-1.17.2','mid2agb':'expansion-1.17.2','preproc':'expansion-1.17.2','ramscrgen':'pokeemerald','rsfont':'hns','scaninc':'expansion-1.17.2','wav2agb':'pokeemerald','trainerproc':'expansion-1.17.2','compresSmol':'expansion-1.17.2','compresSmolTilemap':'expansion-1.17.2'};
+const put=(n,f)=>{const b=fs.readFileSync(f);if(f.startsWith(cache)) {const sha=createHash('sha256').update(b).digest('hex');if(sha!==fs.readFileSync(f+'.sha256','utf8').trim())throw Error('Tool cache mismatch '+n);}toolchain.push([n,b]);};
+for(const n of JSON.parse(fileManifest.toString()).files.filter(p=>p.startsWith('sysinclude/')||p.startsWith('lib/')))put(n,path.join(cache,n));
+for(const n of ['cc1-arm','arm-none-eabi-as','arm-none-eabi-ld','arm-none-eabi-objcopy'])for(const ext of ['.mjs','.wasm'])put(n+ext,path.join(cache,n+ext));
+for(const [name,set] of Object.entries(resolved)){const n='tools/'+set+'/'+name+'.wasm';put(n,set==='expansion-1.17.2'?path.join(helpers,name+'.wasm'):path.join(cache,n));}
+if(process.env.PB_SOURCE_HASH_OUT)fs.writeFileSync(process.env.PB_SOURCE_HASH_OUT,JSON.stringify(Object.fromEntries([...source.files].map(([p,b])=>[p,createHash("sha256").update(b).digest("hex")]))));
+if(process.env.PB_EDITOR_OUT)fs.writeFileSync(process.env.PB_EDITOR_OUT,source.files.get("studio/editor-project.pokebacon.json"));
+console.log(JSON.stringify({sourceEntries:source.files.size,toolEntries:toolchain.length,key:await exactCheckpointKey({source:[...source.files],engine,toolchain}),sourceOnly:await exactCheckpointKey({source:[...source.files],engine:[['test',new Uint8Array([1])]],toolchain:[['test',new Uint8Array([1])]]})}));

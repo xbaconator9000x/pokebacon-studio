@@ -282,6 +282,8 @@ export class Make {
       const locals = new Map();
       for (const v of this.targetVars.get(t) || []) this.assign(v.name, v.op, v.value, false, locals);
       const ctx = { auto, locals };
+      const frame=this.h.beginTarget?.();let committed=false;
+      try {
       for (const rl of r.shared.recipe) {
         let line = this.expand(rl, ctx);
         for (const sub of line.split('\\\n').join('').split('\n')) {
@@ -289,9 +291,13 @@ export class Make {
           while (/^[@+-]/.test(l)) { if (l[0] === '-') ignore = true; l = l.slice(1).trim(); }
           if (!l) continue;
           const res = await this.runLine(l);
+          if(res.code&&ignore)this.h.checkpointTaint?.('ignored recipe failure');
           if (res.code && !ignore) throw new Error(`make: *** [${t}] Error ${res.code}\n${res.log || ''}`);
         }
       }
+      committed=true;
+      }finally{if(frame!==undefined)this.h.finishTarget(frame,committed);}
+      if(committed&&this.h.afterTarget)await this.h.afterTarget();
       this.stats.recipes++;
       result = this.h.mtime(this.p(t)) ?? this.h.now();
     } else if (need && !hasRecipe) {
@@ -322,7 +328,7 @@ export class Make {
     for (const { path, optional } of this.includes) {
       if (this.phony.has(path) || !this.ruleFor(path)) { if (!optional && !this.h.exists(this.p(path))) throw new Error(`make: ${path}: No such file or directory`); continue; }
       const before = this.h.mtime(this.p(path));
-      try { await this.update(path); } catch (e) { if (!optional) throw e; continue; }
+      try { await this.update(path); } catch (e) { if (!optional) throw e; this.h.checkpointTaint?.('optional include failure'); continue; }
       if (this.h.mtime(this.p(path)) !== before) remade = true;
     }
     return remade;

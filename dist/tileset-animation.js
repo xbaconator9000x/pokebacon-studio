@@ -1,22 +1,23 @@
 import{hns206JohtoLoops,verifiedHns206Tiles}from './hns206-tile-animation.js';
-import{HNS206_ANIMATION_SOURCE}from './hns206-tile-animation.js';
+import{HNS206_ANIMATION_SOURCE,STOCK_EMERALD_ANIMATION_SOURCE,verifiedEmeraldStockTiles,emeraldStockGeneralLoops}from './hns206-tile-animation.js';
 import {TILESET_RUNTIME} from './tileset-runtime-code.js';
 const BASE=0x08000000,STOCK='3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac';
 const integer=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 const fingerprint=bytes=>{let h=2166136261;for(const n of bytes)h=Math.imul(h^n,16777619);return h>>>0;};
-export function tilesetAnimationProfile(reader,hash){if(hash!==STOCK)throw Error('Custom tileset loops need a compatible source animation table.');const p={init:0x70154,tick:0x70121,append:0x6ff05,initHash:2895647511};if(fingerprint(reader.bytes.slice(p.init,p.init+40))!==p.initHash||fingerprint(reader.bytes.slice(p.append-1,p.append-1+80))!==2450782232)throw Error('The native animation queue failed verification.');return p;}
+export function tilesetAnimationProfile(reader,hash){if(hash!==STOCK)throw Error('Custom animation loops are currently verified for original FireRed 1.0. Native recolouring is available on original English Emerald and Heart & Soul 2.0.6 outdoor maps. Other ROM builds need a separate animation adapter.');const p={init:0x70154,tick:0x70121,append:0x6ff05,initHash:2895647511};if(fingerprint(reader.bytes.slice(p.init,p.init+40))!==p.initHash||fingerprint(reader.bytes.slice(p.append-1,p.append-1+80))!==2450782232)throw Error('The native animation queue failed verification.');return p;}
 export function validateTilesetAnimations(edits){if(edits===undefined)return;if(!edits||Array.isArray(edits)||Object.keys(edits).length>16||JSON.stringify(edits).length>8e6)throw Error('Invalid tileset animations.');for(const [hash,sets]of Object.entries(edits)){if(!/^[a-f0-9]{64}$/.test(hash)||!sets||Array.isArray(sets)||Object.keys(sets).length>64)throw Error('Invalid animation source.');for(const [key,e]of Object.entries(sets)){if(!/^\d+$/.test(key)||!e||typeof e.mapKey!=='string'||typeof e.keepNative!=='boolean'||!Array.isArray(e.clips)||e.clips.length>8)throw Error('Invalid tileset clip list.');for(const c of e.clips)if(!c||typeof c.name!=='string'||!c.name.trim()||c.name.length>80||!integer(c.tile,0,639)||!integer(c.tiles,1,32)||c.tile+c.tiles>640||!integer(c.ticks,1,60)||!Array.isArray(c.frames)||c.frames.length<2||c.frames.length>16||c.frames.some(f=>!Array.isArray(f)||f.length!==c.tiles*32||f.some(n=>!integer(n,0,255))))throw Error('A tileset loop needs 2–16 frames, 1–32 tiles and 1–60 ticks per frame.');}}}
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 export function animationCycle(clips,keepNative){let cycle=keepNative?640:1;for(const c of clips){const n=c.ticks*c.frames.length;cycle=cycle/gcd(cycle,n)*n;if(cycle>65535)throw Error('These clip timings exceed the native counter. Use compatible periods, such as 4 frames at 8 or 16 ticks.');}return cycle;}
 export async function installTilesetAnimations(project,reader,hash,output,{copies=new Map(),staticArtwork=false}={}){
  const sets=project.tilesetAnimations?.[hash];if(!sets||!Object.values(sets).some(s=>s.clips.length))return[];validateTilesetAnimations({[hash]:sets});
- if(hash===HNS206_ANIMATION_SOURCE){
-  if(staticArtwork)throw Error('Turn off static tiles to export the Johto tile animations.');
-  const entries=Object.entries(sets).filter(([,x])=>x.clips.length),verified=await verifiedHns206Tiles(reader,hash);
-  if(entries.length!==1)throw Error('The Johto loops are shared across verified outdoor maps. Edit them together in Animated tiles.');
-  const [header,entry]=entries[0],native=reader.byKey(entry.mapKey),loops=hns206JohtoLoops(reader,native,verified);
+ if(hash===HNS206_ANIMATION_SOURCE||hash===STOCK_EMERALD_ANIMATION_SOURCE){
+  const emerald=hash===STOCK_EMERALD_ANIMATION_SOURCE,region=emerald?'Hoenn':'Johto';
+  if(staticArtwork)throw Error('Turn off static tiles to export the '+region+' tile animations.');
+  const entries=Object.entries(sets).filter(([,x])=>x.clips.length),verified=await (emerald?verifiedEmeraldStockTiles:verifiedHns206Tiles)(reader,hash);
+  if(entries.length!==1)throw Error('The '+region+' loops are shared across verified outdoor maps. Edit them together in Animated tiles.');
+  const [header,entry]=entries[0],native=reader.byKey(entry.mapKey),loops=(emerald?emeraldStockGeneralLoops:hns206JohtoLoops)(reader,native,verified);
   const find=clip=>loops?.find(o=>o.tile===clip.tile&&o.tiles===clip.tiles&&o.ticks===clip.ticks&&o.count===clip.frames.length);
-  if(!loops||native.layout.primary!==Number(header)||!entry.keepNative||new Set(entry.clips.map(c=>c.tile)).size!==entry.clips.length||entry.clips.some(c=>!find(c)))throw Error('These are not verified Heart & Soul 2.0.6 Johto animation frames.');
+  if(!loops||native.layout.primary!==Number(header)||!entry.keepNative||new Set(entry.clips.map(c=>c.tile)).size!==entry.clips.length||entry.clips.some(c=>!find(c)))throw Error('These are not verified '+(emerald?'original English Emerald Hoenn':'Heart & Soul 2.0.6 Johto')+' animation frames.');
   const changed=[];
   for(const clip of entry.clips){
    const spec=find(clip);let count=0;
@@ -24,7 +25,7 @@ export async function installTilesetAnimations(project,reader,hash,output,{copie
     if(frame.every((byte,n)=>byte===spec.frames[i][n]))continue;
     const next=reader.bytes.slice(spec.sources[i],spec.sources[i]+spec.storage);
     next.set(frame,spec.offset);
-    const ptr=output.allocate(next,'Johto animation: '+spec.name);
+    const ptr=output.allocate(next,region+' animation: '+spec.name);
     output.int(spec.table+i*4,BASE+ptr);
     count++;
    }

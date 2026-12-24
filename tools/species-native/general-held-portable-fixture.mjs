@@ -1,0 +1,7 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import {parseSpeciesPack,applySpeciesPack} from '../../dist/species-pack.js';import {readSourceZip,sourceText} from '../../dist/source-archive.js';import {importSourceEntries,prepareSourceExport} from '../../dist/gba-source-project.js';
+const [pack,archive]=process.argv.slice(2),p=parseSpeciesPack(fs.readFileSync(pack,'utf8')),project={assets:[],maps:[],spriteStudio:{version:1,groups:[],palettes:[],drafts:{}}};applySpeciesPack(project,p);
+const attached=await importSourceEntries(await readSourceZip(new Uint8Array(fs.readFileSync(archive))),'Reviewed EE');const [base,target]=p.species;
+const rules=[{id:'portable',selector:{kind:'species',ref:'portable:'+base.key},item:'ITEM_LEAF_STONE',effects:[{kind:'species',ref:'portable:'+target.key}]}];
+const settings={...attached.settings,nativeSpecies:{keys:[base.key,target.key],confirmedNewGame:true},heldRules:rules};const out=prepareSourceExport(attached.files,settings,project),r=out.report.heldRules.rules[0];
+assert.equal(r.target,'SPECIES_PB_FIXTURE_PBSEED');assert.equal(r.result,'SPECIES_PB_FIXTURE_PBLOOM');assert.match(sourceText(out.files.get('src/pokemon.c')),/SPECIES_PB_FIXTURE_PBSEED, ITEM_LEAF_STONE, TYPE_NONE, TYPE_NONE, SPECIES_PB_FIXTURE_PBLOOM/);assert.throws(()=>prepareSourceExport(attached.files,{...settings,nativeSpecies:undefined},project),/Select and install/);
+console.log('PASS portable stable installed species references (new and evolved species), refused uninstalled references, exact native code symbols');

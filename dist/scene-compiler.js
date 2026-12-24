@@ -25,7 +25,7 @@ export function sceneSource(n,context={}){
   if(!project||!map)throw Error('A visual scene needs its project and map.');
   if(n.runtime?.debugOnly&&!project.developer?.enabled)throw Error('Developer consoles are disabled for this export.');
   const issues=sceneIssues(n,project,map,{native:true});if(issues.length)throw Error(n.title+': '+issues.map(i=>i.path+' — '+i.message).join('; '));
-  const a=readAuthoring(project),r=n.runtime,code=[...(questRuntime?questLogGuardSource('@scene_end'):[]),'lockall'],data=[];let serial=0;
+  const a=readAuthoring(project),r=n.runtime,code=[...(questRuntime?questLogGuardSource('@scene_end',questRuntime):[]),'lockall'],data=[];let serial=0;
   const label=prefix=>'@s'+serial+++'_'+prefix;
   const slot=id=>{const q=questFlags.find(q=>q.id===id);if(!q)throw Error('A scene references a missing saved flag.');return q.slot;};const ctx={questRuntime,slot};
   const valueText=s=>s.dialogueId?a.dialogues.find(d=>d.id===s.dialogueId)?.text:s.text;

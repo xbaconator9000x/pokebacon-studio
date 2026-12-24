@@ -38,6 +38,8 @@ The immediate milestone is independently editing an existing Shattered event, NP
 
 ## Current useful improvement
 
+**Latest candidate:** [Emerald user feedback (menu text, rules, animation, badges and IV/EV summary)](EMERALD_USER_FEEDBACK_DEV.md). Native stock Emerald menu/flower and badge isolation verified; scope and pending release recorded.
+
 Current continuation: [4.72.7 guided native conditions and names](DELIVERY_4_72_7.md).
 The 4.72.6 source reconciliation is retained. Follow the remaining workflow
 gates rather than repeating that recovery or treating the condition builder

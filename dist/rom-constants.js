@@ -5,7 +5,9 @@
 import {findNationalMode,nationalModeWrites} from './native-national-mode.js';
 import {findSafariSteps,safariStepWrites} from './native-safari-steps.js';
 import {findSimpleFishing,simpleFishingWrites} from './native-simple-fishing.js';
-const ADAPTERS = [{find:findNationalMode,writes:nationalModeWrites},{find:findSafariSteps,writes:safariStepWrites},{find:findSimpleFishing,writes:simpleFishingWrites}];
+import {findNumericIvEv,numericIvEvWrites} from './native-iv-ev.js';
+import {findNatureColours,natureColourWrites} from './native-nature.js';
+const ADAPTERS = [{find:findNatureColours,writes:natureColourWrites},{find:findNumericIvEv,writes:numericIvEvWrites},{find:findNationalMode,writes:nationalModeWrites},{find:findSafariSteps,writes:safariStepWrites},{find:findSimpleFishing,writes:simpleFishingWrites}];
 
 const u16 = (r, a) => r[a] | (r[a + 1] << 8);
 const hex = (s) => Uint8Array.from(s.replace(/\s+/g, '').match(/../g).map((x) => parseInt(x, 16)));

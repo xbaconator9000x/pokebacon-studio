@@ -1,0 +1,11 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="../../dist/authoring.css"><link rel="stylesheet" href="../../dist/shell.css"><style>body{font:16px system-ui;background:#191c21;color:#eee;margin:0;padding:12px;--line:#50545b;--warn:#cf9932;--accent:#bef26a;--ink:#eee}input,select,button{font:inherit;margin:5px 0;background:#30353e;color:#eee;border:1px solid #5a606a;border-radius:8px;padding:9px}button.primary{background:#bef26a;color:#171f0a}fieldset{box-sizing:border-box}button:disabled{opacity:.45}</style></head><body><main id="sourceHeldRules"></main><script type="module">
+import {sourceHeldRulesUI} from '../../dist/source-held-rules-ui.js';
+const settings={engine:'pokeemerald',heldRules:[]};
+const options={species:[['SPECIES_BIDOOF','Bidoof'],['SPECIES_BIBAREL','Bibarel'],['portable:olliwat-snag','Olliwat (Snag)'],...Array.from({length:140},(_,i)=>['SPECIES_TEST'+i,'Test '+i])],
+items:[['ITEM_LEAF_STONE','Leaf Stone'],['ITEM_PB_SNAG','Snag (new item)'],['item:stable-custom','Custom Gem'],...Array.from({length:140},(_,i)=>['ITEM_TEST'+i,'Test item '+i])],
+types:[['TYPE_GRASS','Grass'],['TYPE_WATER','Water'],['TYPE_STEEL','Steel']]};
+const api={esc:x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),project:()=>({}),change:fn=>fn(),refresh:()=>{},error:e=>window.errorText=e.message};
+const helpers={heldRuleOptions:()=>options,heldRuleSourceSupported:()=>window.nativeSupported!==false,validateHeldRules:s=>{if(s.heldRules.some(r=>!r.item||r.selector.kind!=='all'&&!r.selector.ref||r.effects.some(e=>e.kind==='type'?!e.type:!e.ref)))throw Error('Complete every rule');}};
+function render(){sourceHeldRulesUI({api,settings,files:new Map(),content:document.querySelector('#sourceHeldRules'),helpers,review:rules=>{if(window.reviewFailure||rules.some(r=>r.item==='item:stable-custom'))throw Error('Unsupported source allocation');},render,status:s=>window.statusText=s});}
+window.saved=()=>settings.heldRules;window.renderRules=render;render();
+</script></body></html>

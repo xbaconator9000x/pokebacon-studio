@@ -1,5 +1,4 @@
-import {verifiedQuestSource} from './quest-runtime.js';
-import {verifiedFRLGSource} from './verified-frlg.js';
+import {STOCK_FIRE_RED_SHA} from './verified-frlg.js';
 import {MAP_WEATHER} from './map-environment.js';
 const integer=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
 export function effectIssues(s,map){
@@ -10,7 +9,7 @@ export function effectIssues(s,map){
 }
 export function effectSource(s,{sourceHash,actor,serial=0,engine}){
  if(s.type==='shake'&&engine&&engine!=='frlg')throw Error('Screen shake needs a verified special-function adapter for this engine.');
- if(s.type==='shake'&&!engine&&!verifiedQuestSource(sourceHash))throw Error('Screen shake needs a verified native special-function adapter.');
+ if(s.type==='shake'&&sourceHash!==STOCK_FIRE_RED_SHA)throw Error('Screen shake needs a verified native special-function adapter.');
  const commands=[],data=[];
  if(s.type==='shake'){
   if(effectIssues(s,{markers:[]}).length)throw Error(effectIssues(s,{markers:[]})[0]);

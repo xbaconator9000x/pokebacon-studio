@@ -39,3 +39,5 @@ dist/assets/private-sprite-library.json
 recovered/
 dist/decomp-build/toolchain
 dist/decomp-build/starters
+
+dist/decomp-build/reviewed-native-toolchain

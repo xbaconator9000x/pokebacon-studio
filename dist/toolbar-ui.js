@@ -27,5 +27,5 @@ export const SUBTOOLS={
  brushes:[['terrain','Terrain'],['paths','Paths'],['texture','Textures'],['tree','Trees'],['wall','Walls'],['room','Rooms'],['ledge','Ledges']],
  stamp:[['objects','Objects'],['buildings','Buildings'],['interiors','Interiors'],['doors','Doors'],['gates','Gates']],
  rules:[['rules','Paint'],['rulesRect','Area'],['rulesFill','Fill'],['inspect','Inspect']],
- event:[['scene','Scenes'],['actors','NPCs'],['event','Basic event'],['field','HM objects'],['story','Story']]
+ event:[['eventManager','Manage / import JSON'],['scene','Scenes'],['actors','NPCs'],['event','Basic event'],['field','HM objects'],['story','Story']]
 };

@@ -331,6 +331,15 @@ Events are what make a map alive: people to talk to, things to trigger, shops, p
 4. Add conditions using flags and counters so the event only happens at the right time, or only once.
 5. Preview it in the playtester.
 
+### Import or share an authored event as JSON
+
+Portable JSON imports editable event data rather than raw native scripts. Linked art and other project references are not bundled. Native choice, reward and saved progress were verified on the exact reviewed US FireRed 1.0, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2 ROMs; compatibility is checked separately for each target.
+
+1. Open the target map, then Events → Manage / import JSON → Import event JSON. Choose a version 1 PokéBacon event JSON file.
+2. Confirm the destination map and coordinates, review the actions and named progress flags, then Add new event. Existing events are not replaced.
+3. Find the added event in Events & triggers and choose Export JSON to share or reuse it. Save an editable project too.
+4. Compile a separate playable ROM, read the compatibility review, and test the event in your emulator. Numeric species, item and trainer IDs must match the target game.
+
 > Turn Events on in the three dots menu to see outlines.
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
@@ -381,6 +390,7 @@ Change how menus and boxes look.
 1. Open Interface designer and pick a screen from the list at the top. Dialogue is the first one.
 2. Select a window and edit its position and style. Undo and redo are at the top.
 3. Open Bag for the screen and pocket pictures.
+4. In Interface designer → More → Menu Studio, choose a menu and load an exact local donor ROM or screenshot. Switch between reference and layout overlay, edit elements and palette banks, and export portable layout JSON. Only labelled native actions change the ROM. On exact FireRed, LeafGreen and Emerald, battle/party templates and field menu horizontal position are verified. Exact Emerald also supports Summary, Hoenn Dex and male/female Bag colours; other layouts stay drafts.
 
 > Only layouts Studio recognises can be edited here.
 
@@ -441,6 +451,15 @@ Use Plan extra effects to save up to eight rules in this project. Pick when a ru
 2. Open Start from another move. On classic move tables, Copy move settings takes stats and behaviour; Copy battle behaviour only leaves type, power, accuracy, PP and priority alone. Makes contact can be switched separately. On expanded tables such as Heart & Soul 2.0.6, Copy move settings takes only the editable settings shown. Both keep the slot’s name and animation.
 3. Check the fields, then Save move and compile. Test the move in battle. Some charge, recharge, recoil and damage effects depend on the original move ID.
 
+### Import a custom Pokémon or evolution line
+
+A custom held-item alternate form can be selected with its new base in Import Pokémon, then choose the held item and review the If/Then rule. The same native National Dex number is shared. This combination is source-export-only initially. The initial native adapter has a bounded supported subset. It refuses unsupported fields and other source targets rather than silently dropping mechanics. The ordinary mobile browser app-originated ROM passed actual native encounter, capture, evolution, National Dex and save/cold Continue on the reviewed source. Encounter placement was diagnostic using the original engine outbreak controls; no general encounter-editor or physical Android acceptance is claimed.
+
+1. Open Pokémon & forms and choose Import Pokémon JSON/ZIP. Review the species keys, stats, moves, evolutions, breeding and sprite views before adding or replacing anything.
+2. Save the editable project and export the portable JSON/ZIP to reuse the designs elsewhere.
+3. For reviewed pristine Emerald Expansion 1.17.2 only: open Engine & source, attach the exact source ZIP, choose Pokémon, select the new species, confirm a fresh game and review the native allocation.
+4. Export the reviewed source ZIP or use Build ROM here when the exact compiler pack is present. Test a fresh game. The saved project draft is not an automatic ROM installation.
+
 ### Native source battle authoring
 
 These advanced source controls are limited to reviewed Emerald Expansion layouts. On the exact Heart & Soul 2.0.6 source, Ability rules also supports replacing the incoming damage rules for Fluffy, with Fire, Water, Ice, Electric, Ground and contact conditions. This affects every Pokémon with Fluffy. H&S new abilities, switch-in effects and new move authoring are not enabled. Export the source ZIP and run the included build helper with --build to select the original H&S target. Use a copied save. The different ROM editor still keeps unrestricted effect plans as project notes. Existing game IDs are not renumbered; this adapter allocates one new move and one new ability, not an unlimited list. Unsupported source, effects and species remain unavailable.
@@ -448,7 +467,7 @@ These advanced source controls are limited to reviewed Emerald Expansion layouts
 1. Import matching Emerald Expansion source in Engine & source. Open New move to queue one new stable ID, select a starter and level, and set type, power, accuracy, PP, physical or special and contact. Pick a supported animation.
 2. Move effects adds one to three ordered chance-based burn, paralysis, poison, confusion or flinch effects to eligible attacks. A condition can require the target to have raised stats this turn. The New move tab supports those same ordered rows.
 3. In Ability maker, create a recipe, then queue it under Engine & source, Ability rules. Use supported incoming damage conditions or switch-in rain for a new primary ability on one checked starter.
-4. Held-item forms binds the supported Dialga or Palkia forms to an eligible item, including Snag. Removing the item reverts the form.
+4. Held-item forms has legacy paired rules and a generalized editor. Choose an exact Pokémon or form, a native evolutionary line, or all Pokémon; then choose a native item, reviewed Snag or complete project hold-only item, and up to four ordered effects. First matching rule wins. The reviewed source adapter accepts type effects and constrained exact-species temporary substitution. Removing the item restores native behavior. Generalized rules require reviewed external compilation; unsupported selections are saved as drafts and cannot be exported.
 5. Save the project, review the queued changes, export the source ZIP and rebuild. Open the new ROM separately. Always use a copied save or new test save first.
 
 ### Native engine settings
@@ -458,7 +477,7 @@ Verified original US layouts for National Mode and Safari steps: FireRed 1.0/1.1
 1. Open Game workshop, then More → Engine settings. These options edit verified compiled game code, not source-only switches.
 2. Switch National Pokédex from the start Off or On for a new game. The Pokédex is still handed out at the normal story event.
 3. Set Safari Zone step limit between 1 and 65,535 for new visits, and on supported Hoenn ROMs choose On for Good Rod or Super Rod fishing.
-4. Save the individual setting, compile a separate ROM, and test. Reopen the exported ROM to inspect the value or restore the original settings.
+4. On the five reviewed stock games, the native Summary controls can enable an A-button IV/EV viewer and optional red/blue nature-stat highlights. Neither changes Pokémon data. Save the individual setting, compile a separate ROM, and test. Reopen the exported ROM to inspect the value or restore the original settings.
 
 ### Animations and abilities
 

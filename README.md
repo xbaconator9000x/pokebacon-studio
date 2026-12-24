@@ -7,6 +7,15 @@ The audit distinguishes implemented, tested, integrated and released features.
 
 The overworld sheet editor, visual dialogue composer and updated pin controls are included from **4.74.8**. If you’re still on **4.74.7**, these changes aren’t in that APK.
 
+## What's new in 4.75.6
+
+- **Menu Studio:** open **Interface designer → More → Menu Studio**. Pick a game and menu independently, use a local reference screenshot, modify colours, windows and text, and save a reusable layout JSON. Native battle panels, party colours and field-menu position are verified for exact stock FireRed, LeafGreen and Emerald. Emerald also supports native Summary, Hoenn Pokédex and both Bag background palettes. Other cross-engine layouts are editable drafts, not automatic native menu swaps.
+- **Custom held-item rules:** **Engine & source → Held-item forms** now supports exact Pokémon/forms, entire evolutionary lines or every Pokémon, and up to four ordered type/form effects. Reviewed Emerald Expansion source accepts supported native items and complete project-created hold-only items. Review and export source, then compile externally. Unsupported rules remain drafts; in-app compilation of this generalized feature isn't enabled.
+- **Event JSON:** import or export standalone events on the five reviewed original GBA games. Review bindings and persistent flags; unsupported native instructions are not imported.
+- **Stats, badges and Pokémon:** native IV/EV views and optional red/blue nature-stat highlights are checked on all five stock titles. Badge editing is profile-specific; supported portable species JSON/ZIP packages can install new species in the reviewed pristine Emerald Expansion source using the pinned compiler pack.
+
+[Menu Studio guide](docs/feature-audit/MENU_STUDIO_DEV.md) · [Held-rule guide](docs/GENERAL_HELD_RULES.md) · [Event JSON](docs/manual/EVENT_JSON.md) · [Portable species](docs/POKEMON_SPECIES_PACK.md) · [Consolidated acceptance evidence](docs/feature-audit/CONSOLIDATED_CANDIDATE.md)
+
 ## What's new in 4.75.5
 
 - **Sprite workshop:** choose **Select**, drag a box, then drag inside it to move pixels. Open **Tools** for Copy, Cut and Paste; after choosing Paste, tap or drag to place it. **Paste as layer** keeps the drawing editable separately. Only flattened visible pixels are saved to the game, transparent copied pixels preserve existing art, and sprite dimensions and palette limits stay unchanged. [Step-by-step guide](docs/SPRITE_PIXEL_SELECTION.md).
@@ -241,6 +250,7 @@ Edit supported Pokémon data, trainers, encounters, items and text. Change each 
 ### Events, quests and field rules
 
 - Place NPCs, write dialogue, draw movement paths, and build scenes with triggers, conditions, branches and repeatable or one-time events.
+- Exchange standalone event JSON files through Events & triggers → Import event JSON or Export JSON beside an authored event. [Event JSON format and examples](docs/manual/EVENT_JSON.md). Numeric native data IDs still need to match the opened game, and native scripts/pointers are never imported from these files.
 - Quest templates, stages and prerequisites, plus shops and interactive objects.
 - Weather and compatible field effects, including screen shakes, rock falls and reflections.
 - Adjust requirements separately for each HM: badges, items, possession, events or quest progress. Configure persistent cleared obstacles and conditional Strength puzzles.
@@ -262,6 +272,11 @@ Edit supported Pokémon data, trainers, encounters, items and text. Change each 
 - Hybrid composition, arrangement and instrument controls, playback with a stop button, and GBA-aware timing and voice limits.
 
 ### Import, export and backups
+
+- **Menu Studio:** [Menu Studio](docs/feature-audit/MENU_STUDIO_DEV.md) lets you choose independent menu references, edit colours and draft layouts, and save portable layout JSON. Native battle panels, party colours and field-window positioning are reviewed for exact stock FireRed, LeafGreen and Emerald; stock Emerald also has reviewed Summary, Hoenn Pokédex and male/female Bag colours. Other layout/engine combinations remain drafts until verified.
+- **General held-item rules:** [General held-item rules](docs/GENERAL_HELD_RULES.md) support exact Pokémon/forms, whole evolutionary lines or all Pokémon, ordered type effects and reviewed exact-species substitution. The reviewed Emerald Expansion source adapter exports editable source for an external build; unsupported combinations remain drafts and in-app compilation is not represented as verified.
+
+- **Portable species:** [Portable Pokémon JSON/ZIP packages](docs/POKEMON_SPECIES_PACK.md) import editable semantic designs and sprites for one Pokémon or a line. The reviewed pristine Emerald Expansion 1.17.2 source can now compile a new species line in the app with the exact pinned compiler pack; native encounter, capture, evolution, National Dex, save and cold Continue have passed in a diagnostic game. Other source revisions or existing saves are not certified. The 4.75.6 source includes this reviewed adapter; older APKs do not.
 
 - Import supported ROM maps with editable layout and movement data instead of treating them as one flat picture.
 - Save editable project backups, review export warnings, and compile a separate edited ROM where the source supports it. Your original ROM stays untouched.

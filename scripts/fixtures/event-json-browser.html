@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><dialog id="dialog"><h1 id="title"></h1><article id="body"></article><button id="submit"></button></dialog><pre id="result">RUNNING</pre>
+<script type=module>
+import {eventWorkshop} from '../../dist/event-ui.js';
+import {newProject,validateProject} from '../../dist/model.js';
+import {sceneWorkshop} from '../../dist/scene-ui.js';
+const $=q=>document.querySelector(q),assert=(v,m)=>{if(!v)throw Error(m);},project=newProject('Browser event test'),map=project.maps[0],errors=[],exports=[],trace=[];
+let submit,scenes;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const game={context:async()=>({reader:{maps:[]},scriptProfile:{engine:'frlg'},data:{items:[],species:[],trainers:[],moves:[],abilities:[]}}),choice:(id,label,kind,value)=>'<input id="'+id+'" value="'+value+'">',parseChoice:id=>+$('#'+id).value};
+const api={scenes:()=>scenes,project:()=>project,map:()=>map,game:()=>game,esc,modal(t,h,fn){$('#title').textContent=t;$('#body').innerHTML=h;submit=fn;if(!$('#dialog').open)$('#dialog').showModal();},mode(){},close(){},toast(s){trace.push(s);},error:e=>errors.push(String(e)),change:fn=>fn(),refresh(){},loadMap(){},session:()=>null,save:async(blob,name)=>exports.push({name,text:await blob.text()})};
+const ui=eventWorkshop(api);scenes=sceneWorkshop(api);
+const source={format:'pokebacon-event',version:1,event:{title:'Parcel NPC',runtime:{action:'sequence',trigger:'interact',once:true,steps:[{type:'say',text:'A parcel for you!'},{type:'move',actor:'player',direction:'right',distance:2},{type:'item',operation:'give',itemId:13,quantity:1},{type:'quest',questId:'parcel',value:true}]}},flags:[{id:'parcel',name:'Delivered'}],placement:{mapName:map.name,x:2,y:3}};
+async function choose(value,name='test.event.json'){
+ const f=$('#eventJsonFile'),dt=new DataTransfer();dt.items.add(new File([value],name,{type:'application/json'}));f.files=dt.files;await f.onchange();
+}
+try{
+ ui.open();assert($('#eventJsonImport'),'Missing Import event JSON button');$('#eventJsonImport').click();await choose(JSON.stringify(source));assert($('#eventJsonX').value==='2'&&$('#eventJsonY').value==='3','Suggested placement not populated');
+ const initial=JSON.stringify(project);await submit();assert($('#title').textContent==='Review event import','Missing explicit review');assert(JSON.stringify(project)===initial,'Review changed project');
+ await submit();assert(map.markers.length===1&&map.markers[0].runtime.steps.length===4,'Import failed');assert(project.questFlags.length===2,'Missing fresh named and completion flags');
+ ui.open();await $('[data-export-event]').onclick();assert(exports.length===1&&exports[0].name==='Parcel-NPC.event.json','Export failed');assert(JSON.parse(exports[0].text).event.runtime.once,'Once setting not exported');
+ $('#eventJsonImport').click();await choose(exports[0].text);$('#eventJsonX').value='4';await submit();await submit();assert(map.markers.length===2,'Reimport failed');
+ ui.open();await $('[data-edit-event]').onclick();await new Promise(r=>setTimeout(r,0));assert($('#eventName').value==='Parcel NPC','Imported event did not reopen in actual action editor');assert($('#eventOnce').checked,'Once setting did not reopen');
+ const before=JSON.stringify(project);ui.open();$('#eventJsonImport').click();await choose(JSON.stringify({...source,event:{title:'Bad',runtime:{action:'sequence',trigger:'interact',steps:[{type:'say',text:'Hi',pointer:1}]}}}));$('#eventJsonX').value='5';let denied=false;try{await submit()}catch(e){denied=/unsupported field/.test(e.message)}assert(denied&&JSON.stringify(project)===before,'Unsafe field not refused atomically');
+ validateProject(project);assert(!errors.length,errors.join('; '));$('#result').textContent='PASS actual Events & triggers DOM: file picker → placement → review → add → export Blob → reimport → edit → reject unsafe field → validate project. '+trace.join(' | ');
+}catch(e){$('#result').textContent='FAIL '+e.stack;}
+</script>

@@ -1,3 +1,4 @@
+import{validatePortableSpeciesProject,nativeSpeciesDraftWarning}from'./species-pack.js';
 import{installStockMoveAnimationEdits}from'./move-animation-reuse.js';
 import{protectedHns206TileSlots,verifiedHns206Tiles}from './hns206-tile-animation.js';
 import{describeTilesetStorage,packedStorageCount}from'./tileset-storage.js';
@@ -52,7 +53,7 @@ import {installROMHexEdits} from './native-hex-workspace.js';
 import {installSafeTableRepoints} from './hma-pointer-navigation.js';
 import{editsFor,editCount,movePlanWarning}from'./game-edits.js';
 import{applyGameDataEdits}from'./game-data.js';
-import{applyRomConstants}from'./rom-constants.js';
+import{applyRomConstants,romConstantWrites}from'./rom-constants.js';
 import{installNativeSpriteEdits,readNativeSprite}from'./native-sprites.js';
 import{installBagArt}from'./bag-art.js';
 import{installBagScreen}from'./bag-screen.js';
@@ -61,6 +62,8 @@ import{installTrainerCard}from'./trainer-card.js';
 import{installOptionsScreen}from'./options-screen.js';
 import{installBattleMenu}from'./battle-menu.js';
 import{installHealthBoxes}from'./health-boxes.js';
+import{installScreenPalette}from'./menu-screen-palette.js';
+import{installPartyPalette}from'./menu-party-palette.js';
 import{installBattlePanel}from'./battle-panel.js';
 import{discoverFieldProfile,discoverFieldActions}from'./field-profile.js';
 import{discoverExecutableLayoutTable,isolateMapHeader}from'./native-layout-table.js';
@@ -245,6 +248,7 @@ export async function findPackedPointerSites(reader,progress=()=>{}){
  return allocationGraph.notices.some(n=>/limit reached|cancelled/i.test(n.message))?null:packedPointerSites;
 }
 export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],staticArtwork=false,gateRedrawSpecial=null,rasterTimeline=null,allowUnboundMaps=false,progress=()=>{}}={}){
+ validatePortableSpeciesProject(project);
  if(!supportsCapability(adapterForRomEngine(reader.engine),'romExport'))throw Error('This ROM has no verified map adapter. JSON edits were retained; no ROM was written.');
  assertProjectLayers(project);assertProjectPortals(project);if(auditNativeExits(project,reader,sourceId).length)throw Error('Resolve JSON/native exit behavior differences in the export review before compiling.');
  if(project.romRefresh?.status==='blocked')throw Error('Resolve the ROM refresh conflicts before compiling. The authored project has not been overwritten.');
@@ -256,7 +260,7 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
 
  const allocationSites=await findPackedPointerSites(reader,progress);
  const output=new RomOutput(reader.bytes,{packedPointerSites:allocationSites}),bound=project.maps.filter(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)),byId=new Map(),resolvedDoorBindings=new Map(),reports=[],warnings=[],verificationPlans=[],generated=bound.filter(m=>m.rom.generated),newSupport=generated.length?discoverNewMapSupport(reader):null;
- const planned=movePlanWarning(project,sourceId);if(planned)warnings.push(planned);
+ const planned=movePlanWarning(project,sourceId);if(planned)warnings.push(planned);const speciesDrafts=nativeSpeciesDraftWarning(project);if(speciesDrafts)warnings.push(speciesDrafts);
  const footer=reader.bytes.length-40,oldMetadata='PBCN-EDITOR-0001';if(footer>=512&&[...oldMetadata].every((c,i)=>reader.bytes[footer+i]===c.charCodeAt(0))){output.write(footer,new Uint8Array(40).fill(255));warnings.push('The old embedded editor footer was removed from the playable copy. Save its matching project or editable archive to retain the current editing data.');}
  const globalHM=hasHMRules(project);
  const nativeAbilityCount=abilityDefinitions(project).filter(a=>a.native?.enabled).length;const textChanges=nativeAbilityCount+nativeStoryEditCount(project,sourceId)+Object.keys(project.textEdits?.[sourceId]||{}).length+(project.regionMaps?.[sourceId]?1:0)+(project.travelEdits?.[sourceId]?1:0)+(project.tilesetAnimations?.[sourceId]?1:0)+(project.doorAnimations?.[sourceId]?1:0)+(Object.keys(project.cryEdits?.[sourceId]||{}).length)+(globalHM?1:0);
@@ -382,12 +386,16 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  if(globalEdits?.battleMenu)dataReports.push(...installBattleMenu(output,reader.bytes,globalEdits.battleMenu));
  if(globalEdits?.healthBoxes)dataReports.push(...installHealthBoxes(output,reader.bytes,globalEdits.healthBoxes));
  if(globalEdits?.battlePanel)dataReports.push(...installBattlePanel(output,reader.bytes,globalEdits.battlePanel));
+ if(globalEdits?.partyPalette)dataReports.push(...await installPartyPalette(output,reader.bytes,globalEdits.partyPalette));
+ if(globalEdits?.summaryPalette)dataReports.push(...await installScreenPalette(output,reader.bytes,'summary',globalEdits.summaryPalette));
+ if(globalEdits?.dexPalette)dataReports.push(...await installScreenPalette(output,reader.bytes,'dex',globalEdits.dexPalette));
+ if(globalEdits?.bagPalette)dataReports.push(...await installScreenPalette(output,reader.bytes,'bag',globalEdits.bagPalette));
  if(project.developer?.enabled)warnings.push('DEVELOPMENT BUILD: developer consoles are included. Disable Developer mode before release export.');
  dataReports.push(...installNativeAbilities(project,reader,game?.hash||sourceId,output,{speciesCount:game?.sprites?.count||0}).reports);customItems.finalize?.();
  const tilesetCopies=new Map();for(const compiler of compilers.values())if(compiler.installed){const header=compiler.atlas.primary.address;if(!tilesetCopies.has(header))tilesetCopies.set(header,[]);tilesetCopies.get(header).push(compiler.installed[0]);}
  dataReports.push(...await installTilesetAnimations(project,reader,sourceId,output,{copies:tilesetCopies,staticArtwork}),...installTravel(project,reader,sourceId,output,byId),...installGameRules(project,reader,sourceId,output),...installTextEdits(project,reader,sourceId,output),...installRegionMap(project,reader,sourceId,output),...installDoorAnimations(project,reader,sourceId,output,resolvedDoorBindings),...installCries(project,reader,sourceId,output));
  const hmResult=installHMRules(project,reader,sourceId,output,{questRuntime,itemIds,fieldProfile});dataReports.push(...hmResult.reports);
- const graphicsResult=installCustomNPCGraphics(reader,game?.hash||sourceId,output,customGraphics);dataReports.push(...graphicsResult.reports);warnings.push(...graphicsResult.warnings);const studioResult=await installNativeStudio(project,reader,game?.hash||sourceId,output,{plan:studioPlan,questRuntime,graphics:graphicsResult,musicIds,rasterTimeline,progress});dataReports.push(...studioResult.reports);warnings.push(...studioResult.warnings);if(Object.keys(globalEdits?.romConstants||{}).length)dataReports.push(...applyRomConstants(reader.bytes,globalEdits.romConstants,output));const skipped=project.maps.filter(m=>!byId.has(m.id));if(skipped.length)warnings.push(skipped.length+' unbound or duplicate planning maps are excluded.');for(const pack of project.nativeArtworkPacks||[])if(pack.stats?.planeChangedPixels)warnings.push('Reviewed palette conversion: '+pack.stats.planeChangedPixels+' opaque plane pixels changed in tileset '+pack.sourcePair+'. Original project images are retained.');dataReports.push(...await installNativeStoryEdits(project,reader,sourceId,output,{progress}));const hexResult=installROMHexEdits(project,sourceId,reader.bytes,output);if(hexResult.bytes)dataReports.push('Guarded raw hex / typed tables: '+hexResult.bytes+' bytes in '+hexResult.spans+' ranges');const repointed=installSafeTableRepoints(project,sourceId,reader.bytes,output);for(const r of repointed)dataReports.push('Reviewed native table repoint '+r.tableId+': '+r.updatedPointers+' pointers, '+r.bytes+' copied bytes at 0x'+r.newAddress.toString(16));const nativeVerification=await verifyCompiledMaps(output.bytes,verificationPlans,{progress});const intervals=output.writes.map(w=>[w.address,w.address+w.length]).sort((a,b)=>a[0]-b[0]);let checkedTo=0;for(const[start,end]of [...intervals,[reader.bytes.length,reader.bytes.length]]){for(let i=checkedTo;i<Math.min(start,reader.bytes.length);i++)if(output.bytes[i]!==reader.bytes[i])throw Error('Export changed source data outside its declared writes at '+i.toString(16));checkedTo=Math.max(checkedTo,end);}if(output.bytes.length<reader.bytes.length)throw Error('Export truncated the source ROM.');const romIntegrity={sourceBytes:reader.bytes.length,outputBytes:output.bytes.length,unchangedOutsideDeclaredWrites:true};return{bytes:output.bytes,reports,dataReports,warnings,nativeVerification,allocations:output.allocations,nativeStudio:studioResult.runtime,hmRuntime:hmResult.runtime,writes:output.writes,romIntegrity};
+ const graphicsResult=installCustomNPCGraphics(reader,game?.hash||sourceId,output,customGraphics);dataReports.push(...graphicsResult.reports);warnings.push(...graphicsResult.warnings);const studioResult=await installNativeStudio(project,reader,game?.hash||sourceId,output,{plan:studioPlan,questRuntime,graphics:graphicsResult,musicIds,rasterTimeline,progress});dataReports.push(...studioResult.reports);warnings.push(...studioResult.warnings);if(Object.keys(globalEdits?.romConstants||{}).length)dataReports.push(...applyRomConstants(reader.bytes,globalEdits.romConstants,output));const skipped=project.maps.filter(m=>!byId.has(m.id));if(skipped.length)warnings.push(skipped.length+' unbound or duplicate planning maps are excluded.');for(const pack of project.nativeArtworkPacks||[])if(pack.stats?.planeChangedPixels)warnings.push('Reviewed palette conversion: '+pack.stats.planeChangedPixels+' opaque plane pixels changed in tileset '+pack.sourcePair+'. Original project images are retained.');dataReports.push(...await installNativeStoryEdits(project,reader,sourceId,output,{progress}));const hexResult=installROMHexEdits(project,sourceId,reader.bytes,output);if(hexResult.bytes)dataReports.push('Guarded raw hex / typed tables: '+hexResult.bytes+' bytes in '+hexResult.spans+' ranges');const repointed=installSafeTableRepoints(project,sourceId,reader.bytes,output);for(const r of repointed)dataReports.push('Reviewed native table repoint '+r.tableId+': '+r.updatedPointers+' pointers, '+r.bytes+' copied bytes at 0x'+r.newAddress.toString(16));const settingWrites=Object.keys(globalEdits?.romConstants||{}).length?romConstantWrites(reader.bytes,globalEdits.romConstants):[];for(const w of settingWrites)if(w.bytes.some((v,i)=>output.bytes[w.address+i]!==v))throw Error('An engine setting was overwritten by another compiled change.');const nativeVerification=await verifyCompiledMaps(output.bytes,verificationPlans,{progress});const intervals=output.writes.map(w=>[w.address,w.address+w.length]).sort((a,b)=>a[0]-b[0]);let checkedTo=0;for(const[start,end]of [...intervals,[reader.bytes.length,reader.bytes.length]]){for(let i=checkedTo;i<Math.min(start,reader.bytes.length);i++)if(output.bytes[i]!==reader.bytes[i])throw Error('Export changed source data outside its declared writes at '+i.toString(16));checkedTo=Math.max(checkedTo,end);}if(output.bytes.length<reader.bytes.length)throw Error('Export truncated the source ROM.');const romIntegrity={sourceBytes:reader.bytes.length,outputBytes:output.bytes.length,unchangedOutsideDeclaredWrites:true};return{bytes:output.bytes,reports,dataReports,warnings,nativeVerification,allocations:output.allocations,nativeStudio:studioResult.runtime,hmRuntime:hmResult.runtime,writes:output.writes,romIntegrity};
 }
 
 // Read-only asset audit: use the production 4bpp/metatile encoder, then decode

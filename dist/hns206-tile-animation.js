@@ -40,3 +40,31 @@ export function hns206JohtoLoops(reader,native,verified){
 export function hns206FlowerFrames(reader,native,verified){
  return hns206JohtoLoops(reader,native,verified)?.[0].frames??null;
 }
+
+// Original English Emerald, General primary callbacks (not Expansion).
+// The native queue writes these five distinct windows of BG VRAM every 16 ticks.
+// The secondary animation, timing, palettes and callbacks are never changed.
+export const STOCK_EMERALD_ANIMATION_SOURCE='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
+export const EMERALD_GENERAL_LOOPS=Object.freeze([
+ {id:'flowers',name:'Flowers',tile:508,tiles:4,ticks:16,count:4,table:0x510764,tableAt:0xa0bec,destinationAt:0xa0bf0,previewPalette:0,length:128,offset:0,storage:128},
+ {id:'water',name:'Water',tile:432,tiles:30,ticks:16,count:8,table:0x512574,tableAt:0xa0c14,destinationAt:0xa0c18,previewPalette:0,length:960,offset:0,storage:960},
+ {id:'sandEdge',name:'Sand and water edge',tile:464,tiles:10,ticks:16,count:8,table:0x512e54,tableAt:0xa0c3c,destinationAt:0xa0c40,previewPalette:0,length:320,offset:0,storage:320},
+ {id:'waterfall',name:'Waterfalls',tile:496,tiles:6,ticks:16,count:4,table:0x513174,tableAt:0xa0c64,destinationAt:0xa0c68,previewPalette:0,length:192,offset:0,storage:192},
+ {id:'landEdge',name:'Land and water edge',tile:480,tiles:10,ticks:16,count:4,table:0x513684,tableAt:0xa12cc,destinationAt:0xa12d0,previewPalette:0,length:320,offset:0,storage:320}
+].map(Object.freeze));
+export async function verifiedEmeraldStockTiles(reader,sourceId){
+ if(reader.engine!=='rse'||sourceId!==STOCK_EMERALD_ANIMATION_SOURCE)return false;
+ const raw=globalThis.crypto?.subtle?Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',reader.bytes)),n=>n.toString(16).padStart(2,'0')).join(''):await sha256(reader.bytes);
+ return raw===STOCK_EMERALD_ANIMATION_SOURCE;
+}
+export function emeraldStockGeneralLoops(reader,native,verified){
+ if(!verified||!native?.layout||reader.u32(native.layout.primary+20)!==0x080a0b21||reader.u32(0xa0b44)!==0x080a0b71)return null;
+ const output=[];
+ for(const spec of EMERALD_GENERAL_LOOPS){
+  if(reader.u32(spec.tableAt)!==0x08000000+spec.table||reader.u32(spec.destinationAt)!==0x06000000+spec.tile*32)return null;
+  const sources=[];
+  for(let i=0;i<spec.count;i++){const at=reader.ptr(spec.table+i*4);if(!reader.valid(at,spec.storage))return null;sources.push(at);}
+  output.push({...spec,sources,frames:sources.map(at=>Array.from(reader.bytes.slice(at,at+spec.length)))});
+ }
+ return output;
+}

@@ -2,22 +2,58 @@
 
 The same tutorials are in the app (Help, then Tutorials) and on the [published page](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html). This file is generated from `dist/tutorials.js`, so edit that one.
 
+- [Use a menu template and edit its colours](#menu-studio) (5 min)
+- [Create conditional held-item rules](#custom-held-rules) (7 min)
 - [Install the app and open your first ROM](#install) (5 min)
 - [Change the wild Pokémon on a route](#wild) (5 min)
 - [Change which level a Pokémon learns a move](#moves) (5 min)
 - [Export movesets, items and moves without changing maps](#export-game-data) (3 min)
+- [Import Pokémon and evolution lines as JSON or ZIP](#portable-species) (5 min)
+- [Import and export an event as JSON](#event-json) (4 min)
 - [Safely edit an NPC with lots of dialogue](#npc-dialogue) (5 min)
 - [Find game text without opening an event pin](#find-game-text) (4 min)
 - [Edit an NPC walking sprite sheet](#npc-sprite-sheet) (4 min)
 - [Edit player throwing animations](#player-throwing-sprites) (5 min)
 - [Use the offline sprite library](#sprite-library) (4 min)
 - [Change the National Pokédex, Safari steps and fishing](#native-engine-settings) (5 min)
+- [Recolour badges without changing the Trainer Card](#trainer-badges) (4 min)
+- [Show IVs and EVs in Pokémon Summary](#iv-ev-summary) (4 min)
 - [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
 - [Report a bug so I can actually fix it](#bugs) (2 min)
+
+## Use a menu template and edit its colours
+<a id="menu-studio"></a>
+
+Give each menu its own style. A reference and a drawing layout are separate from a verified native edit.
+
+**Why it works this way.** Compatible palettes and window positions are compiled into the target ROM. Different engines may share a look without sharing their native menu code.
+
+1. Open your target ROM, then Interface designer → More → Menu Studio.
+2. Choose the menu, load a local donor ROM or use the loaded target. Load a screenshot for a private reference, and toggle the layout overlay.
+3. Change palette-bank colours or draft elements. A labelled native action applies only the supported part to playable ROM export.
+4. Undo or reset as needed, export layout JSON to keep a reusable design, then export a separate ROM and test it.
+
+- Exact FireRed, LeafGreen and Emerald support battle/party colours and field-menu horizontal position. Stock Emerald also supports Summary, Hoenn Pokédex and male/female Bag colours. Other native layout transfers remain draft only.
+- The original ROM and local screenshots are never included in the exported layout JSON.
+
+## Create conditional held-item rules
+<a id="custom-held-rules"></a>
+
+Make a Pokémon react to a held item, or define a type effect for a line or every Pokémon.
+
+**Why it works this way.** The ordered rule editor keeps the design separate from source acceptance. First matching rule wins; later assignments within it overwrite the same slot.
+
+1. Open Engine & source, import the reviewed Emerald Expansion 1.17.2 source, and choose Held-item forms.
+2. Add a custom rule with a selector and held item. Choose primary, secondary or both type effects, or a supported exact-species substitution.
+3. Add and reorder effects if needed, review, and save. Unresolved items/species or unsupported combinations remain drafts.
+4. Review and export source ZIP, then compile with the reviewed external source toolchain and test a fresh game.
+
+- Generalized native rules use the external source build, not the in-app compiler. Reviewed native type and temporary form effects preserve the stored species record.
+- A complete reviewed hold-only project item can receive a stable native allocation; unsupported recipes or unknown source revisions cannot be compiled.
 
 ## Install the app and open your first ROM
 <a id="install"></a>
@@ -82,6 +118,36 @@ You don’t need all the export boxes ticked. Map artwork options aren’t requi
 
 - This exports other pending linked edits too. To export game data alone, use a project without pending map edits.
 - If you changed map artwork as well, check the review for palette or animation warnings before saving.
+
+## Import Pokémon and evolution lines as JSON or ZIP
+<a id="portable-species"></a>
+
+Bring designed creatures and their sprites into a project without re-entering each field.
+
+**Why it works this way.** Portable data uses stable design keys and semantic references. A target compiler must validate and allocate native species separately.
+
+1. Open Pokémon & forms → Import Pokémon JSON/ZIP and choose a portable package. Review additions, replacements, art and mechanics before accepting.
+2. Export the editable package again if you want to share it or return edits to the source design files.
+3. For exact pristine Emerald Expansion 1.17.2: open Engine & source, attach the matching source archive, choose Pokémon, select the intended species and confirm a fresh game. Review the allocated IDs and National Dex numbers.
+4. Export the reviewed source ZIP, or use Build ROM here if the pinned native compiler pack is installed. Test a fresh save and actual gameplay.
+
+- The initial reviewed native adapter refuses unsupported mechanics, art and target revisions. The exact reviewed browser app-originated ROM passed native diagnostic encounter, capture, evolution, National Dex, save and cold Continue. Physical Android deployment and other targets are not certified.
+- For a reviewed custom held-item alternate, select the new base and its alternate, choose a reviewed item in Import Pokémon, then review the shared Dex and reversible rule. Export source for an external build. No native expansion support is implied by a successful portable project import.
+
+## Import and export an event as JSON
+<a id="event-json"></a>
+
+Move an authored event between projects without retyping its dialogue and actions.
+
+**Why it works this way.** Portable JSON makes the event editable, and target validation prevents overwriting native scripts or silently ignoring unsupported fields.
+
+1. Open the target map, then Events → Manage / import JSON → Import event JSON. Choose your version 1 event file.
+2. Set the placement, review actions and named progress flags, then Add new event.
+3. Reopen Events → Manage / import JSON and use Export JSON beside the event. Save the editable project as a separate backup.
+4. Export → Save playable ROM → Compile & review. Test the event in an emulator, including each branch and cold reload after a save if the event records progress.
+
+- Native choice, item reward and persistent branch verified on the exact reviewed US FireRed 1.0, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2 ROMs. Other game/source support depends on the selected adapter.
+- Numeric target IDs must match; linked art and project records are not bundled. Existing events cannot be replaced through this import.
 
 ## Safely edit an NPC with lots of dialogue
 <a id="npc-dialogue"></a>
@@ -175,6 +241,36 @@ These options change verified native game code in an exported ROM. You do not ne
 
 - National Mode and Safari steps were checked on original US FireRed 1.0/1.1, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2. Fishing supports the checked Emerald, Ruby and Sapphire layouts; FireRed/LeafGreen are unchanged. Other versions and hacks are not assumed to work.
 - National Mode was tested in New Game on all six layouts, and cold Save/Continue on FireRed 1.0 and Emerald 1.0. Safari expiry and the Super Rod one-hook battle were tested in Emerald. Ruby/Sapphire fishing gameplay is not claimed.
+
+## Recolour badges without changing the Trainer Card
+<a id="trainer-badges"></a>
+
+Edit the original eight native badges and empty recesses in a verified English GBA game.
+
+**Why it works this way.** All eight earned badges share their own native 16-colour palette, distinct from the Trainer Card background. Empty recesses use the original card palette, which is kept read-only while drawing.
+
+1. Open your compatible GBA ROM and go to Interface designer, then More and Trainer Card (or choose Game card on a Trainer Card layout). Choose Edit badges. Ruby and Sapphire open the badge editor directly because these games use a different card window layout.
+2. Select the badge to draw on. To recolour only that badge, choose a palette slot which says none currently, set its RGB colour, then paint the parts of the selected badge you want to change.
+3. The usage label tells you which badges already use each colour. If you edit a colour already in use, all badge pixels using that index will change; use an unused slot for a single badge. If there are no free slots, reuse an existing colour or first free one by repainting the pixels that use it.
+4. Switch to Empty recess to draw the unearned artwork using the existing card palette. Match recess to badge silhouette replaces the selected numbered box with an outline matching the current badge artwork. Use Undo/Redo and the reset controls to review your work. Save to the project, then Save ROM copy or compile a new game ROM. Reopen that ROM and check the badge art on the native Trainer Card after obtaining the appropriate badge.
+
+- Reviewed native revisions: stock US Emerald 1.0, FireRed 1.0, LeafGreen 1.1, Ruby 1.1 and Sapphire 1.2. Other revisions or unsupported modified layouts remain unavailable.
+- Index 0 is transparency and cannot be recoloured. This does not award badges or change story progression. The original Trainer Card palette and nonselected badge art are left unchanged. Changing a shared earned-badge colour still affects each badge using it.
+
+## Show IVs and EVs in Pokémon Summary
+<a id="iv-ev-summary"></a>
+
+Enable numeric IVs and EVs in the native Pokémon Summary of a supported GBA game.
+
+**Why it works this way.** Studio only exposes the engine setting on an independently reviewed ROM revision or compatible source project.
+
+1. For a verified compiled GBA ROM: open Game data → More → Engine settings. Set Numeric IV/EV summary (native) to On and save.
+2. Compile a separate ROM and open it in your emulator. Select a Pokémon from the party or PC, open Summary, then Skills. Press A to cycle Stats, IVs and EVs; the heading and prompt show the current view.
+3. For a reviewed Emerald Expansion source project: Engine & source → Features → Interface → Numeric IV/EV summary. Enable the switch, use Review & build to export, then rebuild using its original toolchain.
+
+- Native party and boxed summary verified on exact English Emerald 1.0, FireRed 1.0, LeafGreen 1.1, Ruby 1.1 and Sapphire 1.2. Unknown or incompatible revisions are refused.
+- The native Emerald Expansion source renderer is verified. The reviewed stock Emerald decomp source option remains experimental.
+- This displays existing values only; it does not edit IVs, EVs or saves.
 
 ## Edit a move, its animation or an ability recipe
 <a id="battle-editing"></a>

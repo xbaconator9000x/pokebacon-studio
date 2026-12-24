@@ -1,9 +1,18 @@
 // Native decomp gameplay options. Require the original function structure and
 // preserve original formatting/CRLF; custom implementations remain untouched.
 import {sourceText,sourceBytes} from './source-archive.js';
+import {crc32} from './zip.js';
 const SAFARI='src/safari_zone.c',FISHING='src/field_player_avatar.c';
+const IV_EV_PATH='include/config/summary_screen.h',IV_EV_ID=IV_EV_PATH+'::POKEBACON_IV_EV_SUMMARY';
+const NATURE_GLOBAL_ID=IV_EV_PATH+'::P_SUMMARY_SCREEN_NATURE_COLORS';
+const NATURE_SOURCE_ID='src/pokemon_summary_screen.c::POKEBACON_NATURE_STATS_ONLY';
+const STOCK_SUMMARY='src/pokemon_summary_screen.c',STOCK_IV_EV_ID=STOCK_SUMMARY+'::POKEBACON_STOCK_IV_EV_SUMMARY';
 const SAFARI_ID=SAFARI+'::POKEBACON_SAFARI_STEPS',FISHING_ID=FISHING+'::POKEBACON_SIMPLE_FISHING';
 const definitions={
+ [NATURE_GLOBAL_ID]:{id:NATURE_GLOBAL_ID,path:IV_EV_PATH,name:'P_SUMMARY_SCREEN_NATURE_COLORS',label:'Nature stat colours (Emerald Expansion source)',category:'Interface',type:'boolean',locked:false,description:'The imported engine’s built-in red/blue nature colours. Enabled by default in reviewed Emerald Expansion. Disable to remove all nature colours; enable the separate Stats-only restriction to keep IV/EV values neutral. Rebuild source.'},
+ [NATURE_SOURCE_ID]:{id:NATURE_SOURCE_ID,path:STOCK_SUMMARY,name:'POKEBACON_NATURE_STATS_ONLY',label:'Restrict nature colours to Stats (native source)',category:'Interface',type:'boolean',locked:false,description:'Reviewed Emerald Expansion summary source. Enable to leave IV and EV numbers uncoloured; the original Nature Colors feature controls whether boosted/lowered actual Stats values are red/blue. Unchanged imported projects keep their original rendering. Rebuild to apply.'},
+ [STOCK_IV_EV_ID]:{id:STOCK_IV_EV_ID,path:STOCK_SUMMARY,name:'POKEBACON_STOCK_IV_EV_SUMMARY',label:'Numeric IV/EV summary (stock source candidate)',category:'Interface',type:'boolean',locked:false,description:'Exact reviewed pret Emerald summary source only. Rebuild the source and press A on Skills to cycle Stats, IVs and EVs. No compiled ROM patch. Candidate, native gameplay testing pending.'},
+ [IV_EV_ID]:{id:IV_EV_ID,path:IV_EV_PATH,name:'POKEBACON_IV_EV_SUMMARY',label:'Numeric IV/EV summary (native)',category:'Interface',type:'boolean',locked:false,description:'Emerald Expansion source. Open a Pokémon summary, go to Skills, then press A to cycle Stats, numeric IVs and EVs. Applies to party and PC Pokémon. Rebuild; does not edit Pokémon or saves.'},
  [SAFARI_ID]:{id:SAFARI_ID,path:SAFARI,name:'POKEBACON_SAFARI_STEPS',label:'Safari Zone step limit',category:'World & travel',type:'number',min:1,max:65535,locked:false,description:'Steps on a new Safari visit. Ball limit and entrance text are unchanged.'},
  [FISHING_ID]:{id:FISHING_ID,path:FISHING,name:'POKEBACON_SIMPLE_FISHING',label:'Simplified fishing',category:'World & travel',type:'boolean',locked:false,description:'One successful A press after a bite; timing, missed bites and rod encounters stay unchanged.'}
 };
@@ -30,7 +39,306 @@ function fishingAnchor(files,engine){
  const eol=original.includes('\r\n')?'\r\n':'\n',fmt=s=>s.replaceAll('\n',eol);
  return {original,originalPart:fmt(part),value,replacement:v=>fmt(prefix+(v?FISH_MARK:'')+rest)};
 }
-const anchor=(id,files,engine)=>id===SAFARI_ID?safariAnchor(files,engine):id===FISHING_ID?fishingAnchor(files,engine):null;
+// Expansion already implements the native summary viewer, including labels,
+// numeric IVs and six-stat EV values. Toggle only verified literal directives
+// in the regular include guard, never create a generic config macro.
+const EXPANSION_PROMPT_OLD=String.raw`        if (ShouldShowIvEvPrompt())
+        {
+            if (mode == SUMMARY_SKILLS_MODE_STATS)
+            {
+                if (P_SUMMARY_SCREEN_EV_ONLY)
+                    promptText = gText_SkillPageEvs;
+                else
+                    promptText = gText_SkillPageIvs;
+            }
+            else if (mode == SUMMARY_SKILLS_MODE_IVS)
+            {
+                if (P_SUMMARY_SCREEN_IV_ONLY)
+                    promptText = gText_SkillPageStats;
+                else
+                    promptText = gText_SkillPageEvs;
+            }
+            else if (mode == SUMMARY_SKILLS_MODE_EVS)
+            {
+                promptText = gText_SkillPageStats;
+            }
+        }`;
+const EXPANSION_PROMPT_NEW=String.raw`        if (ShouldShowIvEvPrompt())
+        {
+            // PokeBacon: explicit current heading and stable switch-view prompt.
+            const u8 *heading = mode == SUMMARY_SKILLS_MODE_IVS ? gText_SkillPageIvs
+                              : mode == SUMMARY_SKILLS_MODE_EVS ? gText_SkillPageEvs
+                              : gText_SkillPageStats;
+            const u8 *viewPrompt = COMPOUND_STRING("A: Switch view");
+            FillWindowPixelBuffer(PSS_LABEL_WINDOW_POKEMON_SKILLS_TITLE, PIXEL_FILL(0));
+            PrintTextOnWindow(PSS_LABEL_WINDOW_POKEMON_SKILLS_TITLE, heading, 2, 1, 0, 1);
+            FillWindowPixelBuffer(PSS_LABEL_WINDOW_PROMPT_UTILITY, PIXEL_FILL(0));
+            PutWindowTilemap(PSS_LABEL_WINDOW_PROMPT_UTILITY);
+            PrintTextOnWindowWithFont(PSS_LABEL_WINDOW_PROMPT_UTILITY, viewPrompt,
+                GetStringRightAlignXOffset(FONT_SMALL, viewPrompt, 78), 4, 0, 0, FONT_SMALL);
+            return;
+        }`;
+const EXPANSION_PROMPT_TEMPLATE_OLD=String.raw`    [PSS_LABEL_WINDOW_PROMPT_UTILITY] = {
+        .bg = 0,
+        .tilemapLeft = 22,
+        .tilemapTop = 0,
+        .width = 8,
+        .height = 2,
+        .paletteNum = 7,
+        .baseBlock = 89,
+    },`;
+const EXPANSION_PROMPT_TEMPLATE_NEW=String.raw`    [PSS_LABEL_WINDOW_PROMPT_UTILITY] = {
+        .bg = 0,
+        .tilemapLeft = 20,
+        .tilemapTop = 0,
+        .width = 10,
+        .height = 2,
+        .paletteNum = 7,
+        .baseBlock = 704,
+    },`;
+const EXPANSION_PROMPT_ALIGN_OLD='GetStringRightAlignXOffset(FONT_NORMAL, promptText, 62)';
+const EXPANSION_PROMPT_ALIGN_NEW='GetStringRightAlignXOffset(FONT_NORMAL, promptText, 78)';
+const EXPANSION_PROMPT_SOURCE='src/pokemon_summary_screen.c';
+const IV_EV_SETTINGS=['P_SUMMARY_SCREEN_IV_EV_INFO','P_SUMMARY_SCREEN_IV_EV_VALUES','P_SUMMARY_SCREEN_IV_EV_TILESET'];
+const IV_EV_REQUIRED=['P_SUMMARY_SCREEN_IV_EV_BOX_ONLY','P_SUMMARY_SCREEN_IV_ONLY','P_SUMMARY_SCREEN_EV_ONLY'];
+function ivEvAnchor(files,engine){
+ if(engine!=='pokeemerald'||!files.has(IV_EV_PATH)||!files.has('src/pokemon_summary_screen.c')||!files.has('src/graphics.c')||!files.has('graphics/summary_screen/iv_ev_tiles.png'))return null;
+ const summary=normal(sourceText(files.get('src/pokemon_summary_screen.c'))),graphics=normal(sourceText(files.get('src/graphics.c')));
+ if(!['ShowMonSkillsInfo(taskId, IncrementSkillsStatsMode(sMonSummaryScreen->skillsPageMode));','void ExtractMonSkillIvData(struct Pokemon *mon, struct PokeSummary *sum)','void ExtractMonSkillEvData(struct Pokemon *mon, struct PokeSummary *sum)','GetMonData(mon, MON_DATA_HP_EV)','GetMonData(mon, MON_DATA_SPEED_EV)','P_SUMMARY_SCREEN_IV_EV_VALUES','P_SUMMARY_SCREEN_IV_EV_BOX_ONLY','P_SUMMARY_SCREEN_IV_ONLY','P_SUMMARY_SCREEN_EV_ONLY','ChangeStatLabel(mode);','P_FLAG_SUMMARY_SCREEN_IV_EV_INFO'].every(x=>summary.includes(x))||!graphics.includes('#if P_SUMMARY_SCREEN_IV_EV_TILESET')||!graphics.includes('graphics/summary_screen/iv_ev_tiles.png'))return null;
+ const promptOriginal=sourceText(files.get(EXPANSION_PROMPT_SOURCE));
+ const promptEdits=[[EXPANSION_PROMPT_OLD,EXPANSION_PROMPT_NEW],[EXPANSION_PROMPT_TEMPLATE_OLD,EXPANSION_PROMPT_TEMPLATE_NEW],[EXPANSION_PROMPT_ALIGN_OLD,EXPANSION_PROMPT_ALIGN_NEW]];
+ const previousPrompt=promptEdits.every(([,next])=>unique(summary,next));
+ let basePrompt=summary;if(previousPrompt)for(const [prior,next] of promptEdits)basePrompt=basePrompt.replace(next,prior);
+ if(!promptEdits.every(([prior])=>unique(basePrompt,prior))||basePrompt.includes('PokeBacon: explicit current heading'))return null;
+ const windowRanges=[...basePrompt.matchAll(/\.width\s*=\s*(\d+),\s*\.height\s*=\s*(\d+),\s*\.paletteNum\s*=\s*\d+,\s*\.baseBlock\s*=\s*(\d+)\s*,/g)];
+ if(windowRanges.length!==[...basePrompt.matchAll(/\.baseBlock\s*=/g)].length)return null;
+ for(const m of windowRanges){
+  const [w,h,b]=m.slice(1).map(Number);if(b<724&&b+w*h>704)return null;
+ }
+ const original=sourceText(files.get(IV_EV_PATH)),lines=original.split('\n'),targets=new Set([...IV_EV_SETTINGS,...IV_EV_REQUIRED,'P_FLAG_SUMMARY_SCREEN_IV_EV_INFO']),found=new Map();
+ // Strip comments solely for validation. The replacement uses the untouched
+ // original line, so spacing, comments and CRLF remain exact.
+ let block=false,depth=0,guard=false,guardElse=false;
+ for(let i=0;i<lines.length;i++){
+  const raw=lines[i];let clean='';
+  for(let at=0;at<raw.length;){if(block){const e=raw.indexOf('*/',at);if(e<0)break;at=e+2;block=false;}else if(raw.startsWith('//',at)){break;}else if(raw.startsWith('/*',at)){at+=2;block=true;}else{clean+=raw[at++];}}
+  clean=clean.replace(/\r$/,'');
+  if(/^\s*#\s*(?:if|ifdef|ifndef)\b/.test(clean)){
+   if(!depth&&/^\s*#\s*ifndef\s+GUARD_CONFIG_SUMMARY_SCREEN_H\s*$/.test(clean))guard=true;
+   depth++;continue;
+  }
+  if(/^\s*#\s*(?:else|elif)\b/.test(clean)){if(depth===1)guardElse=true;continue;}
+  if(/^\s*#\s*endif\b/.test(clean)){depth--;if(depth<0)return null;if(!depth)guard=false;continue;}
+  const m=clean.match(/^\s*#\s*(define|undef)\s+(\w+)\b(.*)$/);
+  if(!m||!targets.has(m[2]))continue;
+  const literal=m[3].trim(),name=m[2];
+  if(m[1]!=='define'||!guard||depth!==1||guardElse||found.has(name)||!(name.startsWith('P_FLAG_')?literal==='0':['TRUE','FALSE'].includes(literal)))return null;
+  found.set(name,{i,value:literal});
+ }
+ if(depth!==0||found.size!==targets.size||IV_EV_REQUIRED.some(n=>found.get(n).value!=='FALSE'))return null;
+ const value=IV_EV_SETTINGS.every(n=>found.get(n).value==='TRUE');
+ return {original,value,extra:v=>{const revised=v?promptEdits.reduce((text,[prior,next])=>text.replace(prior,next),basePrompt):basePrompt;return [EXPANSION_PROMPT_SOURCE,sourceBytes(promptOriginal.includes('\r\n')?revised.replaceAll('\n','\r\n'):revised)];},apply:v=>{
+  const replaced=lines.slice();
+  for(const n of IV_EV_SETTINGS){
+   const {i}=found.get(n),regex=/^([ \t]*#[ \t]*define[ \t]+)(\w+)([ \t]+)(TRUE|FALSE)(?=[ \t]*(?:\/\/|\/\*|\r?$))/;
+   if(replaced[i].match(regex)?.[2]!==n)throw Error('The native IV/EV directive changed.');
+   replaced[i]=replaced[i].replace(regex,(_,prefix,name,space)=>prefix+name+space+(v?'TRUE':'FALSE'));
+  }
+  return replaced.join('\n');
+ }};
+}
+// Exact reviewed stock pret/pokeemerald summary file (Git blob
+// 96407787b2dcd50d2943f3b63d7b20379db97b97); no generic ROM writes.
+// Use the existing two stats windows and original GetMonData accessors.
+// The spare filler byte already belongs to the allocated screen structure.
+// No saved data, base stats, party records, or battle rules are modified.
+const STOCK_IV_EV_MARK='    u8 pokebaconIvEvMode; // PokeBacon: read-only stat display mode';
+const STOCK_HELPERS=String.raw`
+// PokeBacon stock summary viewer. No writes to Pokémon or save data.
+static bool8 PokeBaconCanViewIvEv(void)
+{
+    return !gMain.inBattle
+        && !sMonSummaryScreen->summary.isEgg
+        && !sMonSummaryScreen->lockMovesFlag
+        && (sMonSummaryScreen->mode == SUMMARY_MODE_BOX
+            || (sMonSummaryScreen->mode == SUMMARY_MODE_NORMAL
+                && sMonSummaryScreen->monList.mons == gPlayerParty));
+}
+
+static void PokeBaconPrintSkillsTitle(void)
+{
+    static const u8 sStats[] = _("STATS");
+    static const u8 sIvs[] = _("IVs");
+    static const u8 sEvs[] = _("EVs");
+    static const u8 sPrompt[] = _("A: Switch view");
+    const u8 *title = gText_PkmnSkills;
+
+    if (PokeBaconCanViewIvEv())
+    {
+        if (sMonSummaryScreen->pokebaconIvEvMode == 1)
+            title = sIvs;
+        else if (sMonSummaryScreen->pokebaconIvEvMode == 2)
+            title = sEvs;
+        else
+            title = sStats;
+    }
+    FillWindowPixelBuffer(PSS_LABEL_WINDOW_POKEMON_SKILLS_TITLE, PIXEL_FILL(0));
+    PrintTextOnWindow(PSS_LABEL_WINDOW_POKEMON_SKILLS_TITLE, title, 2, 1, 0, 1);
+    CopyWindowToVram(PSS_LABEL_WINDOW_POKEMON_SKILLS_TITLE, COPYWIN_GFX);
+    if (PokeBaconCanViewIvEv())
+    {
+        FillWindowPixelBuffer(PSS_LABEL_WINDOW_PROMPT_SWITCH, PIXEL_FILL(0));
+        AddTextPrinterParameterized4(PSS_LABEL_WINDOW_PROMPT_SWITCH, FONT_SMALL, 2, 4, 0, 0, sTextColors[0], 0, sPrompt);
+        PutWindowTilemap(PSS_LABEL_WINDOW_PROMPT_SWITCH);
+        ScheduleBgCopyTilemapToVram(0);
+    }
+}
+
+static void PokeBaconPrintTrainingColumn(u8 windowId, bool8 right)
+{
+    static const u16 sIvData[] = {
+        MON_DATA_HP_IV, MON_DATA_ATK_IV, MON_DATA_DEF_IV,
+        MON_DATA_SPATK_IV, MON_DATA_SPDEF_IV, MON_DATA_SPEED_IV
+    };
+    static const u16 sEvData[] = {
+        MON_DATA_HP_EV, MON_DATA_ATK_EV, MON_DATA_DEF_EV,
+        MON_DATA_SPATK_EV, MON_DATA_SPDEF_EV, MON_DATA_SPEED_EV
+    };
+    const u16 *fields = sMonSummaryScreen->pokebaconIvEvMode == 1 ? sIvData : sEvData;
+    u8 row;
+    u8 buffer[8];
+
+    for (row = 0; row < 3; row++)
+    {
+        ConvertIntToDecimalStringN(buffer,
+            GetMonData(&sMonSummaryScreen->currentMon, fields[row + (right ? 3 : 0)]),
+            STR_CONV_MODE_RIGHT_ALIGN, 3);
+        PrintTextOnWindow(windowId, buffer, right ? 2 : 28, 1 + row * 16, 0, 0);
+    }
+}
+
+static void PokeBaconCycleSkills(void)
+{
+    u8 left = AddWindowFromTemplateList(sPageSkillsTemplate, PSS_DATA_WINDOW_SKILLS_STATS_LEFT);
+    u8 right = AddWindowFromTemplateList(sPageSkillsTemplate, PSS_DATA_WINDOW_SKILLS_STATS_RIGHT);
+
+    sMonSummaryScreen->pokebaconIvEvMode = (sMonSummaryScreen->pokebaconIvEvMode + 1) % 3;
+    FillWindowPixelBuffer(left, PIXEL_FILL(0));
+    FillWindowPixelBuffer(right, PIXEL_FILL(0));
+    BufferLeftColumnStats();
+    PrintLeftColumnStats();
+    BufferRightColumnStats();
+    PrintRightColumnStats();
+    CopyWindowToVram(left, COPYWIN_GFX);
+    CopyWindowToVram(right, COPYWIN_GFX);
+    PokeBaconPrintSkillsTitle();
+    PlaySE(SE_SELECT);
+}
+`;
+const STOCK_EDITS=[
+ ['stringXPos = GetStringRightAlignXOffset(FONT_NORMAL, gText_Switch, 62);','stringXPos = GetStringRightAlignXOffset(FONT_NORMAL, gText_Switch, 78);'],
+ [String.raw`    case PSS_PAGE_SKILLS:
+        ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATS_LEFT);`,String.raw`    case PSS_PAGE_SKILLS:
+        ClearWindowTilemap(PSS_LABEL_WINDOW_PROMPT_SWITCH);
+        if (PokeBaconCanViewIvEv())
+        {
+            int xpos = GetStringRightAlignXOffset(FONT_NORMAL, gText_Switch, 78);
+            FillWindowPixelBuffer(PSS_LABEL_WINDOW_PROMPT_SWITCH, PIXEL_FILL(0));
+            PrintAOrBButtonIcon(PSS_LABEL_WINDOW_PROMPT_SWITCH, FALSE, xpos > 16 ? xpos - 16 : 0);
+            PrintTextOnWindow(PSS_LABEL_WINDOW_PROMPT_SWITCH, gText_Switch, xpos, 1, 0, 0);
+        }
+        ClearWindowTilemap(PSS_LABEL_WINDOW_POKEMON_SKILLS_STATS_LEFT);`],
+ [String.raw`    [PSS_LABEL_WINDOW_PROMPT_SWITCH] = {
+        .bg = 0,
+        .tilemapLeft = 22,
+        .tilemapTop = 0,
+        .width = 8,
+        .height = 2,
+        .paletteNum = 7,
+        .baseBlock = 121,
+    },`,String.raw`    [PSS_LABEL_WINDOW_PROMPT_SWITCH] = {
+        .bg = 0,
+        .tilemapLeft = 20,
+        .tilemapTop = 0,
+        .width = 10,
+        .height = 2,
+        .paletteNum = 7,
+        .baseBlock = 704,
+    },`],
+ ['    u8 filler40CA;',STOCK_IV_EV_MARK],
+ ['static void Task_HandleInput(u8);','static void Task_HandleInput(u8);\nstatic bool8 PokeBaconCanViewIvEv(void);\nstatic void PokeBaconPrintSkillsTitle(void);\nstatic void PokeBaconPrintTrainingColumn(u8, bool8);\nstatic void PokeBaconCycleSkills(void);'],
+ ['                    SwitchToMoveSelection(taskId);\n                }\n            }\n        }\n        else if (JOY_NEW(B_BUTTON))','                    SwitchToMoveSelection(taskId);\n                }\n            }\n            else if (PokeBaconCanViewIvEv())\n            {\n                PokeBaconCycleSkills();\n            }\n        }\n        else if (JOY_NEW(B_BUTTON))'],
+ ['    PrintTextOnWindow(PSS_LABEL_WINDOW_POKEMON_SKILLS_TITLE, gText_PkmnSkills, 2, 1, 0, 1);','    PokeBaconPrintSkillsTitle();'],
+ ['static void PrintSkillsPageText(void)\n{\n    PrintHeldItemName();','static void PrintSkillsPageText(void)\n{\n    PokeBaconPrintSkillsTitle();\n    PrintHeldItemName();'],
+ ['    case 3:\n        BufferLeftColumnStats();\n        break;','    case 3:\n        PokeBaconPrintSkillsTitle();\n        BufferLeftColumnStats();\n        break;'],
+ ['static void PrintLeftColumnStats(void)\n{\n    PrintTextOnWindow(AddWindowFromTemplateList(sPageSkillsTemplate, PSS_DATA_WINDOW_SKILLS_STATS_LEFT), gStringVar4, 4, 1, 0, 0);\n}',String.raw`static void PrintLeftColumnStats(void)
+{
+    u8 windowId = AddWindowFromTemplateList(sPageSkillsTemplate, PSS_DATA_WINDOW_SKILLS_STATS_LEFT);
+    if (sMonSummaryScreen->pokebaconIvEvMode != 0 && PokeBaconCanViewIvEv())
+        PokeBaconPrintTrainingColumn(windowId, FALSE);
+    else
+        PrintTextOnWindow(windowId, gStringVar4, 4, 1, 0, 0);
+}`],
+ ['static void PrintRightColumnStats(void)\n{\n    PrintTextOnWindow(AddWindowFromTemplateList(sPageSkillsTemplate, PSS_DATA_WINDOW_SKILLS_STATS_RIGHT), gStringVar4, 2, 1, 0, 0);\n}',String.raw`static void PrintRightColumnStats(void)
+{
+    u8 windowId = AddWindowFromTemplateList(sPageSkillsTemplate, PSS_DATA_WINDOW_SKILLS_STATS_RIGHT);
+    if (sMonSummaryScreen->pokebaconIvEvMode != 0 && PokeBaconCanViewIvEv())
+        PokeBaconPrintTrainingColumn(windowId, TRUE);
+    else
+        PrintTextOnWindow(windowId, gStringVar4, 2, 1, 0, 0);
+}`],
+ ['static void PrintExpPointsNextLevel(void)\n{',STOCK_HELPERS+'\nstatic void PrintExpPointsNextLevel(void)\n{']
+];
+function stockIvEvAnchor(files,engine){
+ if(engine!=='pokeemerald'||files.has(IV_EV_PATH)||!files.has(STOCK_SUMMARY)||!files.has('include/pokemon.h'))return null;
+ const original=sourceText(files.get(STOCK_SUMMARY)),code=normal(original),value=code.includes(STOCK_IV_EV_MARK);
+ const header=sourceText(files.get('include/pokemon.h'));
+ if(!['HP','ATK','DEF','SPATK','SPDEF','SPEED'].every(stat=>['IV','EV'].every(kind=>header.includes('MON_DATA_'+stat+'_'+kind))))return null;
+ // Invert all generated replacements before verifying the original source.
+ // A partial edit or unrelated source drift is intentionally unsupported.
+ let base=code;
+ if(value){
+  for(const [old,newText] of [...STOCK_EDITS].reverse()){
+   if(!unique(base,newText))return null;base=base.replace(newText,old);
+  }
+ }
+ const raw=sourceBytes(base);
+ if(raw.length!==136663||crc32(raw)!==0x05d8c437||!STOCK_EDITS.every(([old])=>unique(base,old)))return null;
+ return {original,value,apply:v=>{
+   let out=base;
+   if(v)for(const [old,newText] of STOCK_EDITS)out=out.replace(old,newText);
+   return original.includes('\r\n')?out.replaceAll('\n','\r\n'):out;
+ }};
+}
+// Preserve the imported engine's default; this optional restriction is
+// independent of the existing native P_SUMMARY_SCREEN_NATURE_COLORS checkbox.
+const NATURE_GUARD_OLD='    if (statIndex == 0 || !P_SUMMARY_SCREEN_NATURE_COLORS || gNaturesInfo[sMonSummaryScreen->summary.mintNature].statUp == gNaturesInfo[sMonSummaryScreen->summary.mintNature].statDown)';
+const NATURE_GUARD_NEW='    if (statIndex == 0 || sMonSummaryScreen->skillsPageMode != SUMMARY_SKILLS_MODE_STATS || !P_SUMMARY_SCREEN_NATURE_COLORS || gNaturesInfo[sMonSummaryScreen->summary.mintNature].statUp == gNaturesInfo[sMonSummaryScreen->summary.mintNature].statDown)';
+function natureSourceAnchor(files,engine){
+ if(engine!=='pokeemerald'||!files.has(IV_EV_PATH)||!files.has(STOCK_SUMMARY))return null;
+ const original=sourceText(files.get(STOCK_SUMMARY)),code=normal(original),header=normal(sourceText(files.get(IV_EV_PATH)));
+ if(!/^#define[ \t]+P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+(?:TRUE|FALSE)[ \t]*(?:\/\/.*)?$/m.test(header))return null;
+ const value=unique(code,NATURE_GUARD_NEW);
+ if(value===unique(code,NATURE_GUARD_OLD))return null;
+ if(!['static void BufferStat(u8 *dst, enum Stat statIndex, u32 stat, u32 strId, u32 n)','static const u8 sTextNatureDown[] = _("{COLOR}{08}");','static const u8 sTextNatureUp[] = _("{COLOR}{05}");','static const u8 sTextNatureNeutral[] = _("{COLOR}{01}");','else if (statIndex == gNaturesInfo[sMonSummaryScreen->summary.mintNature].statUp)','else if (statIndex == gNaturesInfo[sMonSummaryScreen->summary.mintNature].statDown)','void ExtractMonSkillIvData(struct Pokemon *mon, struct PokeSummary *sum)','void ExtractMonSkillEvData(struct Pokemon *mon, struct PokeSummary *sum)'].every(x=>code.includes(x)))return null;
+ return {original,value,originalPart:value?NATURE_GUARD_NEW:NATURE_GUARD_OLD,replacement:v=>v?NATURE_GUARD_NEW:NATURE_GUARD_OLD};
+}
+function natureGlobalAnchor(files,engine){
+ if(!natureSourceAnchor(files,engine))return null;
+ const original=sourceText(files.get(IV_EV_PATH)),lines=original.split('\n');
+ let depth=0,at=-1,value=null;
+ for(let i=0;i<lines.length;i++){
+  const raw=lines[i],clean=raw.replace(/\/\/.*$/,'').replace(/\r$/,'');
+  if(/^\s*#\s*(?:if|ifdef|ifndef)\b/.test(clean))depth++;
+  if(/^\s*#\s*endif\b/.test(clean))depth--;
+  if(!/\bP_SUMMARY_SCREEN_NATURE_COLORS\b/.test(clean))continue;
+  const m=clean.match(/^\s*#\s*define\s+P_SUMMARY_SCREEN_NATURE_COLORS\s+(TRUE|FALSE)\s*$/);
+  if(depth!==1||at>=0||!m)return null;at=i;value=m[1]==='TRUE';
+ }
+ if(depth!==0||at<0)return null;
+ return {original,value,apply:v=>{const out=lines.slice();out[at]=out[at].replace(/(P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+)(TRUE|FALSE)/,(_,prefix)=>prefix+(v?'TRUE':'FALSE'));return out.join('\n');}};
+}
+const anchor=(id,files,engine)=>id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
@@ -43,7 +351,8 @@ export function applySourceGameplayOptions(files,engine,changes){
  for(const [id,v] of Object.entries(changes))if(isSourceGameplayOption(id)){
   const r=definitions[id];if(r.type==='boolean'?typeof v!=='boolean':!Number.isInteger(v)||v<r.min||v>r.max)throw Error('Invalid setting: '+r.label);
   const a=anchor(id,out,engine);if(!a)throw Error('The source gameplay implementation changed.');
-  if(v!==a.value)out.set(definitions[id].path,sourceBytes(a.original.replace(a.originalPart,a.replacement(v))));
+  if(v!==a.value)out.set(definitions[id].path,sourceBytes(a.apply?a.apply(v):a.original.replace(a.originalPart,a.replacement(v))));
+  if(a.extra){const [path,content]=a.extra(v);out.set(path,content);}
  }
  return out;
 }

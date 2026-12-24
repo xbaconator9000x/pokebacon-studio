@@ -1,0 +1,48 @@
+=== DEBUG_TRAINER_PLAYER ===
+Name: Player
+Class: Pkmn Trainer 1
+Pic: Brendan
+Gender: Male
+Music: Male
+
+Bidoof
+Hardy Nature
+Level: 30
+IVs: 31 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 31 Spe
+- Growl
+- Tackle
+
+Bidoof @ Draco Plate
+Hardy Nature
+Level: 30
+IVs: 31 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 31 Spe
+- Growl
+- Tackle
+
+Poochyena @ ITEM_PB_SNAG
+Hardy Nature
+Level: 30
+IVs: 31 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 31 Spe
+- Growl
+- Tackle
+
+Bidoof @ Leaf Stone
+Hardy Nature
+Level: 30
+IVs: 31 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 31 Spe
+- Growl
+- Tackle
+
+=== DEBUG_TRAINER_AI ===
+Name: Debugger
+Class: Rival
+Battle Type: Singles
+Pic: Steven
+Gender: Male
+Music: Male
+
+Pikachu
+Hardy Nature
+Level: 25
+IVs: 31 HP / 31 Atk / 31 Def / 31 SpA / 31 SpD / 31 Spe
+- Thunder Shock

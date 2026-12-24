@@ -1,3 +1,4 @@
+import {menuStudioEditor} from './menu-studio-ui.js';
 import { uiThemeEditor } from "./ui-theme.js";
 import { nativeUIEditor, installUIWindows } from "./ui-native.js";
 import { sourceUIEditor } from "./ui-source-editor.js";
@@ -186,7 +187,9 @@ export function presentationWorkshop(api) {
       scenes: [],
       playerLooks: [],
     });
+  const menuStudio=menuStudioEditor(api,()=>open("designer"));
   async function open(tab = state.tab) {
+    if(tab==="menu-studio")return menuStudio.open();
     if (tab === "designer")
       return api.project().sourceEngine
         ? sourceUIEditor(api)
@@ -211,6 +214,7 @@ export function presentationWorkshop(api) {
       "Opening, credits & presentation",
       `<div class="studio-tabs">${[
         ["designer", "Interface designer"],
+        ["menu-studio", "Menu Studio"],
         ["native-ui", "Native UI layouts"],
         ["intro", "Opening text"],
         ["credits", "Credits"],

@@ -4,6 +4,7 @@
  * Both are rows of a small window table. It is found by its shape, and nothing
  * is written unless exactly one table in the ROM has that shape. */
 import { gameOf } from "./start-menu.js";
+import { validateBadgeEdits, badgeEditCount, installBadgeArt } from "./trainer-badges.js";
 
 export const WIDTH = 240, HEIGHT = 160;
 export const PARTS = [["text", "Card text"], ["picture", "Trainer picture"]];
@@ -67,27 +68,30 @@ export function validateTrainerCardEdits(edit) {
   if (edit === undefined) return;
   const object = (v) => v && typeof v === "object" && !Array.isArray(v);
   if (!object(edit)) throw Error("Invalid Trainer Card edits.");
-  for (const [part, w] of Object.entries(edit))
+  for (const [part, w] of Object.entries(edit)) {
+    if (part === "badges") { validateBadgeEdits(w); continue; }
     if (!PARTS.some(([id]) => id === part) || !object(w) || !Number.isInteger(w.left) || !Number.isInteger(w.top) || w.left < 0 || w.top < 0 || w.left > 29 || w.top > 19)
       throw Error("A Trainer Card window is outside the screen.");
+  }
 }
 
-export const trainerCardEditCount = (edit) => (edit ? Object.keys(edit).length : 0);
+export const trainerCardEditCount = (edit) => (edit ? Object.keys(edit).filter(k=>k!=="badges").length + badgeEditCount(edit.badges) : 0);
 
 /** Write saved Trainer Card changes into a RomOutput. */
 export function installTrainerCard(output, source, edit) {
   if (!trainerCardEditCount(edit)) return [];
   validateTrainerCardEdits(edit);
   const card = findTrainerCard(source);
-  if (!card) throw Error("This ROM’s Trainer Card could not be identified, so it was not changed.");
+  if (!card && PARTS.some(([id])=>edit[id])) throw Error("This ROM’s Trainer Card windows could not be identified, so they were not changed.");
   const reports = [];
   for (const [part, label] of PARTS) {
-    const next = edit[part], old = card.windows[part];
+    const next = edit[part], old = card?.windows[part];
     if (!next) continue;
     if (next.left + old.width > 30 || next.top + old.height > 20) throw Error(`That ${label.toLowerCase()} position does not fit on the screen.`);
     output.write(old.address + 1, Uint8Array.of(next.left, next.top));
     reports.push(`Trainer Card ${label.toLowerCase()} position`);
   }
+  reports.push(...installBadgeArt(output, source, edit.badges));
   return reports;
 }
 

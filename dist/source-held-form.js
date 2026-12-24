@@ -55,6 +55,12 @@ export function applyHeldForms(original,files,settings){
 // Approved Gondara bag icon; this adds an item only, not the Olliwat species.
 const snagPng='iVBORw0KGgoAAAANSUhEUgAAABgAAAAYBAMAAAASWSDLAAAAMFBMVEW0tLQxMTFiMSmLQTG0WjnVe0r2pGL/xYN7QTEAAAAAAAAAAAAAAAAAAAAAAAAAAACPWwiSAAAAAXRSTlMAQObYZgAAAIdJREFUeJyV0DEOwjAMheHfCcw4wIxU1B1aZs7OEXoCKBcApwegYQgkI8Lbp2c9yYb/RgK4L7TXAvFdU5NmqmuqVLhgBSJDGkuye8WS6JZb/ED8qi8F2mEGC0DUa1qSsT60Fh+5IOzvl5RGwCFtd0zxGXNBMjefBwBBTmpcYwabGatH6u8/vAEXyiN4+y1fMwAAAABJRU5ErkJggg==';
 const snagPalette='JASC-PAL\n0100\n16\n180 180 180\n49 49 49\n98 49 41\n139 65 49\n180 90 57\n213 123 74\n246 164 98\n255 197 131\n123 65 49\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n0 0 0\n';
+// Reuse the approved item for a reviewed portable custom form. This verifies
+// the same exact source identity and refuses collisions with existing edits.
+export function installReviewedSnag(original,files,engine){
+ if(!heldFormSourceSupported(original,engine))throw Error('Snag requires the reviewed Emerald Expansion 1.17.2 source.');
+ const next=new Map(files);installSnag(original,next);return next;
+}
 function installSnag(original,next){
  const pic='graphics/items/icons/pb_snag.png',pal='graphics/items/icon_palettes/pb_snag.pal';
  if(next.has(pic)||next.has(pal))throw Error('Snag artwork paths already exist.');
@@ -83,5 +89,5 @@ const u32 gItemIcon_AdamantCrystal[]`);
     },
     [ITEM_POKESHI_DOLL] =`);
  next.set(pic,Uint8Array.from(atob(snagPng),c=>c.charCodeAt(0)));
- next.set(pal,sourceBytes(snagPalette));
+ next.set(pal,sourceBytes(snagPalette.replace(/\n/g,'\r\n')));
 }

@@ -1,4 +1,4 @@
-import{HNS206_ANIMATION_SOURCE}from './hns206-tile-animation.js';
+import{HNS206_ANIMATION_SOURCE,STOCK_EMERALD_ANIMATION_SOURCE,verifiedEmeraldStockTiles,emeraldStockGeneralLoops}from './hns206-tile-animation.js';
 import{hns206JohtoLoops,verifiedHns206Tiles}from './hns206-tile-animation.js';
 
 function shownPalettes(reader,map,loop,atlas){
@@ -13,10 +13,11 @@ function shownPalettes(reader,map,loop,atlas){
  }
  return [...counts].sort((a,b)=>b[1]-a[1]||a[0]-b[0]).map(([i])=>i);
 }
-async function openHnsJohto(api,session){
+async function openNativePrimary(api,session,emerald=false){
  const $=s=>document.querySelector(s),reader=session.reader,hash=session.id,map=reader.byKey(api.map()?.rom?.key);
- const original=hns206JohtoLoops(reader,map,await verifiedHns206Tiles(reader,hash));
- if(!original)throw Error('Open Route 39 or another verified Johto General outdoor map to edit its tile animations.');
+ const region=emerald?'Hoenn':'Johto';
+ const original=(emerald?emeraldStockGeneralLoops:hns206JohtoLoops)(reader,map,await (emerald?verifiedEmeraldStockTiles:verifiedHns206Tiles)(reader,hash));
+ if(!original)throw Error(emerald?'Import an original English Emerald outdoor map such as Littleroot Town or Route 101 and select it before editing its native General animations.':'Open Route 39 or another verified Johto General outdoor map to edit its tile animations.');
  const header=map.layout.primary,atlas=reader.atlas(map),profile=reader.profile(map);
  const stored=Object.values(api.project().tilesetAnimations?.[hash]||{}).find(x=>x.clips.length)?.clips||[];
  const loops=original.map(o=>({...o,frames:structuredClone(stored.find(c=>c.tile===o.tile)?.frames||o.frames),palettes:shownPalettes(reader,map,o,atlas)}));
@@ -26,11 +27,12 @@ async function openHnsJohto(api,session){
   return [(n&31)*255/31,(n>>5&31)*255/31,(n>>10&31)*255/31];
  }));
  const options=colors[0].slice(1).map((_,i)=>'<option value="'+(i+1)+'">Colour '+(i+1)+'</option>').join('');
- api.modal('Johto tile animations',`<p>Recolour the original loops without changing their speed. Maps using the same loop share the edit.</p>
+ api.modal(region+' tile animations',`<p>Recolour the original loops without changing their speed. Maps using the same loop share the edit.</p>
  <label>Animation <select id="hnsJohtoLoop">${loops.map((l,i)=>'<option value="'+i+'">'+l.name+'</option>').join('')}</select></label>
  <label>Preview palette <select id="hnsJohtoPalette">${colors.map((_,i)=>'<option value="'+i+'">Palette '+(i+1)+'</option>').join('')}</select></label>
  <p id="hnsJohtoPlacement" class="hint-line"></p>
  <div class="studio-actions"><button id="hnsFlowerFrame" type="button">Next frame</button><button id="hnsFlowerPlay" type="button">Play preview</button></div>
+ <p class="hint-line">Raw 8 × 8 graphics tile strip (not the assembled map artwork).</p>
  <canvas id="hnsFlowerCanvas" aria-label="Native animation frame tiles" style="width:100%;max-width:240px;image-rendering:pixelated"></canvas>
  <p id="hnsFlowerStatus" role="status"></p><div class="field-row">
  <label>Change this colour <select id="hnsFlowerFrom">${options}</select> <span id="hnsFlowerFromSwatch" aria-hidden="true">■</span></label>
@@ -38,12 +40,12 @@ async function openHnsJohto(api,session){
  <div class="studio-actions"><button id="hnsFlowerReplace" type="button">Replace across loop</button><button id="hnsFlowerReset" type="button">Restore this loop</button></div>
  <p class="hint-line">The preview palette does not change the ROM palette. Export with static tiles off.</p>`,()=>{
   stop();
-  if(api.session()!==session||api.map()?.rom?.key!==map.key)throw Error('Reopen the Johto animation editor on this map.');
+  if(api.session()!==session||api.map()?.rom?.key!==map.key)throw Error('Reopen the '+region+' animation editor on this map.');
   const clips=loops.filter((l,i)=>l.frames.some((f,j)=>f.some((v,k)=>v!==original[i].frames[j][k]))).map(({name,tile,tiles,ticks,frames})=>({name,tile,tiles,ticks,frames}));
   const scheme={[header]:{mapKey:map.key,keepNative:true,clips}};
   validateTilesetAnimations({[hash]:scheme});
   api.change(()=>{const project=api.project();project.tilesetAnimations??={};if(!clips.length)delete project.tilesetAnimations[hash];else project.tilesetAnimations[hash]=structuredClone(scheme);});
-  api.toast('Johto animations saved to your project.');
+  api.toast(region+' animations saved to your project.');
  },'Save animation edits');
  const selector=$('#hnsJohtoLoop'),pal=$('#hnsJohtoPalette'),from=$('#hnsFlowerFrom'),to=$('#hnsFlowerTo'),canvas=$('#hnsFlowerCanvas'),play=$('#hnsFlowerPlay');
  function paint(){
@@ -57,7 +59,7 @@ async function openHnsJohto(api,session){
  }
  const stop=()=>{clearInterval(running);running=null;play.textContent='Play preview';};
  const next=()=>{frame=(frame+1)%loops[index].frames.length;paint();};
- const select=()=>{stop();index=+selector.value;frame=0;const l=loops[index];pal.value=l.palettes[0]??l.previewPalette;$('#hnsJohtoPlacement').textContent=l.palettes.length?'Preview starts with a palette used on this map.':'Not placed on this map. Open Route 47 to preview its shore or waterfall palettes.';paint();};
+ const select=()=>{stop();index=+selector.value;frame=0;const l=loops[index];pal.value=l.palettes[0]??l.previewPalette;$('#hnsJohtoPlacement').textContent=l.palettes.length?'Preview starts with a palette used on this map.':(emerald?'Not placed on this map. Open a Hoenn coastal or river map to preview its water palettes.':'Not placed on this map. Open Route 47 to preview its shore or waterfall palettes.');paint();};
  selector.onchange=select;
  $('#hnsFlowerFrame').onclick=()=>{stop();next();};
  play.onclick=()=>{if(running){stop();return;}play.textContent='Pause preview';running=setInterval(()=>{if(!canvas.isConnected||!canvas.closest('dialog')?.open){stop();return;}next();},loops[index].ticks*1000/60);};
@@ -67,7 +69,7 @@ async function openHnsJohto(api,session){
  select();
 }
 import {tilesetAnimationProfile,validateTilesetAnimations,animationCycle,animationFramePixels,paintAnimationPixel} from './tileset-animation.js';
-export function tilesetAnimationWorkshop(api){const $=s=>document.querySelector(s),esc=api.esc;async function open(){const session=api.session();if(!session)throw Error('Open the original ROM first.');const reader=session.reader,hash=session.id;if(hash===HNS206_ANIMATION_SOURCE)return openHnsJohto(api,session);tilesetAnimationProfile(reader,hash);const draft=structuredClone(api.project().tilesetAnimations?.[hash]||{});let map=reader.byKey(api.map()?.rom?.key)||reader.maps[0],header,entry,clip=0,frame=0,palette=0,colour=1,timer=null;const stop=()=>{if(timer)clearInterval(timer);timer=null;if($('#tilesetPlay'))$('#tilesetPlay').textContent='▶ Preview';};
+export function tilesetAnimationWorkshop(api){const $=s=>document.querySelector(s),esc=api.esc;async function open(){const session=api.session();if(!session)throw Error('Open the original ROM first.');const reader=session.reader,hash=session.id;if(hash===HNS206_ANIMATION_SOURCE||hash===STOCK_EMERALD_ANIMATION_SOURCE)return openNativePrimary(api,session,hash===STOCK_EMERALD_ANIMATION_SOURCE);tilesetAnimationProfile(reader,hash);const draft=structuredClone(api.project().tilesetAnimations?.[hash]||{});let map=reader.byKey(api.map()?.rom?.key)||reader.maps[0],header,entry,clip=0,frame=0,palette=0,colour=1,timer=null;const stop=()=>{if(timer)clearInterval(timer);timer=null;if($('#tilesetPlay'))$('#tilesetPlay').textContent='▶ Preview';};
  function load(){header=reader.ptr(map.layout.address+16);entry=draft[header]||{mapKey:map.key,keepNative:true,clips:[]};clip=0;frame=0;show();}
  const commitEntry=()=>{entry.mapKey=map.key;if(entry.clips.length)draft[header]=entry;else delete draft[header];};
  function show(){stop();api.modal('Animated tilesets',`<p>Paint loops into primary graphics tiles. A clip affects every map sharing that primary tileset. Secondary native animation remains active. The map editor shows a static frame; use ROM Playtest for native playback.</p><label>Preview map<select id="tilesetMap">${reader.maps.map(m=>`<option value="${esc(m.key)}" ${m.key===map.key?'selected':''}>${esc(m.label||m.key)}</option>`).join('')}</select></label><label><input id="tilesetKeepNative" type="checkbox" ${entry.keepNative?'checked':''}> Keep native primary animation</label><p class="hint-line">With native animation enabled, tiles 416–511 stay reserved for the original flowers and water.</p><label>Clip<select id="tilesetClip">${entry.clips.map((c,i)=>`<option value="${i}" ${i===clip?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label><div class="studio-actions"><button id="tilesetAdd" type="button">＋ Add loop</button><button id="tilesetRemove" type="button" ${entry.clips.length?'':'disabled'}>Remove loop</button></div><div id="tilesetClipEditor"></div><p id="tilesetStatus" role="status"></p>`,()=>{stop();commitEntry();validateTilesetAnimations({[hash]:draft});for(const [header,e]of Object.entries(draft))animationCycle(e.clips,e.keepNative&&!!reader.u32(+header+16));api.change(()=>{api.project().tilesetAnimations??={};api.project().tilesetAnimations[hash]=structuredClone(draft);});api.toast('Tileset loops saved. Export or Playtest the edited ROM.');},'Save tileset loops');$('#tilesetMap').onchange=()=>{commitEntry();map=reader.byKey($('#tilesetMap').value);load();};$('#tilesetKeepNative').onchange=()=>{entry.keepNative=$('#tilesetKeepNative').checked;commitEntry();};$('#tilesetClip').onchange=()=>{clip=+$('#tilesetClip').value;frame=0;drawEditor();};$('#tilesetAdd').onclick=()=>{if(entry.clips.length>=8){api.error(Error('Use up to eight loops per primary tileset.'));return;}const graphics=reader.graphics(reader.atlas(map).primary),tile=entry.clips.length*4,tiles=4,base=Array.from(graphics.slice(tile*32,(tile+tiles)*32));while(base.length<tiles*32)base.push(0);entry.clips.push({name:'Loop '+(entry.clips.length+1),tile,tiles,ticks:16,frames:Array.from({length:4},()=>[...base])});clip=entry.clips.length-1;frame=0;commitEntry();show();};$('#tilesetRemove').onclick=()=>{entry.clips.splice(clip,1);clip=Math.max(0,clip-1);frame=0;commitEntry();show();};drawEditor();}
