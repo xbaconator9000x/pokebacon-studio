@@ -16,6 +16,7 @@ cat >>dist/app.js <<'JS'
  }
  await wait(()=>project&&eventsUI&&db&&$('#loading').hidden,'boot')
  await new Promise(r=>setTimeout(r,1500))
+ console.log("MIXER_STATE "+JSON.stringify([project.id,localStorage.getItem("pokebacon-active-project"),(await dbAll()).map(p=>p.id),project.maps.map(m=>m.markers.map(n=>n.npc?.name))]))
  const find=()=>m().markers.find(n=>n.npc?.name==='Mixer Android QA')
  if(find()){
   const image=await ensureImage(find().npc.assetId)
@@ -40,6 +41,7 @@ cat >>dist/app.js <<'JS'
  await wait(find,'event')
  await persist()
  const saved=await dbGet(project.id)
+ validateProject(structuredClone(saved),catalog)
  if(!saved.maps.some(map=>map.markers.some(n=>n.npc?.name==='Mixer Android QA')))throw Error('disk')
  console.log('MIXER_SAVED_OK')
 })().catch(e=>console.error('MIXER_ERROR '+e.message+' '+e.stack))
@@ -57,5 +59,7 @@ for marker in MIXER_SAVED_OK MIXER_REOPEN_OK; do
  done
  adb logcat -d -s MixerQA:I AndroidRuntime:E
  adb logcat -d -s MixerQA:I | grep "$marker"
+ adb shell input keyevent KEYCODE_HOME
+ sleep 7
  adb shell am force-stop dev.shattered.mapstudio.next
 done
