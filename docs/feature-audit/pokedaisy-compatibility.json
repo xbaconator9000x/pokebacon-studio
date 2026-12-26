@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "version": "1.7.2",
+    "documentation": "https://pokedaisy.com/docs/game-kits/",
+    "specification": "https://gitlab.com/pokedaisy/pokedaisy/-/raw/main/docs/game-kits/README.md"
+  },
+  "policy": "Local exact-ROM game-kit export, not commercial ROM distribution, no unverified runtime ABI or unsupported platform claims.",
+  "requirements": [
+    {
+      "id": "PD-KIT-01",
+      "priority": "P0",
+      "requirement": "Local .pdkit metadata/ZIP exporter with exact final ROM identity (raw and normalized SHA1, raw CRC32, size/game code), safe TOML escaping, no ROM/save/code/media",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-02",
+      "priority": "P0",
+      "requirement": "Verified built-in GBA base profiles for exact stock FR/LG/E/R/S, reject unsupported or header-only",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-03",
+      "priority": "P1",
+      "requirement": "ROM-edited relocation discovery on exact base/final, pointer owners and readback",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-04",
+      "priority": "P1",
+      "requirement": "Source build ABI extraction from compiled symbols/struct offsets tied to final digest; EE/H&S first",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-05",
+      "priority": "P1",
+      "requirement": "Custom species/moves/items and native table/icon/description/region-map layout evidence",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-06",
+      "priority": "P1",
+      "requirement": "Live party/bag/battle/PC/save layouts and records; compatible pockets",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-07",
+      "priority": "P1",
+      "requirement": "Native dex/encounters/trainers and user-authored guide, no wrong inherited guide",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-08",
+      "priority": "P2",
+      "requirement": "Optional field actions/QoL independently verified using native code CRC and RAM scratch; fail closed if unproved",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-09",
+      "priority": "P2",
+      "requirement": "Multi-build import/update/rollback with exact identity",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-10",
+      "priority": "P0",
+      "requirement": "Actual Android import and PARTY/BAG/BATTLE/DEX/MAP/GUIDE comparison, save unchanged during viewing",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-11",
+      "priority": "P2",
+      "requirement": "DS compatible cart extension only separate exact source/runtime support, no protection bypass",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-12",
+      "priority": "P2",
+      "requirement": "Desktop/export/report and explicit unsupported ABI/platform, no 3DS or XGBA sidecar claim",
+      "status": "not_verified",
+      "evidence": []
+    }
+  ]
+}
