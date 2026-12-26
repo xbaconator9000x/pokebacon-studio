@@ -562,6 +562,20 @@ try{
  await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));assert.deepEqual(await formatStage(second),formatEdits);
  console.log('PASS actual mobile HMA raw .hma file preview, refusal, exact source binding, undo/reopen, exact export/reimport, retained .toml sidecar export');
 
+ // The official HMA anchor/decimal-row/field locator resolves via the
+ // imported source TOML; actual file load + typed preview + staged overlay.
+ const typedId='hma-typed-format-fixture';await makeFormatFixture(typedId);await page.locator('[data-hex-tab="metadata"]').click();
+ const typedToml='[[NamedAnchors]]\nName = "data.demo"\nAddress = 0x1E1D0\nFormat = "[hp. power:]3"\n';
+ await page.locator('#hmaTomlInput').setInputFiles({name:'typed.toml',mimeType:'text/plain',buffer:Buffer.from(typedToml)});await page.waitForFunction(()=>document.querySelector('#hmaTomlExport')&&!document.querySelector('#hmaTomlExport').disabled);
+ await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();
+ await loadHma('@data.demo/1/power @!put(12)');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('one complete numeric field'));assert.equal((await formatStage(typedId)).length,0);
+ await loadHma('@!game(TEST0) @data.demo/1/power!put(3412)\n');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptRows')?.textContent.includes('data.demo / row 1 / power (u16)'));
+ assert.match(await page.locator('#hmaScriptRows').textContent(),/1E1D4/i);assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));
+ assert.deepEqual((await formatStage(typedId)).map(x=>[x.at,x.after]),[[0x1E1D4,0x34],[0x1E1D5,0x12]]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await formatStage(typedId)).length,0);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await makeFormatFixture(typedId);await page.locator('[data-hex-tab="changes"]').click();const typedDownload=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const typedRom=fs.readFileSync(await(await typedDownload).path()),typedExpected=Buffer.from(await page.evaluate(()=>__formatFixtureBytes));typedExpected[0x1E1D4]=0x34;typedExpected[0x1E1D5]=0x12;assert.deepEqual(typedRom,typedExpected);
+ console.log('PASS actual mobile HMA named numeric field import, exact TOML resolution, field-width refusal, undo/cold reopen and exact ROM export');
+
 
 
  }

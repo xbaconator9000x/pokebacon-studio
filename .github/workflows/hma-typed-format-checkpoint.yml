@@ -1,0 +1,36 @@
+name: HMA format interchange checkpoint
+on:
+  push:
+    branches: ['checkpoint/hma-typed-formats-dec26']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hma-typed-formats-checkpoint
+  cancel-in-progress: true
+jobs:
+  source-and-mobile:
+    if: github.ref == 'refs/heads/checkpoint/hma-typed-formats-dec26'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exact source fingerprints and parity audit
+        run: |
+          node scripts/qa-source-gate.mjs
+          node scripts/check-feature-audit.mjs
+      - name: Full existing Node regression
+        run: npm test
+      - run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund jsdom@26 fake-indexeddb esbuild @napi-rs/canvas playwright@1.51.1
+      - name: Actual mobile synthetic file exchange
+        env:
+          MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
+          MAP_STUDIO_SCREENSHOTS: ${{ runner.temp }}/hma-format-screens
+        run: |
+          export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          node scripts/test-release-mobile-browser.mjs
