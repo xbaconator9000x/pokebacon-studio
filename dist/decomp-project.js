@@ -110,6 +110,7 @@ export function summariseDecomp(files) {
 // script roots, or reconstruct a ROM when the source describes the real data.
 const MAP_HEADER_FLAGS=['requires_flash','allow_cycling','allow_escaping','allow_running','show_map_name'];
 const EVENT_LISTS=['object_events','warp_events','coord_events','bg_events'];
+const OPPOSITE={up:'down',down:'up',left:'right',right:'left'};
 const CELLS_MAX=32768, EDITS_MAX=4096;
 const enc=new TextEncoder(), strictDec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
 function mapError(msg){throw Error('Source maps: '+msg);}
@@ -162,20 +163,40 @@ export function sourceMapSupported(files){try{sourceMapIndex(files);return true;
 export function sourceMapNames(files){return sourceMapIndex(files).names;}
 function mapDocument(files,name,index){if(!pathName(name)||!index.names.includes(name))mapError('Map not in the original source groups.');const path=index.paths.maps+'/'+name+'/map.json',doc=strictJSON(files,path),j=doc.parsed;
  if(!j||!pathName(j.id)||!pathName(j.layout)||!index.layouts.has(j.layout))mapError('Unknown map or layout.');return {path,doc,j};}
+function canonicalConnections(j,w,h,documents,index){
+ const rows=Array.isArray(j.connections)?j.connections:[],result=[];
+ for(const [i,c] of rows.entries()){
+   if(!c||!own(OPPOSITE,c.direction)||!pathName(c.map)||!int(c.offset,-511,511)||i>255||JSON.stringify(c).length>4096||c.map===j.id)continue;
+   const matches=documents.filter(d=>d.j.id===c.map),sourceMatches=documents.filter(d=>d.j.id===j.id);
+   if(matches.length!==1||sourceMatches.length!==1)continue;
+   const target=matches[0],l=index.layouts.get(target.j.layout);
+   if(!int(l.width,1,512)||!int(l.height,1,512)||l.width*l.height>CELLS_MAX||!Array.isArray(target.j.connections))continue;
+   // A mirrored seam is editable only when both existing native rows are
+   // unique and already reciprocal. Do not invent a missing route.
+   if(rows.filter(r=>r?.map===c.map&&r.direction===c.direction).length!==1)continue;
+   const mirrors=target.j.connections.map((v,k)=>({v,k})).filter(x=>x.v?.map===j.id&&x.v.direction===OPPOSITE[c.direction]);
+   if(mirrors.length!==1)continue;
+   const {v,k}=mirrors[0];if(k>255||v.offset!==-c.offset||JSON.stringify(v).length>4096)continue;
+   const vertical=c.direction==='up'||c.direction==='down',a=vertical?w:h,b=vertical?l.width:l.height;
+   const min=1-b,max=a-1;if(!int(c.offset,min,max))continue;
+   result.push({index:i,direction:c.direction,targetName:target.name,targetId:c.map,targetIndex:k,targetLayout:l.id,identity:JSON.stringify(c),mirrorIdentity:JSON.stringify(v),offset:c.offset,min,max});
+ }
+ return result;
+}
 function readCanonicalMap(files,name,index,checkOwners=true){
   const {path,doc,j}=mapDocument(files,name,index),l=index.layouts.get(j.layout),w=l.width,h=l.height,blockdata=layoutPath(l.blockdata_filepath);if(!blockdata.startsWith(index.paths.layoutFolder+'/'))mapError('Layout binary is outside the configured layout folder.');
   if(!int(w,1,512)||!int(h,1,512)||w*h>CELLS_MAX)mapError('Unsupported map size.');
   const bytes=files.get(blockdata);if(!(bytes instanceof Uint8Array)||bytes.length!==2*w*h)mapError('Map.bin size differs from the layout.');
   const blocks=Array.from(readLayoutBlocks(files,{width:w,height:h,blockdata}));
-  const owners=[];
+  const owners=[],documents=[];
   if(checkOwners){
     // Also consider layouts reusing the same blockdata path, not only layout IDs.
     const ids=new Set([...index.layouts.values()].filter(x=>x.blockdata_filepath===blockdata).map(x=>x.id));
-    for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout))owners.push(m);}
+    for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout))owners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
   }
   const header=Object.fromEntries(MAP_HEADER_FLAGS.filter(k=>typeof j[k]==='boolean').map(k=>[k,j[k]]));
   const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096)events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??list).slice(0,100)});});}
-  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,header,events,doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
+  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,header,events,connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
 }
 export function sourceMapView(files,name){
   const m=readCanonicalMap(files,name,sourceMapIndex(files));const {doc,path,...view}=m;return view;
@@ -185,15 +206,16 @@ export function validateSourceMapEdits(s){
  const names=new Set();let count=0;
  for(const e of a){
    if(!e||!pathName(e.name)||names.has(e.name)||!pathName(e.layout)||!pathName(e.id)||!Array.isArray(e.cells)||!Array.isArray(e.flags)||!Array.isArray(e.events)||!Array.isArray(e.owners)||e.owners.length>4096||e.owners.some(n=>!pathName(n))||new Set(e.owners).size!==e.owners.length||!int(e.width,1,512)||!int(e.height,1,512)||e.width*e.height>CELLS_MAX)mapError('Invalid saved map binding.');
-   layoutPath(e.blockdata);names.add(e.name);if(e.flags.length>MAP_HEADER_FLAGS.length||e.events.length>256||(count+=e.cells.length+e.flags.length+e.events.length)>EDITS_MAX)mapError('Too many edits; export this batch first.');
+   layoutPath(e.blockdata);names.add(e.name);const connections=e.connections??[];if(!Array.isArray(connections)||connections.length>256||e.flags.length>MAP_HEADER_FLAGS.length||e.events.length>256||(count+=e.cells.length+e.flags.length+e.events.length+connections.length*2)>EDITS_MAX)mapError('Too many edits; export this batch first.');
    const cells=new Set(),flags=new Set(),events=new Set();
    for(const c of e.cells){if(!c||!int(c.at,0,e.width*e.height-1)||cells.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid cell edit.');cells.add(c.at);}
    for(const f of e.flags){if(!f||!MAP_HEADER_FLAGS.includes(f.key)||flags.has(f.key)||typeof f.before!=='boolean'||typeof f.after!=='boolean'||f.before===f.after)mapError('Invalid header edit.');flags.add(f.key);}
    for(const v of e.events){const key=v?.list+':'+v?.index;if(!v||!EVENT_LISTS.includes(v.list)||!int(v.index,0,255)||events.has(key)||typeof v.identity!=='string'||v.identity.length>4096||![v.beforeX,v.afterX].every(n=>int(n,0,e.width-1))||![v.beforeY,v.afterY].every(n=>int(n,0,e.height-1))||(v.beforeX===v.afterX&&v.beforeY===v.afterY))mapError('Invalid event position edit.');events.add(key);}
-   if(!e.cells.length&&!e.flags.length&&!e.events.length)mapError('Empty saved map edit.');
+   const seams=new Set();for(const c of connections){if(!c||!int(c.index,0,255)||seams.has(c.index)||!pathName(c.targetName)||c.targetName===e.name||!pathName(c.targetId)||!pathName(c.targetLayout)||!int(c.targetIndex,0,255)||!own(OPPOSITE,c.direction)||typeof c.identity!=='string'||c.identity.length>4096||typeof c.mirrorIdentity!=='string'||c.mirrorIdentity.length>4096||!int(c.min,-511,0)||!int(c.max,0,511)||!int(c.before,c.min,c.max)||!int(c.after,c.min,c.max)||c.before===c.after)mapError('Invalid connection offset edit.');seams.add(c.index);}
+   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length)mapError('Empty saved map edit.');
  }
 }
-export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,allowShared=false}={}){
+export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,connections=view.connections??[],allowShared=false}={}){
  const e={name:view.name,id:view.id,layout:view.layout,width:view.width,height:view.height,blockdata:view.blockdata,owners:[...view.owners],cells:[],flags:[],events:[]};
  if(!Array.isArray(blocks)||blocks.length!==view.blocks.length||blocks.some(n=>!int(n,0,65535)))mapError('Invalid cell grid.');
  blocks.forEach((after,at)=>{const before=view.blocks[at];if(after!==before)e.cells.push({at,before,after});});
@@ -201,11 +223,15 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
  for(const [key,before] of Object.entries(view.header)){const after=header[key];if(after!==before)e.flags.push({key,before,after});}
  const lookup=new Map(events.map(v=>[v.list+':'+v.index,v]));if(lookup.size!==view.events.length)mapError('Cannot add or remove events in this editor.');
  for(const v of view.events){const next=lookup.get(v.list+':'+v.index);if(!next)mapError('Event selection changed.');if(next.x!==v.x||next.y!==v.y)e.events.push({list:v.list,index:v.index,identity:v.identity,beforeX:v.x,beforeY:v.y,afterX:next.x,afterY:next.y});}
- if(!e.cells.length&&!e.flags.length&&!e.events.length)return null;validateSourceMapEdits({mapEdits:[e]});return e;
+ const current=view.connections??[],nextConnections=new Map(connections.map(c=>[c.index,c]));
+ if(connections.length!==current.length||nextConnections.size!==current.length)mapError('Cannot add or remove connections in this editor.');
+ for(const c of current){const n=nextConnections.get(c.index);if(!n)mapError('Connection selection changed.');if(n.offset!==c.offset){const {offset,...binding}=c;(e.connections??=[]).push({...binding,before:offset,after:n.offset});}}
+ if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length)return null;validateSourceMapEdits({mapEdits:[e]});return e;
 }
 export function applySourceMapEdits(files,settings){
  validateSourceMapEdits(settings);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
- const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set();
+ const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map();
+ const stageJSON=(path,doc,changes)=>{if(!changes.length)return;const row=jsonPlanned.get(path)??{doc,changes:[],keys:new Set()};for(const c of changes){const key=JSON.stringify(c.path);if(c.before===c.after)continue;if(row.keys.has(key))mapError('Conflicting mirrored connection or JSON edits; edit each seam from one map only.');row.keys.add(key);row.changes.push(c);}jsonPlanned.set(path,row);};
  for(const e of settings.mapEdits){
    const m=readCanonicalMap(files,e.name,index);if(e.id!==m.id||e.layout!==m.layout||e.width!==m.width||e.height!==m.height||e.blockdata!==m.blockdata||JSON.stringify(e.owners)!==JSON.stringify(m.owners))mapError('Layout or ownership changed; reattach and review.');
    if(e.cells.length){
@@ -217,10 +243,20 @@ export function applySourceMapEdits(files,settings){
    }
    const changes=e.flags.map(f=>({path:[f.key],before:f.before,after:f.after}));
    for(const v of e.events){const event=m.events.find(x=>x.list===v.list&&x.index===v.index);if(!event||event.identity!==v.identity||event.x!==v.beforeX||event.y!==v.beforeY)mapError('Original event changed; reattach and review.');changes.push({path:[v.list,v.index,'x'],before:v.beforeX,after:v.afterX},{path:[v.list,v.index,'y'],before:v.beforeY,after:v.afterY});}
-   if(changes.length)planned.set(m.path,editJSON(m.doc,changes));
-   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,flags:e.flags.length,events:e.events.length});
+   for(const c of e.connections??[]){
+     const actual=m.connections.find(v=>v.index===c.index);if(!actual)mapError('Original reciprocal connection changed; reattach and review.');
+     const {offset,...binding}=actual;
+     for(const [k,v] of Object.entries(binding))if(c[k]!==v)mapError('Original reciprocal connection changed; reattach and review.');
+     if(c.before!==offset||!int(c.after,actual.min,actual.max))mapError('Connection offset is stale or breaks edge overlap.');
+     changes.push({path:['connections',c.index,'offset'],before:offset,after:c.after});
+     const target=mapDocument(files,c.targetName,index);
+     stageJSON(target.path,target.doc,[{path:['connections',c.targetIndex,'offset'],before:-offset,after:-c.after}]);
+   }
+   stageJSON(m.path,m.doc,changes);
+   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,flags:e.flags.length,events:e.events.length,...(e.connections?.length?{connections:e.connections.length,mirroredMaps:[...new Set(e.connections.map(c=>c.targetName))]}:{})});
  }
  // Only publish after all rows pass; inputs are never mutated.
+ for(const [path,row] of jsonPlanned)planned.set(path,editJSON(row.doc,row.changes));
  const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,changedMaps};
 }
 

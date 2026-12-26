@@ -313,7 +313,9 @@
       ],
       "requirement": "Visual connected maps, direction/offset, mirror reciprocal connection atomically",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded paired cardinal source offsets with atomic reciprocal writeback, shared project history/source ZIP and exact EE source data check; docs/feature-audit/PORYMAP_CONNECTIONS_DEV.md. Native traversal and full parity not verified."
+      ]
     },
     {
       "id": "PM-CON-02",
