@@ -707,6 +707,12 @@ try{
    ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,primary_tileset:'gTileset_A',secondary_tileset:'gTileset_B',blockdata_filepath:bin}]}))],
    [bin,Uint8Array.of(1,0x30,2,0x34,2,0x30,1,0x30)],
    [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"object_events":[{"x":1,"y":0,"script":"Event_X"}]}\n')]]);
+
+  const pp='data/tilesets/primary/test/palettes/00.pal',s0='data/tilesets/secondary/test/palettes/00.pal',s1='data/tilesets/secondary/test/palettes/01.pal';const pal='JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},()=> '0 0 0').join('\r\n')+'\r\n';
+  files.set('include/fieldmap.h',enc('#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n'));
+  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_A = { .isSecondary = FALSE, .palettes = gPal_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .palettes = gPal_B, };'));
+  files.set('src/data/tilesets/graphics.h',enc('const u16 gPal_A[][16] = { INCGFX_U16("'+pp+'", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+s0+'", ".gbapal"), INCGFX_U16("'+s1+'", ".gbapal"), };'));
+  for(const path of [pp,s0,s1])files.set(path,enc(pal));
   await qa.source().attach(files,'Source map QA');await qa.source().open('maps');
  });
  await page.locator('#sourceMapGrid').waitFor({state:'visible'});
@@ -739,6 +745,15 @@ try{
  const prefabDownload=page.waitForEvent('download');await page.locator('#sourcePorymapPrefabsSave').click();assert.equal(fs.readFileSync(await (await prefabDownload).path(),'utf8'),poryPrefab);
  await page.locator('[data-source-tab="build"]').click();const poryDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPory=await readSourceZip(new Uint8Array(fs.readFileSync(await (await poryDownload).path())));assert.equal(new TextDecoder().decode(exportedPory.get('porymap.project.cfg')),poryCfg);assert.deepEqual(sourceMapView(exportedPory,'Town').blocks.slice(0,2),[0x5402,0x3001]);
  console.log('PASS actual mobile Porymap project CFG and prefab JSON import, stamp, cold reopen, exact prefab download and source ZIP');
+
+ await page.evaluate(()=>__releaseQA.source().open('sourcePalettes'));await page.locator('#sourcePaletteSlot').waitFor({state:'visible'});await page.locator('#sourcePaletteSlot').selectOption('1');
+ const paletteACT=Buffer.from(Array.from({length:256},(_,i)=>[i,(i+1)%256,(i+2)%256]).flat());await page.locator('#sourcePaletteFile').setInputFiles({name:'art.act',mimeType:'application/octet-stream',buffer:paletteACT});await page.locator('#sourcePaletteBankIndex').waitFor({state:'visible'});await page.locator('#sourcePaletteBankIndex').selectOption('1');await page.locator('#sourcePaletteBankApply').click();assert.equal(await page.locator('#sourcePaletteColor0').inputValue(),'#101112');
+ await page.locator('#sourcePaletteShared').check();await page.locator('#sourcePaletteQueue').click();const paletteDraft=await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetPaletteEdits[0]);assert.equal(paletteDraft.slot,1);assert.deepEqual(paletteDraft.colors[0],[16,17,18]);await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetPaletteEdits),undefined);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('sourcePalettes'));await page.locator('#sourcePaletteSlot').waitFor({state:'visible'});await page.locator('#sourcePaletteSlot').selectOption('1');assert.equal(await page.locator('#sourcePaletteColor0').inputValue(),'#101112');
+ const {parsePorymapPalette,sourceTilesetPalettes}=await import('../dist/decomp-project.js');const paletteDownload=page.waitForEvent('download');await page.locator('#sourcePaletteDownload').click();assert.deepEqual(parsePorymapPalette('palette.pal',new Uint8Array(fs.readFileSync(await (await paletteDownload).path()))).colors,paletteDraft.colors);
+ await page.locator('[data-source-tab="build"]').click();const paletteZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPalette=await readSourceZip(new Uint8Array(fs.readFileSync(await (await paletteZip).path())));assert.deepEqual(sourceTilesetPalettes(exportedPalette,'Town').slots.find(s=>s.slot===1).colors,paletteDraft.colors);assert.equal(new TextDecoder().decode(exportedPalette.get('data/tilesets/primary/test/palettes/00.pal')),'JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},()=> '0 0 0').join('\r\n')+'\r\n');
+ console.log('PASS actual mobile Porymap ACT bank import, source palette owner confirmation, undo/redo, cold reopen, exact JASC download and source ZIP');
+
 
 
  assert.equal(errors.length,0,errors.join('\n'));
