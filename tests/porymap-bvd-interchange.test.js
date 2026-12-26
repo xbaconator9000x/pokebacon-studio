@@ -64,11 +64,16 @@ test('static source tile rendering honors native index, flip and upper transpare
  f.set('data/layouts/layouts.json',enc(dec(f.get('data/layouts/layouts.json')).replace('gTileset_A','gTileset_General')));
  f.set('src/data/tilesets/headers.h',enc(dec(f.get('src/data/tilesets/headers.h')).replace('gTileset_A','gTileset_General').replace('gPixels_A','gTilesetTiles_General').replace('gPal_A','gTilesetPalettes_General')));
  const split=direct.split('\n');f.set(gp,enc([split[1],split[3]].join('\n')));
- const general=enc([split[0].replace('gPixels_A','gTilesetTiles_General'),split[2].replace('gPal_A','gTilesetPalettes_General')].join('\n'));
+ const general=enc([split[0].replace('gPixels_A','gTilesetTiles_General'),split[2].replace('gPal_A','ALIGNED(4) gTilesetPalettes_General')].join('\n'));
  f.set('src/graphics.c',general);
  const before=new Map(f);
  assert.deepEqual((await sourceMapArtwork(f,'Town',[1])).get(1),art);
  for(const [path,bytes] of before)assert.equal(f.get(path),bytes);
+ const partial=raw.slice();new DataView(partial.buffer).setUint16(0,0xf000,true);f.set(pt,partial);
+ await assert.rejects(sourceMapArtwork(f,'Town',[0,1]),/missing source/);
+ assert.deepEqual([...await sourceMapArtwork(f,'Town',[0,1],{allowUnavailable:true})],[[1,art]]);
+ await assert.rejects(sourceMapArtwork(f,'Town',[5],{allowUnavailable:true}),/outside/);
+ f.set(pt,raw);
  f.set(gp,general);
  await assert.rejects(sourceMapArtwork(f,'Town',[1]),/Unsupported native source graphic declaration/);
  f.set(gp,before.get(gp));

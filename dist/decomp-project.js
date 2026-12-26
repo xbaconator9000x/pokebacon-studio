@@ -390,7 +390,7 @@ function tilesetHeaders(text){
 }
 function paletteArray(graphics,symbol){
  if(!pathName(symbol))paletteError('Unsupported palette symbol.');
- const candidates=[...graphics.matchAll(new RegExp('\\bconst\\s+u16\\s+'+symbol+'\\s*\\[\\s*(?:\\d+)?\\s*\\]\\s*\\[\\s*16\\s*\\]\\s*=\\s*\\{([^{}]*)\\}\\s*;','g'))];
+ const candidates=[...graphics.matchAll(new RegExp('\\bconst\\s+u16\\s+(?:(?:ALIGNED\\(4\\))\\s+)?'+symbol+'\\s*\\[\\s*(?:\\d+)?\\s*\\]\\s*\\[\\s*16\\s*\\]\\s*=\\s*\\{([^{}]*)\\}\\s*;','g'))];
  if(candidates.length!==1)paletteError('Palette declaration is not a unique direct source bank.');
  const body=candidates[0][1],parts=[];let rest=body;
  const token=/^\s*(?:INCGFX_U16\(\s*"([^"]+\.pal)"\s*,\s*"\.gbapal"\s*\)|INCBIN_U16\(\s*"([^"]+\.gbapal)"\s*\))\s*,?/;
@@ -403,7 +403,7 @@ function sourceArtworkGraphics(files,graphicPath,primaryLabel){
  const graphics=fileText(files,graphicPath);
  if(primaryLabel!=='gTileset_General'||!files.has('src/graphics.c')||graphicPath!=='src/data/tilesets/graphics.h')return graphics;
  const core=fileText(files,'src/graphics.c');
- const decls=[...core.matchAll(/\bconst\s+u(?:16|32)\s+gTileset(?:Tiles|Palettes)_General\s*\[[^;{}]*?=[^;]+;/g)].map(m=>m[0]);
+ const decls=[...core.matchAll(/\bconst\s+u(?:16|32)\s+(?:ALIGNED\(4\)\s+)?gTileset(?:Tiles|Palettes)_General\s*\[[^;{}]*?=[^;]+;/g)].map(m=>m[0]);
  return decls.length?graphics+'\n'+decls.join('\n'):graphics;
 }
 export function sourceTilesetPalettes(files,name,preview=false){
@@ -564,12 +564,13 @@ export function applySourceBvdEdits(files,s){
 
 // Read-only flattened lower/upper metatile preview. Palette index zero is
 // transparent on the upper layer; the backdrop uses the lower tile's bank.
+class SourceTileUnavailable extends Error {}
 export function renderSourceMetatile(words,sheets,palettes,tileSplit){
  if(words.length!==8)throw Error('Expected eight native tile words.');
  const rgba=new Uint8ClampedArray(16*16*4);
  for(let i=0;i<8;i++){
   const v=words[i],id=v&1023,bank=id>=tileSplit?1:0,s= sheets[bank],local=id-(bank?tileSplit:0),cols=s.width/8,colors=palettes.get(v>>>12);
-  if(!colors||local>=(s.count??s.width*s.height/64))throw Error('Metatile references missing source graphics or palette.');
+  if(!colors||local>=(s.count??s.width*s.height/64))throw new SourceTileUnavailable('Metatile references missing source graphics or palette.');
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){
    const sx=(local%cols)*8+(v&1024?7-x:x),sy=Math.floor(local/cols)*8+(v&2048?7-y:y),n=s.pixels[sy*s.width+sx];
    if(n>15)throw Error('Source tiles must use 4-bit indices.');
@@ -580,7 +581,7 @@ export function renderSourceMetatile(words,sheets,palettes,tileSplit){
  }
  return rgba;
 }
-export async function sourceMapArtwork(files,name,ids){
+export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={}){
  const {readIndexedPNG}=await import('./ui-game-assets.js'),idx=sourceMapIndex(files),view=readCanonicalMap(files,name,idx,false),paths=idx.paths;
  const profile=bvdProfile(files,paths),meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name,true);
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
@@ -605,7 +606,8 @@ export async function sourceMapArtwork(files,name,ids){
   const bank=meta.banks.find(b=>b.kind===(id>=profile.split?'secondary':'primary')),local=id-(id>=profile.split?profile.split:0);
   if(!int(id,0,profile.total-1)||!bank||local>=bank.count)mapError('Metatile is outside the verified original source bank.');
   const words=Array.from({length:8},(_,j)=>bank.tiles[local*16+j*2]|bank.tiles[local*16+j*2+1]<<8);
-  out.set(id,renderSourceMetatile(words,sheets,palettes,tileSplit));
+  try{out.set(id,renderSourceMetatile(words,sheets,palettes,tileSplit));}
+  catch(e){if(!allowUnavailable||!(e instanceof SourceTileUnavailable))throw e;}
  }
  return out;
 }

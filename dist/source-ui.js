@@ -209,9 +209,10 @@ export function sourceWorkshop(api){
   cellSelect(0);bindFormats();
   const artButton=$('#sourceMapArtwork'),artStatus=$('#sourceMapArtworkStatus');
   artButton.onclick=async()=>{if(art){art=null;artButton.textContent='Show source graphics';artStatus.textContent='Numeric view.';draw();return;}artButton.disabled=true;
-   try{const f=applySourceBvdEdits(applySourcePaletteEdits(sourceFiles,s).files,s).files,pixels=await sourceMapArtwork(f,view.name,allowed);
+   try{const f=applySourceBvdEdits(applySourcePaletteEdits(sourceFiles,s).files,s).files,pixels=await sourceMapArtwork(f,view.name,allowed,{allowUnavailable:true});
+    if(!pixels.size)throw Error('None of these metatiles have complete source graphics.');
     if(!canvas.isConnected)return;art=new Map([...pixels].map(([id,rgba])=>{const tile=document.createElement('canvas');tile.width=tile.height=16;tile.getContext('2d').putImageData(new ImageData(rgba,16,16),0,0);return[id,tile];}));
-    artButton.textContent='Show numeric grid';artStatus.textContent='Source graphics · static flattened preview; red tint = collision.';draw();
+    artButton.textContent='Show numeric grid';artStatus.textContent='Source graphics · static flattened preview; red tint = collision.'+(pixels.size<allowed.length?' '+(allowed.length-pixels.size)+' metatile IDs remain numeric because source graphics or palettes are missing.':'');draw();
    }catch(e){artStatus.textContent='Graphics unavailable: '+e.message;}finally{artButton.disabled=false;}
   };
 
