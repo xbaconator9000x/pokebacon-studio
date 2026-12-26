@@ -28,8 +28,9 @@ export function validateSpeciesMetadata(input){
  opt(out,input,'parent',key);
  opt(out,input,'types',v=>{const t=uniq(list(v,'types',2,x=>{const n=str(x,'type',16).toLowerCase();if(!TYPES.includes(n))throw Error('Unknown standard type: '+n);return n;}),'type');if(!t.length)throw Error('Choose one or two types.');return t;});
  opt(out,input,'stats',v=>numericRecord(v,'base stats',STAT_KEYS,1,255));
- opt(out,input,'abilities',v=>{obj(v,'abilities',['primary','secondary','hidden']);const a={};for(const k of ['primary','secondary','hidden'])opt(a,v,k,x=>ref(x,'ability name'));return a;});
+ opt(out,input,'abilities',v=>{obj(v,'abilities',['primary','secondary','hidden']);const a={};for(const k of ['primary','secondary','hidden'])opt(a,v,k,x=>typeof x==='object'?{custom:key(obj(x,'custom ability reference',['custom']).custom)}:ref(x,'ability name'));return a;});
  opt(out,input,'abilityDesigns',v=>{const rows=list(v,'ability designs',32,r=>{obj(r,'ability design',['key','name','description','rules']);const a={key:key(r.key),name:ref(r.name,'ability name'),description:text(r.description,1024,'ability description'),rules:list(r.rules,'ability rules',32,rule=>{obj(rule,'ability rule',['when','condition','target','effect','parameter','value']);const o={when:str(rule.when,'ability trigger',160),condition:str(rule.condition,'ability condition',160),effect:str(rule.effect,'ability effect',160)};opt(o,rule,'target',x=>str(x,'ability target',80));opt(o,rule,'parameter',x=>text(x,160,'ability parameter'));opt(o,rule,'value',x=>{if(typeof x!=='number'||!Number.isFinite(x)||Math.abs(x)>10000)throw Error('Invalid ability rule value.');return x;});return o;})};return a;});uniq(rows.map(r=>r.key),'ability design key');return rows;});
+ for(const v of Object.values(out.abilities||{}))if(v?.custom&&!out.abilityDesigns?.some(a=>a.key===v.custom))throw Error('Custom ability recipe not embedded: '+v.custom);
  opt(out,input,'learnsets',v=>{obj(v,'learnsets',LEARN_KEYS);const a={};for(const k of LEARN_KEYS)opt(a,v,k,rows=>list(rows,k+' moves',512,r=>{if(k==='levelUp'){obj(r,'level-up entry',['level','move']);return{level:integer(r.level,0,255,'move level'),move:ref(r.move,'move name')};}return ref(r,'move name');}));return a;});
  opt(out,input,'evolutions',v=>list(v,'evolutions',32,r=>{obj(r,'evolution',['method','target','level','item','condition']);const e={method:str(r.method,'evolution method',80),target:key(r.target)};opt(e,r,'level',x=>integer(x,1,100,'evolution level'));opt(e,r,'item',x=>ref(x,'evolution item'));opt(e,r,'condition',x=>str(x,'evolution condition',160));return e;}));
  opt(out,input,'breeding',v=>{obj(v,'breeding',['eggGroups','genderRatio','eggCycles','hatchSpecies']);const a={};opt(a,v,'eggGroups',x=>uniq(list(x,'egg groups',2,r=>ref(r,'egg group')),'egg group'));opt(a,v,'genderRatio',x=>{if(x==='genderless')return x;if(typeof x!=='number'||!Number.isFinite(x)||x<0||x>100)throw Error('Female percentage must be 0–100 or genderless.');return x;});opt(a,v,'eggCycles',x=>integer(x,0,255,'egg cycles'));opt(a,v,'hatchSpecies',key);return a;});
@@ -132,7 +133,8 @@ export function speciesMissing(s,keys=new Set()){
  }
  const links=[s.parent,s.breeding?.hatchSpecies,...(s.evolutions||[]).map(e=>e.target)].filter(Boolean);
  const unsupported=['Native species ID and Pokédex allocation', 'Target-engine save/species-table compatibility'];
- if(s.abilities||s.abilityDesigns?.length)unsupported.push('Ability name mapping and custom battle rules');
+ if(Object.values(s.abilities||{}).some(a=>a?.custom))unsupported.push('Custom ability references need a supported source adapter');
+ else if(s.abilities||s.abilityDesigns?.length)unsupported.push('Ability name mapping and custom battle rules');
  if(s.learnsets)unsupported.push('Move name mapping and level-up/TM/HM/tutor/egg tables');
  if(s.evolutions?.length)unsupported.push('Native evolution methods and target species');
  if(s.breeding)unsupported.push('Native breeding and hatch tables');
