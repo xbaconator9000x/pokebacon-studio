@@ -21,6 +21,10 @@ export const POKEDAISY_HACK_PROFILES=Object.freeze([Object.freeze({
  label:'Ghost Grey 1.0.5',engine:'firered',base:'firered_rev0',dexBase:'POKEDEX_FIRERED_REV0',evolutions:0x08259754,
  tables:Object.freeze({species:0x245ee0,moves:0x901800,baseStats:0x254784,items:0x3db028,battleMoves:0x900000,itemCount:375,moveCount:487}),
  pc:0x03005010,itemSlotsRequireId:true,extraType:23,ghostGrey:true
+}),Object.freeze({
+ sha256:'cdfb9e1f83f72c05cb47af40fdf5635567b1973bcb759e070ad0971f67a49191',size:0x2000000,code:'BPEE',revision:0,crc:0x01713508,
+ label:'Heart & Soul 2.0.6',engine:'emerald',base:'heart_and_soul',kind:'HEART_AND_SOUL',hns:true,
+ tables:Object.freeze({species:0x7e6544,speciesCount:1573,speciesStride:268,moves:0x7b5c68,moveCount:901,moveStride:68,items:0x78efc0,abilities:0xd35734})
 })]);
 const SIZE=0x1000000, BASE=0x08000000, SPECIES=412, MOVES=355, MAX_ROM=0x2000000;
 const enc=new TextEncoder(),hex=(n,w=8)=>n.toString(16).padStart(w,'0'),ascii=b=>String.fromCharCode(...b);
@@ -73,7 +77,60 @@ function checkName(row){
  if(end<1||!row.subarray(0,end).some(n=>n!==0)||!row.subarray(0,end).every(glyph)||!row.subarray(end+1).every(n=>n===0||n===255))fail('A changed native name is empty, unterminated or uses an unsupported glyph/padding.');
 }
 function changed(a,b,begin,end){for(let i=begin;i<end;i++)if(a[i]!==b[i])return true;return false;}
+// Expansion profile, not a vanilla table. These 268-byte species records
+// carry inline names, and 68-byte move records use a packed type/power word.
+// Confirm the exact original owner pointers and preserve every other byte.
+function checkHnsChanges(original,final,p){
+ if(final.length!==original.length)fail('This game kit cannot prove resized or relocated ROM data yet.');
+ const t=p.tables;
+ for(const [at,value] of [[0x1bc,t.species],[0x1cc,t.moves],[0x1c8,t.items],[0x214,t.abilities]])
+  if(ptr(original,at)!==value||ptr(final,at)!==value)fail('An expansion data table owner changed. This kit only accepts the reviewed fixed layout.');
+ const validType=n=>n>=1&&n<=19&&n!==10;
+ const counts={nameRows:0,speciesRows:0,moveRows:0,itemRows:0,evolutionRows:0,changedBytes:0};
+ const ranges=[],row=(a,z,key,checking)=>{
+  if(a<0x200||z>original.length)fail('A reviewed expansion record is outside the ROM.');
+  ranges.push([a,z]);if(changed(original,final,a,z)){checking(final.subarray(a,z),original.subarray(a,z));counts[key]++;}
+ };
+ for(let i=1;i<t.speciesCount;i++){
+  const a=t.species+i*t.speciesStride;if(!original[a])continue;
+  row(a,a+8,'speciesRows',v=>{if(v.subarray(0,6).some(n=>!n)||!validType(v[6])||!validType(v[7]))fail('Invalid Heart & Soul base stats or native type.');});
+  row(a+44,a+57,'nameRows',checkName);
+ }
+ for(let i=1;i<t.moveCount;i++){
+  const a=t.moves+i*t.moveStride, name=ptr(original,a);if(name<0x200||name>=original.length)continue;
+  row(a+10,a+12,'moveRows',(v,b)=>{const word=v[0]|v[1]<<8, prior=b[0]|b[1]<<8;
+   if(!validType(word&31)||(word>>>7)>255||((word^prior)&0x60))fail('Only Heart & Soul packed move type and power are reviewed; preserve category bits.');});
+ }
+ ranges.sort((a,b)=>a[0]-b[0]);let pos=0;
+ for(const [a,z] of ranges){
+  if(a<pos)fail('Overlapping expansion data ranges.');
+  for(let i=pos;i<a;i++)if(original[i]!==final[i])fail('Unverified edit at ROM offset 0x'+hex(i,6)+'. Heart & Soul supports existing species names/stats/types and move power/type only.');
+  for(let i=a;i<z;i++)if(original[i]!==final[i])counts.changedBytes++;pos=z;
+ }
+ for(let i=pos;i<original.length;i++)if(original[i]!==final[i])fail('Unverified edit at ROM offset 0x'+hex(i,6)+'. Heart & Soul supports existing species names/stats/types and move power/type only.');
+ return counts;
+}
+// This is a read-only native evolution witness, not a vanilla probe or a
+// serializer of new expansion conditions. The diff guard keeps it unchanged;
+// the companion inherits its exact built-in H&S Pokédex reader.
+function hnsEvolutionWitness(b,p){
+ const t=p.tables,v=new DataView(b.buffer,b.byteOffset,b.byteLength);let edgeCount=0,sourceCount=0;
+ for(let id=1;id<t.speciesCount;id++){
+  const a=t.species+id*t.speciesStride;if(!b[a])continue;const raw=v.getUint32(a+0xa4,true);if(!raw)continue;
+  const offset=raw-BASE;if(offset<0x200||offset+12>b.length||offset%4)fail('Heart & Soul evolution owner is invalid.');
+  let seen=0,stopped=false;
+  for(let j=0;j<256;j++){
+   const at=offset+j*12;if(at+12>b.length)fail('Heart & Soul evolution list exceeds the ROM.');const method=v.getUint16(at,true);
+   if(method===65535){stopped=true;break;}const target=v.getUint16(at+4,true),condition=v.getUint32(at+8,true);
+   if(method<1||method>8||target<1||target>=t.speciesCount||!b[t.species+target*t.speciesStride]||(condition&&(condition<BASE||condition>=BASE+b.length)))fail('Heart & Soul evolution record is unverified.');
+   seen++;edgeCount++;
+  }
+  if(!stopped)fail('Heart & Soul evolution list is not terminated.');if(seen)sourceCount++;
+ }
+ return {scheme:'HNS_INHERITED',edgeCount,sourceCount};
+}
 function checkAllowedChanges(original,final,p){
+ if(p.hns)return checkHnsChanges(original,final,p);
  if(final.length!==original.length)fail('This game kit cannot prove resized or relocated ROM data yet.');
  if(!p.tables){
   if(changed(original,final,0,original.length))fail('Edited '+p.label+' layouts are not verified yet. Use the unmodified ROM or wait for its reviewed adapter.');
@@ -176,17 +233,27 @@ export async function makePokedaisyKit(source,final,options){
  const sourceFacts=await pokedaisyROMFacts(original),profile=profileFor(sourceFacts);
  if(!profile)fail('The original ROM is not an exact supported stock revision or reviewed hack profile. Rebuilt/unknown hacks need their own verified game-kit profile.');
  const edits=checkAllowedChanges(original,target,profile),facts=await pokedaisyROMFacts(target);
- const evolution=derivePokedaisyEvolutionLayout(target,{table:profile.evolutions,itemCount:profile.tables?.itemCount});
+ const evolution=profile.hns?hnsEvolutionWitness(target,profile):derivePokedaisyEvolutionLayout(target,{table:profile.evolutions,itemCount:profile.tables?.itemCount});
  if(facts.code!==profile.code||facts.revision!==profile.revision)fail('ROM identity changed.');
- const lines=['format = 1','','[kit]','id = '+quoted(info.id),'name = '+quoted(info.name),'author = '+quoted(info.author),'version = '+info.version,'','[game]','title = '+quoted(info.title),...(info.gameVersion?['version = '+quoted(info.gameVersion)]:[]),'engine = '+quoted(profile.engine),'code = '+quoted(facts.code),'sha1 = ['+[...new Set([facts.sha1,facts.gameSha1])].map(quoted).join(', ')+']','crc32 = '+quoted(facts.crc32),'size = '+facts.size,'','[config]','base = '+quoted(profile.base)];
+ const lines=['format = 1','','[kit]','id = '+quoted(info.id),'name = '+quoted(info.name),'author = '+quoted(info.author),'version = '+info.version,'','[game]','title = '+quoted(info.title),...(info.gameVersion?['version = '+quoted(info.gameVersion)]:[]),'engine = '+quoted(profile.engine),...(profile.kind?['kind = '+quoted(profile.kind)]:[]),'code = '+quoted(facts.code),'sha1 = ['+[...new Set([facts.sha1,facts.gameSha1])].map(quoted).join(', ')+']','crc32 = '+quoted(facts.crc32),'size = '+facts.size,'','[config]','base = '+quoted(profile.base)];
  if(profile.pc!==undefined)lines.push('pokemonStoragePtr = 0x'+hex(profile.pc));
- if(profile.tables&&!profile.ghostGrey)lines.push('shinyBelow = 8');
+ if(profile.tables&&!profile.ghostGrey&&!profile.hns)lines.push('shinyBelow = 8');
  if(profile.ghostGrey)lines.push('partyMenu = 0x0203b0a0','enemyParty = 0x0202402c','battlerPartyIndexes = 0x02023bce','battleStructPtr = 0x02023fe8','monToSwitchIntoOff = 0x5c','actionCursor = 0x02023ff8','moveCursor = 0x02023ffc');
- lines.push(...evolutionToml(evolution,profile.dexBase));
+ if(!profile.hns)lines.push(...evolutionToml(evolution,profile.dexBase));
+ if(profile.hns)lines.push('partyMenu = 0x020341fc');
  if(profile.ghostGrey)lines.push('abilityNames = 0x08950000','categorySuffix = '+quoted('Pokémon'),'probeCategory = '+quoted('Grass Quill'),'probeHeight = 3','probeWeight = 15','probeSpecies = 1','','[config.guideTables]','base = '+quoted('GUIDE_TABLES_FIRERED_REV0'),'wildHeaders = 0x09300100','mapGroups = 0x083526a8','probeTrainer = 414','probeName = '+quoted('Aston'));
- if(profile.tables){
+ if(profile.tables&&!profile.hns){
   const t=profile.tables;
   lines.push('','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+SPECIES,'baseStats = 0x'+hex(BASE+t.baseStats),'moves = 0x'+hex(BASE+t.moves),'moveCount = '+(t.moveCount??MOVES),'battleMoves = 0x'+hex(BASE+t.battleMoves),'items = 0x'+hex(BASE+t.items),'itemCount = '+t.itemCount);
+ }
+ if(profile.hns){
+  const t=profile.tables;
+  const categoryNames=['','Normal','Fighting','Flying','Poison','Ground','Rock','Bug','Ghost','Steel','','Fire','Water','Grass','Electric','Psychic','Ice','Dragon','Dark','Fairy'];
+  lines.push('','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+t.speciesCount,'speciesStride = '+t.speciesStride,'speciesNameAt = 44','speciesNameLength = 13',
+   'baseStats = 0x'+hex(BASE+t.species),'baseStatsStride = '+t.speciesStride,'typesAt = 6','genderAt = 18','growthAt = 21',
+   'moves = 0x'+hex(BASE+t.moves),'moveCount = '+t.moveCount,'moveStride = '+t.moveStride,'movePointers = true','moveNameLength = 31',
+   'battleMoves = 0x'+hex(BASE+t.moves),'battleMovesStride = '+t.moveStride,'movePacked = true','typeAt = 10',
+   'typeNames = ['+categoryNames.map((name,id)=>name?'['+id+', '+quoted(name)+']':'').filter(Boolean).join(', ')+']');
  }
  if(profile.ghostGrey){
   lines.push('speciesNameLength = 11','baseStatsStride = 28','typesAt = 6','genderAt = 16','growthAt = 19','battleMovesStride = 12','powerAt = 1','typeAt = 2','itemStride = 44','itemNameLength = 14',
@@ -196,5 +263,5 @@ export async function makePokedaisyKit(source,final,options){
  }
  const manifest=lines.join('\n')+'\n';if(enc.encode(manifest).length>256*1024)fail('Game kit manifest is too large.');
  const blob=makeZip([['kit.toml',manifest]]);if(blob.size>2*1024*1024)fail('Game kit is too large.');
- return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,evolution,scope:'Fixed reviewed layout with an explicit validated evolution probe; schema and profile candidate, not verified in PokéDaisy gameplay.'};
+ return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,evolution,scope:profile.hns?'Fixed expansion layout and inherited original native evolution reader; candidate, not verified in PokéDaisy gameplay.':'Fixed reviewed layout with an explicit validated evolution probe; schema and profile candidate, not verified in PokéDaisy gameplay.'};
 }

@@ -111,7 +111,7 @@ test('compiled-output UI handler uses the exact captured final bytes',{skip:!pro
 
 test('Ghost Grey exact profile is separate, pinned and not granted by stock game code',async()=>{
  const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js');
- assert.equal(POKEDAISY_HACK_PROFILES.length,1);const [p]=POKEDAISY_HACK_PROFILES;
+ assert.equal(POKEDAISY_HACK_PROFILES.length,2);const [p]=POKEDAISY_HACK_PROFILES;
  assert.equal(p.code,'BPRE');assert.equal(p.size,0x2000000);assert.equal(p.tables.moveCount,487);assert.equal(p.extraType,23);assert.equal(p.sha256,'2acb9cfc6e31400a6fe254cb2f0f061e9e997849a647c39a77cd0e897b2e965c');
 });
 test('exact private Ghost Grey original and edited native data produce candidate kit without inherited guide',{skip:!process.env.PB_PD_GHOST},async()=>{
@@ -128,4 +128,26 @@ test('exact private Ghost Grey original and edited native data produce candidate
  const outside=edited.slice();outside[0x200]^=1;await assert.rejects(makePokedaisyKit(src,outside,md),/Unverified edit/);
  const beyond=edited.slice();beyond[t.battleMoves+487*12+1]^=1;await assert.rejects(makePokedaisyKit(src,beyond,md),/Unverified edit/);
  const changedSource=src.slice();changedSource[0x200]^=1;await assert.rejects(makePokedaisyKit(changedSource,edited,md),/exact supported stock/);
+});
+
+test('Heart & Soul inherits an exact expansion profile, not the stock Emerald layout',async()=>{
+ const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js'),p=POKEDAISY_HACK_PROFILES.find(p=>p.hns);
+ assert.equal(p.base,'heart_and_soul');assert.equal(p.kind,'HEART_AND_SOUL');assert.equal(p.tables.speciesStride,268);assert.equal(p.tables.moveStride,68);assert.equal(p.tables.speciesCount,1573);assert.equal(p.tables.moveCount,901);
+});
+test('actual private Heart & Soul edited expansion data retains native evolution and runtime layout',{skip:!process.env.PB_PD_HNS},async()=>{
+ const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js'),p=POKEDAISY_HACK_PROFILES.find(p=>p.hns),src=new Uint8Array(fs.readFileSync(process.env.PB_PD_HNS)),t=p.tables;
+ assert.equal(digest('sha256',src),p.sha256);
+ const a=await makePokedaisyKit(src,src,md);assert.deepEqual(a.evolution,{scheme:'HNS_INHERITED',edgeCount:725,sourceCount:535});assert.equal(a.edits.changedBytes,0);
+ const edited=src.slice(),sv=new DataView(edited.buffer),species=t.species+t.speciesStride,move=t.moves+33*t.moveStride+10;
+ edited[species]=99;edited[species+6]=19;edited.fill(0,species+44,species+57);edited[species+44]=187;edited[species+45]=255;
+ const beforeBits=sv.getUint16(move,true);sv.setUint16(move,(beforeBits&0x60)|19|(57<<7),true);
+ const r=await makePokedaisyKit(src,edited,md);assert.equal(r.edits.nameRows,1);assert.equal(r.edits.moveRows,1);assert.equal(r.edits.speciesRows,1);assert.deepEqual(r.evolution,a.evolution);assert.equal(r.facts.sha1,digest('sha1',edited));assert.equal(readZipManifest(new Uint8Array(await r.blob.arrayBuffer())),r.manifest);
+ assert.match(r.manifest,/kind = "HEART_AND_SOUL"/);assert.match(r.manifest,/base = "heart_and_soul"/);assert.match(r.manifest,/speciesStride = 268/);assert.match(r.manifest,/movePacked = true/);assert.match(r.manifest,/\[19, "Fairy"\]/);assert(!r.manifest.includes('evoLayout'));assert(!r.manifest.includes('shinyBelow'));assert(!r.manifest.includes('pokemonStoragePtr'));
+ const owner=edited.slice();owner[0x1bc]^=4;await assert.rejects(makePokedaisyKit(src,owner,md),/owner changed/);
+ const category=edited.slice();category[move]^=0x20;await assert.rejects(makePokedaisyKit(src,category,md),/preserve category/);
+ const wrongType=edited.slice();wrongType[species+6]=10;await assert.rejects(makePokedaisyKit(src,wrongType,md),/Invalid Heart & Soul/);
+ const evo=edited.slice();evo[species+0xa4]^=4;await assert.rejects(makePokedaisyKit(src,evo,md),/Unverified edit/);
+ const blank=edited.slice(),blankId=Array.from({length:t.speciesCount-1},(_,i)=>i+1).find(i=>!src[t.species+i*t.speciesStride]);assert(blankId);blank[t.species+blankId*t.speciesStride]=1;await assert.rejects(makePokedaisyKit(src,blank,md),/Unverified edit/);
+ assert.equal(digest('sha256',src),p.sha256);
+ if(process.env.PB_PD_HNS_RECEIPT){fs.writeFileSync(process.env.PB_PD_HNS_RECEIPT+'.pdkit',new Uint8Array(await r.blob.arrayBuffer()));fs.writeFileSync(process.env.PB_PD_HNS_RECEIPT+'.gba',edited);}
 });

@@ -133,6 +133,22 @@ try{
   await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('owner changed'));assert(await page.locator('#pdKitExport').isEnabled());
   console.log('PASS exact private Ghost Grey mobile changed-data candidate, final digest, expanded move count, Fairy and evolution probe; relocated owner refused');
  }
+ if(process.env.PB_PD_HNS){
+  const {POKEDAISY_HACK_PROFILES:reviewed}=await import('../dist/pokedaisy-kit.js'),p=reviewed.find(p=>p.hns),original=fs.readFileSync(process.env.PB_PD_HNS);
+  assert.equal(createHash('sha256').update(original).digest('hex'),p.sha256);
+  const edited=Buffer.from(original),move=p.tables.moves+33*p.tables.moveStride+10;
+  edited[p.tables.species+p.tables.speciesStride+6]=19;edited.writeUInt16LE((edited.readUInt16LE(move)&0x60)|19|(57<<7),move);
+  await page.locator('#pdKitBase').setInputFiles({name:'hns-original.gba',mimeType:'application/octet-stream',buffer:original});
+  await page.locator('#pdKitFinal').setInputFiles({name:'hns-edited.gba',mimeType:'application/octet-stream',buffer:edited});
+  const received=page.waitForEvent('download');await page.locator('#pdKitExport').click();const result=await received;
+  await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('Inherited Heart & Soul evolution reader'));
+  const zip=fs.readFileSync(await result.path()),len=zip.readUInt32LE(18),start=30+zip.readUInt16LE(26)+zip.readUInt16LE(28),manifest=zip.subarray(start,start+len).toString('utf8');
+  assert(manifest.includes(createHash('sha1').update(edited).digest('hex')));assert.match(manifest,/kind = "HEART_AND_SOUL"/);assert.match(manifest,/base = "heart_and_soul"/);assert.match(manifest,/movePacked = true/);assert(!manifest.includes('evoLayout'));
+  const refused=Buffer.from(edited);refused[move]^=0x20;await page.locator('#pdKitFinal').setInputFiles({name:'hns-category.gba',mimeType:'application/octet-stream',buffer:refused});
+  await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('preserve category bits'));assert(await page.locator('#pdKitExport').isEnabled());
+  console.log('PASS exact private Heart & Soul mobile candidate with packed move fields, original expansion reader and exact final digest; category change refused');
+ }
+
 
 
 
