@@ -773,7 +773,7 @@ try{
    ['data/layouts/Town/border.bin',Uint8Array.of(1,0x30,1,0,1,0,1,0)],[bin,Uint8Array.of(1,0x30,2,0x34,2,0x30,1,0x30)],
    ['data/layouts/Neighbor/map.bin',new Uint8Array(12)],
    ['data/maps/Neighbor/map.json',enc('{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":0,"direction":"down","custom":1e5}]}\n')],
-   [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":0,"direction":"up"}],"object_events":[{"x":1,"y":0,"script":"Event_X"}]}\n')]]);
+   [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":0,"direction":"up"}],"object_events":[{"x":1,"y":0,"elevation":3,"movement_range_x":1,"movement_range_y":2,"script":"Event_X"}]}\n')]]);
 
   const pp='data/tilesets/primary/test/palettes/00.pal',s0='data/tilesets/secondary/test/palettes/00.pal',s1='data/tilesets/secondary/test/palettes/01.pal';const pal='JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},(_,i)=> i===0?'255 0 0':'0 0 0').join('\r\n')+'\r\n';
   files.set('include/fieldmap.h',enc('#define NUM_TILES_IN_PRIMARY 2\n#define NUM_TILES_TOTAL 1024\n#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n#define NUM_METATILES_IN_PRIMARY 2\n#define NUM_METATILES_TOTAL 4\n#define NUM_TILES_PER_METATILE 8\n'));
@@ -797,7 +797,7 @@ try{
  await page.locator('#sourceBorderTile').selectOption('2');await page.locator('#sourceBorderApply').click();
  await page.locator('#sourceMapTile').selectOption('2');await page.locator('#sourceMapCollision').selectOption('1');await page.locator('#sourceMapElevation').fill('5');await page.locator('#sourceMapCellApply').click();
  await page.locator('[data-source-map-flag="allow_running"]').uncheck();
- await page.locator('#sourceEventX').fill('0');await page.locator('#sourceEventY').fill('1');await page.locator('#sourceMapEventApply').click();
+ await page.locator('#sourceEventX').fill('0');await page.locator('#sourceEventY').fill('1');await page.locator('#sourceEventProp_elevation').fill('4');await page.locator('#sourceEventProp_movement_range_x').fill('5');await page.locator('#sourceMapEventApply').click();
  await page.locator('#sourceConnectionOffset').fill('-1');await page.locator('#sourceConnectionApply').click();
  await page.locator('#sourceMapQueue').click();
  assert.deepEqual(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].cells),[{at:0,before:0x3001,after:0x5402}]);assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].connections[0].after),-1);
@@ -806,12 +806,12 @@ try{
  await page.evaluate(()=>__releaseQA.persist());
  await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
- assert.equal(await page.locator('#sourceMapTile').inputValue(),'2');assert.equal(await page.locator('#sourceMapElevation').inputValue(),'5');assert.equal(await page.locator('[data-source-map-flag="allow_running"]').isChecked(),false);assert.equal(await page.locator('#sourceEventY').inputValue(),'1');assert.equal(await page.locator('#sourceConnectionOffset').inputValue(),'-1');
+ assert.equal(await page.locator('#sourceMapTile').inputValue(),'2');assert.equal(await page.locator('#sourceMapElevation').inputValue(),'5');assert.equal(await page.locator('[data-source-map-flag="allow_running"]').isChecked(),false);assert.equal(await page.locator('#sourceEventY').inputValue(),'1');assert.equal(await page.locator('#sourceEventProp_elevation').inputValue(),'4');assert.equal(await page.locator('#sourceEventProp_movement_range_x').inputValue(),'5');assert.equal(await page.locator('#sourceConnectionOffset').inputValue(),'-1');
  await page.locator('#sourceMapPick').selectOption('Neighbor');assert.equal(await page.locator('#sourceConnectionOffset').count(),0);assert.match(await page.locator('#sourceContent').innerText(),/Mirrored edit from Town · offset 1/);await page.locator('#sourceMapPick').selectOption('Town');
  await page.locator('[data-source-tab="build"]').click();await page.locator('#sourceExport').waitFor({state:'visible'});
  const mapDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const mapZip=await mapDownload;
  const {readSourceZip}=await import('../dist/source-archive.js'),{sourceMapView}=await import('../dist/decomp-project.js');
- const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"script":"Event_X"}]}\n');
+ const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"elevation":4,"movement_range_x":5,"movement_range_y":2,"script":"Event_X"}]}\n');
  assert.equal(read.connections[0].offset,-1);assert.equal(sourceMapView(exported,'Neighbor').connections[0].offset,1);assert.equal(new TextDecoder().decode(exported.get('data/maps/Neighbor/map.json')),'{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":1,"direction":"down","custom":1e5}]}\n');
  console.log('PASS actual mobile source map cell, header and event position, history, cold reopen and source ZIP readback');
 

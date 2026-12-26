@@ -110,6 +110,10 @@ export function summariseDecomp(files) {
 // script roots, or reconstruct a ROM when the source describes the real data.
 const MAP_HEADER_FLAGS=['requires_flash','allow_cycling','allow_escaping','allow_running','show_map_name'];
 const EVENT_LISTS=['object_events','warp_events','coord_events','bg_events'];
+// Native event compiler stores elevation and object movement ranges in
+// four-bit fields. Only existing numeric values are editable.
+const eventPropertyKeys=list=>list==='object_events'?['elevation','movement_range_x','movement_range_y']:['elevation'];
+function eventProperties(list,e){return Object.fromEntries(eventPropertyKeys(list).filter(k=>int(e[k],0,15)).map(k=>[k,e[k]]));}
 const OPPOSITE={up:'down',down:'up',left:'right',right:'left'};
 const CELLS_MAX=32768, EDITS_MAX=4096;
 const enc=new TextEncoder(), strictDec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
@@ -199,7 +203,7 @@ function readCanonicalMap(files,name,index,checkOwners=true){
     for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout))owners.push(m);if(validBorder&&borderLayouts.some(x=>x.id===other.layout))borderOwners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
   }
   const header=Object.fromEntries(MAP_HEADER_FLAGS.filter(k=>typeof j[k]==='boolean').map(k=>[k,j[k]]));
-  const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096)events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??list).slice(0,100)});});}
+  const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096)events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),properties:eventProperties(list,e),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??list).slice(0,100)});});}
   return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,border:validBorder?{path:bp,width:bw,height:bh,owners:borderOwners,tilesets:[l.primary_tileset??null,l.secondary_tileset??null],blocks:Array.from(readLayoutBlocks(files,{width:bw,height:bh,blockdata:bp}))}:null,header,events,connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
 }
 export function sourceMapView(files,name){
@@ -214,7 +218,7 @@ export function validateSourceMapEdits(s){
    const cells=new Set(),flags=new Set(),events=new Set();
    for(const c of e.cells){if(!c||!int(c.at,0,e.width*e.height-1)||cells.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid cell edit.');cells.add(c.at);}
    for(const f of e.flags){if(!f||!MAP_HEADER_FLAGS.includes(f.key)||flags.has(f.key)||typeof f.before!=='boolean'||typeof f.after!=='boolean'||f.before===f.after)mapError('Invalid header edit.');flags.add(f.key);}
-   for(const v of e.events){const key=v?.list+':'+v?.index;if(!v||!EVENT_LISTS.includes(v.list)||!int(v.index,0,255)||events.has(key)||typeof v.identity!=='string'||v.identity.length>4096||![v.beforeX,v.afterX].every(n=>int(n,0,e.width-1))||![v.beforeY,v.afterY].every(n=>int(n,0,e.height-1))||(v.beforeX===v.afterX&&v.beforeY===v.afterY))mapError('Invalid event position edit.');events.add(key);}
+   for(const v of e.events){const key=v?.list+':'+v?.index;if(!v||!EVENT_LISTS.includes(v.list)||!int(v.index,0,255)||events.has(key)||typeof v.identity!=='string'||v.identity.length>4096||![v.beforeX,v.afterX].every(n=>int(n,0,e.width-1))||![v.beforeY,v.afterY].every(n=>int(n,0,e.height-1)))mapError('Invalid event position edit.');const fields=v.fields??[];if(!Array.isArray(fields)||fields.length>3||new Set(fields.map(f=>f?.key)).size!==fields.length||fields.some(f=>!f||!eventPropertyKeys(v.list).includes(f.key)||!int(f.before,0,15)||!int(f.after,0,15)||f.before===f.after)||v.beforeX===v.afterX&&v.beforeY===v.afterY&&!fields.length)mapError('Invalid event property edit.');events.add(key);}
    const seams=new Set();for(const c of connections){if(!c||!int(c.index,0,255)||seams.has(c.index)||!pathName(c.targetName)||c.targetName===e.name||!pathName(c.targetId)||!pathName(c.targetLayout)||!int(c.targetIndex,0,255)||!own(OPPOSITE,c.direction)||typeof c.identity!=='string'||c.identity.length>4096||typeof c.mirrorIdentity!=='string'||c.mirrorIdentity.length>4096||!int(c.min,-511,0)||!int(c.max,0,511)||!int(c.before,c.min,c.max)||!int(c.after,c.min,c.max)||c.before===c.after)mapError('Invalid connection offset edit.');seams.add(c.index);}
    if(e.border!==undefined){
      const b=e.border;if(!b||!int(b.width,1,16)||!int(b.height,1,16)||!Array.isArray(b.owners)||!b.owners.includes(e.name)||b.owners.length>4096||b.owners.some(x=>!pathName(x))||new Set(b.owners).size!==b.owners.length||!Array.isArray(b.tilesets)||b.tilesets.length!==2||b.tilesets.some(x=>x!==null&&!pathName(x))||!Array.isArray(b.cells)||!b.cells.length||b.cells.length>b.width*b.height||(count+=b.cells.length)>EDITS_MAX)mapError('Invalid border binding.');
@@ -230,7 +234,7 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
  if(e.cells.length&&view.owners.length>1&&!allowShared)mapError('This layout is shared. Confirm all listed map owners before editing.');
  for(const [key,before] of Object.entries(view.header)){const after=header[key];if(after!==before)e.flags.push({key,before,after});}
  const lookup=new Map(events.map(v=>[v.list+':'+v.index,v]));if(lookup.size!==view.events.length)mapError('Cannot add or remove events in this editor.');
- for(const v of view.events){const next=lookup.get(v.list+':'+v.index);if(!next)mapError('Event selection changed.');if(next.x!==v.x||next.y!==v.y)e.events.push({list:v.list,index:v.index,identity:v.identity,beforeX:v.x,beforeY:v.y,afterX:next.x,afterY:next.y});}
+ for(const v of view.events){const next=lookup.get(v.list+':'+v.index);if(!next)mapError('Event selection changed.');const fields=[];for(const [key,before] of Object.entries(v.properties??{})){const after=next.properties?.[key]??before;if(!int(after,0,15))mapError('Invalid event property value.');if(after!==before)fields.push({key,before,after});}if(Object.keys(next.properties??{}).some(k=>!own(v.properties??{},k)))mapError('Cannot add event property.');if(next.x!==v.x||next.y!==v.y||fields.length)e.events.push({list:v.list,index:v.index,identity:v.identity,beforeX:v.x,beforeY:v.y,afterX:next.x,afterY:next.y,...(fields.length?{fields}:{})});}
  const current=view.connections??[],nextConnections=new Map(connections.map(c=>[c.index,c]));
  if(connections.length!==current.length||nextConnections.size!==current.length)mapError('Cannot add or remove connections in this editor.');
  for(const c of current){const n=nextConnections.get(c.index);if(!n)mapError('Connection selection changed.');if(n.offset!==c.offset){const {offset,...binding}=c;(e.connections??=[]).push({...binding,before:offset,after:n.offset});}}
@@ -264,7 +268,7 @@ export function applySourceMapEdits(files,settings){
      planned.set(b.path,writeLayoutBlocks(files,{width:b.width,height:b.height,blockdata:b.path},blocks).get(b.path));
    }
    const changes=e.flags.map(f=>({path:[f.key],before:f.before,after:f.after}));
-   for(const v of e.events){const event=m.events.find(x=>x.list===v.list&&x.index===v.index);if(!event||event.identity!==v.identity||event.x!==v.beforeX||event.y!==v.beforeY)mapError('Original event changed; reattach and review.');changes.push({path:[v.list,v.index,'x'],before:v.beforeX,after:v.afterX},{path:[v.list,v.index,'y'],before:v.beforeY,after:v.afterY});}
+   for(const v of e.events){const event=m.events.find(x=>x.list===v.list&&x.index===v.index);if(!event||event.identity!==v.identity||event.x!==v.beforeX||event.y!==v.beforeY)mapError('Original event changed; reattach and review.');changes.push({path:[v.list,v.index,'x'],before:v.beforeX,after:v.afterX},{path:[v.list,v.index,'y'],before:v.beforeY,after:v.afterY});for(const f of v.fields??[]){if(event.properties[f.key]!==f.before)mapError('Original event property changed; reattach and review.');changes.push({path:[v.list,v.index,f.key],before:f.before,after:f.after});}}
    for(const c of e.connections??[]){
      const actual=m.connections.find(v=>v.index===c.index);if(!actual)mapError('Original reciprocal connection changed; reattach and review.');
      const {offset,...binding}=actual;

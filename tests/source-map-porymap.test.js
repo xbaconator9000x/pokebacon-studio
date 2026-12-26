@@ -78,3 +78,17 @@ test('explicit native border geometry, shared consent, stale and flag guards, ex
  assert.throws(()=>applySourceMapEdits(out.files,{mapEdits:[e]}),/border changed/);
  assert.throws(()=>applySourceMapEdits(f,{mapEdits:[{...e,border:{...e.border,cells:[{...e.border.cells[0],after:2}]}}]}),/unsupported metatile or flags/);
 });
+test('existing event elevation and object movement bounds roundtrip exactly with stale and absent field refusal',async()=>{
+ const f=fixture(),original=mapText.replace('"script":"Event_X"','"elevation":3,"movement_range_x":1,"movement_range_y":2,"script":"Event_X"').replace('"dest_map":"MAP_OTHER"','"elevation":0,"dest_map":"MAP_OTHER"');
+ f.set(map,b(original));const v=sourceMapView(f,'Town'),[o,w]=v.events;
+ assert.deepEqual(o.properties,{elevation:3,movement_range_x:1,movement_range_y:2});assert.deepEqual(w.properties,{elevation:0});
+ const e=snapshotSourceMapEdit(v,{events:[{...o,properties:{...o.properties,elevation:4,movement_range_x:15}},{...w,properties:{elevation:3}}]});
+ assert.equal(e.events.length,2);assert.equal(e.events[0].beforeX,e.events[0].afterX);
+ const out=applySourceMapEdits(f,{mapEdits:[e]});assert.equal(t(out.files.get(map)),original.replace('"elevation":3,"movement_range_x":1','"elevation":4,"movement_range_x":15').replace('"elevation":0,"dest_map"','"elevation":3,"dest_map"'));
+ for(const [p,bytes]of f)if(p!==map)assert.equal(out.files.get(p),bytes);
+ assert.throws(()=>snapshotSourceMapEdit(v,{events:[o,{...w,properties:{elevation:3,movement_range_x:7}}]}),/Cannot add/);
+ const bad=structuredClone(e);bad.events[0].fields[0].after=16;assert.throws(()=>applySourceMapEdits(f,{mapEdits:[bad]}),/Invalid event property/);
+ const stale=new Map(f);stale.set(map,b(original.replace('"movement_range_y":2','"movement_range_y":3')));assert.throws(()=>applySourceMapEdits(stale,{mapEdits:[e]}),/Original event changed/);
+ const forged=structuredClone(e);forged.events[0].fields[0].before=0;assert.throws(()=>applySourceMapEdits(f,{mapEdits:[forged]}),/Original event property changed/);
+ const {files,settings}=await importSourceEntries(f,'event props');const p=newProject();p.sourceEngine=settings;const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const change=finishEdit(p,before);applyEdit(p,change);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,change,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(files,next.sourceEngine,next).files]).arrayBuffer()));assert.deepEqual(sourceMapView(zipped,'Town').events.map(x=>x.properties),[{elevation:4,movement_range_x:15,movement_range_y:2},{elevation:3}]);
+});
