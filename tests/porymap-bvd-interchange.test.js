@@ -60,5 +60,18 @@ test('static source tile rendering honors native index, flip and upper transpare
  const raw=new Uint8Array(32);const v=new DataView(raw.buffer);[0x400,0,0,0,1,0,0,0].forEach((x,i)=>v.setUint16(16+2*i,x,true));f.set(pt,raw);
  const out=await sourceMapArtwork(f,'Town',[1]);assert.deepEqual(out.get(1),art);assert.equal(f.get(pt),raw);
  await assert.rejects(sourceMapArtwork(f,'Town',[5]),/outside/);
+ const gp='src/data/tilesets/graphics.h',direct=dec(f.get(gp));
+ f.set('data/layouts/layouts.json',enc(dec(f.get('data/layouts/layouts.json')).replace('gTileset_A','gTileset_General')));
+ f.set('src/data/tilesets/headers.h',enc(dec(f.get('src/data/tilesets/headers.h')).replace('gTileset_A','gTileset_General').replace('gPixels_A','gTilesetTiles_General').replace('gPal_A','gTilesetPalettes_General')));
+ const split=direct.split('\n');f.set(gp,enc([split[1],split[3]].join('\n')));
+ const general=enc([split[0].replace('gPixels_A','gTilesetTiles_General'),split[2].replace('gPal_A','gTilesetPalettes_General')].join('\n'));
+ f.set('src/graphics.c',general);
+ const before=new Map(f);
+ assert.deepEqual((await sourceMapArtwork(f,'Town',[1])).get(1),art);
+ for(const [path,bytes] of before)assert.equal(f.get(path),bytes);
+ f.set(gp,general);
+ await assert.rejects(sourceMapArtwork(f,'Town',[1]),/Unsupported native source graphic declaration/);
+ f.set(gp,before.get(gp));
+
  f.delete(primary+'/tiles.png');await assert.rejects(sourceMapArtwork(f,'Town',[1]),/indexed PNG/);
 });

@@ -393,10 +393,19 @@ function paletteArray(graphics,symbol){
  while(rest.trim()){const m=token.exec(rest);if(!m)paletteError('Palette bank includes unsupported macros or conditional entries.');parts.push({source:m[1]||m[2].replace(/\.gbapal$/,'.pal'),compiled:m[2]||null,reference:m[1]||m[2]});rest=rest.slice(m[0].length);}
  if(!int(parts.length,1,16))paletteError('Invalid direct palette bank count.');return parts;
 }
-export function sourceTilesetPalettes(files,name){
+// Stock pokeemerald declares its General bank in src/graphics.c, not
+// the tileset header. Opt in only for the read-only artwork preview.
+function sourceArtworkGraphics(files,graphicPath,primaryLabel){
+ const graphics=fileText(files,graphicPath);
+ if(primaryLabel!=='gTileset_General'||!files.has('src/graphics.c')||graphicPath!=='src/data/tilesets/graphics.h')return graphics;
+ const core=fileText(files,'src/graphics.c');
+ const decls=[...core.matchAll(/\bconst\s+u(?:16|32)\s+gTileset(?:Tiles|Palettes)_General\s*\[[^;{}]*?=[^;]+;/g)].map(m=>m[0]);
+ return decls.length?graphics+'\n'+decls.join('\n'):graphics;
+}
+export function sourceTilesetPalettes(files,name,preview=false){
  const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),paths=index.paths,primary=definePaletteCount(files,paths,'define_pals_primary','NUM_PALS_IN_PRIMARY'),total=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL');
  if(primary>=total)paletteError('Palette bank split is not valid.');
- const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),gp=palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),header=fileText(files,hp),graphics=fileText(files,gp),headers=tilesetHeaders(header),slots=[],problems=[];
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),gp=palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),header=fileText(files,hp),graphics=preview?sourceArtworkGraphics(files,gp,view.primaryTileset):fileText(files,gp),headers=tilesetHeaders(header),slots=[],problems=[];
  for(const bank of [{label:view.primaryTileset,secondary:false,min:0,max:primary},{label:view.secondaryTileset,secondary:true,min:primary,max:total}]){
   try{
    const h=headers.get(bank.label);if(!h||h.secondary!==bank.secondary)paletteError('No unique direct declaration for '+bank.label+'.');
@@ -569,11 +578,11 @@ export function renderSourceMetatile(words,sheets,palettes,tileSplit){
 }
 export async function sourceMapArtwork(files,name,ids){
  const {readIndexedPNG}=await import('./ui-game-assets.js'),idx=sourceMapIndex(files),view=readCanonicalMap(files,name,idx,false),paths=idx.paths;
- const profile=bvdProfile(files,paths),meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name);
+ const profile=bvdProfile(files,paths),meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name,true);
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
  const tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY'),tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
  if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
- const header=fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h')),graphics=fileText(files,palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'));
+ const header=fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h')),graphics=sourceArtworkGraphics(files,palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),view.primaryTileset);
  const sheets=[];
  for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
    if(!pathName(label))mapError('Invalid native tileset symbol.');

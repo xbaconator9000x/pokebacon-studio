@@ -769,7 +769,7 @@ try{
   const files=new Map([['Makefile',enc('ROM_NAME = pokeemerald\n')],['src/main.c',enc('void main(void) {}')],['include/global.h',enc('')],
    ['include/global.fieldmap.h',enc('#define MAPGRID_METATILE_ID_MASK 0x3ff\n#define MAPGRID_COLLISION_MASK 0xC00\n#define MAPGRID_ELEVATION_MASK 0xF000\n#define METATILE_ATTR_BEHAVIOR_MASK 0xFF\n#define METATILE_ATTR_LAYER_MASK 0xF000\n')],
    ['data/maps/map_groups.json',enc('{"group_order":["gMapGroup_A"],"gMapGroup_A":["Town","Neighbor"]}')],
-   ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,primary_tileset:'gTileset_A',secondary_tileset:'gTileset_B',blockdata_filepath:bin,border_width:2,border_height:2,border_filepath:'data/layouts/Town/border.bin'},{id:'LAYOUT_NEIGHBOR',width:3,height:2,primary_tileset:'gTileset_A',secondary_tileset:'gTileset_B',blockdata_filepath:'data/layouts/Neighbor/map.bin'}]}))],
+   ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,primary_tileset:'gTileset_General',secondary_tileset:'gTileset_B',blockdata_filepath:bin,border_width:2,border_height:2,border_filepath:'data/layouts/Town/border.bin'},{id:'LAYOUT_NEIGHBOR',width:3,height:2,primary_tileset:'gTileset_General',secondary_tileset:'gTileset_B',blockdata_filepath:'data/layouts/Neighbor/map.bin'}]}))],
    ['data/layouts/Town/border.bin',Uint8Array.of(1,0x30,1,0,1,0,1,0)],[bin,Uint8Array.of(1,0x30,2,0x34,2,0x30,1,0x30)],
    ['data/layouts/Neighbor/map.bin',new Uint8Array(12)],
    ['data/maps/Neighbor/map.json',enc('{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":0,"direction":"down","custom":1e5}]}\n')],
@@ -777,8 +777,9 @@ try{
 
   const pp='data/tilesets/primary/test/palettes/00.pal',s0='data/tilesets/secondary/test/palettes/00.pal',s1='data/tilesets/secondary/test/palettes/01.pal';const pal='JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},(_,i)=> i===0?'255 0 0':'0 0 0').join('\r\n')+'\r\n';
   files.set('include/fieldmap.h',enc('#define NUM_TILES_IN_PRIMARY 2\n#define NUM_TILES_TOTAL 1024\n#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n#define NUM_METATILES_IN_PRIMARY 2\n#define NUM_METATILES_TOTAL 4\n#define NUM_TILES_PER_METATILE 8\n'));
-  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_A = { .isSecondary = FALSE, .tiles = gPixels_A, .palettes = gPal_A, .metatiles = gTiles_A, .metatileAttributes = gAttrs_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .tiles = gPixels_B, .palettes = gPal_B, .metatiles = gTiles_B, .metatileAttributes = gAttrs_B, };'));
-  files.set('src/data/tilesets/graphics.h',enc('const u32 gPixels_A[] = INCGFX_U32("data/tilesets/primary/test/tiles.png", ".4bpp");\nconst u32 gPixels_B[] = INCGFX_U32("data/tilesets/secondary/test/tiles.png", ".4bpp");\nconst u16 gPal_A[][16] = { INCGFX_U16("'+pp+'", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+s0+'", ".gbapal"), INCGFX_U16("'+s1+'", ".gbapal"), };'));
+  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_General = { .isSecondary = FALSE, .tiles = gTilesetTiles_General, .palettes = gPal_A, .metatiles = gTiles_A, .metatileAttributes = gAttrs_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .tiles = gPixels_B, .palettes = gPal_B, .metatiles = gTiles_B, .metatileAttributes = gAttrs_B, };'));
+  files.set('src/data/tilesets/graphics.h',enc('const u32 gPixels_B[] = INCGFX_U32("data/tilesets/secondary/test/tiles.png", ".4bpp");\nconst u16 gPal_A[][16] = { INCGFX_U16("'+pp+'", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+s0+'", ".gbapal"), INCGFX_U16("'+s1+'", ".gbapal"), };'));
+  files.set('src/graphics.c',enc('const u32 gTilesetTiles_General[] = INCGFX_U32("data/tilesets/primary/test/tiles.png", ".4bpp");'));
   for(const path of [pp,s0,s1])files.set(path,enc(pal));
   const pt='data/tilesets/primary/test/metatiles.bin',pa='data/tilesets/primary/test/metatile_attributes.bin',st='data/tilesets/secondary/test/metatiles.bin',sa='data/tilesets/secondary/test/metatile_attributes.bin';
   files.set('src/data/tilesets/metatiles.h',enc('const u16 gTiles_A[] = INCBIN_U16("'+pt+'");\nconst u16 gAttrs_A[] = INCBIN_U16("'+pa+'");\nconst u16 gTiles_B[] = INCBIN_U16("'+st+'");\nconst u16 gAttrs_B[] = INCBIN_U16("'+sa+'");'));
@@ -816,7 +817,7 @@ try{
 
  await page.evaluate(()=>__releaseQA.source().open('maps'));
  const poryCfg='# Porymap export\nbase_game_version=pokeemerald\nblock_metatile_id_mask=0x3ff\nprefabs_filepath=prefabs.json\n';
- const poryPrefab='[{"name":"One tile","width":1,"height":1,"primary_tileset":"gTileset_A","secondary_tileset":"gTileset_B","metatiles":[{"x":0,"y":0,"metatile_id":1,"collision":0,"elevation":3}],"extra":"preserve"}]\n';
+ const poryPrefab='[{"name":"One tile","width":1,"height":1,"primary_tileset":"gTileset_General","secondary_tileset":"gTileset_B","metatiles":[{"x":0,"y":0,"metatile_id":1,"collision":0,"elevation":3}],"extra":"preserve"}]\n';
  await page.locator('#sourcePorymapFile').setInputFiles({name:'porymap.project.cfg',mimeType:'text/plain',buffer:Buffer.from(poryCfg)});await page.locator('#sourcePorymapConfigSave').waitFor({state:'visible'});
  await page.locator('#sourcePorymapFile').setInputFiles({name:'prefabs.json',mimeType:'application/json',buffer:Buffer.from(poryPrefab)});await page.locator('#sourceMapPrefab').waitFor({state:'visible'});
  await page.locator('#sourceMapGrid').click({position:{x:36,y:12}});await page.locator('#sourceMapPrefabStamp').click();await page.locator('#sourceMapQueue').click();
