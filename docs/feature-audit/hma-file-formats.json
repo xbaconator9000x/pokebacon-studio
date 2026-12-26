@@ -64,9 +64,11 @@
         "https://github.com/haven1433/HexManiacAdvance/wiki/HexManiac-Automation-Scripts",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Formats",
         "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/Models/PokemonModel.cs#L835-L905",
-        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/Selection.cs#L179-L211"
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/Selection.cs#L179-L211",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/Visitors/CompleteCellEdit.cs#L482-L545",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/Models/Runs/ArrayRun.cs#L214-L273"
       ],
-      "evidence": "Guarded named fixed-width numeric field /decimal-row/field locator with @!put, matched TOML, complete field byte width and overlap/stale refusal, existing typed layout and shared overlay. Other syntax and HMA desktop output still not verified. Named field export reproduces the exact original sparse overlay with complete numeric fields, embeds source and original TOML checksums, and reimports through the actual same editor. Nonmatching tables, pointers and relocated metadata remain refused."
+      "evidence": "Guarded named fixed-width numeric field /decimal-row/field locator with @!put, matched TOML, complete field byte width and overlap/stale refusal, existing typed layout and shared overlay. Other syntax and HMA desktop output still not verified. Named field export reproduces the exact original sparse overlay with complete numeric fields, embeds source and original TOML checksums, and reimports through the actual same editor. Nonmatching tables, pointers and relocated metadata remain refused. One explicit typed numeric literal for each original named field is now supported (decimal ordinary/signed, bare hexadecimal |h); no cursor-inferred stream or pointer-dependent table side effects. Canonical field bytes remain the export format."
     },
     {
       "id": "HMA-FMT-05",

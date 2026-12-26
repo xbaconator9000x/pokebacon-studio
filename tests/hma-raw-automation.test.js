@@ -92,3 +92,23 @@ test('named HMA export rejects custom unknown ownership, mismatching format and 
 });
 
 test('bounded exact metadata SHA-256 agrees with trusted Node and yielding ROM fallback',async()=>{const bytes=new TextEncoder().encode('Gondara #\r\n'.repeat(30000));const expected=createHash('sha256').update(bytes).digest('hex');assert.equal(sha256Small(bytes),expected);assert.equal(await sha256(bytes),expected);assert.throws(()=>sha256Small(new Uint8Array(2*1024*1024+1)),/2 MiB/);});
+
+test('official fixed numeric paste preserves decimal, signed and bare hexadecimal semantics',()=>{
+ const rom=fixture(),digest=hash(rom),p={},toml='[[NamedAnchors]]\nName="data.stats"\nAddress=0x400\nFormat="[hp. power: mask::|h signed:|z]3"\n';
+ importHMAToml(p,sourceId,rom,toml);const meta=hmaMetadata(p,sourceId,rom),table=fixedNumericHMATable(meta.anchors[0],rom.length,{anchors:meta.anchors});saveTableDefinition(p,sourceId,rom,table);
+ const text='@!game(BPRE1) @data.foreign/3/value 10\n@!game(BPRE0) @data.stats/0/hp 25\n@data.stats/1/power +1234\n@data.stats/2/mask F0ABCDEF\n@data.stats/2/signed -1024\n@0x08000490!put(AA)\n';
+ const review=previewHmaRawAutomation(p,sourceId,rom,text,digest);assert.equal(review.skipped,1);assert.deepEqual(review.ranges.map(x=>[x.at,x.bytes]),[[0x400,[25]],[0x40a,[210,4]],[0x415,[239,205,171,240]],[0x419,[0,252]],[0x490,[170]]]);
+ assert.equal(review.ranges[0].typed.directRadix,10);assert.equal(review.ranges[2].typed.directRadix,16);assert.equal(review.ranges[3].typed.directValue,-1024);assert.equal(hexState(p,sourceId).patches.length,0);
+ applyReviewedHmaRawAutomation(p,sourceId,rom,review,digest);assert.equal(tableRecord(p,sourceId,rom,table,1).values.power,1234);assert.equal(tableRecord(p,sourceId,rom,table,2).values.mask,0xF0ABCDEF);assert.equal(tableRecord(p,sourceId,rom,table,2).values.signed,-1024);
+ const exported=exportHmaRawAutomation(p,sourceId,rom,digest);assert.match(exported,/@data.stats\/2\/mask @!put\(EFCDABF0\)/);
+ const other={};importHMAToml(other,sourceId,rom,toml);const round=previewHmaRawAutomation(other,sourceId,rom,exported,digest);applyReviewedHmaRawAutomation(other,sourceId,rom,round,digest);assert.deepEqual(hexState(other,sourceId).patches,hexState(p,sourceId).patches);
+});
+test('direct numeric syntax refuses implicit cursor continuation, overflows, child pointers and malformed values atomically',()=>{
+ const rom=fixture(),digest=hash(rom),p={},toml='[[NamedAnchors]]\nName="data.stats"\nAddress=0x400\nFormat="[hp. power: mask::|h signed:|z big::]2"\n';
+ importHMAToml(p,sourceId,rom,toml);const snapshot=JSON.stringify(p);
+ for(const text of ['@data.stats/0/hp 256','@data.stats/0/hp -1','@data.stats/0/power FF','@data.stats/0/power 0x20','@data.stats/0/power 1e3','@data.stats/0/mask 0xAB','@data.stats/0/mask FFFFFFFFF','@data.stats/0/mask -1','@data.stats/0/signed -32769','@data.stats/0/big 2147483648','@data.stats/0/hp 4 5','@data.stats/0/hp 4 @!put(05)','@data.stats/0/hp 4 @400 @!put(05)','@400 4','@!game(BPRE1) @data.foreign/0/value .python @!game(All) @400 @!put(22)']){
+  assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,text,digest),{message:/./},text);assert.equal(JSON.stringify(p),snapshot);
+ }
+ importHMAToml(p,sourceId,rom,toml.replace('big::','pointer<>'));assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,'@data.stats/0/hp 4',digest),/child pointer updates/);
+ const good=previewHmaRawAutomation(p,sourceId,rom,'@data.stats/0/hp @!put(04)',digest);assert.equal(good.changed,1);
+});

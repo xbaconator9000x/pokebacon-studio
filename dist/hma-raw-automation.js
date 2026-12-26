@@ -94,7 +94,24 @@ export function parseHmaRawAutomation(source,text,digest,{metadata=null}={}){
     for(let i=0;i<bytes.length;i++){if(seen.has(at+i))fail('Line '+(index+1)+': active raw ranges overlap; no writes made.');seen.add(at+i);}
     ranges.push({at,bytes,line:index+1,...(typed?{typed}:{} )});continue;
    }
-   fail('Line '+(index+1)+': unsupported HMA syntax. Only explicit @hex, @anchor/row/field, @!put(contiguous hex), @!game and comments are accepted; no code, implicit typed data, macros, file I/O or Python. No writes made.');
+   // HMA CompleteCellEdit treats ordinary/signed integer fields as decimal,
+   // and |h fields as bare hex; it advances the cursor after each value.
+   // Permit one explicit named numeric field only, with no inferred stream.
+   // Reject child pointer tables because upstream NotifyChildren may resize
+   // or repoint their payload when an ordinary integer is edited.
+   if(typed&&/^(?:[+-]?[0-9]{1,10}|[a-f0-9]{1,8})$/i.test(token)){
+    const size=active?typed.length:4;if(++declared>MAX_RANGES||(total+=size)>MAX_BYTES)fail('Review at most 256 raw ranges and 4,096 declared bytes.');
+    if(!active){skipped++;at=null;typed=null;continue;}
+    if(typed.table.fields.some(f=>f.type==='ptr'))fail('Line '+(index+1)+': direct numeric paste cannot infer child pointer updates; use explicit reviewed @!put for an exact numeric field instead.');
+    const isHex=typed.field.display==='hex';
+    if(isHex?!/^[a-f0-9]{1,8}$/i.test(token):!(/^[+-]?[0-9]{1,10}$/.test(token)))fail('Line '+(index+1)+': enter one '+(isHex?'bare hexadecimal':'decimal')+' integer for the named field.');
+    const value=isHex?Number.parseInt(token,16):Number(token);
+    if(!isHex&&(value< -2147483648||value>2147483647))fail('Line '+(index+1)+': decimal values must fit upstream HMA signed 32-bit parsing.');
+    let bytes;try{bytes=Array.from(encodeTableFieldValue(typed.field,value,source.length));}catch(err){fail('Line '+(index+1)+': '+err.message);}
+    for(let i=0;i<bytes.length;i++){if(seen.has(at+i))fail('Line '+(index+1)+': active raw ranges overlap; no writes made.');seen.add(at+i);}
+    ranges.push({at,bytes,line:index+1,typed:{...typed,directValue:value,directRadix:isHex?16:10}});at=null;typed=null;continue;
+   }
+   fail('Line '+(index+1)+': unsupported HMA syntax. Only explicit @hex, @anchor/row/field with one numeric value or @!put(contiguous hex), @!game and comments are accepted; no code, implicit data streams, macros, file I/O or Python. No writes made.');
   }
  }
  if(!ranges.length)fail('No supported raw ranges match the opened game and revision.');
