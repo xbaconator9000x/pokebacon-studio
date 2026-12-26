@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import {makePokedaisyKit,pokedaisyROMFacts,sha1Fallback,POKEDAISY_KIT_PROFILES} from '../dist/pokedaisy-kit.js';
+import {makePokedaisyKit,pokedaisyROMFacts,sha1Fallback,derivePokedaisyEvolutionLayout,POKEDAISY_KIT_PROFILES} from '../dist/pokedaisy-kit.js';
 import {crc32} from '../dist/zip.js';
 import {openPokedaisyKit} from '../dist/pokedaisy-kit-ui.js';
 
@@ -36,6 +36,28 @@ test('reject malformed metadata, unsupported container and forged official ident
  await assert.rejects(makePokedaisyKit(new Uint8Array(0x2000001),b,md),/standard GBA/);
  await assert.rejects(makePokedaisyKit(new ArrayBuffer(512),b,md),/GBA ROM file/);
 });
+
+test('reviewed table-shaped evolution probe derives from final ROM, not a default 16',()=>{
+ const b=new Uint8Array(512),table=0x08000200; // use a table outside the header
+ const rom=new Uint8Array(1024);rom.set(b);
+ const descriptor={table,perMon:2,record:8,speciesCount:4,itemCount:12};
+ const row=(species,slot,method,param,target,pad=0)=>{const v=new DataView(rom.buffer),i=0x200+(species*2+slot)*8;[method,param,target,pad].forEach((n,j)=>v.setUint16(i+j*2,n,true));};
+ row(1,0,4,16,2);row(2,0,7,3,3);
+ let r=derivePokedaisyEvolutionLayout(rom,descriptor);assert.deepEqual(r,{scheme:'VANILLA',table,perMon:2,record:8,probeLevel:16,edgeCount:2,sourceCount:2});
+ row(1,0,4,17,2);r=derivePokedaisyEvolutionLayout(rom,descriptor);assert.equal(r.probeLevel,17);assert.equal(r.edgeCount,2);assert.deepEqual(derivePokedaisyEvolutionLayout(rom,{...descriptor,probeLevel:17}),r);
+ assert.throws(()=>derivePokedaisyEvolutionLayout(rom,{...descriptor,probeLevel:16}),/does not match/);
+ row(1,0,4,17,3);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,descriptor),/probe cannot be represented/);
+ row(1,0,7,3,2);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,descriptor),/probe cannot be represented/);
+ row(1,0,0,0,0);row(1,1,4,17,2);assert.equal(derivePokedaisyEvolutionLayout(rom,descriptor).probeLevel,17);
+ row(2,0,16,3,3);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,descriptor),/Unsupported evolution record/);
+ row(2,0,4,101,3);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,descriptor),/Unsupported evolution record/);
+ row(2,0,7,12,3);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,descriptor),/Unsupported evolution record/);
+ row(2,0,0,3,3);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,descriptor),/nonempty inactive record/);
+ row(2,0,4,18,3,1);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,descriptor),/Unsupported evolution record/);
+ row(2,0,4,18,3,0);assert.throws(()=>derivePokedaisyEvolutionLayout(rom,{...descriptor,table:0x080003f0}),/outside the reviewed/);
+ assert.throws(()=>derivePokedaisyEvolutionLayout(rom,{...descriptor,scheme:'CFRU'}),/outside the reviewed/);
+});
+
 function readZipManifest(bytes){
  const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  assert.equal(v.getUint32(0,true),0x04034b50);assert.equal(v.getUint16(8,true),0);
@@ -55,10 +77,14 @@ for(const p of POKEDAISY_KIT_PROFILES){
   if(p.tables){const t=p.tables;final.fill(255,t.species+11,t.species+22);final[t.species+11]=187;final[t.baseStats+28]=99;final[t.battleMoves+12+1]=43;final[t.items+44+16]=1;}
   const r=await makePokedaisyKit(src,final,md);
   assert.equal(r.filename,'wade.example.pdkit');assert.equal(r.profile,p.label);assert.equal(r.facts.sha1,digest('sha1',final));assert.equal(r.facts.sha256,digest('sha256',final));assert.equal(r.facts.crc32,crc32(final).toString(16).padStart(8,'0'));
-  const zip=new Uint8Array(await r.blob.arrayBuffer()),text=readZipManifest(zip);assert.equal(text,r.manifest);assert.ok(zip.length<4096);assert.ok(text.includes('name = "Example \\"kit\\""'));assert.ok(text.includes('base = "'+p.base+'"'));assert.ok(!text.includes(originalHash));assert.equal(digest('sha256',src),originalHash);
+  assert.equal(r.evolution.probeLevel,16);assert.equal(r.evolution.edgeCount,184);assert.equal(r.edits.evolutionRows,0);
+  const zip=new Uint8Array(await r.blob.arrayBuffer()),text=readZipManifest(zip);assert.equal(text,r.manifest);assert.ok(zip.length<4096);assert.ok(text.includes('name = "Example \\"kit\\""'));assert.ok(text.includes('base = "'+p.base+'"'));assert.ok(!text.includes(originalHash));assert.ok(text.includes('probeLevel = 16'));assert.ok(text.includes('base = "'+p.dexBase+'"'));assert.equal(digest('sha256',src),originalHash);
   if(p.tables){
    assert.equal(r.edits.nameRows,1);assert.equal(r.edits.speciesRows,1);assert.equal(r.edits.moveRows,1);assert.equal(r.edits.itemRows,1);assert.ok(r.edits.changedBytes>4);
-   assert.ok(text.includes('speciesCount = 412'));assert.ok(text.includes('itemCount = '+p.tables.itemCount));assert.ok(!text.includes('BULBASAUR'));
+   assert.ok(text.includes('speciesCount = 412'));
+   const evolved=final.slice(),ev=new DataView(evolved.buffer),evo=p.evolutions-0x08000000+5*8;
+   ev.setUint16(evo+2,17,true);const changedEvo=await makePokedaisyKit(src,evolved,md);assert.equal(changedEvo.evolution.probeLevel,17);assert.equal(changedEvo.edits.evolutionRows,1);assert.match(changedEvo.manifest,/probeLevel = 17/);assert(!changedEvo.manifest.includes('probeLevel = 16'));
+   ev.setUint16(evo+4,3,true);await assert.rejects(makePokedaisyKit(src,evolved,md),/probe cannot be represented/);assert.ok(text.includes('itemCount = '+p.tables.itemCount));assert.ok(!text.includes('BULBASAUR'));
    const pointer=final.slice();pointer[324]^=4;await assert.rejects(makePokedaisyKit(src,pointer,md),/owner changed/);
    const unrelated=final.slice();unrelated[0x200]^=1;await assert.rejects(makePokedaisyKit(src,unrelated,md),/Unverified edit/);
    const noTerm=final.slice();noTerm.fill(187,p.tables.species+11,p.tables.species+22);await assert.rejects(makePokedaisyKit(src,noTerm,md),/unterminated/);

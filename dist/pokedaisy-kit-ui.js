@@ -11,7 +11,7 @@ export function openPokedaisyKit({modal,esc,save,toast,source=null,target=null,f
  const name=String(projectName||filename.replace(/\.gba$/i,'')||'My Hack').slice(0,64);
  const id=('user.'+name.toLowerCase().replace(/[^a-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'')).slice(0,64);
  modal('PokéDaisy game kit',`<p>Make a small <b>.pdkit</b> for PokéDaisy 1.7.2 or newer. It contains the final game's checksums and verified layout facts, never its ROM, saves or art. Keep your original and edited ROM files separately.</p>
- <p class="callout">First implementation: exact English retail FireRed 1.0, Emerald 1.0, LeafGreen 1.1, Ruby 1.1 and Sapphire 1.2. Fixed Pokémon, move and item names, base stats/types, move power/type/accuracy/PP/chance and item prices in FireRed/Emerald only. Other edits, source rebuilds, relocated tables, unsupported systems and unknown layouts are refused. Actual PokéDaisy companion gameplay is not yet verified.</p>
+ <p class="callout">First implementation: exact English retail FireRed 1.0, Emerald 1.0, LeafGreen 1.1, Ruby 1.1 and Sapphire 1.2. Fixed Pokémon, move and item names, base stats/types, move power/type/accuracy/PP/chance, item prices and reviewed fixed-table evolutions in FireRed/Emerald only. The evolution layout is checked against the actual final file, including its first level-up; if the companion cannot represent that probe, the exporter refuses instead of making a blank evolution Dex. Other edits, source rebuilds, relocated tables, unsupported systems and unknown layouts are refused. Actual PokéDaisy companion gameplay is not yet verified.</p>
  ${bound?'<p>Using this exact plain .gba output and its original source. An editable embedded .gba has different bytes and needs a separate kit.</p>':`<label>Clean original ROM<input id="pdKitBase" type="file" accept=".gba"></label><label>Final ROM (.gba) to use with PokéDaisy<input id="pdKitFinal" type="file" accept=".gba"></label>`}
  <label>Kit ID<input id="pdKitId" maxlength="64" value="${esc(id)}"></label>
  <label>Kit name<input id="pdKitName" maxlength="64" value="${esc(name)}"></label>
@@ -27,7 +27,7 @@ export function openPokedaisyKit({modal,esc,save,toast,source=null,target=null,f
    const [a,b]=bound?[source,target]:await Promise.all([read($('pdKitBase').files[0]),read($('pdKitFinal').files[0])]);
    const result=await makePokedaisyKit(a,b,{id:$('pdKitId').value,name:$('pdKitName').value,author:$('pdKitAuthor').value,title:$('pdKitTitle').value,gameVersion:$('pdKitGameVersion').value,version:Number($('pdKitVersion').value)});
    status.textContent=result.profile+' · '+result.edits.changedBytes+' reviewed changed bytes · final CRC32 '+result.facts.crc32+' · SHA-1 '+result.facts.sha1+'. Saving a candidate game kit…';
-   await save(result.blob,result.filename);status.textContent='Candidate kit saved. Final ROM CRC32 '+result.facts.crc32+'. Check native companion data before sharing.';toast?.('PokéDaisy candidate kit saved.');
+   await save(result.blob,result.filename);status.textContent='Candidate kit saved. Final ROM CRC32 '+result.facts.crc32+'. Evolution probe Lv '+result.evolution.probeLevel+' · '+result.evolution.edgeCount+' native evolution records across '+result.evolution.sourceCount+' species. Check native companion data before sharing.';toast?.('PokéDaisy candidate kit saved.');
   }catch(e){status.textContent='Kit not saved: '+e.message;}finally{button.disabled=false;running=false;}
  };
 }
