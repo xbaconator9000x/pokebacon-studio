@@ -1661,7 +1661,7 @@
     "dist/hma-engine-count.js": "e2c222445b0cb7024da04fe1f81066248853a08435027af799ffc03a2ad05266",
     "dist/hma-engine-manifest.js": "76c7a23287d7d887eee956058e9814ff1b30608c6e1c8969626de2a968e723b1",
     "dist/hma-hex-navigation.js": "74f262fa40b2c6fe7a283dfe83b72ded7378674dbc8d264871ce2a2b726b694a",
-    "dist/hma-hex-ui.js": "0285c74963a862b947c65cdfbdcb304057b7a9caf07714cb9796d498b53a2281",
+    "dist/hma-hex-ui.js": "234acaf4e60b05334815eafbf7d173d4db19ff58bbcc82c38dbf3127c29b0aab",
     "dist/hma-linked-expansion.js": "1420bec196bc27ab0834da726fb913230534b2745a9b762362201d1fb30d9aec",
     "dist/hma-linked-ui.js": "c531c867657331fb1ac3f041c2d507998f7b1f58580dee90a8e80f9fd3a040dc",
     "dist/hma-pointer-navigation.js": "e9dd4198567311360ac79aead8dac0f8dfe41248be8cda827ea2e863c3109094",

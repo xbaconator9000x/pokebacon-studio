@@ -506,9 +506,9 @@ try{
  assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);assert.equal((await thumbStage()).length,0);
  await page.locator('#hmaThumbAssembly').fill('movs r0, #9\nadds r0, #2\nbx lr\nnop');await page.locator('#hmaThumbPreview').click();
  assert.match(await page.locator('#hmaThumbSummary').innerText(),/8 bytes fit the exact 8-byte region/);
- assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);await page.locator('#hmaThumbKnown').check();assert.equal(await page.locator('#hmaThumbApply').isEnabled(),true);
- await page.locator('#hmaThumbAssembly').fill('movs r0, #11\nadds r0, #2\nbx lr\nnop');assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);assert.equal(await page.locator('#hmaThumbKnown').isChecked(),false);
- await page.locator('#hmaThumbPreview').click();await page.locator('#hmaThumbKnown').check();assert.equal((await thumbStage()).length,0);
+ assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);await page.locator('#hmaThumbKnown').click();assert.equal(await page.locator('#hmaThumbApply').isEnabled(),true);
+ await page.locator('#hmaThumbAssembly').fill('movs r0, #11\nadds r0, #2\nbx lr\nnop');assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);assert.equal(await page.locator('#hmaThumbKnown').getAttribute('aria-pressed'),'false');
+ await page.locator('#hmaThumbPreview').click();await page.locator('#hmaThumbKnown').click();assert.equal((await thumbStage()).length,0);
  await assertHexFit();await page.locator('#hmaThumbApply').click();const thumbEdits=await thumbStage();assert.deepEqual(thumbEdits.map(p=>[p.at,p.before,p.after]),[[0x1E180,7,11],[0x1E182,1,2]]);
  await page.evaluate(()=>__releaseQA.undo());assert.equal((await thumbStage()).length,0);await page.evaluate(()=>__releaseQA.redo());assert.deepEqual(await thumbStage(),thumbEdits);
  await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await thumbStage(),thumbEdits);
