@@ -30,7 +30,8 @@
       "requirement": "Write Porymap-compatible source layout, map metadata and event files from existing canvas, retain unknown data",
       "status": "not_verified",
       "evidence": [
-        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified.",
+        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified."
       ]
     },
     {
@@ -56,7 +57,9 @@
       ],
       "requirement": "Project-specific paths, symbol regexes, constants, masks and schema settings",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified."
+      ]
     },
     {
       "id": "PM-NAV-01",
@@ -151,7 +154,9 @@
       ],
       "requirement": "Prefab save/import/export across projects with tile/tileset mapping",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified."
+      ]
     },
     {
       "id": "PM-COL-01",
