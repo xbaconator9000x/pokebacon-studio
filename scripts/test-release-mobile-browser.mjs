@@ -9,7 +9,7 @@ const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const candidateRoot=path.resolve('dist');let root=process.env.PB_UPGRADE_OLD_DIST?path.resolve(process.env.PB_UPGRADE_OLD_DIST):candidateRoot;const screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
-const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
  if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
@@ -416,6 +416,52 @@ try{
  assert.equal(restored.toml,metadataText);
  assert.equal(restored.repoint,0x550);
  assert.equal(restored.autoTable,2);
+ {
+ await page.setViewportSize({width:412,height:915});
+ const makeHexFixture=async()=>page.evaluate(async()=>{
+  const {syntheticROM}=await import('/__fixture.mjs'),{GbaMaps}=await import('/rom.js'),{encodeScriptText}=await import('/script-engine.js');
+  const rom=syntheticROM();rom.set([65,66,65,66],0x1E010);
+  const gameText=encodeScriptText('Hello');rom.set(gameText,0x1E060);rom.set(gameText,0x1E080);
+  const reader=await new GbaMaps(rom,'Reviewed-fixture.gba').discover();
+  __releaseQA.attachROM(reader,'hma-reviewed-fixture');globalThis.__hmaFixtureBytes=Array.from(reader.bytes);
+  await __releaseQA.openWorkspace('hex');return Array.from(gameText);
+ });
+ const gameText=await makeHexFixture();
+ const hexOf=a=>Array.from(a,v=>v.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+ const staged=()=>page.evaluate(()=>__releaseQA.project().hexStudio?.sources?.['hma-reviewed-fixture']?.patches||[]);
+ const gotoHex=async v=>{await page.locator('#hmaGoto').fill(v);await page.locator('#hmaGo').click();};
+ const readRange=async(at,length)=>{await page.locator('#hmaEditAt').fill(at);await page.locator('#hmaRangeLength').fill(String(length));await page.locator('#hmaRangeRead').click();return (await page.locator('#hmaEditHex').inputValue()).toUpperCase();};
+ const assertHexFit=async()=>{const fit=await page.evaluate(()=>{const b=document.querySelector('#dialogBody'),d=document.querySelector('#dialog').getBoundingClientRect();return {overflow:b.scrollWidth-b.clientWidth,left:d.left,right:d.right,width:innerWidth};});assert.ok(fit.overflow<=1&&fit.left>=-1&&fit.right<=fit.width+1,JSON.stringify(fit));};
+ await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'41 42 41 42');assert.equal((await staged()).length,0);
+ await page.locator('#hmaTextEncoding').selectOption('gba-terminated');await page.locator('#hmaTextValue').fill('Hello');await page.locator('#hmaTextToHex').click();
+ assert.equal((await page.locator('#hmaEditHex').inputValue()).toUpperCase(),hexOf(gameText));
+ await page.locator('#hmaTextToSearch').click();await page.locator('#hmaMaskFind').click();
+ assert.equal(await page.locator('[data-hma-mask-hit="122976"]').count(),1);assert.equal(await page.locator('[data-hma-mask-hit="123008"]').count(),1);assert.equal((await staged()).length,0);
+ await gotoHex('0x1E000');await page.locator('[data-hex-at="122896"]').click();
+ await page.locator('#hmaReplaceReview').click();assert.equal((await page.locator('#hmaReplaceStart').inputValue()).toUpperCase(),'0X1E010','Review should use selected byte, not viewport address');
+ await page.locator('#hmaReplaceEnd').fill('0x1E014');await page.locator('#hmaReplaceMode').selectOption('ascii');await page.locator('#hmaReplaceNeedle').fill('AB');await page.locator('#hmaReplaceBytes').fill('CD');
+ await page.locator('#hmaReplacePreview').click();assert.match(await page.locator('#hmaReplaceSummary').innerText(),/2 exact match\(es\); 4 bytes reviewed/);
+ assert.equal(await page.locator('#hmaReplaceApply').isEnabled(),true);assert.equal((await staged()).length,0);
+ await page.locator('#hmaReplaceBytes').fill('EF');assert.equal(await page.locator('#hmaReplaceApply').isDisabled(),true);
+ assert.match(await page.locator('#hmaReplaceSummary').innerText(),/Preview again/);assert.equal(await page.locator('#hmaReplaceMatches').innerText(),'');
+ await page.locator('#hmaReplacePreview').click();assert.equal(await page.locator('#hmaReplaceApply').isEnabled(),true);
+ await assertHexFit();await page.screenshot({path:path.join(screens,'hma-reviewed-preview-412.png')});
+ await page.locator('#hmaReplaceApply').click();assert.equal((await staged()).length,4);assert.deepEqual((await staged()).map(p=>p.after),[69,70,69,70]);
+ // Real app history (test-only exposure).
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await staged()).length,0);await page.evaluate(()=>__releaseQA.redo());assert.equal((await staged()).length,4);
+ await page.evaluate(()=>__releaseQA.openWorkspace('hex'));await gotoHex('0x1E060');
+ await page.locator('#hmaReplaceReview').click();await page.locator('#hmaReplaceEnd').fill('0x1E090');await page.locator('#hmaReplaceMode').selectOption('gba-terminated');await page.locator('#hmaReplaceNeedle').fill('Hello');await page.locator('#hmaReplaceBytes').fill('World');
+ await page.locator('#hmaReplacePreview').click();assert.match(await page.locator('#hmaReplaceSummary').innerText(),/2 exact match/);await page.locator('#hmaReplaceApply').click();const allChanges=await staged();assert.ok(allChanges.length>4);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await staged(),allChanges,'Reviewed batch survives IndexedDB cold reopen');
+ await makeHexFixture();await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'45 46 45 46');await assertHexFit();await page.locator('[data-hex-tab="changes"]').click();
+ const sourceBytes=await page.evaluate(()=>__hmaFixtureBytes),expected=Buffer.from(sourceBytes);for(const p of allChanges){assert.equal(expected[p.at],p.before);expected[p.at]=p.after;}
+ const downloadPromise=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const download=await downloadPromise;assert.match(download.suggestedFilename(),/_hex_edited\.gba$/);
+ const exported=fs.readFileSync(await download.path());assert.deepEqual(exported,expected,'Source-only export must match every byte');
+ await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-reviewed-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-reviewed-reimport');await __releaseQA.openWorkspace('hex');},Array.from(exported));
+ await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'45 46 45 46');const world=await page.evaluate(async()=>Array.from((await import('/script-engine.js')).encodeScriptText('World')));assert.equal(await readRange('0x1E060',world.length),hexOf(world));assert.equal(await readRange('0x1E080',world.length),hexOf(world));
+ await page.screenshot({path:path.join(screens,'hma-reviewed-reimport-412.png')});console.log('PASS actual mobile HMA staged read, ASCII/GBA search/replacement, invalidation, app history, IndexedDB reload and exact export/reimport');
+ }
+
 
  // Game maker: wrapped chips with a More menu, one bottom action sheet, nothing sideways.
  for(const [width,height] of [[360,800],[412,915],[640,360]]){

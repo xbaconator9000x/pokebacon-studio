@@ -77,7 +77,7 @@ export function hmaHexWorkshop(api){
   const encodedText=()=>encodeHexText($('#hmaTextValue').value,$('#hmaTextEncoding').value,encodeScriptText);
   $('#hmaTextToHex').onclick=()=>safe(()=>{$('#hmaEditHex').value=formatHex(encodedText());});
   $('#hmaTextToSearch').onclick=()=>safe(()=>{const encoded=encodedText();if(encoded.length>256)throw Error('Search for at most 256 encoded bytes.');$('#hmaMaskQuery').value=formatHex(encoded);$('#hmaMaskQuery').oninput();api.toast('Text encoded. Use Search next 256 KiB.');});
-  $('#hmaReplaceReview').onclick=()=>safe(()=>reviewHexReplace(pos));
+  $('#hmaReplaceReview').onclick=()=>safe(()=>reviewHexReplace(parseROMOffset($('#hmaEditAt').value,bytes.length)));
   $('#hmaFollow').onclick=()=>safe(()=>{state.pointerSite=parseROMOffset($('#hmaEditAt').value,bytes.length);const p=pointerAt(source(),id(),bytes,state.pointerSite);if(!p.valid)throw Error('This location is not an in-ROM pointer.');jump(p.at);api.toast('Followed '+p.kind+' pointer to 0x'+p.at.toString(16).toUpperCase());});
   $('#hmaUses').onclick=()=>{state.pointerTarget=pos;open('pointers');};
   $('#hmaFind').onclick=()=>safe(()=>{
