@@ -32,7 +32,19 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/script-engine.js"
+        ],
+        "tests": [
+          "tests/hma-hex-reviewed-replace.test.js"
+        ],
+        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only."
+      }
     },
     {
       "id": "HMA-HEX-02",
@@ -48,7 +60,19 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/script-engine.js"
+        ],
+        "tests": [
+          "tests/hma-hex-reviewed-replace.test.js"
+        ],
+        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only."
+      }
     },
     {
       "id": "HMA-HEX-03",
@@ -1064,7 +1088,19 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/script-engine.js"
+        ],
+        "tests": [
+          "tests/hma-hex-reviewed-replace.test.js"
+        ],
+        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only."
+      }
     },
     {
       "id": "HMA-TXT-02",

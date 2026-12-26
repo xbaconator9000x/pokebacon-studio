@@ -301,3 +301,57 @@ export function deleteHexBookmark(project,sourceId,name){
  entries.splice(index,1);store(project,sourceId,true).bookmarks=entries;
  return entries.length;
 }
+
+// Bounded staged-range inspection and text-as-hex replacement. No implicit
+// repointing: callers review exact equal-length bytes before changing anything.
+export function readROMHexRange(project,sourceId,source,at,length){
+ if(!Number.isInteger(at)||!Number.isInteger(length)||at<0||length<1||length>MAX_BATCH||at+length>source.length)throw Error('Choose 1–4,096 bytes within the original ROM.');
+ const before=source.slice(at,at+length),current=before.slice();
+ for(const p of checked(store(project,sourceId),source))if(p.at>=at&&p.at<at+length)current[p.at-at]=p.after;
+ return {at,before,current};
+}
+export function encodeHexText(text,mode,encodeGameText){
+ if(typeof text!=='string'||!text.length)throw Error('Enter text to encode.');
+ if(text.length>4096)throw Error('Text input exceeds 4,096 characters.');
+ let bytes;
+ if(mode==='ascii'){
+  if(!/^[\x20-\x7e]+$/.test(text))throw Error('ASCII mode accepts printable ASCII only.');
+  bytes=Uint8Array.from(text,c=>c.charCodeAt(0));
+ }else if(mode==='gba'||mode==='gba-terminated'){
+  if(typeof encodeGameText!=='function')throw Error('The game text encoder is unavailable.');
+  const encoded=encodeGameText(text);
+  if(!(encoded instanceof Uint8Array)||encoded.at(-1)!==255)throw Error('Invalid game text encoding.');
+  bytes=mode==='gba'?encoded.slice(0,-1):encoded;
+ }else throw Error('Choose ASCII or GBA text encoding.');
+ if(!bytes.length||bytes.length>MAX_BATCH)throw Error('Encode 1–4,096 bytes.');
+ return bytes;
+}
+export function previewROMHexReplace(project,sourceId,source,{start,end,needle,replacement}){
+ if(!(needle instanceof Uint8Array)||!(replacement instanceof Uint8Array)||needle.length<1||needle.length>256||needle.length!==replacement.length)throw Error('Find and replacement must be the same size, 1–256 bytes; repointing is not automatic.');
+ if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||end>source.length||end-start>262144)throw Error('Review a source range of at most 256 KiB, with exclusive end.');
+ if(needle.every((v,i)=>v===replacement[i]))throw Error('Replacement bytes are unchanged.');
+ const pending=checked(store(project,sourceId),source),edits=new Map(pending.map(p=>[p.at,p.after])),matches=[];
+ for(let at=start;at+needle.length<=end;at++){
+  if(!needle.every((value,i)=>(edits.get(at+i)??source[at+i])===value))continue;
+  if(matches.length&&at<matches.at(-1)+needle.length)throw Error('Overlapping matches; narrow the review range.');
+  matches.push(at);
+  if(matches.length>256||matches.length*needle.length>MAX_BATCH)throw Error('Too many matches for an atomic 4,096-byte action. Narrow the review range.');
+ }
+ return {sourceId,start,end,needle:Array.from(needle),replacement:Array.from(replacement),matches,bytes:matches.length*needle.length};
+}
+export function applyReviewedROMHexReplace(project,sourceId,source,review){
+ if(!review||review.sourceId!==sourceId||!Array.isArray(review.needle)||!Array.isArray(review.replacement)||[review.needle,review.replacement].some(a=>a.some(v=>!Number.isInteger(v)||v<0||v>255)))throw Error('Reopen the replacement review on the same source ROM.');
+ const replacement=Uint8Array.from(review.replacement),next=previewROMHexReplace(project,sourceId,source,{start:review.start,end:review.end,needle:Uint8Array.from(review.needle),replacement});
+ if(JSON.stringify(next)!==JSON.stringify(review))throw Error('Staged data changed after review. Preview the replacement again.');
+ if(!next.matches.length)return {matches:0,changed:0,total:checked(store(project,sourceId),source).length};
+ const old=checked(store(project,sourceId),source),byAt=new Map(old.map(p=>[p.at,{...p}]));
+ let changed=0;
+ for(const at of next.matches)for(let i=0;i<replacement.length;i++){
+  const where=at+i,before=source[where],after=replacement[i];
+  if((byAt.get(where)?.after??before)!==after)changed++;
+  if(after===before)byAt.delete(where);else byAt.set(where,{at:where,before,after});
+ }
+ if(byAt.size>MAX_EDITS)throw Error('The project is at the 65,536 edited-byte safety limit. Export a ROM copy before making more changes.');
+ if(changed)store(project,sourceId,true).patches=[...byAt.values()].sort((a,b)=>a.at-b.at);
+ return {matches:next.matches.length,changed,total:byAt.size};
+}

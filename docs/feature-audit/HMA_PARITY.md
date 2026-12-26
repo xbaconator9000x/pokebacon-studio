@@ -2,6 +2,8 @@
 
 **Objective: functional parity with all applicable [Hex Maniac Advance](https://github.com/haven1433/HexManiacAdvance) capabilities**, with a mobile-first Android/web implementation, safe original-ROM handling, and additional PokéBacon capabilities retained. This is an engineering target, **not** a statement that the editor already has parity.
 
+**Thirteenth HMA integration batch (draft):** [Reviewed text-as-hex and atomic range replacement](HMA_HEX_REVIEWED_REPLACE_DEV.md) adds staged range inspection, native GBA/ASCII conversion, bounded text search and equal-length multi-match replacement with a stale-review guard. Synthetic source-level tests passed; mobile UI and stock-native proof remain pending.
+
 **Twelfth HMA integration batch:** [Atomic linked HMA count-dependency groups](HMA_LINKED_GROUPS_DEV.md) can grow a fixed-count original HMA anchor and all 1–7 recognized dependent tables in one transaction, deriving related lengths from original TOML metadata and requiring exact manual pointer/count review. Saved groups reject partial membership and rollback on allocation failure. This is source/native-byte structural work, **not** automatic engine dependency discovery or gameplay verification.
 
 **Navigation integration:** [Hex address history and named-anchor jumps](HMA_HEX_NAVIGATION_DEV.md) provide mobile-safe source-ROM navigation across direct jumps, searches and pointer follows. It is an editor workflow improvement, not native gameplay verification.
