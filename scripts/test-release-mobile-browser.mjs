@@ -979,6 +979,21 @@ try{
  const downloadBvd=page.waitForEvent('download');await page.locator('#sourceBvdDownload').click();assert.deepEqual(new Uint8Array(fs.readFileSync(await (await downloadBvd).path())),bvd);
  await page.locator('[data-source-tab="build"]').click();const bvdZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedBvd=await readSourceZip(new Uint8Array(fs.readFileSync(await (await bvdZip).path())));assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='secondary').data,bvd);assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='primary').tiles,new Uint8Array(32));
  console.log('PASS actual mobile Advance Map BVD bank import, exact source ownership, undo/redo, cold reopen, BVD download and source ZIP');
+ // Individual native fields extend the same BVD bank and shared-owner transaction.
+ await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
+ await page.locator('details:has(#sourceAttrApply) summary').click();await page.locator('#sourceAttrIndex').fill('1');await page.locator('#sourceAttrIndex').dispatchEvent('change');
+ assert.equal(await page.locator('#sourceAttr_behavior').inputValue(),'165');await page.locator('#sourceAttr_behavior').fill('2');await page.locator('#sourceAttr_layer').fill('2');await page.locator('#sourceAttrApply').click();
+ assert.match(await page.locator('#sourceAttrRaw').innerText(),/0x2002/);assert.equal(await page.locator('#sourceBvdConfirm').isChecked(),false);
+ await page.locator('#sourceBvdConfirm').check();await page.locator('#sourceBvdQueue').click();
+ const attributeDraft=await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetBvdEdits[0]);
+ const {sourceMetatileAttributeFields}=await import('../dist/decomp-project.js');assert.equal(sourceMetatileAttributeFields(Uint8Array.from(attributeDraft.after),1).raw,0x2002);assert.deepEqual(parsePorymapBvd(Uint8Array.from(attributeDraft.after)).tiles,tileBytes);
+ await page.evaluate(()=>__releaseQA.undo());assert.deepEqual(await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetBvdEdits[0].after),[...bvd]);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
+ await page.locator('details:has(#sourceAttrApply) summary').click();await page.locator('#sourceAttrIndex').fill('1');await page.locator('#sourceAttrIndex').dispatchEvent('change');assert.match(await page.locator('#sourceAttrRaw').innerText(),/0x2002/);
+ await page.locator('[data-source-tab="build"]').click();const attributeZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedAttributes=await readSourceZip(new Uint8Array(fs.readFileSync(await (await attributeZip).path())));
+ assert.deepEqual(sourceTilesetMetatiles(exportedAttributes,'Town').banks.find(b=>b.kind==='secondary').data,Uint8Array.from(attributeDraft.after));
+ console.log('PASS actual mobile individual native behavior/layer fields, existing BVD graphics retained, owner approval, undo/redo, cold reopen and source ZIP');
 
 
 

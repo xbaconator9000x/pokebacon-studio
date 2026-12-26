@@ -80,3 +80,42 @@ test('static source tile rendering honors native index, flip and upper transpare
 
  f.delete(primary+'/tiles.png');await assert.rejects(sourceMapArtwork(f,'Town',[1]),/indexed PNG/);
 });
+test('native per-metatile attribute fields preserve unknown bits, original graphics and adjacent attributes',async()=>{
+ const {sourceMetatileAttributeFields,editSourceMetatileAttributes}=await import('../dist/decomp-project.js');
+ for(const family of ['RSE ','FRLG']){
+  const f=fixture(family),key='include/constants/metatile_behaviors.h';
+  f.set(key,b('enum { MB_NORMAL, MB_TALL_GRASS = 2, MB_LONG_GRASS, NUM_METATILE_BEHAVIORS };'));
+  const initial=sourceTilesetMetatiles(f,'Town').banks[1];assert.deepEqual(initial.behaviorLabels,[{value:0,name:'MB_NORMAL'},{value:2,name:'MB_TALL_GRASS'},{value:3,name:'MB_LONG_GRASS'}]);
+  const d=parsePorymapBvd(initial.data),v=new DataView(d.attributes.buffer),fr=family==='FRLG',raw=fr?0xbda6012a:0x1a7f;
+  if(fr)v.setUint32(0,raw,true);else v.setUint16(0,raw,true);
+  f.set(sa,d.attributes);
+  const bank=sourceTilesetMetatiles(f,'Town').banks[1],fields=sourceMetatileAttributeFields(bank.data,0);
+  assert.equal(fields.raw,raw);assert.equal(fields.fields.length,fr?4:2);
+  const changes=fr?{behavior:2,terrain:3,encounter:1,layer:2}:{behavior:2,layer:2};
+  const edited=editSourceMetatileAttributes(bank.data,0,changes),after=sourceMetatileAttributeFields(edited,0),mask=fields.fields.reduce((n,f)=>n|f.mask,0);
+  assert.equal((after.raw&~mask)>>>0,(raw&~mask)>>>0);
+  assert.deepEqual(Object.fromEntries(after.fields.map(f=>[f.key,f.value])),changes);
+  assert.deepEqual(parsePorymapBvd(edited).tiles,bank.tiles);assert.equal(sourceMetatileAttributeFields(edited,1).raw,sourceMetatileAttributeFields(bank.data,1).raw);
+  assert.throws(()=>editSourceMetatileAttributes(bank.data,0,{layer:3}),/Invalid layer/);
+  assert.throws(()=>editSourceMetatileAttributes(bank.data,0,{invented:1}),/Unknown/);
+  assert.throws(()=>editSourceMetatileAttributes(bank.data,2,{behavior:1}),/existing/);
+  const e=snapshotSourceBvdEdit(bank,edited,true),out=applySourceBvdEdits(f,{tilesetBvdEdits:[e]});
+  assert.deepEqual([...f].filter(([p,v])=>out.files.get(p)!==v).map(([p])=>p),[sa]);assert.deepEqual(sourceTilesetMetatiles(out.files,'Alias').banks[1].data,edited);
+ }
+});
+test('native individual field edit composes with BVD graphics import through existing project history and source ZIP',async()=>{
+ const {sourceMetatileAttributeFields,editSourceMetatileAttributes}=await import('../dist/decomp-project.js');
+ const {files,settings}=await importSourceEntries(fixture(),'Field editor'),p=newProject();p.sourceEngine=settings;const before=captureEdit(p),bank=sourceTilesetMetatiles(files,'Town').banks[1],d=parsePorymapBvd(bank.data);
+ d.tiles[5]=42;const imported=encodePorymapBvd(d.family,d.tiles,d.attributes),local=editSourceMetatileAttributes(imported,1,{behavior:5,layer:2});
+ assert.equal(parsePorymapBvd(local).tiles[5],42);settings.tilesetBvdEdits=[snapshotSourceBvdEdit(bank,local,true)];validateProject(p);const e=finishEdit(p,before);applyEdit(p,e);assert.equal(p.sourceEngine.tilesetBvdEdits,undefined);applyEdit(p,e,true);
+ const next=newProject();restore(next,snapshot(p));const out=prepareSourceExport(files,next.sourceEngine,next);const zip=await readSourceZip(new Uint8Array(await makeZip([...out.files]).arrayBuffer()));
+ assert.deepEqual(sourceTilesetMetatiles(zip,'Alias').banks[1].data,local);assert.deepEqual(out.report.changes.map(c=>c.path).sort(),[st,sa].sort());
+ assert.equal(sourceMetatileAttributeFields(local,1).raw,0x2305);
+});
+test('native FireRed reserved empty layout slots remain untouched and do not block attribute editing',async()=>{
+ const {editSourceMetatileAttributes}=await import('../dist/decomp-project.js'),f=fixture('FRLG'),p='data/layouts/layouts.json',j=JSON.parse(new TextDecoder().decode(f.get(p)));
+ j.layouts.unshift({});j.layouts.push({});const raw=b(JSON.stringify(j));f.set(p,raw);
+ const bank=sourceTilesetMetatiles(f,'Town').banks[1],edited=editSourceMetatileAttributes(bank.data,0,{behavior:3,layer:2}),out=applySourceBvdEdits(f,{tilesetBvdEdits:[snapshotSourceBvdEdit(bank,edited,true)]});
+ assert.equal(out.files.get(p),raw);assert.deepEqual(sourceTilesetMetatiles(out.files,'Alias').banks[1].data,edited);
+ const invalid=new Map(f);j.layouts.push({width:1});invalid.set(p,b(JSON.stringify(j)));assert.throws(()=>sourceTilesetMetatiles(invalid,'Town'),/Ambiguous layout IDs/);
+});

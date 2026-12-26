@@ -220,7 +220,11 @@ function sourceMapIndex(files){
   const names=[];for(const label of groups.group_order){if(!pathName(label)||!Array.isArray(groups[label]))mapError('Unknown map group.');for(const name of groups[label]){if(!pathName(name))mapError('Invalid map directory.');names.push(name);}}
   if(!names.length||names.length>4096||new Set(names).size!==names.length)mapError('Ambiguous map directories.');
   const layoutDoc=strictJSON(files,paths.layouts).parsed;if(!Array.isArray(layoutDoc.layouts))mapError('Missing layouts.');
-  const layouts=new Map();for(const l of layoutDoc.layouts){if(!l||!pathName(l.id)||layouts.has(l.id))mapError('Ambiguous layout IDs.');layouts.set(l.id,l);}
+  const layouts=new Map();for(const l of layoutDoc.layouts){
+    // Native FireRed reserves table slots as literal empty objects. They
+    // have no editable ID; preserve the raw layout table without renumbering.
+    if(l&&typeof l==='object'&&!Array.isArray(l)&&Object.keys(l).length===0)continue;
+    if(!l||!pathName(l.id)||layouts.has(l.id))mapError('Ambiguous layout IDs.');layouts.set(l.id,l);}
   return {names,layouts,paths};
 }
 export function sourceMapSupported(files){try{sourceMapIndex(files);return true;}catch{return false;}}
@@ -559,6 +563,31 @@ export function encodePorymapBvd(family,tiles,attributes){
  if(!width||!(tiles instanceof Uint8Array)||!(attributes instanceof Uint8Array)||!int(count,1,1024)||attributes.length!==count*width)bvdError('Invalid exact metatile/attribute pair.');
  const b=new Uint8Array(8+tiles.length+attributes.length);new DataView(b.buffer).setUint32(0,count,true);b.set(tiles,4);b.set(attributes,4+tiles.length);b.set(enc.encode(family),b.length-4);return b;
 }
+// Field editor over the same original-count BVD bank, not a replacement
+// for the raw import. Unsigned masks preserve all reserved attribute bits.
+const metatileFields=family=>family==='RSE '?[
+ {key:'behavior',mask:0xff,shift:0,max:255},{key:'layer',mask:0xf000,shift:12,max:2}
+]:family==='FRLG'?[
+ {key:'behavior',mask:0x1ff,shift:0,max:511},{key:'terrain',mask:0x3e00,shift:9,max:3},
+ {key:'encounter',mask:0x07000000,shift:24,max:2},{key:'layer',mask:0x60000000,shift:29,max:2}
+]:[];
+export function sourceMetatileAttributeFields(bytes,index){
+ const d=parsePorymapBvd(bytes);if(!int(index,0,d.count-1))bvdError('Choose an existing metatile index.');
+ const v=new DataView(d.attributes.buffer,d.attributes.byteOffset,d.attributes.byteLength),w=bvdWidth(d.family),raw=w===2?v.getUint16(index*w,true):v.getUint32(index*w,true);
+ const fields=metatileFields(d.family).map(f=>({...f,value:(raw&f.mask)>>>f.shift}));
+ return {family:d.family,index,raw,fields};
+}
+export function editSourceMetatileAttributes(bytes,index,changes){
+ const d=parsePorymapBvd(bytes),current=sourceMetatileAttributeFields(bytes,index);
+ if(!changes||typeof changes!=='object'||Array.isArray(changes)||Object.keys(changes).some(k=>!current.fields.some(f=>f.key===k)))bvdError('Unknown metatile attribute field.');
+ let raw=current.raw;for(const f of current.fields){if(!own(changes,f.key))continue;const n=changes[f.key];if(n===f.value)continue;
+  if(!int(n,0,f.max))bvdError('Invalid '+f.key+' value for native attribute packing.');
+  raw=((raw&~f.mask)|(n<<f.shift))>>>0;
+ }
+ const w=bvdWidth(d.family),v=new DataView(d.attributes.buffer,d.attributes.byteOffset,d.attributes.byteLength);
+ if(w===2)v.setUint16(index*w,raw,true);else v.setUint32(index*w,raw,true);
+ return encodePorymapBvd(d.family,d.tiles,d.attributes);
+}
 function bvdHeader(src){
  const out=new Map();for(const m of src.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)){
   const field=k=>[...m[2].matchAll(new RegExp('\\.'+k+'\\s*=\\s*([A-Za-z_]\\w*)\\s*,','g'))],tiles=field('metatiles'),attrs=field('metatileAttributes'),sec=field('isSecondary');
@@ -597,9 +626,28 @@ function bvdProfile(files,paths){
  const configured=paths.cfg.get('base_game_version');if(configured&&((family==='FRLG'&&!/firered/i.test(configured))||(family==='RSE '&&!/emerald|ruby/i.test(configured))))bvdError('Porymap base game conflicts with detected source.');
  return{family,width:w,split,total};
 }
+function nativeBehaviorLabels(files,paths,family){
+ const max=family==='FRLG'?511:255,p=paths.cfg.get('filepath/metatile_behaviors')||'include/constants/metatile_behaviors.h';
+ try{
+  const src=fileText(files,safeRelative(p)).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),out=new Map();
+  const enumMatches=[...src.matchAll(/\benum(?:\s+[A-Za-z_]\w*)?\s*\{([^{}]*)\}/g)].filter(m=>/\bMB_NORMAL\b/.test(m[1]));
+  if(enumMatches.length===1){
+   let value=0;for(const row of enumMatches[0][1].split(',')){
+    if(!row.trim())continue;const m=/^\s*([A-Za-z_]\w*)(?:\s*=\s*(0x[0-9a-f]+|\d+))?\s*$/i.exec(row);
+    if(!m)return[];if(m[2]!==undefined)value=Number(m[2]);
+    if(m[1].startsWith('MB_')&&int(value,0,max)&&!out.has(value))out.set(value,m[1]);value++;
+   }
+  }else if(!enumMatches.length){
+   for(const [,name,number] of src.matchAll(/^\s*#define\s+(MB_[A-Z0-9_]+)\s+(0x[0-9a-f]+|\d+)\s*$/gmi)){
+    const value=Number(number);if(int(value,0,max)&&!out.has(value))out.set(value,name);
+   }
+  }
+  return out.get(0)==='MB_NORMAL'?[...out].map(([value,name])=>({value,name})):[];
+ }catch{return[];}
+}
 export function sourceTilesetMetatiles(files,name){
  const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),paths=index.paths,profile=bvdProfile(files,paths);
- const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),src=fileText(files,mp),banks=[],problems=[];
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),src=fileText(files,mp),banks=[],problems=[],behaviorLabels=nativeBehaviorLabels(files,paths,profile.family);
  for(const [kind,label] of [['primary',m.primaryTileset],['secondary',m.secondaryTileset]]){
   try{
    const bank=h.get(label),secondary=kind==='secondary';
@@ -614,7 +662,7 @@ export function sourceTilesetMetatiles(files,name){
    if(!tilePath.startsWith(folder+'/')||!attrPath.startsWith(folder+'/')||tilePath===attrPath)bvdError('Source file outside its verified bank.');
    const tiles=files.get(tilePath),attributes=files.get(attrPath),data=encodePorymapBvd(profile.family,tiles,attributes),count=tiles.length/16;
    if(count>(secondary?profile.total-profile.split:profile.split))bvdError('Source bank exceeds native capacity.');
-   banks.push({name,kind,label,owners,tilePath,attrPath,symbols:[bank.tiles,bank.attrs],declaration:mp,family:profile.family,count,tiles:tiles.slice(),attributes:attributes.slice(),data});
+   banks.push({name,kind,label,owners,tilePath,attrPath,symbols:[bank.tiles,bank.attrs],declaration:mp,family:profile.family,count,behaviorLabels,tiles:tiles.slice(),attributes:attributes.slice(),data});
   }catch(e){problems.push(e.message);}
  }
  return {banks,problems};

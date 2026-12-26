@@ -49,7 +49,8 @@
       "evidence": [
         "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified.",
         "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified.",
-        "Fixed native source rectangular copy/move, horizontal/vertical reversal and 90/180-degree cell rotations; collision/elevation retained, overlap snapshot, explicit vacated cell fill and original layout ownership. Events/connection coordinates remain untouched, not full Porymap shift parity. See PORYMAP_SOURCE_RECTANGLE_DEV.md."
+        "Fixed native source rectangular copy/move, horizontal/vertical reversal and 90/180-degree cell rotations; collision/elevation retained, overlap snapshot, explicit vacated cell fill and original layout ownership. Events/connection coordinates remain untouched, not full Porymap shift parity. See PORYMAP_SOURCE_RECTANGLE_DEV.md.",
+        "Individual native metatile behavior/layer fields (RSE/FRLG), FRLG terrain/encounter fields with native masks, source enum/define behavior labels where resolvable; all reserved bits and other tile words preserved, same BVD bank/owner/history/export. See PORYMAP_NATIVE_ATTRIBUTES_DEV.md. Full Porymap parity not verified."
       ]
     },
     {
@@ -378,7 +379,8 @@
       "requirement": "8x8 indexed tile/metatile editing, flip/palette and true 2/3 layers",
       "status": "not_verified",
       "evidence": [
-        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified.",
+        "Individual native metatile behavior/layer fields (RSE/FRLG), FRLG terrain/encounter fields with native masks, source enum/define behavior labels where resolvable; all reserved bits and other tile words preserved, same BVD bank/owner/history/export. See PORYMAP_NATIVE_ATTRIBUTES_DEV.md. Full Porymap parity not verified."
       ]
     },
     {
@@ -389,7 +391,9 @@
       ],
       "requirement": "Behavior/layer/FR encounter/terrain attributes and named labels, bitmask validation",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Individual native metatile behavior/layer fields (RSE/FRLG), FRLG terrain/encounter fields with native masks, source enum/define behavior labels where resolvable; all reserved bits and other tile words preserved, same BVD bank/owner/history/export. See PORYMAP_NATIVE_ATTRIBUTES_DEV.md. Full Porymap parity not verified."
+      ]
     },
     {
       "id": "PM-TIL-03",
