@@ -66,7 +66,7 @@
         "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/Models/PokemonModel.cs#L835-L905",
         "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/Selection.cs#L179-L211"
       ],
-      "evidence": "Guarded named fixed-width numeric field /decimal-row/field locator with @!put, matched TOML, complete field byte width and overlap/stale refusal, existing typed layout and shared overlay. Other syntax and HMA desktop output still not verified."
+      "evidence": "Guarded named fixed-width numeric field /decimal-row/field locator with @!put, matched TOML, complete field byte width and overlap/stale refusal, existing typed layout and shared overlay. Other syntax and HMA desktop output still not verified. Named field export reproduces the exact original sparse overlay with complete numeric fields, embeds source and original TOML checksums, and reimports through the actual same editor. Nonmatching tables, pointers and relocated metadata remain refused."
     },
     {
       "id": "HMA-FMT-05",
