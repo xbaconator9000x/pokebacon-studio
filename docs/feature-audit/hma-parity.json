@@ -166,9 +166,10 @@
           "dist/hma-hex-ui.js"
         ],
         "tests": [
-          "tests/hma-table-workspace.test.js"
+          "tests/hma-table-workspace.test.js",
+          "scripts/test-release-mobile-browser.mjs"
         ],
-        "limitations": "HMA TOML source imported losslessly; no full arbitrary metadata schema/writeback or rewriting unsupported anchors."
+        "limitations": "Original-source UTF-8 TOML import/export preserves unknown text; exact HMA reopening of a compiled pair with relocated metadata remains unverified."
       }
     },
     {
@@ -1499,7 +1500,20 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-raw-automation.js",
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js"
+        ],
+        "tests": [
+          "tests/hma-raw-automation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Reviewed explicit raw-put .hma subset only; game/revision and optional exact source checksum, strict refusal of implicit typed data/anchors, code, Python and file I/O. Actual Node tests passed; hosted mobile, upstream HMA reapply and native behavior remain separate."
+      }
     },
     {
       "id": "HMA-SCR-11",

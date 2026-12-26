@@ -533,6 +533,35 @@ try{
  await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-thumb-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-thumb-reimport');await __releaseQA.openWorkspace('hex');},Array.from(thumbExport));
  await gotoHex('0x1E180');await page.locator('#hmaThumb').click();await page.locator('#hmaThumbInspect').click();assert.equal(await page.locator('#hmaThumbAssembly').inputValue(),'movs r0, #11\nadds r0, #2\nbx lr\nnop');
  console.log('PASS actual mobile HMA Thumb code size, review invalidation, explicit region confirmation, history, cold reopen and exact export/reimport');
+ // Real HMA file loading, explicit raw script preview/stage, exact export and
+ // metadata sidecar export. No script interpreter or raw game fixtures in CI.
+ const makeFormatFixture=async(id)=>page.evaluate(async key=>{
+  const {syntheticROM}=await import('/__fixture.mjs'),{GbaMaps}=await import('/rom.js');
+  const rom=syntheticROM();const reader=await new GbaMaps(rom,'HMA-format-fixture.gba').discover();
+  __releaseQA.attachROM(reader,key);globalThis.__formatFixtureBytes=Array.from(reader.bytes);await __releaseQA.openWorkspace('hex');
+ },id);
+ const formatStage=id=>page.evaluate(k=>__releaseQA.project().hexStudio?.sources?.[k]?.patches||[],id);
+ const formatId='hma-format-fixture';
+ const rawScript='# test\n@!game(TEST1) @1E1B0 @!put(FF)\n@!game(TEST0) @1E1B0 @!put(1234)\n@!game(All) @1E1C0 @!put(5678)\n';
+ const loadHma=async raw=>{await page.locator('#hmaScriptFile').setInputFiles({name:'fixture.hma',mimeType:'text/plain',buffer:Buffer.from(raw)});await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('File loaded'));};
+ await makeFormatFixture(formatId);await gotoHex('0x1E1B0');await page.locator('#hmaScriptImport').click();
+ await loadHma('@1E1B0 .python\n.end');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('unsupported HMA syntax'));assert.equal((await formatStage(formatId)).length,0);
+ await loadHma(rawScript);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('4 changed byte(s)'));
+ assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptConfirm').click();assert.equal(await page.locator('#hmaScriptApply').isEnabled(),true);assert.equal((await formatStage(formatId)).length,0);
+ await page.locator('#hmaScriptText').fill(rawScript+'# changed after review\n');assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('4 changed byte(s)'));
+ await page.locator('#hmaScriptConfirm').click();await assertHexFit();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));
+ const formatEdits=await formatStage(formatId);assert.deepEqual(formatEdits.map(r=>[r.at,r.after]),[[0x1E1B0,0x12],[0x1E1B1,0x34],[0x1E1C0,0x56],[0x1E1C1,0x78]]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await formatStage(formatId)).length,0);await page.evaluate(()=>__releaseQA.redo());assert.deepEqual(await formatStage(formatId),formatEdits);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await formatStage(formatId),formatEdits);
+ await makeFormatFixture(formatId);await page.locator('[data-hex-tab="changes"]').click();const hmaDownload=page.waitForEvent('download');await page.locator('#hmaExportHma').click();const hmaFile=await hmaDownload;assert.match(hmaFile.suggestedFilename(),/_raw\.hma$/);const exportText=fs.readFileSync(await hmaFile.path(),'utf8');assert.match(exportText,/PokeBacon source SHA-256: [0-9a-f]{64}/);assert.match(exportText,/@1E1B0 @!put\(1234\)/);
+ const formatRomDownload=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const formatRom=fs.readFileSync(await (await formatRomDownload).path());const formatExpected=Buffer.from(await page.evaluate(()=>__formatFixtureBytes));for(const p of formatEdits){assert.equal(formatExpected[p.at],p.before);formatExpected[p.at]=p.after;}assert.deepEqual(formatRom,formatExpected);
+ await page.locator('[data-hex-tab="metadata"]').click();const rawToml='# original metadata\n[[NamedAnchors]]\nName = "format.demo"\nAddress = 0x1E1D0\nFormat = "[value.]1"\n[Unknown]\nCustom = "retained"\n';
+ await page.locator('#hmaTomlInput').setInputFiles({name:'HMA-format-fixture.toml',mimeType:'text/plain',buffer:Buffer.from(rawToml)});await page.waitForFunction(()=>document.querySelector('#hmaTomlExport')&&!document.querySelector('#hmaTomlExport').disabled);
+ const tomlDownload=page.waitForEvent('download');await page.locator('#hmaTomlExport').click();const toml=await tomlDownload;assert.match(toml.suggestedFilename(),/\.toml$/);assert.equal(fs.readFileSync(await toml.path(),'utf8'),rawToml);
+ const second='hma-format-reimport';await makeFormatFixture(second);await gotoHex('0x1E1B0');await page.locator('#hmaScriptImport').click();await loadHma(exportText);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('Embedded source SHA-256 matches'));
+ await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));assert.deepEqual(await formatStage(second),formatEdits);
+ console.log('PASS actual mobile HMA raw .hma file preview, refusal, exact source binding, undo/reopen, exact export/reimport, retained .toml sidecar export');
+
 
 
  }
