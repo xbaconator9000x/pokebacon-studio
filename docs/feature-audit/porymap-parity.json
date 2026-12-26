@@ -5,7 +5,7 @@
     "documentation": "https://huderlem.github.io/porymap/",
     "repository": "https://github.com/huderlem/porymap"
   },
-  "policy": "Additive source-authoritative map adapter to existing PokéBacon canvas and editors; retain unknown source data, no duplicate tools or claim of arbitrary binary support.",
+  "policy": "Additive source-authoritative map adapter to existing Pok\u00e9Bacon canvas and editors; retain unknown source data, no duplicate tools or claim of arbitrary binary support.",
   "requirements": [
     {
       "id": "PM-PRJ-01",
@@ -106,7 +106,9 @@
       ],
       "requirement": "Contiguous and noncontiguous bucket fills",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded fixed-layout source bucket fill (connected and all matching cells), field-selective masks and shared layout/history/export checks; docs/feature-audit/PORYMAP_SOURCE_BUCKET_DEV.md. Full Porymap parity not verified."
+      ]
     },
     {
       "id": "PM-MAP-03",

@@ -92,3 +92,25 @@ test('existing event elevation and object movement bounds roundtrip exactly with
  const forged=structuredClone(e);forged.events[0].fields[0].before=0;assert.throws(()=>applySourceMapEdits(f,{mapEdits:[forged]}),/Original event property changed/);
  const {files,settings}=await importSourceEntries(f,'event props');const p=newProject();p.sourceEngine=settings;const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const change=finishEdit(p,before);applyEdit(p,change);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,change,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(files,next.sourceEngine,next).files]).arrayBuffer()));assert.deepEqual(sourceMapView(zipped,'Town').events.map(x=>x.properties),[{elevation:4,movement_range_x:15,movement_range_y:2},{elevation:3}]);
 });
+
+test('source bucket uses cardinal adjacency and selective masks, preserves other bits and queues exact bytes',async()=>{
+ const {fillSourceMap}=await import('../dist/decomp-project.js'),f=fixture(),v=sourceMapView(f,'Town'),original=v.blocks.slice();
+ const connected=fillSourceMap(v,original,0,2,{field:'metatile',region:'connected'});
+ assert.deepEqual(connected,{blocks:[0x3002,0x3402,0x3002,0x3001],changed:1});
+ const all=fillSourceMap(v,original,0,2,{field:'metatile',region:'all'});
+ assert.deepEqual(all,{blocks:[0x3002,0x3402,0x3002,0x3002],changed:2});
+ assert.deepEqual(fillSourceMap(v,original,0,0x0800,{field:'collision'}),{blocks:[0x3801,0x3402,0x3802,0x3801],changed:3});
+ assert.deepEqual(fillSourceMap(v,original,0,0x9000,{field:'elevation'}),{blocks:[0x9001,0x9402,0x9002,0x9001],changed:4});
+ assert.deepEqual(fillSourceMap(v,original,0,0x6402,{field:'block',region:'all'}),{blocks:[0x6402,0x3402,0x3002,0x6402],changed:2});
+ assert.deepEqual(fillSourceMap(v,original,0,1),{blocks:original,changed:0});
+ assert.deepEqual(v.blocks,original);
+ const e=snapshotSourceMapEdit(v,{blocks:all.blocks});const out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.deepEqual(sourceMapView(out.files,'Town').blocks,all.blocks);
+ for(const [path,bytes] of f)if(path!==bin)assert.equal(out.files.get(path),bytes,path);
+ assert.throws(()=>fillSourceMap(v,original,0,999),/original layout/);
+ assert.throws(()=>fillSourceMap(v,original,4,1),/Invalid/);
+ assert.throws(()=>fillSourceMap(v,[0,1],0,1),/Invalid/);
+ assert.throws(()=>fillSourceMap(v,original,0,1,{field:'constructor'}),/Invalid/);
+ assert.throws(()=>fillSourceMap(v,original,0,1,{region:'diagonal'}),/Invalid/);
+ const shared=sourceMapView(fixture(true),'Town');assert.throws(()=>snapshotSourceMapEdit(shared,{blocks:all.blocks}),/shared/);
+});

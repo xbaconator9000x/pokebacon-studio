@@ -60,6 +60,33 @@ export function readLayoutBlocks(files, layout) {
 export const blockMetatile = v => v & 0x3ff;
 export const blockCollision = v => (v >> 10) & 3;
 export const blockElevation = v => v >> 12;
+// Source map bucket fill uses the same bounded, reviewed 16-bit layout model
+// as the single-cell editor. Matching only one field never alters other fields.
+export function fillSourceMap(view, blocks, seed, replacement, {field='metatile', region='connected'}={}) {
+ const masks={metatile:0x3ff,collision:0xc00,elevation:0xf000,block:0xffff};
+ const mask=Object.hasOwn(masks,field)?masks[field]:undefined;
+ const word=v=>Number.isInteger(v)&&v>=0&&v<=0xffff;
+ const {width,height}=view;
+ if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height!==view.blocks.length||
+    blocks.length!==view.blocks.length||!Array.from(blocks).every(word)||!Number.isInteger(seed)||seed<0||seed>=blocks.length||
+    !word(replacement)||mask===undefined||!['connected','all'].includes(region))throw Error('Invalid bounded source map fill.');
+ const allowed=new Set(Array.from(view.blocks,blockMetatile));
+ if((mask&0x3ff)&&!allowed.has(blockMetatile(replacement)))throw Error('Use only metatiles already present on this original layout.');
+ const original=blocks[seed]&mask,target=replacement&mask,next=Array.from(blocks);
+ if(original===target)return {blocks:next,changed:0};
+ let changed=0;
+ const paint=i=>{if((blocks[i]&mask)!==original)return false;next[i]=(blocks[i]&~mask)|target;changed++;return true;};
+ if(region==='all'){for(let i=0;i<blocks.length;i++)paint(i);}
+ else {
+  const visited=new Uint8Array(blocks.length),queue=[seed];visited[seed]=1;
+  const add=i=>{if(!visited[i]){visited[i]=1;queue.push(i);}};
+  for(let at=0;at<queue.length;at++){const i=queue[at];if(!paint(i))continue;
+   const x=i%width,y=Math.floor(i/width);
+   if(x>0)add(i-1);if(x+1<width)add(i+1);if(y>0)add(i-width);if(y+1<height)add(i+width);
+  }
+ }
+ return {blocks:next,changed};
+}
 export function writeLayoutBlocks(files, layout, blocks) {
   const n = layout.width * layout.height;
   if (blocks.length !== n) throw new Error('Block count does not match the layout size.');

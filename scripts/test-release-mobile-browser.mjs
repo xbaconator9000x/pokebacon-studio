@@ -817,6 +817,34 @@ try{
  const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"elevation":4,"movement_range_x":5,"movement_range_y":2,"script":"Event_X"}]}\n');
  assert.equal(read.connections[0].offset,-1);assert.equal(sourceMapView(exported,'Neighbor').connections[0].offset,1);assert.equal(new TextDecoder().decode(exported.get('data/maps/Neighbor/map.json')),'{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":1,"direction":"down","custom":1e5}]}\n');
  console.log('PASS actual mobile source map cell, header and event position, history, cold reopen and source ZIP readback');
+ // Review contiguous versus all matching cells through actual phone controls.
+ await page.evaluate(()=>__releaseQA.source().open('maps'));
+ await page.locator('#sourceMapGrid').click({position:{x:36,y:36}});
+ await page.locator('#sourceMapTile').selectOption('2');
+ await page.locator('details:has(#sourceMapFillApply) summary').click();
+ await page.locator('#sourceMapFillApply').click();
+ assert.match(await page.locator('#sourceStatus').innerText(),/1 matching cells/);
+ await page.locator('#sourceMapQueue').click();
+ assert.deepEqual(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].cells),[{at:0,before:0x3001,after:0x5402},{at:3,before:0x3001,after:0x3002}]);
+ await page.evaluate(()=>__releaseQA.undo());await page.evaluate(()=>__releaseQA.source().open('maps'));
+ // Full elevation bucket includes disconnected regions; only matching elevation bits change.
+ await page.locator('#sourceMapGrid').click({position:{x:36,y:36}});
+ await page.locator('#sourceMapElevation').fill('9');
+ await page.locator('details:has(#sourceMapFillApply) summary').click();
+ await page.locator('#sourceMapFillField').selectOption('elevation');
+ await page.locator('#sourceMapFillRegion').selectOption('all');
+ await page.locator('#sourceMapFillApply').click();
+ assert.match(await page.locator('#sourceStatus').innerText(),/3 matching cells/);
+ await page.locator('#sourceMapQueue').click();
+ assert.deepEqual(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].cells),[{at:0,before:0x3001,after:0x5402},{at:1,before:0x3402,after:0x9402},{at:2,before:0x3002,after:0x9002},{at:3,before:0x3001,after:0x9001}]);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ await page.locator('[data-source-tab="build"]').click();const fillDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();
+ const filled=await readSourceZip(new Uint8Array(fs.readFileSync(await (await fillDownload).path())));assert.deepEqual(sourceMapView(filled,'Town').blocks,[0x5402,0x9402,0x9002,0x9001]);
+ // Restore known pre-bucket fixture for subsequent Porymap workflows.
+ await page.evaluate(()=>__releaseQA.change(()=>{__releaseQA.project().sourceEngine.mapEdits[0].cells=__releaseQA.project().sourceEngine.mapEdits[0].cells.filter(c=>c.at===0);}));
+ console.log('PASS actual mobile connected and all-matching source bucket fill, exact fields, queue, undo, cold reopen and ZIP readback');
+
 
  await page.evaluate(()=>__releaseQA.source().open('maps'));
  const poryCfg='# Porymap export\nbase_game_version=pokeemerald\nblock_metatile_id_mask=0x3ff\nprefabs_filepath=prefabs.json\n';
