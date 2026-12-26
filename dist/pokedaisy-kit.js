@@ -6,11 +6,11 @@ import {crc32,makeZip} from './zip.js';
 // Edited layouts below use the five exact ROM-header pointers observed in
 // the two authorized clean originals, NOT discovery from the final header.
 const stock=Object.freeze([
- {sha256:'3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac',code:'BPRE',revision:0,crc:3716707868,label:'FireRed US 1.0',engine:'firered',base:'firered_rev0_retail',tables:{species:0x245ee0,moves:0x247094,baseStats:0x254784,items:0x3db028,battleMoves:0x250c04,itemCount:375},pc:0x03005010},
- {sha256:'a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af',code:'BPEE',revision:0,crc:521931003,label:'Emerald US 1.0',engine:'emerald',base:'emerald_retail',tables:{species:0x3185c8,moves:0x31977c,baseStats:0x3203cc,items:0x5839a0,battleMoves:0x31c898,itemCount:377},pc:0x03005d94},
- {sha256:'2f978f635b9593f6ca26ec42481c53a6b39f6cddd894ad5c062c1419fac58825',code:'BPGE',revision:1,crc:3674205420,label:'LeafGreen US 1.1',engine:'firered',base:'leafgreen_rev1_retail'},
- {sha256:'0d80909998a901c7edef5942068585bc855a85aec7e083aa6aeff84a5b2f8ec0',code:'AXVE',revision:1,crc:1633949046,label:'Ruby US 1.1',engine:'emerald',base:'ruby'},
- {sha256:'02ca41513580a8b780989dee428df747b52a0b1a55bec617886b4059eb1152fb',code:'AXPE',revision:2,crc:2630107406,label:'Sapphire US 1.2',engine:'emerald',base:'sapphire'},
+ {sha256:'3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac',code:'BPRE',revision:0,crc:3716707868,label:'FireRed US 1.0',engine:'firered',base:'firered_rev0_retail',dexBase:'POKEDEX_FIRERED_REV0',evolutions:0x08259754,tables:{species:0x245ee0,moves:0x247094,baseStats:0x254784,items:0x3db028,battleMoves:0x250c04,itemCount:375},pc:0x03005010},
+ {sha256:'a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af',code:'BPEE',revision:0,crc:521931003,label:'Emerald US 1.0',engine:'emerald',base:'emerald_retail',dexBase:'POKEDEX_EMERALD',evolutions:0x0832531c,tables:{species:0x3185c8,moves:0x31977c,baseStats:0x3203cc,items:0x5839a0,battleMoves:0x31c898,itemCount:377},pc:0x03005d94},
+ {sha256:'2f978f635b9593f6ca26ec42481c53a6b39f6cddd894ad5c062c1419fac58825',code:'BPGE',revision:1,crc:3674205420,label:'LeafGreen US 1.1',engine:'firered',base:'leafgreen_rev1_retail',dexBase:'POKEDEX_LEAFGREEN_REV1',evolutions:0x082597a4},
+ {sha256:'0d80909998a901c7edef5942068585bc855a85aec7e083aa6aeff84a5b2f8ec0',code:'AXVE',revision:1,crc:1633949046,label:'Ruby US 1.1',engine:'emerald',base:'ruby',dexBase:'POKEDEX_RUBY',evolutions:0x08203b80},
+ {sha256:'02ca41513580a8b780989dee428df747b52a0b1a55bec617886b4059eb1152fb',code:'AXPE',revision:2,crc:2630107406,label:'Sapphire US 1.2',engine:'emerald',base:'sapphire',dexBase:'POKEDEX_SAPPHIRE',evolutions:0x08203b10},
 ].map(p=>Object.freeze({...p,...(p.tables?{tables:Object.freeze(p.tables)}:{})})));
 export const POKEDAISY_KIT_PROFILES=stock;
 const SIZE=0x1000000, BASE=0x08000000, SPECIES=412, MOVES=355, MAX_ROM=0x2000000;
@@ -68,13 +68,13 @@ function checkAllowedChanges(original,final,p){
  if(final.length!==original.length)fail('This game kit cannot prove resized or relocated ROM data yet.');
  if(!p.tables){
   if(changed(original,final,0,original.length))fail('Edited '+p.label+' layouts are not verified yet. Use the unmodified ROM or wait for its reviewed adapter.');
-  return {nameRows:0,speciesRows:0,moveRows:0,itemRows:0,changedBytes:0};
+  return {nameRows:0,speciesRows:0,moveRows:0,itemRows:0,evolutionRows:0,changedBytes:0};
  }
  const t=p.tables;
  for(const [key,at] of Object.entries({species:324,moves:328,baseStats:444,items:456,battleMoves:460})){
   if(ptr(original,at)!==t[key]||ptr(final,at)!==t[key])fail('A data table moved or its owner changed. This kit only accepts the reviewed fixed layout.');
  }
- const ranges=[],counts={nameRows:0,speciesRows:0,moveRows:0,itemRows:0,changedBytes:0};
+ const ranges=[],counts={nameRows:0,speciesRows:0,moveRows:0,itemRows:0,evolutionRows:0,changedBytes:0};
  const row=(start,end,kind,check)=>{
   if(start<0x200||end>original.length)fail('A reviewed table is outside the ROM.');
   ranges.push([start,end]);if(changed(original,final,start,end)){check(final.subarray(start,end));counts[kind]++;}
@@ -83,6 +83,7 @@ function checkAllowedChanges(original,final,p){
   const n=t.species+i*11,s=t.baseStats+i*28;
   row(n,n+11,'nameRows',checkName);
   row(s,s+8,'speciesRows',v=>{if(v.subarray(0,6).some(n=>n===0)||v[6]>17||v[7]>17)fail('Invalid base stats or type in the fixed native species table.');});
+  const evo=p.evolutions-BASE+i*5*8;row(evo,evo+5*8,'evolutionRows',()=>{});
  }
  for(let i=1;i<MOVES;i++){
   const n=t.moves+i*13,m=t.battleMoves+i*12;
@@ -104,6 +105,46 @@ function checkAllowedChanges(original,final,p){
  for(let i=pos;i<original.length;i++)if(original[i]!==final[i])fail('Unverified edit at ROM offset 0x'+hex(i,6)+'. Code, maps, expanded or relocated data require a reviewed adapter.');
  return counts;
 }
+// Exact known-table evolution validation. The helper does not discover tables or
+// grant an unknown ROM a supported profile. A caller must know the native layout.
+// PokéDaisy's table-shaped reader requires the FIRST decoded link for species 1
+// to be species 2 with an explicit Level requirement. Default 16 silently drops
+// every evolution if a reviewed hack has changed that level.
+export function derivePokedaisyEvolutionLayout(input,{scheme='VANILLA',table,perMon=5,record=8,speciesCount=SPECIES,itemCount,probeLevel}={}){
+ const b=bytes(input),off=table-BASE;
+ if(scheme!=='VANILLA'||!Number.isInteger(table)||off<0x200||off%2||
+    !Number.isInteger(perMon)||perMon<1||perMon>32||![6,8].includes(record)||
+    !Number.isInteger(speciesCount)||speciesCount<3||speciesCount>4096||
+    off+speciesCount*perMon*record>b.length||
+    (itemCount!==undefined&&(!Number.isInteger(itemCount)||itemCount<2||itemCount>65536)))
+  fail('Evolution table is outside the reviewed VANILLA layout; this kit cannot prove Pokédex evolution data.');
+ const view=new DataView(b.buffer,b.byteOffset,b.byteLength),levels=new Set([4,8,9,10,11,12,13,14]);
+ let edgeCount=0,sourceCount=0,first=null;
+ for(let species=0;species<speciesCount;species++){
+  let seen=0;
+  for(let i=0;i<perMon;i++){
+   const o=off+(species*perMon+i)*record,m=view.getUint16(o,true),p=view.getUint16(o+2,true),to=view.getUint16(o+4,true),pad=record===8?view.getUint16(o+6,true):0;
+   if(!m){
+    if(p||to||pad)fail('Evolution table has a nonempty inactive record for species '+species+'; layout not verified.');
+    continue;
+   }
+   if(!species||m>15||!to||to===species||to>=speciesCount||pad||
+      (levels.has(m)&&(p<1||p>100))||([6,7].includes(m)&&(!p||(itemCount!==undefined&&p>=itemCount))))
+    fail('Unsupported evolution record for species '+species+'; this kit cannot guarantee complete Pokédex evolutions.');
+   if(species===1&&!first)first={m,p,to};
+   edgeCount++;seen++;
+  }
+  if(seen)sourceCount++;
+ }
+ // Method 13 also maps to a plain level requirement in upstream DexDetails.
+ if(!first||![4,13].includes(first.m)||first.to!==2||!levels.has(first.m)||first.p<1||first.p>100)
+  fail('Pokédex evolution probe cannot be represented: the first species must first evolve by level into species 2. No kit saved.');
+ if(probeLevel!==undefined&&probeLevel!==first.p)fail('Pokédex evolution probe level does not match the final ROM.');
+ return {scheme,table,perMon,record,probeLevel:first.p,edgeCount,sourceCount};
+}
+function evolutionToml(layout,dexBase){
+ return ['','[config.pokedex]','base = '+quoted(dexBase),"evoLayout = { scheme = 'VANILLA', table = 0x"+hex(layout.table)+", perMon = "+layout.perMon+", record = "+layout.record+", probeLevel = "+layout.probeLevel+" }"];
+}
 const label=(value,key)=>{
  if(typeof value!=='string'||!value.trim()||[...value.trim()].length>64||/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]/u.test(value))fail(key+' must be 1–64 visible characters.');
  return value.trim();
@@ -123,13 +164,16 @@ export async function makePokedaisyKit(source,final,options){
  const sourceFacts=await pokedaisyROMFacts(original),profile=profileFor(sourceFacts);
  if(!profile)fail('The original ROM is not one of the exact supported stock revisions. Rebuilt/unknown hacks need their own verified game-kit profile.');
  const edits=checkAllowedChanges(original,target,profile),facts=await pokedaisyROMFacts(target);
+ const evolution=derivePokedaisyEvolutionLayout(target,{table:profile.evolutions,itemCount:profile.tables?.itemCount});
  if(facts.code!==profile.code||facts.revision!==profile.revision)fail('ROM identity changed.');
  const lines=['format = 1','','[kit]','id = '+quoted(info.id),'name = '+quoted(info.name),'author = '+quoted(info.author),'version = '+info.version,'','[game]','title = '+quoted(info.title),...(info.gameVersion?['version = '+quoted(info.gameVersion)]:[]),'engine = '+quoted(profile.engine),'code = '+quoted(facts.code),'sha1 = ['+[...new Set([facts.sha1,facts.gameSha1])].map(quoted).join(', ')+']','crc32 = '+quoted(facts.crc32),'size = '+facts.size,'','[config]','base = '+quoted(profile.base)];
+ if(profile.tables)lines.push('pokemonStoragePtr = 0x'+hex(profile.pc),'shinyBelow = 8');
+ lines.push(...evolutionToml(evolution,profile.dexBase));
  if(profile.tables){
   const t=profile.tables;
-  lines.push('pokemonStoragePtr = 0x'+hex(profile.pc),'shinyBelow = 8','','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+SPECIES,'baseStats = 0x'+hex(BASE+t.baseStats),'moves = 0x'+hex(BASE+t.moves),'moveCount = '+MOVES,'battleMoves = 0x'+hex(BASE+t.battleMoves),'items = 0x'+hex(BASE+t.items),'itemCount = '+t.itemCount);
+  lines.push('','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+SPECIES,'baseStats = 0x'+hex(BASE+t.baseStats),'moves = 0x'+hex(BASE+t.moves),'moveCount = '+MOVES,'battleMoves = 0x'+hex(BASE+t.battleMoves),'items = 0x'+hex(BASE+t.items),'itemCount = '+t.itemCount);
  }
  const manifest=lines.join('\n')+'\n';if(enc.encode(manifest).length>256*1024)fail('Game kit manifest is too large.');
  const blob=makeZip([['kit.toml',manifest]]);if(blob.size>2*1024*1024)fail('Game kit is too large.');
- return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,scope:'Fixed stock layout only; schema and profile candidate, not verified in PokéDaisy gameplay.'};
+ return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,evolution,scope:'Fixed stock layout with an explicit validated evolution probe; schema and profile candidate, not verified in PokéDaisy gameplay.'};
 }

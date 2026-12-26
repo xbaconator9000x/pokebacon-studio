@@ -5,11 +5,20 @@ import path from 'node:path';
 import http from 'node:http';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {crc32} from '../dist/zip.js';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const candidateRoot=path.resolve('dist');let root=process.env.PB_UPGRADE_OLD_DIST?path.resolve(process.env.PB_UPGRADE_OLD_DIST):candidateRoot;const screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
 const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,abilities:()=>abilityTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,source:()=>sourceTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,exportDialog,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+// A synthetic reviewed-profile identity exists only in this test HTTP response.
+// Production profile selection remains exact hash-pinned and cannot use the fixture.
+const pdFixtureRom=Buffer.alloc(0x1000000),pdFixtureTables={species:0x245ee0,moves:0x247094,baseStats:0x254784,items:0x3db028,battleMoves:0x250c04,itemCount:375},pdFixtureEvo=0x259754;
+pdFixtureRom.write('BQA0',0xac);
+for(const [key,at] of Object.entries({species:324,moves:328,baseStats:444,items:456,battleMoves:460}))pdFixtureRom.writeUInt32LE(0x08000000+pdFixtureTables[key],at);
+const pdFirstEvo=pdFixtureEvo+5*8;pdFixtureRom.writeUInt16LE(4,pdFirstEvo);pdFixtureRom.writeUInt16LE(16,pdFirstEvo+2);pdFixtureRom.writeUInt16LE(2,pdFirstEvo+4);
+const pdFixtureProfile={sha256:createHash('sha256').update(pdFixtureRom).digest('hex'),code:'BQA0',revision:0,crc:crc32(pdFixtureRom),label:'Synthetic evolution QA',engine:'firered',base:'firered_rev0_retail',dexBase:'POKEDEX_FIRERED_REV0',tables:pdFixtureTables,pc:0x03005010,evolutions:0x08000000+pdFixtureEvo};
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
  if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
@@ -18,7 +27,7 @@ const server=http.createServer((req,res)=>{
  const mime=({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream';
  if(mime==='application/octet-stream'&&req.headers['sec-fetch-dest']==='script')console.log('Unknown script MIME:',name);
  res.setHeader('Content-Type',mime);
- const bytes=fs.readFileSync(file);res.end(name==='app.js'?bytes.toString()+hook:bytes);
+ const bytes=fs.readFileSync(file);if(name==='pokedaisy-kit.js'&&root===candidateRoot){const marker='const stock=Object.freeze([';return res.end(bytes.toString().replace(marker,marker+JSON.stringify(pdFixtureProfile)+','));}res.end(name==='app.js'?bytes.toString()+hook:bytes);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 // The local serverless Chromium needs a single process and bundled SwiftShader.
@@ -73,6 +82,26 @@ try{
  await page.locator('#pdKitId').fill('official.fake');
  await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('not start with official'));
  console.log('PASS actual mobile PokéDaisy Export entry, local file selection and fail-closed unsupported profile/official ID');
+
+ // Successful and refused exports use actual mobile UI and synthetic hash-pinned table fixture.
+ await page.locator('#pdKitId').fill('qa.evolution');
+ await page.locator('#pdKitBase').setInputFiles({name:'reviewed-fixture.gba',mimeType:'application/octet-stream',buffer:pdFixtureRom});
+ const evo17=Buffer.from(pdFixtureRom);evo17.writeUInt16LE(17,pdFirstEvo+2);
+ for(const [expected,rom] of [[16,pdFixtureRom],[17,evo17]]){
+  await page.locator('#pdKitFinal').setInputFiles({name:'final.gba',mimeType:'application/octet-stream',buffer:rom});
+  const download=page.waitForEvent('download');await page.locator('#pdKitExport').click();
+  const dl=await download;assert.equal(dl.suggestedFilename(),'qa.evolution.pdkit');
+  await page.waitForFunction(n=>document.querySelector('#pdKitStatus').textContent.includes('Evolution probe Lv '+n+' ·'),expected);
+  const zip=fs.readFileSync(await dl.path()),len=zip.readUInt32LE(18),start=30+zip.readUInt16LE(26)+zip.readUInt16LE(28),manifest=zip.subarray(start,start+len).toString('utf8');
+  assert.match(manifest,new RegExp('probeLevel = '+expected+' \\}'));
+  assert.match(manifest,/\[config\.pokedex\]/);assert(manifest.includes(createHash('sha1').update(rom).digest('hex')));
+ }
+ const invalidEvo=Buffer.from(evo17);invalidEvo.writeUInt16LE(3,pdFirstEvo+4);
+ await page.locator('#pdKitFinal').setInputFiles({name:'unrepresentable.gba',mimeType:'application/octet-stream',buffer:invalidEvo});
+ const beforeRejected=context.pages().length;let rejectedDownload=false;const unexpected=()=>{rejectedDownload=true};page.on('download',unexpected);
+ await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('probe cannot be represented'));page.off('download',unexpected);assert.equal(rejectedDownload,false);assert.equal(context.pages().length,beforeRejected);assert(await page.locator('#pdKitExport').isEnabled());
+ console.log('PASS actual mobile PokéDaisy validated final-table probe Lv16/Lv17, exact ZIP and blocked unrepresentable evolution');
+
  await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);
  await page.evaluate(async()=>{
   const {chooseNPCAppearance}=await import('/npc-picker.js');

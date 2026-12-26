@@ -45,7 +45,8 @@
       "requirement": "Custom species/moves/items and native table/icon/description/region-map layout evidence",
       "status": "not_verified",
       "evidence": [
-        "Fixed-format stock FR/E names, species base stats/types, move data fields and item price only, verified byte-by-byte owners and changed rows. New/rebuilt/relocated tables refused."
+        "Fixed-format stock FR/E names, species base stats/types, move data fields and item price only, verified byte-by-byte owners and changed rows. New/rebuilt/relocated tables refused.",
+        "Fixed table-shaped VANILLA evolution records on reviewed FireRed/Emerald are validated and may be edited; exact final first-link level is serialized explicitly. Unsupported layouts and unrepresentable first links fail closed."
       ]
     },
     {
@@ -60,7 +61,9 @@
       "priority": "P1",
       "requirement": "Native dex/encounters/trainers and user-authored guide, no wrong inherited guide",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Upstream e421cf64 DexDetails readEvolutions safety probe checked. The native table address is pinned by stock profile; no header-only inference. Derived probeLevel is serialized; no blanket claim for arbitrary hacks or other evolution schemes."
+      ]
     },
     {
       "id": "PD-KIT-08",
