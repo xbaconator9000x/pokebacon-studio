@@ -383,3 +383,110 @@ export function applySourcePaletteEdits(files,s){
  for(const [p,b] of files){if(!(/\.(?:c|h|s|inc|mk)$/i.test(p)||p==='Makefile')||!(b instanceof Uint8Array))continue;for(const m of new TextDecoder().decode(b).matchAll(/"([^"\r\n]+)"/g))if(refs.has(m[1])&&refs.get(m[1])!==p)paletteError('Additional direct reference to palette in '+p+'; review source.');}
  const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return{files:next,palettes};
 }
+
+// Advance Map 1.92 .bvd interchange, independently implemented from Porymap
+// 6.3.1 AdvanceMapParser::parseMetatiles. Only exact same-family, same-count
+// source banks are writable; no resizing, triple-layer conversion or guessed pointers.
+const bvdError=m=>{throw Error('Tileset metatiles: '+m);};
+const bvdWidth=family=>family==='RSE '?2:family==='FRLG'?4:0;
+export function parsePorymapBvd(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length<26||bytes.length>20488)bvdError('Invalid BVD size.');
+ const family=String.fromCharCode(...bytes.slice(-4)),width=bvdWidth(family),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=v.getUint32(0,true);
+ if(!width||!int(n,1,1024)||bytes.length!==8+n*(16+width))bvdError('Invalid BVD header, family or exact length.');
+ return {family,count:n,tiles:bytes.slice(4,4+n*16),attributes:bytes.slice(4+n*16,-4)};
+}
+export function encodePorymapBvd(family,tiles,attributes){
+ const width=bvdWidth(family),count=tiles?.length/16;
+ if(!width||!(tiles instanceof Uint8Array)||!(attributes instanceof Uint8Array)||!int(count,1,1024)||attributes.length!==count*width)bvdError('Invalid exact metatile/attribute pair.');
+ const b=new Uint8Array(8+tiles.length+attributes.length);new DataView(b.buffer).setUint32(0,count,true);b.set(tiles,4);b.set(attributes,4+tiles.length);b.set(enc.encode(family),b.length-4);return b;
+}
+function bvdHeader(src){
+ const out=new Map();for(const m of src.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)){
+  const field=k=>[...m[2].matchAll(new RegExp('\\.'+k+'\\s*=\\s*([A-Za-z_]\\w*)\\s*,','g'))],tiles=field('metatiles'),attrs=field('metatileAttributes'),sec=field('isSecondary');
+  if(tiles.length!==1||attrs.length!==1||sec.length!==1||!['TRUE','FALSE'].includes(sec[0][1]))continue;
+  if(out.has(m[1]))bvdError('Duplicate tileset declaration.');
+  out.set(m[1],{tiles:tiles[0][1],attrs:attrs[0][1],secondary:sec[0][1]==='TRUE'});
+ }return out;
+}
+function bvdPath(src,sym,width){
+ if(!pathName(sym))bvdError('Invalid native symbol.');
+ const match=[...src.matchAll(new RegExp('\\bconst\\s+u'+width+'\\s+'+sym+'\\s*\\[\\s*\\]\\s*=\\s*INCBIN_U'+width+'\\(\\s*"([^"\\r\\n]+)"\\s*\\)\\s*;','g'))];
+ if(match.length!==1)bvdError('Unsupported or ambiguous direct '+sym+' binary declaration.');
+ const p=safeRelative(match[0][1]);if(!p.endsWith('.bin')||src.split('"'+p+'"').length!==2)bvdError('Ambiguous native binary path.');return p;
+}
+function bvdProfile(files,paths){
+ const d=detectDecomp(files);if(!d)bvdError('Unsupported source engine.');
+ const family=d.engine==='pokefirered'?'FRLG':'RSE ',w=bvdWidth(family);
+ const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),split=porymapSplit(files,paths);
+ const totalKey=paths.cfg.get('ident/define_metatiles_total')||'NUM_METATILES_TOTAL',total=directDefine(defs,totalKey),n=directDefine(defs,'NUM_TILES_PER_METATILE');
+ if(n!==8||!int(split,1,1023)||!int(total,split+1,1024)||paths.cfg.has('global_constant/'+totalKey)&&configInt(paths.cfg.get('global_constant/'+totalKey))!==total)bvdError('Unsupported source metatile layer count or bank limits.');
+ // Verify actual source attribute packing, not only width or the game name.
+ const defaults=family==='FRLG'?[0x1ff,0x3e00,0x07000000,0x60000000]:[0xff,0,0,0xf000];
+ if(family==='RSE '){
+  const attrs=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  if(directDefine(attrs,paths.cfg.get('ident/define_mask_behavior')||'METATILE_ATTR_BEHAVIOR_MASK')!==defaults[0]||directDefine(attrs,paths.cfg.get('ident/define_mask_layer')||'METATILE_ATTR_LAYER_MASK')!==defaults[3])bvdError('Source attributes are not vanilla RSE packing.');
+ }else{
+  const body=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  const sym=paths.cfg.get('ident/symbol_attribute_table')||'sMetatileAttrMasks';if(!pathName(sym))bvdError('Unsupported FRLG attribute symbol.');
+  const tables=[...body.matchAll(new RegExp('\\b'+sym+'\\s*\\[\\s*METATILE_ATTRIBUTE_COUNT\\s*\\]\\s*=\\s*\\{([^{}]*)\\}','g'))];
+  if(tables.length!==1)bvdError('Missing unique FRLG attribute table.');
+  const rows=[...tables[0][1].matchAll(/\[METATILE_ATTRIBUTE_([A-Z0-9_]+)\]\s*=\s*(0x[0-9a-f]+|\d+)/gi)],expected={BEHAVIOR:0x1ff,TERRAIN:0x3e00,'2':0x3c000,'3':0xfc0000,ENCOUNTER_TYPE:0x07000000,'5':0x18000000,LAYER_TYPE:0x60000000,'7':0x80000000};
+  if(rows.length!==8||new Set(rows.map(m=>m[1])).size!==8||rows.some(m=>Number(m[2])!==expected[m[1]]))bvdError('Source attributes are not vanilla FRLG packing.');
+ }
+ const cfgDefaults={metatile_attributes_size:w,metatile_behavior_mask:defaults[0],metatile_terrain_type_mask:defaults[1],metatile_encounter_type_mask:defaults[2],metatile_layer_type_mask:defaults[3],enable_triple_layer_metatiles:0};
+ for(const [k,v] of paths.cfg)if(Object.hasOwn(cfgDefaults,k)&&configInt(v)!==cfgDefaults[k]&&!(k==='enable_triple_layer_metatiles'&&v==='false'))bvdError('Custom metatile attribute/layer configuration requires manual review.');
+ const configured=paths.cfg.get('base_game_version');if(configured&&((family==='FRLG'&&!/firered/i.test(configured))||(family==='RSE '&&!/emerald|ruby/i.test(configured))))bvdError('Porymap base game conflicts with detected source.');
+ return{family,width:w,split,total};
+}
+export function sourceTilesetMetatiles(files,name){
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),paths=index.paths,profile=bvdProfile(files,paths);
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),src=fileText(files,mp),banks=[],problems=[];
+ for(const [kind,label] of [['primary',m.primaryTileset],['secondary',m.secondaryTileset]]){
+  try{
+   const bank=h.get(label),secondary=kind==='secondary';
+   if(!bank||bank.secondary!==secondary)bvdError('No direct '+kind+' tileset binding.');
+   const aliases=[...h].filter(([,v])=>v.tiles===bank.tiles||v.attrs===bank.attrs);
+   if(aliases.some(([,v])=>v.secondary!==secondary||v.tiles!==bank.tiles||v.attrs!==bank.attrs))bvdError('Partial or cross-bank metatile aliases require manual review.');
+   const names=new Set(aliases.map(([n])=>n)),owners=[];
+   for(const n of index.names){const doc=mapDocument(files,n,index),l=index.layouts.get(doc.j.layout);if(names.has(secondary?l.secondary_tileset:l.primary_tileset))owners.push(n);}
+   if(!owners.includes(name))bvdError('Unresolved map owners.');
+   const tilePath=bvdPath(src,bank.tiles,16),attrPath=bvdPath(src,bank.attrs,profile.width*8);
+   const folder=palettePath(paths,secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
+   if(!tilePath.startsWith(folder+'/')||!attrPath.startsWith(folder+'/')||tilePath===attrPath)bvdError('Source file outside its verified bank.');
+   const tiles=files.get(tilePath),attributes=files.get(attrPath),data=encodePorymapBvd(profile.family,tiles,attributes),count=tiles.length/16;
+   if(count>(secondary?profile.total-profile.split:profile.split))bvdError('Source bank exceeds native capacity.');
+   banks.push({name,kind,label,owners,tilePath,attrPath,symbols:[bank.tiles,bank.attrs],declaration:mp,family:profile.family,count,tiles:tiles.slice(),attributes:attributes.slice(),data});
+  }catch(e){problems.push(e.message);}
+ }
+ return {banks,problems};
+}
+const sameArray=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+export function validateSourceBvdEdits(s){
+ const edits=s?.tilesetBvdEdits;if(edits===undefined)return;
+ if(!Array.isArray(edits)||edits.length>16)bvdError('Too many pending metatile banks; export this batch first.');
+ const paths=new Set();
+ for(const e of edits){
+  if(!e||!pathName(e.name)||!pathName(e.label)||!['primary','secondary'].includes(e.kind)||!int(e.count,1,1024)||!bvdWidth(e.family)||!Array.isArray(e.owners)||!e.owners.length||e.owners.length>4096||e.owners.some(x=>!pathName(x))||new Set(e.owners).size!==e.owners.length||!Array.isArray(e.symbols)||e.symbols.length!==2||e.symbols.some(x=>!pathName(x)))bvdError('Invalid saved bank binding.');
+  for(const p of [e.tilePath,e.attrPath]){safeRelative(p);if(paths.has(p))bvdError('Duplicate native metatile target.');paths.add(p);}
+  for(const key of ['before','after']){const b=e[key];if(!Array.isArray(b)||b.length!==8+e.count*(16+bvdWidth(e.family))||b.some(x=>!int(x,0,255)))bvdError('Invalid saved BVD bytes.');const d=parsePorymapBvd(Uint8Array.from(b));if(d.count!==e.count||d.family!==e.family)bvdError('Saved BVD provenance mismatch.');}
+ }
+}
+export function snapshotSourceBvdEdit(bank,bytes,confirm=false){
+ const d=parsePorymapBvd(bytes);if(d.family!==bank.family||d.count!==bank.count)bvdError('Choose BVD from the same game family with the exact original bank count. Resize and conversion are not supported.');
+ if(sameArray(bytes,bank.data))return null;if(!confirm)bvdError('Confirm raw tile/attribute replacement for all listed owners.');
+ const {name,kind,label,owners,tilePath,attrPath,symbols,count,family}=bank,e={name,kind,label,owners:[...owners],tilePath,attrPath,symbols:[...symbols],count,family,before:Array.from(bank.data),after:Array.from(bytes)};
+ validateSourceBvdEdits({tilesetBvdEdits:[e]});return e;
+}
+export function applySourceBvdEdits(files,s){
+ validateSourceBvdEdits(s);if(!s.tilesetBvdEdits?.length)return {files,metatiles:[]};
+ const planned=new Map(),metatiles=[],refs=new Map(),cache=new Map();
+ for(const e of s.tilesetBvdEdits){
+  if(!cache.has(e.name))cache.set(e.name,sourceTilesetMetatiles(files,e.name).banks);
+  const b=cache.get(e.name).find(x=>x.kind===e.kind);
+  if(!b||b.label!==e.label||b.family!==e.family||b.count!==e.count||b.tilePath!==e.tilePath||b.attrPath!==e.attrPath||!sameArray(b.symbols,e.symbols)||!sameArray(b.owners,e.owners)||!sameArray(b.data,e.before))bvdError('Original bank binding, bytes or ownership changed; review again.');
+  const d=parsePorymapBvd(Uint8Array.from(e.after));for(const [p,data,old] of [[b.tilePath,d.tiles,b.tiles],[b.attrPath,d.attributes,b.attributes]]){refs.set(p,b.declaration);if(!sameArray(data,old))planned.set(p,data);}
+  metatiles.push({map:e.name,kind:e.kind,label:e.label,owners:e.owners,count:e.count,tilePath:e.tilePath,attrPath:e.attrPath});
+ }
+ for(const [p,b] of files){if(!(/\.(?:c|h|s|inc|mk)$/i.test(p)||p==='Makefile')||!(b instanceof Uint8Array))continue;for(const m of dec.decode(b).matchAll(/"([^"\r\n]+)"/g))if(refs.has(m[1])&&refs.get(m[1])!==p)bvdError('Additional direct reference in '+p+'; review source.');}
+ const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,metatiles};
+}
