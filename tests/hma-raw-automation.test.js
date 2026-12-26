@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {hmaSourceFingerprint,parseHmaRawAutomation,previewHmaRawAutomation,applyReviewedHmaRawAutomation,exportHmaRawAutomation} from '../dist/hma-raw-automation.js';
+import {importHMAToml,hmaMetadata,fixedNumericHMATable,saveTableDefinition,tableRecord} from '../dist/hma-table-workspace.js';
 import {stageROMHex,stageROMHexBatch,hexState,installROMHexEdits,validateHexStudio} from '../dist/native-hex-workspace.js';
 const sourceId='hma-format-exact';
 const fixture=()=>{const rom=new Uint8Array(4096);rom.set([66,80,82,69],0xac);return rom;};
@@ -32,4 +33,37 @@ test('source, review, staged conflicts, table/relocation ownership and whole-bat
  state.repoints=[{address:0x700,length:1,sites:[0x400]}];assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,script,sha),/relocation/);assert.throws(()=>exportHmaRawAutomation(p,sourceId,rom,sha),/pending relocations/);state.repoints=[];
  const snapshot=JSON.stringify(p);assert.throws(()=>stageROMHexBatch(p,sourceId,rom,[{at:0x400,bytes:Uint8Array.of(1,2)},{at:0x401,bytes:Uint8Array.of(3)}]),/overlap/);assert.equal(JSON.stringify(p),snapshot);
  assert.throws(()=>stageROMHexBatch(p,sourceId,rom,[{at:0x400,bytes:Uint8Array.of(1)},{at:0x1000,bytes:Uint8Array.of(4)}]),/inside the original ROM/);assert.equal(JSON.stringify(p),snapshot);
+});
+
+test('HMA official decimal-row/field navigation uses the exact source TOML and shared typed field bytes',()=>{
+ const rom=fixture(),sha=hash(rom),p={},toml='[[NamedAnchors]]\nName = "data.demo"\nAddress = 0x400\nFormat = "[hp. power: signed::|z pointer<>]3"\n';
+ const script='@!game(BPRE1) @elsewhere/0/field @!put(01)\n@!game(BPRE0) @DATA.DEMO/1/POWER!put(3412)\n@data.demo/2/signed @!put(FFFFFFFF)\n@0x08000490!put(AA)\n';
+ assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,script,sha),/TOML metadata first/);
+ importHMAToml(p,sourceId,rom,toml);
+ const metadata=hmaMetadata(p,sourceId,rom),table=fixedNumericHMATable(metadata.anchors[0],rom.length,{anchors:metadata.anchors});
+ saveTableDefinition(p,sourceId,rom,table);
+ const review=previewHmaRawAutomation(p,sourceId,rom,script,sha);
+ assert.equal(review.skipped,1);assert.deepEqual(review.ranges.map(x=>[x.at,x.bytes]),[[0x40c,[0x34,0x12]],[0x419,[255,255,255,255]],[0x490,[170]]]);
+ assert.equal(review.ranges[0].typed.field.type,'u16');assert.equal(review.ranges[1].typed.field.type,'s32');
+ const saved=JSON.stringify(p);assert.equal(hexState(p,sourceId).patches.length,0);
+ importHMAToml(p,sourceId,rom,toml.replace('0x400','0x410'));
+ assert.throws(()=>applyReviewedHmaRawAutomation(p,sourceId,rom,review,sha),/typed-table|stale/);
+ Object.assign(p,JSON.parse(saved));applyReviewedHmaRawAutomation(p,sourceId,rom,review,sha);
+ assert.equal(tableRecord(p,sourceId,rom,table,1).values.power,0x1234);assert.equal(tableRecord(p,sourceId,rom,table,2).values.signed,-1);
+ const expected=rom.slice();expected.set([52,18],0x40c);expected.set([255,255,255,255],0x419);expected[0x490]=170;
+ const output={bytes:rom.slice(),write(at,bytes){this.bytes.set(bytes,at);}};installROMHexEdits(p,sourceId,rom,output);assert.deepEqual(output.bytes,expected);
+ assert.throws(()=>exportHmaRawAutomation(p,sourceId,rom,sha),/typed-table/); // use ROM/binary patch until field-aware export is implemented
+});
+test('typed HMA field import refuses widths, pointers, overlaps, ambiguous metadata and foreign owners atomically',()=>{
+ const rom=fixture(),sha=hash(rom),p={},toml='[[NamedAnchors]]\nName = "data.demo"\nAddress = 0x400\nFormat = "[hp. power: pointer<>]2"\n';
+ importHMAToml(p,sourceId,rom,toml);const snapshot=JSON.stringify(p);
+ for(const text of ['@data.demo/0/power @!put(FF)','@data.demo/2/power @!put(FFFF)','@data.demo/0/pointer @!put(00080008)','@data.demo/0/pointer/foo @!put(FFFF)','@data.demo/0/power 5','@data.demo/0/power @!put(1122) @401 @!put(00)','@data.demo/0/no @!put(11)','@data.demo/00/power @!put(1111)']){
+  assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,text,sha),{message:/./},text);assert.equal(JSON.stringify(p),snapshot);
+ }
+ importHMAToml(p,sourceId,rom,toml+'[[NamedAnchors]]\nName="other"\nAddress=0x405\nFormat="[x.]2"\n');
+ assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,'@data.demo/0/power @!put(1122)',sha),/overlaps/);
+ importHMAToml(p,sourceId,rom,toml+toml.replace('0x400','0x440'));
+ assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,'@data.demo/0/power @!put(1122)',sha),/warnings/);
+ importHMAToml(p,sourceId,rom,toml);hexState(p,sourceId).tables.push({name:'another',address:0x401,stride:2,count:1,fields:[{name:'x',type:'u16',offset:0}]});
+ assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,'@data.demo/0/power @!put(1122)',sha),/typed-table/);
 });

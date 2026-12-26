@@ -284,3 +284,102 @@ export function applyPorymapConfig(files,s){
  // can actually be read. No host path resolution, fallback, or script loading.
  const index=sourceMapIndex(next);for(const name of index.names)mapDocument(next,name,index);for(const l of index.layouts.values()){const path=layoutPath(l.blockdata_filepath);if(!path.startsWith(index.paths.layoutFolder+'/')||!next.has(path))mapError('Configured layout binary is missing or outside the layout folder.');}return next;
 }
+
+
+// Porymap 6.3.1 palette interchange. Source RGB triplets remain intact;
+// the GBA display/compiler performs its normal 5-bit conversion.
+function paletteError(msg){mapError('Palette: '+msg);}
+function rgb(v){return Array.isArray(v)&&v.length===3&&v.every(n=>int(n,0,255));}
+function jascSource(text){
+ const rows=text.split(/\r?\n/),eol=text.includes('\r\n')?'\r\n':'\n';
+ if(rows[rows.length-1]==='')rows.pop();
+ if(rows[0]!=='JASC-PAL'||rows[1]!=='0100'||!/^\d+$/.test(rows[2]||''))paletteError('Invalid JASC header.');
+ const n=Number(rows[2]);if(!int(n,16,256)||n%16!==0||rows.length!==n+3)paletteError('Expected a complete palette with 16–256 colors, in 16-color banks.');
+ const colors=rows.slice(3).map(line=>{const m=/^(\s*)(\d+)([ \t]+)(\d+)([ \t]+)(\d+)(\s*)$/.exec(line);if(!m)paletteError('Invalid JASC color row.');const c=[+m[2],+m[4],+m[6]];if(!rgb(c))paletteError('Color outside RGB range.');return c;});
+ return {colors,rows,eol,final:text.endsWith('\n')};
+}
+export function parsePorymapPalette(name,bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length>16384)paletteError('Invalid or oversized palette input.');
+ const ext=String(name).split('.').pop().toLowerCase();let colors=[],format;
+ if(ext==='pal'&&new TextDecoder().decode(bytes.subarray(0,8))==='JASC-PAL'){colors=jascSource(strictDec.decode(bytes)).colors;format='JASC-PAL';}
+ else if(ext==='pal'){if(bytes.length%4)paletteError('Invalid Advance Map RGBx palette size.');for(let i=0;i<bytes.length;i+=4)colors.push([...bytes.subarray(i,i+3)]);format='Advance Map RGBx';}
+ else if(ext==='act'||ext==='tpl'){const start=ext==='tpl'?4:0;if(bytes.length!==768+start||start&&!(bytes[0]===84&&bytes[1]===76&&bytes[2]===80&&bytes[3]===0))paletteError('Invalid ACT/TLP header or exact size.');for(let i=start;i<bytes.length;i+=3)colors.push([...bytes.subarray(i,i+3)]);format=ext==='act'?'Adobe ACT':'Tile Layer Pro';}
+ else if(ext==='gpl'){const rows=strictDec.decode(bytes).split(/\r?\n/);if(rows.shift()!=='[APE Palette]')paletteError('Expected Advance Palette Editor header. GNU GPL files are not accepted.');for(const line of rows){if(!line.trim())continue;if(!/^\d+$/.test(line.trim())||!int(Number(line.trim()),0,65535))paletteError('Invalid APE word.');const raw=Number(line.trim()),word=((raw&255)<<8)|(raw>>>8);if(word&0x8000)paletteError('Invalid BGR555 high bit.');colors.push([(word&31)*8,((word>>>5)&31)*8,((word>>>10)&31)*8]);}format='Advance Palette Editor';}
+ else paletteError('Choose .pal, .act, .tpl or APE .gpl.');
+ if(!int(colors.length,16,256)||colors.length%16||colors.some(c=>!rgb(c)))paletteError('Expected complete 16-color banks, up to 256 colors.');
+ return {format,colors,banks:colors.length/16};
+}
+export function encodePorymapJasc(colors){if(!Array.isArray(colors)||colors.length!==16||colors.some(c=>!rgb(c)))paletteError('Choose exactly one 16-color bank.');return enc.encode('JASC-PAL\r\n0100\r\n16\r\n'+colors.map(c=>c.join(' ')).join('\r\n')+'\r\n');}
+function updateJasc(before,colors){
+ const data=jascSource(before);if(data.colors.length!==16)paletteError('Source target must be exactly one 16-color JASC file.');
+ const parts=before.split(/(\r?\n)/);colors.forEach((c,i)=>{if(c.every((v,j)=>v===data.colors[i][j]))return;const at=(i+3)*2;parts[at]=parts[at].replace(/^(\s*)\d+([ \t]+)\d+([ \t]+)\d+(\s*)$/,(_,a,b,d,e)=>a+c[0]+b+c[1]+d+c[2]+e);});
+ return enc.encode(parts.join(''));
+}
+function palettePath(paths,key,def,folder=false){const p=paths.cfg.get('path/'+key)||def;return safeRelative(folder?p.replace(/\/+$/,''):p);}
+function definePaletteCount(files,paths,key,def){
+ const src=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');const sym=paths.cfg.get('ident/'+key)||def,n=directDefine(src,sym),over=paths.cfg.get('global_constant/'+sym);
+ if(!int(n,1,16)||over!==undefined&&configInt(over)!==n)paletteError('Unsupported or ambiguous palette bank limits.');return n;
+}
+function tilesetHeaders(text){
+ const map=new Map();for(const m of text.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)){
+  const p=[...m[2].matchAll(/\.palettes\s*=\s*([A-Za-z_]\w*)\s*,/g)],sec=[...m[2].matchAll(/\.isSecondary\s*=\s*(TRUE|FALSE)\s*,/g)];
+  if(p.length!==1||sec.length!==1)continue;if(map.has(m[1]))map.set(m[1],null);else map.set(m[1],{symbol:p[0][1],secondary:sec[0][1]==='TRUE'});
+ }return map;
+}
+function paletteArray(graphics,symbol){
+ if(!pathName(symbol))paletteError('Unsupported palette symbol.');
+ const candidates=[...graphics.matchAll(new RegExp('\\bconst\\s+u16\\s+'+symbol+'\\s*\\[\\s*(?:\\d+)?\\s*\\]\\s*\\[\\s*16\\s*\\]\\s*=\\s*\\{([^{}]*)\\}\\s*;','g'))];
+ if(candidates.length!==1)paletteError('Palette declaration is not a unique direct source bank.');
+ const body=candidates[0][1],parts=[];let rest=body;
+ const token=/^\s*(?:INCGFX_U16\(\s*"([^"]+\.pal)"\s*,\s*"\.gbapal"\s*\)|INCBIN_U16\(\s*"([^"]+\.gbapal)"\s*\))\s*,?/;
+ while(rest.trim()){const m=token.exec(rest);if(!m)paletteError('Palette bank includes unsupported macros or conditional entries.');parts.push({source:m[1]||m[2].replace(/\.gbapal$/,'.pal'),compiled:m[2]||null,reference:m[1]||m[2]});rest=rest.slice(m[0].length);}
+ if(!int(parts.length,1,16))paletteError('Invalid direct palette bank count.');return parts;
+}
+export function sourceTilesetPalettes(files,name){
+ const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),paths=index.paths,primary=definePaletteCount(files,paths,'define_pals_primary','NUM_PALS_IN_PRIMARY'),total=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL');
+ if(primary>=total)paletteError('Palette bank split is not valid.');
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),gp=palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),header=fileText(files,hp),graphics=fileText(files,gp),headers=tilesetHeaders(header),slots=[],problems=[];
+ for(const bank of [{label:view.primaryTileset,secondary:false,min:0,max:primary},{label:view.secondaryTileset,secondary:true,min:primary,max:total}]){
+  try{
+   const h=headers.get(bank.label);if(!h||h.secondary!==bank.secondary)paletteError('No unique direct declaration for '+bank.label+'.');
+   const array=paletteArray(graphics,h.symbol),aliases=[...headers].filter(([,v])=>v&&v.symbol===h.symbol).map(([k])=>k);
+   if([...headers.values()].some(v=>v===null))paletteError('Ambiguous tileset declarations; review source.');
+   if(aliases.some(label=>headers.get(label).secondary!==bank.secondary))paletteError('Palette bank is shared across incompatible primary/secondary declarations.');
+   const owners=[];for(const n of index.names){const m=mapDocument(files,n,index).j,l=index.layouts.get(m.layout);if(aliases.includes(bank.secondary?l.secondary_tileset:l.primary_tileset))owners.push(n);}
+   if(!owners.includes(name))paletteError('Palette ownership unresolved.');
+   const folder=palettePath(paths,bank.secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',bank.secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
+   for(let slot=bank.min;slot<bank.max;slot++){
+    const part=array[slot];if(!part)continue;const p=safeRelative(part.source);if(!p.startsWith(folder+'/')||!p.endsWith('.pal')||graphics.split('"'+part.reference+'"').length!==2)continue;
+    // Don't pretend a compiled palette is the editable source. If a generated
+    // .gbapal is already attached, reject the ambiguous cached target.
+    if(part.compiled&&files.has(part.compiled))continue;
+    if(part.compiled){const mk=files.get('graphics_file_rules.mk')||files.get('Makefile');if(!mk||!/\.\w*gbapal\s*:\s*[^\n]*\.pal\b/.test(strictDec.decode(mk)))continue;}
+    const b=files.get(p);if(!(b instanceof Uint8Array))continue;let prior;try{prior=strictDec.decode(b);const d=jascSource(prior);if(d.colors.length!==16)continue;
+      slots.push({map:name,label:bank.label,slot,path:p,array:h.symbol,owners:[...owners],before:prior,colors:d.colors,graphicsPath:gp,reference:part.reference});
+    }catch{}
+   }
+  }catch(e){problems.push(e.message);}
+ }
+ return{slots,problems};
+}
+export function validateSourcePaletteEdits(s){
+ const a=s?.tilesetPaletteEdits;if(a===undefined)return;if(!Array.isArray(a)||a.length>128)paletteError('Too many queued palettes.');const seen=new Set();for(const e of a){
+ if(!e||!pathName(e.map)||!pathName(e.label)||!pathName(e.array)||!int(e.slot,0,15)||!Array.isArray(e.owners)||!e.owners.length||e.owners.length>4096||e.owners.some(n=>!pathName(n))||new Set(e.owners).size!==e.owners.length||typeof e.before!=='string'||e.before.length>4096||!Array.isArray(e.colors)||e.colors.length!==16||e.colors.some(c=>!rgb(c)))paletteError('Invalid palette edit.');safeRelative(e.path);if(seen.has(e.path))paletteError('Two queued edits for one source palette.');seen.add(e.path);}
+}
+export function snapshotSourcePaletteEdit(slot,colors,confirmShared=false){
+ if(!slot||!Array.isArray(colors)||colors.length!==16||colors.some(c=>!rgb(c)))paletteError('Choose one 16-color bank.');
+ if(colors.every((c,i)=>c.every((n,j)=>n===slot.colors[i][j])))return null;
+ if(slot.owners.length>1&&!confirmShared)paletteError('Confirm the listed shared map owners.');
+ const {map,label,slot:id,path,array,owners,before}=slot,e={map,label,slot:id,path,array,owners:[...owners],before,colors:colors.map(c=>[...c])};validateSourcePaletteEdits({tilesetPaletteEdits:[e]});return e;
+}
+export function applySourcePaletteEdits(files,s){
+ validateSourcePaletteEdits(s);if(!s.tilesetPaletteEdits?.length)return{files,palettes:[]};const planned=new Map(),palettes=[],cache=new Map(),refs=new Map();
+ for(const e of s.tilesetPaletteEdits){if(!cache.has(e.map))cache.set(e.map,sourceTilesetPalettes(files,e.map).slots);const slot=cache.get(e.map).find(x=>x.slot===e.slot);
+  if(!slot||slot.label!==e.label||slot.array!==e.array||slot.path!==e.path||slot.before!==e.before||JSON.stringify(slot.owners)!==JSON.stringify(e.owners))paletteError('Original palette binding, bytes or ownership changed; review again.');
+  refs.set(slot.path,slot.graphicsPath);refs.set(slot.reference,slot.graphicsPath);
+  planned.set(e.path,updateJasc(e.before,e.colors));palettes.push({map:e.map,tileSet:e.label,slot:e.slot,path:e.path,owners:e.owners});
+ }
+ // Verify all queued targets in one scan; known direct references outside their graphics declarations refuse.
+ for(const [p,b] of files){if(!(/\.(?:c|h|s|inc|mk)$/i.test(p)||p==='Makefile')||!(b instanceof Uint8Array))continue;for(const m of new TextDecoder().decode(b).matchAll(/"([^"\r\n]+)"/g))if(refs.has(m[1])&&refs.get(m[1])!==p)paletteError('Additional direct reference to palette in '+p+'; review source.');}
+ const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return{files:next,palettes};
+}
