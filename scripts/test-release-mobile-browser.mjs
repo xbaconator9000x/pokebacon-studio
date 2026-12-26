@@ -775,18 +775,23 @@ try{
    ['data/maps/Neighbor/map.json',enc('{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":0,"direction":"down","custom":1e5}]}\n')],
    [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":0,"direction":"up"}],"object_events":[{"x":1,"y":0,"script":"Event_X"}]}\n')]]);
 
-  const pp='data/tilesets/primary/test/palettes/00.pal',s0='data/tilesets/secondary/test/palettes/00.pal',s1='data/tilesets/secondary/test/palettes/01.pal';const pal='JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},()=> '0 0 0').join('\r\n')+'\r\n';
-  files.set('include/fieldmap.h',enc('#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n#define NUM_METATILES_IN_PRIMARY 2\n#define NUM_METATILES_TOTAL 4\n#define NUM_TILES_PER_METATILE 8\n'));
-  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_A = { .isSecondary = FALSE, .palettes = gPal_A, .metatiles = gTiles_A, .metatileAttributes = gAttrs_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .palettes = gPal_B, .metatiles = gTiles_B, .metatileAttributes = gAttrs_B, };'));
-  files.set('src/data/tilesets/graphics.h',enc('const u16 gPal_A[][16] = { INCGFX_U16("'+pp+'", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+s0+'", ".gbapal"), INCGFX_U16("'+s1+'", ".gbapal"), };'));
+  const pp='data/tilesets/primary/test/palettes/00.pal',s0='data/tilesets/secondary/test/palettes/00.pal',s1='data/tilesets/secondary/test/palettes/01.pal';const pal='JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},(_,i)=> i===0?'255 0 0':'0 0 0').join('\r\n')+'\r\n';
+  files.set('include/fieldmap.h',enc('#define NUM_TILES_IN_PRIMARY 2\n#define NUM_TILES_TOTAL 1024\n#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n#define NUM_METATILES_IN_PRIMARY 2\n#define NUM_METATILES_TOTAL 4\n#define NUM_TILES_PER_METATILE 8\n'));
+  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_A = { .isSecondary = FALSE, .tiles = gPixels_A, .palettes = gPal_A, .metatiles = gTiles_A, .metatileAttributes = gAttrs_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .tiles = gPixels_B, .palettes = gPal_B, .metatiles = gTiles_B, .metatileAttributes = gAttrs_B, };'));
+  files.set('src/data/tilesets/graphics.h',enc('const u32 gPixels_A[] = INCGFX_U32("data/tilesets/primary/test/tiles.png", ".4bpp");\nconst u32 gPixels_B[] = INCGFX_U32("data/tilesets/secondary/test/tiles.png", ".4bpp");\nconst u16 gPal_A[][16] = { INCGFX_U16("'+pp+'", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+s0+'", ".gbapal"), INCGFX_U16("'+s1+'", ".gbapal"), };'));
   for(const path of [pp,s0,s1])files.set(path,enc(pal));
   const pt='data/tilesets/primary/test/metatiles.bin',pa='data/tilesets/primary/test/metatile_attributes.bin',st='data/tilesets/secondary/test/metatiles.bin',sa='data/tilesets/secondary/test/metatile_attributes.bin';
   files.set('src/data/tilesets/metatiles.h',enc('const u16 gTiles_A[] = INCBIN_U16("'+pt+'");\nconst u16 gAttrs_A[] = INCBIN_U16("'+pa+'");\nconst u16 gTiles_B[] = INCBIN_U16("'+st+'");\nconst u16 gAttrs_B[] = INCBIN_U16("'+sa+'");'));
   for(const name of [pt,st])files.set(name,new Uint8Array(32));for(const name of [pa,sa])files.set(name,new Uint8Array(4));
 
+  const {spritePNG}=await import('/source-assets.js');for(const path of ['data/tilesets/primary/test/tiles.png','data/tilesets/secondary/test/tiles.png'])files.set(path,spritePNG(new Uint8Array(64),8,8,['#ff0000',...Array(15).fill('#000000')]));
   await qa.source().attach(files,'Source map QA');await qa.source().open('maps');
  });
  await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ await page.locator('#sourceMapArtwork').click();await page.waitForFunction(()=>document.querySelector('#sourceMapArtworkStatus').textContent.startsWith('Source graphics'));
+ assert.deepEqual(await page.locator('#sourceMapGrid').evaluate(el=>[...el.getContext('2d').getImageData(12,12,1,1).data]),[255,0,0,255]);
+ await page.locator('#sourceMapArtwork').click();
+
  await page.locator('#sourceMapGrid').click({position:{x:12,y:12}});
  await page.locator('#sourceBorderTile').selectOption('2');await page.locator('#sourceBorderApply').click();
  await page.locator('#sourceMapTile').selectOption('2');await page.locator('#sourceMapCollision').selectOption('1');await page.locator('#sourceMapElevation').fill('5');await page.locator('#sourceMapCellApply').click();

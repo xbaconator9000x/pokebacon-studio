@@ -548,3 +548,51 @@ export function applySourceBvdEdits(files,s){
  for(const [p,b] of files){if(!(/\.(?:c|h|s|inc|mk)$/i.test(p)||p==='Makefile')||!(b instanceof Uint8Array))continue;for(const m of dec.decode(b).matchAll(/"([^"\r\n]+)"/g))if(refs.has(m[1])&&refs.get(m[1])!==p)bvdError('Additional direct reference in '+p+'; review source.');}
  const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,metatiles};
 }
+
+// Read-only flattened lower/upper metatile preview. Palette index zero is
+// transparent on the upper layer; the backdrop uses the lower tile's bank.
+export function renderSourceMetatile(words,sheets,palettes,tileSplit){
+ if(words.length!==8)throw Error('Expected eight native tile words.');
+ const rgba=new Uint8ClampedArray(16*16*4);
+ for(let i=0;i<8;i++){
+  const v=words[i],id=v&1023,bank=id>=tileSplit?1:0,s= sheets[bank],local=id-(bank?tileSplit:0),cols=s.width/8,colors=palettes.get(v>>>12);
+  if(!colors||local>=(s.count??s.width*s.height/64))throw Error('Metatile references missing source graphics or palette.');
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+   const sx=(local%cols)*8+(v&1024?7-x:x),sy=Math.floor(local/cols)*8+(v&2048?7-y:y),n=s.pixels[sy*s.width+sx];
+   if(n>15)throw Error('Source tiles must use 4-bit indices.');
+   if(i>=4&&!n)continue;
+   const at=(((i%4>>1)*8+y)*16+(i%2)*8+x)*4;
+   rgba.set([...colors[n].map(c=>((c>>3)<<3)|(c>>5)),255],at);
+  }
+ }
+ return rgba;
+}
+export async function sourceMapArtwork(files,name,ids){
+ const {readIndexedPNG}=await import('./ui-game-assets.js'),idx=sourceMapIndex(files),view=readCanonicalMap(files,name,idx,false),paths=idx.paths;
+ const profile=bvdProfile(files,paths),meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name);
+ const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+ const tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY'),tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
+ if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
+ const header=fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h')),graphics=fileText(files,palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'));
+ const sheets=[];
+ for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
+   if(!pathName(label))mapError('Invalid native tileset symbol.');
+   const h=[...header.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)].filter(x=>x[1]===label),m=h.length===1?[...h[0][2].matchAll(/\.tiles\s*=\s*([A-Za-z_]\w*)\s*,/g)]:[];
+   if(m.length!==1)mapError('Missing unique source tile graphics symbol.');
+   const decl=[...graphics.matchAll(/\bconst\s+u32\s+([A-Za-z_]\w*)\s*\[\s*\]\s*=\s*(?:INCGFX_U32\(\s*"([^"\r\n]+\.png)"\s*,\s*"(\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*(?:,\s*"-num_tiles (\d+) -Wnum_tiles"\s*)?\)|INCBIN_U32\(\s*"([^"\r\n]+\.4bpp(?:\.lz)?)"\s*\))\s*;/g)].filter(x=>x[1]===m[0][1]);
+   if(decl.length!==1)mapError('Unsupported native source graphic declaration.');
+   const png=safeRelative(decl[0][2]||decl[0][5].replace(/\.4bpp(?:\.lz)?$/,'.png')),compiled=decl[0][5]||png.replace(/\.png$/,decl[0][3]),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
+   if(!png.startsWith(folder+'/')||files.has(compiled))mapError('Ambiguous compiled/source tile graphics.');
+   const s=await readIndexedPNG(files.get(png));
+   if(s.width%8||s.height%8||s.width*s.height/64>(i?tileTotal-tileSplit:tileSplit)||s.pixels.some(p=>p>15))mapError('Unsupported 4bpp source tile sheet.');
+   s.count=decl[0][4]?Number(decl[0][4]):s.width*s.height/64;if(!int(s.count,1,s.width*s.height/64))mapError('Invalid source tile count.');sheets.push(s);
+ }
+ const palettes=new Map(pal.slots.map(s=>[s.slot,s.colors])),out=new Map(),requested=[...new Set(ids)];
+ for(const id of requested){
+  const bank=meta.banks.find(b=>b.kind===(id>=profile.split?'secondary':'primary')),local=id-(id>=profile.split?profile.split:0);
+  if(!int(id,0,profile.total-1)||!bank||local>=bank.count)mapError('Metatile is outside the verified original source bank.');
+  const words=Array.from({length:8},(_,j)=>bank.tiles[local*16+j*2]|bank.tiles[local*16+j*2+1]<<8);
+  out.set(id,renderSourceMetatile(words,sheets,palettes,tileSplit));
+ }
+ return out;
+}

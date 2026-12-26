@@ -43,3 +43,22 @@ test('mismatch, custom masks, stale bytes, extra direct refs, duplicate targets 
 test('real source draft history and ZIP reopen, unchanged attribute bytes kept identical on graphics-only edit',async()=>{
  const {files,settings}=await importSourceEntries(fixture(),'BVD'),p=newProject();p.sourceEngine=settings;const before=captureEdit(p),bank=sourceTilesetMetatiles(files,'Town').banks[1],d=parsePorymapBvd(bank.data);d.tiles[0]=42;const bytes=encodePorymapBvd(d.family,d.tiles,d.attributes);settings.tilesetBvdEdits=[snapshotSourceBvdEdit(bank,bytes,true)];validateProject(p);const e=finishEdit(p,before);applyEdit(p,e);assert.equal(p.sourceEngine.tilesetBvdEdits,undefined);applyEdit(p,e,true);const next=newProject();restore(next,snapshot(p));const out=prepareSourceExport(files,next.sourceEngine,next);assert.deepEqual(out.report.changes.map(x=>x.path),[st]);assert.equal(out.report.tilesetMetatiles[0].kind,'secondary');const zipped=await readSourceZip(new Uint8Array(await makeZip([...out.files]).arrayBuffer()));assert.deepEqual(sourceTilesetMetatiles(zipped,'Alias').banks[1].data,bytes);assert.deepEqual(zipped.get(sa),files.get(sa));
 });
+test('static source tile rendering honors native index, flip and upper transparency with actual source files',async()=>{
+ const {sourceMapArtwork,renderSourceMetatile}=await import('../dist/decomp-project.js'),{spritePNG}=await import('../dist/source-assets.js');
+ const f=fixture(),enc=b,dec=x=>new TextDecoder().decode(x);
+ const colors=['#000000','#ff0000','#00ff00',...Array(13).fill('#000000')],primary='data/tilesets/primary/test',secondary='data/tilesets/secondary/test';
+ const sheet=new Uint8Array(16*8);for(let y=0;y<8;y++){sheet[y*16]=1;sheet[y*16+8]=2;}
+ const sheets=[{width:16,height:8,pixels:sheet},{width:16,height:8,pixels:sheet}];
+ const rgb=[[0,0,0],[255,0,0],[0,255,0],...Array(13).fill([0,0,0])];
+ const art=renderSourceMetatile([0x400,0,0,0,1,0,0,0],sheets,new Map([[0,rgb]]),2);
+ assert.deepEqual([...art.slice(0,4)],[0,255,0,255]);assert.deepEqual([...art.slice(7*4,8*4)],[255,0,0,255]);
+ f.set('include/fieldmap.h',enc(dec(f.get('include/fieldmap.h'))+'#define NUM_TILES_IN_PRIMARY 2\n#define NUM_TILES_TOTAL 1024\n#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n'));
+ f.set('src/data/tilesets/headers.h',enc(dec(f.get('src/data/tilesets/headers.h')).replace('.isSecondary = FALSE,','.isSecondary = FALSE, .tiles = gPixels_A, .palettes = gPal_A,').replace('.isSecondary = TRUE,','.isSecondary = TRUE, .tiles = gPixels_B, .palettes = gPal_B,')));
+ f.set('src/data/tilesets/graphics.h',enc('const u32 gPixels_A[] = INCGFX_U32("'+primary+'/tiles.png", ".4bpp");\nconst u32 gPixels_B[] = INCGFX_U32("'+secondary+'/tiles.png", ".4bpp");\nconst u16 gPal_A[][16] = { INCGFX_U16("'+primary+'/00.pal", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+secondary+'/00.pal", ".gbapal"), INCGFX_U16("'+secondary+'/01.pal", ".gbapal"), };'));
+ const pal=enc('JASC-PAL\r\n0100\r\n16\r\n'+rgb.map(x=>x.join(' ')).join('\r\n')+'\r\n');
+ for(const p of [primary,secondary]){f.set(p+'/tiles.png',spritePNG(sheet,16,8,colors));f.set(p+'/00.pal',pal);}f.set(secondary+'/01.pal',pal);
+ const raw=new Uint8Array(32);const v=new DataView(raw.buffer);[0x400,0,0,0,1,0,0,0].forEach((x,i)=>v.setUint16(16+2*i,x,true));f.set(pt,raw);
+ const out=await sourceMapArtwork(f,'Town',[1]);assert.deepEqual(out.get(1),art);assert.equal(f.get(pt),raw);
+ await assert.rejects(sourceMapArtwork(f,'Town',[5]),/outside/);
+ f.delete(primary+'/tiles.png');await assert.rejects(sourceMapArtwork(f,'Town',[1]),/indexed PNG/);
+});
