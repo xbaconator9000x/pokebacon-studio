@@ -1437,7 +1437,20 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-thumb-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/native-hex-workspace.js"
+        ],
+        "tests": [
+          "tests/hma-thumb-workspace.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Bounded original single-halfword Thumb-1 subset; exact source/staged inspection and same-size explicitly reviewed byte assembly, not full Thumb/ARM, long BL, labels, relocation or engine-specific runtime ownership. Local Node and stock FireRed structural inspection passed; mobile synthetic flow and game execution are separate."
+      }
     },
     {
       "id": "HMA-SCR-08",
@@ -1855,7 +1868,20 @@
       "acceptance": "Warn on oversized code before changing original bytes",
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/releases"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-thumb-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/native-hex-workspace.js"
+        ],
+        "tests": [
+          "tests/hma-thumb-workspace.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Rejects smaller/larger code-region line count before staging and displays exact byte fit; does not perform general assembler/linker/free-space relocation or automatically know a native code region."
+      }
     },
     {
       "id": "HMA-L06-09",

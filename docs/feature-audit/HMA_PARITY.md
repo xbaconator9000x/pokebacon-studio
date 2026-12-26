@@ -2,6 +2,8 @@
 
 **Objective: functional parity with all applicable [Hex Maniac Advance](https://github.com/haven1433/HexManiacAdvance) capabilities**, with a mobile-first Android/web implementation, safe original-ROM handling, and additional PokéBacon capabilities retained. This is an engineering target, **not** a statement that the editor already has parity.
 
+**Fifteenth HMA integration batch (draft):** [Reviewed bounded Thumb-1 inspection and assembly](HMA_THUMB_REVIEW_DEV.md) adds a known-code-region editor with exact region-size diagnostics, byte and instruction review, supported original/staged instruction checks and shared staged history/export. Native runtime and automatic code relocation remain unverified.
+
 **Fourteenth HMA integration batch (draft):** [Reviewed copy-on-write text relocation](HMA_TEXT_RELOCATION_DEV.md) lets users expand an exact original terminated string, explicitly confirm all candidate direct pointers, and preserve the old string while allocating the new one. Source safety and mobile acceptance are separate from stock-native behavior. No full parity promotion.
 
 **Thirteenth HMA integration batch (draft):** [Reviewed text-as-hex and atomic range replacement](HMA_HEX_REVIEWED_REPLACE_DEV.md) adds staged range inspection, native GBA/ASCII conversion, bounded text search and equal-length multi-match replacement with a stale-review guard. Synthetic source-level tests passed; mobile UI and stock-native proof remain pending.

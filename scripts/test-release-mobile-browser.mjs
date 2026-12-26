@@ -489,6 +489,35 @@ try{
  await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-grown-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-grown-reimport');await __releaseQA.openWorkspace('hex');},Array.from(textExport));
  await gotoHex('0x'+destination.toString(16));assert.equal(await readRange('0x'+destination.toString(16),plans[0].replacement.length),hexOf(plans[0].replacement));
  console.log('PASS actual mobile HMA longer text, explicit packed/direct ownership, invalidation, history, cold reopen, exact export/reimport');
+ // Same actual editor, separate source identity: reviewed Thumb instruction editing.
+ const makeThumbFixture=async()=>page.evaluate(async()=>{
+  const {syntheticROM}=await import('/__fixture.mjs'),{GbaMaps}=await import('/rom.js');
+  const rom=syntheticROM();rom.set([7,32,1,48,112,71,192,70],0x1E180);
+  const reader=await new GbaMaps(rom,'Thumb-fixture.gba').discover();
+  __releaseQA.attachROM(reader,'hma-thumb-fixture');globalThis.__thumbFixtureBytes=Array.from(reader.bytes);
+  await __releaseQA.openWorkspace('hex');
+ });
+ const thumbStage=()=>page.evaluate(()=>__releaseQA.project().hexStudio?.sources?.['hma-thumb-fixture']?.patches||[]);
+ await makeThumbFixture();await gotoHex('0x1E180');await page.locator('#hmaThumb').click();
+ assert.equal((await page.locator('#hmaThumbAt').inputValue()).toUpperCase(),'0X1E180');
+ await page.locator('#hmaThumbInspect').click();assert.equal(await page.locator('#hmaThumbAssembly').inputValue(),'movs r0, #7\nadds r0, #1\nbx lr\nnop');
+ await page.locator('#hmaThumbAssembly').fill('movs r0, #9');await page.locator('#hmaThumbPreview').click();
+ assert.match(await page.locator('#hmaThumbSummary').innerText(),/Code-size mismatch: 2 bytes assembled for the selected 8-byte region/);
+ assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);assert.equal((await thumbStage()).length,0);
+ await page.locator('#hmaThumbAssembly').fill('movs r0, #9\nadds r0, #2\nbx lr\nnop');await page.locator('#hmaThumbPreview').click();
+ assert.match(await page.locator('#hmaThumbSummary').innerText(),/8 bytes fit the exact 8-byte region/);
+ assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);await page.locator('#hmaThumbKnown').check();assert.equal(await page.locator('#hmaThumbApply').isEnabled(),true);
+ await page.locator('#hmaThumbAssembly').fill('movs r0, #11\nadds r0, #2\nbx lr\nnop');assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);assert.equal(await page.locator('#hmaThumbKnown').isChecked(),false);
+ await page.locator('#hmaThumbPreview').click();await page.locator('#hmaThumbKnown').check();assert.equal((await thumbStage()).length,0);
+ await assertHexFit();await page.locator('#hmaThumbApply').click();const thumbEdits=await thumbStage();assert.deepEqual(thumbEdits.map(p=>[p.at,p.before,p.after]),[[0x1E180,7,11],[0x1E182,1,2]]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await thumbStage()).length,0);await page.evaluate(()=>__releaseQA.redo());assert.deepEqual(await thumbStage(),thumbEdits);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await thumbStage(),thumbEdits);
+ await makeThumbFixture();await page.locator('[data-hex-tab="changes"]').click();const thumbDl=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const thumbExport=fs.readFileSync(await (await thumbDl).path());
+ const thumbExpected=Buffer.from(await page.evaluate(()=>__thumbFixtureBytes));for(const p of thumbEdits){assert.equal(thumbExpected[p.at],p.before);thumbExpected[p.at]=p.after;}assert.deepEqual(thumbExport,thumbExpected);
+ await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-thumb-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-thumb-reimport');await __releaseQA.openWorkspace('hex');},Array.from(thumbExport));
+ await gotoHex('0x1E180');await page.locator('#hmaThumb').click();await page.locator('#hmaThumbInspect').click();assert.equal(await page.locator('#hmaThumbAssembly').inputValue(),'movs r0, #11\nadds r0, #2\nbx lr\nnop');
+ console.log('PASS actual mobile HMA Thumb code size, review invalidation, explicit region confirmation, history, cold reopen and exact export/reimport');
+
 
  }
 
