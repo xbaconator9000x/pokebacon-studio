@@ -25,6 +25,10 @@ export const POKEDAISY_HACK_PROFILES=Object.freeze([Object.freeze({
  sha256:'cdfb9e1f83f72c05cb47af40fdf5635567b1973bcb759e070ad0971f67a49191',size:0x2000000,code:'BPEE',revision:0,crc:0x01713508,
  label:'Heart & Soul 2.0.6',engine:'emerald',base:'heart_and_soul',kind:'HEART_AND_SOUL',hns:true,
  tables:Object.freeze({species:0x7e6544,speciesCount:1573,speciesStride:268,moves:0x7b5c68,moveCount:901,moveStride:68,items:0x78efc0,abilities:0xd35734})
+}),Object.freeze({
+ sha256:'679d112cdfe699c2793d82c7e7999ac9dfca9e222ad5a85d4f8f1e457cd0283f',size:0x2000000,code:'BPRE',revision:0,crc:0xfba55dd8,
+ label:'Radical Red 4.1',engine:'firered',base:'radical_red_v4_1',kind:'RADICAL_RED',rr:true,
+ tables:Object.freeze({species:0x14042cc,speciesCount:1376,baseStats:0x17b98ec,moves:0x10eeedc,moveCount:1004,battleMoves:0x11521d0,items:0x13c0000,itemCount:750,evolutions:0x17cd9b0})
 })]);
 const SIZE=0x1000000, BASE=0x08000000, SPECIES=412, MOVES=355, MAX_ROM=0x2000000;
 const enc=new TextEncoder(),hex=(n,w=8)=>n.toString(16).padStart(w,'0'),ascii=b=>String.fromCharCode(...b);
@@ -129,8 +133,70 @@ function hnsEvolutionWitness(b,p){
  }
  return {scheme:'HNS_INHERITED',edgeCount,sourceCount};
 }
+// CFRU/Radical Red is not a vanilla table. Long move names have their
+// own live code references; the evolution table has 16 eight-byte rows per
+// species. Keep the original native ABI, including all short move names,
+// evolution conditions and guide/map data. Native Pokémon text is retained.
+function checkRrChanges(original,final,p){
+ if(final.length!==original.length)fail('This game kit cannot prove resized or relocated ROM data yet.');
+ const t=p.tables,v=new DataView(original.buffer,original.byteOffset,original.byteLength);
+ for(const [at,value] of [[0x144,t.species],[0x1bc,t.baseStats],[0x1c8,t.items],[0x1cc,t.battleMoves],[0xbfaa4,t.moves],[0x125be4,t.moves],[0x42f6c,t.evolutions]])
+  if(ptr(original,at)!==value||ptr(final,at)!==value)fail('A Radical Red data table owner changed. This kit only accepts the reviewed fixed layout.');
+ const validType=n=>n<=17||n===23;
+ const counts={nameRows:0,speciesRows:0,moveRows:0,itemRows:0,evolutionRows:0,changedBytes:0},ranges=[];
+ const row=(a,z,key,check)=>{
+  if(a<0x200||z>original.length)fail('A reviewed Radical Red record is outside the ROM.');
+  ranges.push([a,z]);if(changed(original,final,a,z)){check(final.subarray(a,z));counts[key]++;}
+ };
+ for(let i=1;i<t.speciesCount;i++){
+  const a=t.baseStats+i*28,n=t.species+i*11;
+  if(original[n]===0xac||original[n]===255||!original.subarray(a,a+6).every(Boolean))continue;
+  row(a,a+8,'speciesRows',v=>{if(v.subarray(0,6).some(n=>!n)||!validType(v[6])||!validType(v[7]))fail('Invalid Radical Red base stats or type.');});
+ }
+ // Use only existing actual long-name records, never grant new move ids
+ // or rewrite names that the game may also store in a short-name table.
+ for(let i=1;i<t.moveCount;i++){
+  const n=t.moves+i*17,m=t.battleMoves+i*12,name=original.subarray(n,n+17);
+  // Gen3 text: Placeholder and Z-Move are omitted by the native generator.
+  if(name[0]===0xac||name[0]===255||!name.includes(255)||
+     [0xca,0xe0,0xd5,0xd7,0xd9,0xdc,0xe3,0xe0,0xd8,0xd9,0xe6].every((v,j)=>name[j]===v)||
+     [0xd4,0xae,0xc7,0xe3,0xea,0xd9].every((v,j)=>name[j]===v))continue;
+  row(m+1,m+3,'moveRows',v=>{if(!validType(v[1]))fail('Invalid Radical Red move type.');});
+ }
+ for(let i=1;i<t.itemCount;i++){
+  const a=t.items+i*44;if(v.getUint16(a+14,true)!==i||original[a]===0xac||original[a]===255)continue;
+  row(a+16,a+18,'itemRows',()=>{});
+ }
+ ranges.sort((a,b)=>a[0]-b[0]);let pos=0;
+ const reject=i=>fail('Unverified edit at ROM offset 0x'+hex(i,6)+'. Radical Red supports existing stats/types, move power/type and item prices only.');
+ for(const [a,z] of ranges){
+  if(a<pos)fail('Overlapping Radical Red data ranges.');
+  for(let i=pos;i<a;i++)if(original[i]!==final[i])reject(i);
+  for(let i=a;i<z;i++)if(original[i]!==final[i])counts.changedBytes++;pos=z;
+ }
+ for(let i=pos;i<original.length;i++)if(original[i]!==final[i])reject(i);
+ return counts;
+}
+function rrEvolutionWitness(b,p){
+ const t=p.tables,v=new DataView(b.buffer,b.byteOffset,b.byteLength);let edgeCount=0,sourceCount=0;
+ if(t.evolutions+t.speciesCount*16*8>b.length)fail('Radical Red evolution table exceeds ROM.');
+ for(let id=1;id<t.speciesCount;id++){
+  let seen=0;
+  for(let i=0;i<16;i++){
+   const a=t.evolutions+(id*16+i)*8,m=v.getUint16(a,true),target=v.getUint16(a+4,true);
+   if(!m||m>=0xf0||!target||target===id||target>=t.speciesCount)continue;
+   if(m>31||m===29)fail('Unverified Radical Red evolution method.');
+   seen++;edgeCount++;
+  }
+  if(seen)sourceCount++;
+ }
+ const probe=t.evolutions+16*8;
+ if(v.getUint16(probe,true)!==4||v.getUint16(probe+2,true)!==16||v.getUint16(probe+4,true)!==2)fail('Radical Red inherited evolution probe does not match.');
+ return {scheme:'RR_INHERITED',edgeCount,sourceCount};
+}
 function checkAllowedChanges(original,final,p){
  if(p.hns)return checkHnsChanges(original,final,p);
+ if(p.rr)return checkRrChanges(original,final,p);
  if(final.length!==original.length)fail('This game kit cannot prove resized or relocated ROM data yet.');
  if(!p.tables){
   if(changed(original,final,0,original.length))fail('Edited '+p.label+' layouts are not verified yet. Use the unmodified ROM or wait for its reviewed adapter.');
@@ -233,16 +299,16 @@ export async function makePokedaisyKit(source,final,options){
  const sourceFacts=await pokedaisyROMFacts(original),profile=profileFor(sourceFacts);
  if(!profile)fail('The original ROM is not an exact supported stock revision or reviewed hack profile. Rebuilt/unknown hacks need their own verified game-kit profile.');
  const edits=checkAllowedChanges(original,target,profile),facts=await pokedaisyROMFacts(target);
- const evolution=profile.hns?hnsEvolutionWitness(target,profile):derivePokedaisyEvolutionLayout(target,{table:profile.evolutions,itemCount:profile.tables?.itemCount});
+ const evolution=profile.hns?hnsEvolutionWitness(target,profile):profile.rr?rrEvolutionWitness(target,profile):derivePokedaisyEvolutionLayout(target,{table:profile.evolutions,itemCount:profile.tables?.itemCount});
  if(facts.code!==profile.code||facts.revision!==profile.revision)fail('ROM identity changed.');
  const lines=['format = 1','','[kit]','id = '+quoted(info.id),'name = '+quoted(info.name),'author = '+quoted(info.author),'version = '+info.version,'','[game]','title = '+quoted(info.title),...(info.gameVersion?['version = '+quoted(info.gameVersion)]:[]),'engine = '+quoted(profile.engine),...(profile.kind?['kind = '+quoted(profile.kind)]:[]),'code = '+quoted(facts.code),'sha1 = ['+[...new Set([facts.sha1,facts.gameSha1])].map(quoted).join(', ')+']','crc32 = '+quoted(facts.crc32),'size = '+facts.size,'','[config]','base = '+quoted(profile.base)];
  if(profile.pc!==undefined)lines.push('pokemonStoragePtr = 0x'+hex(profile.pc));
- if(profile.tables&&!profile.ghostGrey&&!profile.hns)lines.push('shinyBelow = 8');
+ if(profile.tables&&!profile.ghostGrey&&!profile.hns&&!profile.rr)lines.push('shinyBelow = 8');
  if(profile.ghostGrey)lines.push('partyMenu = 0x0203b0a0','enemyParty = 0x0202402c','battlerPartyIndexes = 0x02023bce','battleStructPtr = 0x02023fe8','monToSwitchIntoOff = 0x5c','actionCursor = 0x02023ff8','moveCursor = 0x02023ffc');
- if(!profile.hns)lines.push(...evolutionToml(evolution,profile.dexBase));
+ if(!profile.hns&&!profile.rr)lines.push(...evolutionToml(evolution,profile.dexBase));
  if(profile.hns)lines.push('partyMenu = 0x020341fc');
  if(profile.ghostGrey)lines.push('abilityNames = 0x08950000','categorySuffix = '+quoted('Pokémon'),'probeCategory = '+quoted('Grass Quill'),'probeHeight = 3','probeWeight = 15','probeSpecies = 1','','[config.guideTables]','base = '+quoted('GUIDE_TABLES_FIRERED_REV0'),'wildHeaders = 0x09300100','mapGroups = 0x083526a8','probeTrainer = 414','probeName = '+quoted('Aston'));
- if(profile.tables&&!profile.hns){
+ if(profile.tables&&!profile.hns&&!profile.rr){
   const t=profile.tables;
   lines.push('','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+SPECIES,'baseStats = 0x'+hex(BASE+t.baseStats),'moves = 0x'+hex(BASE+t.moves),'moveCount = '+(t.moveCount??MOVES),'battleMoves = 0x'+hex(BASE+t.battleMoves),'items = 0x'+hex(BASE+t.items),'itemCount = '+t.itemCount);
  }
@@ -255,6 +321,14 @@ export async function makePokedaisyKit(source,final,options){
    'battleMoves = 0x'+hex(BASE+t.moves),'battleMovesStride = '+t.moveStride,'movePacked = true','typeAt = 10',
    'typeNames = ['+categoryNames.map((name,id)=>name?'['+id+', '+quoted(name)+']':'').filter(Boolean).join(', ')+']');
  }
+ if(profile.rr){
+  const t=profile.tables;
+  // Base kind already provides names, items, maps and its CFRU Dex reader.
+  // Supply the live long move table explicitly, since KitText.read may run
+  // before the new active kind is set; never fall back to another game's names.
+  lines.push('','[names]','speciesCount = '+t.speciesCount,'baseStats = 0x'+hex(BASE+t.baseStats),'baseStatsStride = 28','typesAt = 6','genderAt = 16','growthAt = 19',
+   'moves = 0x'+hex(BASE+t.moves),'moveCount = '+t.moveCount,'moveNameLength = 17','battleMoves = 0x'+hex(BASE+t.battleMoves),'battleMovesStride = 12','powerAt = 1','typeAt = 2','typeNames = [[23, "Fairy"]]');
+ }
  if(profile.ghostGrey){
   lines.push('speciesNameLength = 11','baseStatsStride = 28','typesAt = 6','genderAt = 16','growthAt = 19','battleMovesStride = 12','powerAt = 1','typeAt = 2','itemStride = 44','itemNameLength = 14',
     'typeChart = 0x089619e0','typeNames = [[23, '+quoted('Fairy')+']]','mapSections = 0x083f1cac','mapSectionCount = 109','mapSectionFirst = 88','mapSectionStride = 4','mapSectionNameAt = 0','mapSectionNamePointer = true','mapSectionNameLength = 32','mixedCase = true',
@@ -263,5 +337,5 @@ export async function makePokedaisyKit(source,final,options){
  }
  const manifest=lines.join('\n')+'\n';if(enc.encode(manifest).length>256*1024)fail('Game kit manifest is too large.');
  const blob=makeZip([['kit.toml',manifest]]);if(blob.size>2*1024*1024)fail('Game kit is too large.');
- return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,evolution,scope:profile.hns?'Fixed expansion layout and inherited original native evolution reader; candidate, not verified in PokéDaisy gameplay.':'Fixed reviewed layout with an explicit validated evolution probe; schema and profile candidate, not verified in PokéDaisy gameplay.'};
+ return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,evolution,scope:(profile.hns||profile.rr)?'Fixed hack layout and inherited original native evolution reader; candidate, not verified in PokéDaisy gameplay.':'Fixed reviewed layout with an explicit validated evolution probe; schema and profile candidate, not verified in PokéDaisy gameplay.'};
 }

@@ -149,6 +149,21 @@ try{
   console.log('PASS exact private Heart & Soul mobile candidate with packed move fields, original expansion reader and exact final digest; category change refused');
  }
 
+ if(process.env.PB_PD_RR){
+  const {POKEDAISY_HACK_PROFILES:reviewed}=await import('../dist/pokedaisy-kit.js'),p=reviewed.find(p=>p.rr),original=fs.readFileSync(process.env.PB_PD_RR);
+  assert.equal(createHash('sha256').update(original).digest('hex'),p.sha256);
+  const edited=Buffer.from(original);edited[p.tables.baseStats+925*28+6]=23;edited[p.tables.battleMoves+825*12+2]=12;edited.writeUInt16LE(123,p.tables.items+747*44+16);
+  await page.locator('#pdKitBase').setInputFiles({name:'rr-original.gba',mimeType:'application/octet-stream',buffer:original});
+  await page.locator('#pdKitFinal').setInputFiles({name:'rr-edited.gba',mimeType:'application/octet-stream',buffer:edited});
+  const received=page.waitForEvent('download');await page.locator('#pdKitExport').click();const result=await received;
+  await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('Inherited Radical Red CFRU evolution reader'));
+  const zip=fs.readFileSync(await result.path()),len=zip.readUInt32LE(18),start=30+zip.readUInt16LE(26)+zip.readUInt16LE(28),manifest=zip.subarray(start,start+len).toString('utf8');
+  assert(manifest.includes(createHash('sha1').update(edited).digest('hex')));assert.match(manifest,/kind = "RADICAL_RED"/);assert.match(manifest,/base = "radical_red_v4_1"/);assert.match(manifest,/moveNameLength = 17/);assert(!manifest.includes('evoLayout'));
+  const refused=Buffer.from(edited);refused[p.tables.evolutions+16*8+2]^=1;await page.locator('#pdKitFinal').setInputFiles({name:'rr-evo.gba',mimeType:'application/octet-stream',buffer:refused});
+  await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('Unverified edit'));assert(await page.locator('#pdKitExport').isEnabled());
+  console.log('PASS exact private Radical Red mobile candidate, CFRU inherited evolution table and extended data; evolution change refused');
+ }
+
 
 
 

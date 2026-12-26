@@ -111,7 +111,7 @@ test('compiled-output UI handler uses the exact captured final bytes',{skip:!pro
 
 test('Ghost Grey exact profile is separate, pinned and not granted by stock game code',async()=>{
  const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js');
- assert.equal(POKEDAISY_HACK_PROFILES.length,2);const [p]=POKEDAISY_HACK_PROFILES;
+ assert.equal(POKEDAISY_HACK_PROFILES.length,3);const [p]=POKEDAISY_HACK_PROFILES;
  assert.equal(p.code,'BPRE');assert.equal(p.size,0x2000000);assert.equal(p.tables.moveCount,487);assert.equal(p.extraType,23);assert.equal(p.sha256,'2acb9cfc6e31400a6fe254cb2f0f061e9e997849a647c39a77cd0e897b2e965c');
 });
 test('exact private Ghost Grey original and edited native data produce candidate kit without inherited guide',{skip:!process.env.PB_PD_GHOST},async()=>{
@@ -150,4 +150,25 @@ test('actual private Heart & Soul edited expansion data retains native evolution
  const blank=edited.slice(),blankId=Array.from({length:t.speciesCount-1},(_,i)=>i+1).find(i=>!src[t.species+i*t.speciesStride]);assert(blankId);blank[t.species+blankId*t.speciesStride]=1;await assert.rejects(makePokedaisyKit(src,blank,md),/Unverified edit/);
  assert.equal(digest('sha256',src),p.sha256);
  if(process.env.PB_PD_HNS_RECEIPT){fs.writeFileSync(process.env.PB_PD_HNS_RECEIPT+'.pdkit',new Uint8Array(await r.blob.arrayBuffer()));fs.writeFileSync(process.env.PB_PD_HNS_RECEIPT+'.gba',edited);}
+});
+
+test('Radical Red exact profile uses the supported CFRU runtime, never stock FireRed',async()=>{
+ const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js'),p=POKEDAISY_HACK_PROFILES.find(p=>p.rr);
+ assert.equal(p.base,'radical_red_v4_1');assert.equal(p.kind,'RADICAL_RED');assert.equal(p.tables.speciesCount,1376);assert.equal(p.tables.moveCount,1004);assert.equal(p.tables.itemCount,750);
+});
+test('actual private Radical Red preserves native CFRU evolution, supports extended moves and item prices',{skip:!process.env.PB_PD_RR},async()=>{
+ const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js'),p=POKEDAISY_HACK_PROFILES.find(p=>p.rr),src=new Uint8Array(fs.readFileSync(process.env.PB_PD_RR)),t=p.tables;
+ assert.equal(digest('sha256',src),p.sha256);assert.equal(digest('sha1',src),'964f951a0fdaf209e4ea1344883ef0d557bb3a80');
+ const a=await makePokedaisyKit(src,src,md);assert.deepEqual(a.evolution,{scheme:'RR_INHERITED',edgeCount:592,sourceCount:500});
+ const e=src.slice(),species=t.baseStats+925*28,move=t.battleMoves+825*12,item=t.items+747*44;
+ e[species]=99;e[species+6]=23;e[move+1]=57;e[move+2]=12;new DataView(e.buffer).setUint16(item+16,123,true);
+ const r=await makePokedaisyKit(src,e,md);assert.equal(r.edits.speciesRows,1);assert.equal(r.edits.moveRows,1);assert.equal(r.edits.itemRows,1);assert.deepEqual(r.evolution,a.evolution);assert.equal(r.facts.sha1,digest('sha1',e));assert.equal(readZipManifest(new Uint8Array(await r.blob.arrayBuffer())),r.manifest);
+ assert.match(r.manifest,/kind = "RADICAL_RED"/);assert.match(r.manifest,/base = "radical_red_v4_1"/);assert.match(r.manifest,/moveNameLength = 17/);assert.match(r.manifest,/moveCount = 1004/);assert(!r.manifest.includes('evoLayout'));assert(!r.manifest.includes('shinyBelow'));
+ const bad=e.slice();bad[move+2]=18;await assert.rejects(makePokedaisyKit(src,bad,md),/Invalid Radical Red move type/);
+ for(const offset of [0x144,0xbfaa4,0x42f6c]){const moved=e.slice();moved[offset]^=4;await assert.rejects(makePokedaisyKit(src,moved,md),/owner changed/);}
+ for(const offset of [t.evolutions+16*8+2,t.moves+825*17,t.items+750*44+16,t.battleMoves+1004*12+1,0x200]){
+  const unsafe=e.slice();unsafe[offset]^=1;await assert.rejects(makePokedaisyKit(src,unsafe,md),/Unverified edit/);
+ }
+ assert.equal(digest('sha256',src),p.sha256);
+ if(process.env.PB_PD_RR_RECEIPT){fs.writeFileSync(process.env.PB_PD_RR_RECEIPT+'.pdkit',new Uint8Array(await r.blob.arrayBuffer()));fs.writeFileSync(process.env.PB_PD_RR_RECEIPT+'.gba',e);}
 });
