@@ -16,7 +16,9 @@
       ],
       "requirement": "Detect exact source engine and parse project maps/layouts/identifiers",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-PRJ-02",
@@ -27,7 +29,9 @@
       ],
       "requirement": "Write Porymap-compatible source layout, map metadata and event files from existing canvas, retain unknown data",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-PRJ-03",
@@ -39,7 +43,9 @@
       ],
       "requirement": "Atomic undo/reopen/export, discard unsaved additions, no unrelated changes",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-PRJ-04",
@@ -81,7 +87,9 @@
       ],
       "requirement": "Pencil, rectangle/multi-metatile selection, eyedropper, grid",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-MAP-02",
@@ -153,7 +161,9 @@
       ],
       "requirement": "Visual collision/elevation overlay and paint tools",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-COL-02",
@@ -185,7 +195,9 @@
       ],
       "requirement": "Signed/off-map positions, multi-select, copy/paste, ruler",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-EVT-03",
@@ -270,7 +282,9 @@
       ],
       "requirement": "Native map header incl music reference, section/name, Flash/weather/type/battle scene/show name, supported running/biking/escape/floor",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-HDR-02",

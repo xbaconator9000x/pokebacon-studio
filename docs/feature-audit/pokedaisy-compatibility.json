@@ -12,14 +12,18 @@
       "priority": "P0",
       "requirement": "Local .pdkit metadata/ZIP exporter with exact final ROM identity (raw and normalized SHA1, raw CRC32, size/game code), safe TOML escaping, no ROM/save/code/media",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Candidate dist/pokedaisy-kit.js + UI: exact target hash and metadata-only ZIP; actual Node tests include two exact private originals, changed data and compiled-output UI handler. No Android native proof."
+      ]
     },
     {
       "id": "PD-KIT-02",
       "priority": "P0",
       "requirement": "Verified built-in GBA base profiles for exact stock FR/LG/E/R/S, reject unsupported or header-only",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Five exact SHA256/CRC32 profile pins reused from verified PokéBacon stock native profiles; upstream kitBaseConfig keys checked. Actual local originals available FireRed1.0 and Emerald1.0; other three native inputs still unavailable."
+      ]
     },
     {
       "id": "PD-KIT-03",
@@ -40,7 +44,9 @@
       "priority": "P1",
       "requirement": "Custom species/moves/items and native table/icon/description/region-map layout evidence",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Fixed-format stock FR/E names, species base stats/types, move data fields and item price only, verified byte-by-byte owners and changed rows. New/rebuilt/relocated tables refused."
+      ]
     },
     {
       "id": "PD-KIT-06",
@@ -89,7 +95,9 @@
       "priority": "P2",
       "requirement": "Desktop/export/report and explicit unsupported ABI/platform, no 3DS or XGBA sidecar claim",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Explicit local GBA-only refusal of unknown/expanded/relocated layouts; 3DS/DS/XGBA sidecars not implemented."
+      ]
     }
   ]
 }

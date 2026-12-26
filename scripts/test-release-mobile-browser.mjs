@@ -9,7 +9,7 @@ const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const candidateRoot=path.resolve('dist');let root=process.env.PB_UPGRADE_OLD_DIST?path.resolve(process.env.PB_UPGRADE_OLD_DIST):candidateRoot;const screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
-const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,source:()=>sourceTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,exportDialog,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
  if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
@@ -58,6 +58,22 @@ try{
   console.log('PASS existing 4.75.3 IndexedDB project and original pixel preserved on 4.75.4 reload');
  }
 
+ // PokéDaisy kit: genuine Export entry point, local-only inputs and fail-closed header impostor.
+ await page.evaluate(()=>__releaseQA.exportDialog());
+ await page.locator('#exportPokedaisyKit').click();
+ await page.locator('#pdKitAuthor').fill('QA');
+ await page.locator('#pdKitId').fill('qa.synthetic');
+ const fake=Buffer.alloc(512);fake.write('BPRE',0xac);
+ await page.locator('#pdKitBase').setInputFiles({name:'synthetic.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitFinal').setInputFiles({name:'synthetic-final.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitExport').click();
+ await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('exact supported stock'));
+ assert.equal(await page.locator('#pdKitExport').isEnabled(),true);
+ const pdOverflow=await page.evaluate(()=>{const el=document.querySelector('#dialogBody');return el.scrollWidth-el.clientWidth;});assert.ok(pdOverflow<=1);
+ await page.locator('#pdKitId').fill('official.fake');
+ await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('not start with official'));
+ console.log('PASS actual mobile PokéDaisy Export entry, local file selection and fail-closed unsupported profile/official ID');
+ await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);
  await page.evaluate(async()=>{
   const {chooseNPCAppearance}=await import('/npc-picker.js');
   const qa=globalThis.__releaseQA;
@@ -651,6 +667,38 @@ try{
  await page.mouse.move(ox+tile*3.5,oy+tile*4.5);await page.mouse.down();await page.mouse.move(ox+tile*5.5,oy+tile*5.5);await page.mouse.up();
  assert.deepEqual(await page.evaluate(()=>{const w=__layoutQA.authoring.presentation.sourceWindows[0];return[w.tilemapLeft,w.tilemapTop];}),[3,3]);
  await page.setViewportSize({width:412,height:915});
+
+ // Porymap-shaped source project uses the actual Engine & source workshop, save store,
+ // queue and source export. Test-only map fixtures contain no ROM or game graphics.
+ await page.evaluate(async()=>{document.querySelector('#closeDialog').click();
+  const enc=s=>new TextEncoder().encode(s),qa=__releaseQA,bin='data/layouts/Town/map.bin',map='data/maps/Town/map.json';
+  const files=new Map([['Makefile',enc('ROM_NAME = pokeemerald\n')],['src/main.c',enc('void main(void) {}')],['include/global.h',enc('')],
+   ['include/global.fieldmap.h',enc('#define MAPGRID_METATILE_ID_MASK 0x3ff\n#define MAPGRID_COLLISION_MASK 0xC00\n#define MAPGRID_ELEVATION_MASK 0xF000\n')],
+   ['data/maps/map_groups.json',enc('{"group_order":["gMapGroup_A"],"gMapGroup_A":["Town"]}')],
+   ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,blockdata_filepath:bin}]}))],
+   [bin,Uint8Array.of(1,0x30,2,0x34,2,0x30,1,0x30)],
+   [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"object_events":[{"x":1,"y":0,"script":"Event_X"}]}\n')]]);
+  await qa.source().attach(files,'Source map QA');await qa.source().open('maps');
+ });
+ await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ await page.locator('#sourceMapGrid').click({position:{x:12,y:12}});
+ await page.locator('#sourceMapTile').selectOption('2');await page.locator('#sourceMapCollision').selectOption('1');await page.locator('#sourceMapElevation').fill('5');await page.locator('#sourceMapCellApply').click();
+ await page.locator('[data-source-map-flag="allow_running"]').uncheck();
+ await page.locator('#sourceEventX').fill('0');await page.locator('#sourceEventY').fill('1');await page.locator('#sourceMapEventApply').click();
+ await page.locator('#sourceMapQueue').click();
+ assert.deepEqual(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].cells),[{at:0,before:0x3001,after:0x5402}]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits),undefined);
+ await page.evaluate(()=>__releaseQA.redo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].events[0].afterY),1);
+ await page.evaluate(()=>__releaseQA.persist());
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ assert.equal(await page.locator('#sourceMapTile').inputValue(),'2');assert.equal(await page.locator('#sourceMapElevation').inputValue(),'5');assert.equal(await page.locator('[data-source-map-flag="allow_running"]').isChecked(),false);assert.equal(await page.locator('#sourceEventY').inputValue(),'1');
+ await page.locator('[data-source-tab="build"]').click();await page.locator('#sourceExport').waitFor({state:'visible'});
+ const mapDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const mapZip=await mapDownload;
+ const {readSourceZip}=await import('../dist/source-archive.js'),{sourceMapView}=await import('../dist/decomp-project.js');
+ const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"object_events":[{"x":0,"y":1,"script":"Event_X"}]}\n');
+ console.log('PASS actual mobile source map cell, header and event position, history, cold reopen and source ZIP readback');
+
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);
 }finally{await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
