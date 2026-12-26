@@ -186,6 +186,22 @@ export function stageROMHex(project,sourceId,source,at,bytes){
  const destination=store(project,sourceId,true);destination.patches=[...byAt.values()].sort((a,b)=>a.at-b.at);
  return{changed,total:destination.patches.length};
 }
+// Commit reviewed disjoint native ranges atomically through the same sparse overlay.
+export function stageROMHexBatch(project,sourceId,source,writes){
+ if(!Array.isArray(writes)||!writes.length||writes.length>256)throw Error('Choose 1–256 reviewed byte ranges.');
+ const old=checked(store(project,sourceId),source),byAt=new Map(old.map(row=>[row.at,{...row}])),seen=new Set();let count=0,changed=0;
+ for(const write of writes){
+  const {at,bytes}=write||{};
+  if(!validAt(at,source.length)||!(bytes instanceof Uint8Array)||!bytes.length||at+bytes.length>source.length||(count+=bytes.length)>MAX_BATCH)throw Error('Review at most 4,096 bytes inside the original ROM.');
+  for(let i=0;i<bytes.length;i++){const where=at+i,before=source[where],after=bytes[i];if(seen.has(where))throw Error('Reviewed byte ranges overlap.');seen.add(where);
+   if((byAt.get(where)?.after??before)!==after)changed++;
+   if(after===before)byAt.delete(where);else byAt.set(where,{at:where,before,after});
+  }
+ }
+ if(byAt.size>MAX_EDITS)throw Error('The project exceeds its edited-byte safety limit.');
+ if(changed)store(project,sourceId,true).patches=[...byAt.values()].sort((a,b)=>a.at-b.at);
+ return {changed,total:byAt.size};
+}
 export function hexRows(project,sourceId,source,at,{rows=16}={}){
  if(!validAt(at,source.length))throw Error('ROM hex viewport is out of bounds.');
  const from=Math.floor(at/16)*16,result=[],edits=new Map(checked(store(project,sourceId),source).map(p=>[p.at,p]));
