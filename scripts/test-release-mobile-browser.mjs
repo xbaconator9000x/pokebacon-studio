@@ -586,6 +586,18 @@ try{
  await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));assert.deepEqual(await formatStage(namedId),await formatStage(typedId));
  console.log('PASS actual mobile HMA registered typed field .hma export, paired TOML SHA refusal and exact reimport');
 
+ const directId='hma-numeric-value-fixture';await makeFormatFixture(directId);await page.locator('[data-hex-tab="metadata"]').click();
+ const directToml='[[NamedAnchors]]\nName="data.stats"\nAddress=0x1E1D0\nFormat="[hp. power: mask::|h signed:|z]3"\n';
+ await page.locator('#hmaTomlInput').setInputFiles({name:'stats.toml',mimeType:'text/plain',buffer:Buffer.from(directToml)});await page.locator('[data-hma-auto]').first().waitFor({state:'visible'});await page.locator('[data-hma-auto]').first().click();await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();
+ await loadHma('@data.stats/1/power 65536');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('between 0 and 65535'));assert.equal((await formatStage(directId)).length,0);
+ await loadHma('@!game(TEST0) @data.stats/1/power 1234\n@data.stats/2/mask F0ABCDEF\n@data.stats/2/signed -12\n');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptRows')?.textContent.includes('power (u16) = 1234'));
+ assert.match(await page.locator('#hmaScriptRows').textContent(),/mask \(u32\) = 0xF0ABCDEF/);assert.match(await page.locator('#hmaScriptRows').textContent(),/signed \(s16\) = -12/);
+ assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.locator('#hmaExportHma').waitFor({state:'visible'});const directBefore=await formatStage(directId);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await formatStage(directId)).length,0);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await formatStage(directId),directBefore);
+ await makeFormatFixture(directId);await page.locator('[data-hex-tab="changes"]').click();const directScriptDownload=page.waitForEvent('download');await page.locator('#hmaExportHma').click();const directScript=fs.readFileSync(await(await directScriptDownload).path(),'utf8');assert.match(directScript,/@data.stats\/1\/power @!put\(D204\)/);assert.match(directScript,/@data.stats\/2\/mask @!put\(EFCDABF0\)/);
+ const directDownload=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const directRom=fs.readFileSync(await(await directDownload).path()),directExpected=Buffer.from(await page.evaluate(()=>__formatFixtureBytes));directExpected.set([210,4],0x1E1DA);directExpected.set([239,205,171,240],0x1E1E5);directExpected.set([244,255],0x1E1E9);assert.deepEqual(directRom,directExpected);
+ console.log('PASS actual mobile HMA ordinary decimal, signed and hexadecimal field values, overflow refusal, undo/cold reopen and exact script/ROM export');
+
 
 
  }
