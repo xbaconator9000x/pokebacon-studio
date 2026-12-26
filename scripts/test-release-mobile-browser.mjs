@@ -429,7 +429,7 @@ try{
  const gameText=await makeHexFixture();
  const hexOf=a=>Array.from(a,v=>v.toString(16).padStart(2,'0').toUpperCase()).join(' ');
  const staged=()=>page.evaluate(()=>__releaseQA.project().hexStudio?.sources?.['hma-reviewed-fixture']?.patches||[]);
- const gotoHex=async v=>{await page.locator('#hmaGoto').fill(v);await page.locator('#hmaGo').click();};
+ const gotoHex=async v=>{if(!await page.locator('#hmaGoto').count())await page.locator('[data-hex-tab="hex"]').click();await page.locator('#hmaGoto').fill(v);await page.locator('#hmaGo').click();};
  const readRange=async(at,length)=>{await page.locator('#hmaEditAt').fill(at);await page.locator('#hmaRangeLength').fill(String(length));await page.locator('#hmaRangeRead').click();return (await page.locator('#hmaEditHex').inputValue()).toUpperCase();};
  const assertHexFit=async()=>{const fit=await page.evaluate(()=>{const b=document.querySelector('#dialogBody'),d=document.querySelector('#dialog').getBoundingClientRect();return {overflow:b.scrollWidth-b.clientWidth,left:d.left,right:d.right,width:innerWidth};});assert.ok(fit.overflow<=1&&fit.left>=-1&&fit.right<=fit.width+1,JSON.stringify(fit));};
  await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'41 42 41 42');assert.equal((await staged()).length,0);
