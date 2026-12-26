@@ -6,7 +6,8 @@ const text = (files, path) => { const b = files.get(path); return b ? dec.decode
 const json = (files, path) => { const t = text(files, path); if (t == null) return null; try { return JSON.parse(t); } catch { return null; } };
 
 export function detectDecomp(files) {
-  if (!files.has('data/maps/map_groups.json') || !files.has('data/layouts/layouts.json')) return null;
+  let paths;try{paths=porymapPaths(files);}catch{return null;}
+  if (!files.has(paths.groups) || !files.has(paths.layouts)) return null;
   const make = text(files, 'Makefile') || '';
   const has = p => [...files.keys()].some(k => k.startsWith(p));
   let engine = 'pokeemerald';
@@ -17,7 +18,7 @@ export function detectDecomp(files) {
 }
 
 export function readMapGroups(files) {
-  const g = json(files, 'data/maps/map_groups.json'); if (!g) return [];
+  let paths;try{paths=porymapPaths(files);}catch{return [];}const g = json(files, paths.groups); if (!g) return [];
   const out = [];
   (g.group_order || []).forEach((label, group) => {
     (g[label] || []).forEach((name, index) => out.push({ group, index, groupLabel: label, name }));
@@ -26,8 +27,8 @@ export function readMapGroups(files) {
 }
 
 export function readDecompMaps(files) {
-  return readMapGroups(files).map(m => {
-    const j = json(files, `data/maps/${m.name}/map.json`);
+  let paths;try{paths=porymapPaths(files);}catch{return [];}return readMapGroups(files).map(m => {
+    const j = json(files, `${paths.maps}/${m.name}/map.json`);
     if (!j) return { ...m, missing: true };
     return {
       ...m, id: j.id, layout: j.layout, music: j.music, section: j.region_map_section, type: j.map_type,
@@ -39,7 +40,7 @@ export function readDecompMaps(files) {
 }
 
 export function readDecompLayouts(files) {
-  const l = json(files, 'data/layouts/layouts.json'); if (!l) return [];
+  let paths;try{paths=porymapPaths(files);}catch{return [];}const l = json(files, paths.layouts); if (!l) return [];
   return (l.layouts || []).filter(x => x && x.id).map(x => ({
     id: x.id, name: x.name, width: x.width, height: x.height,
     primaryTileset: x.primary_tileset, secondaryTileset: x.secondary_tileset,
@@ -101,4 +102,449 @@ export function summariseDecomp(files) {
   const d = detectDecomp(files); if (!d) return null;
   const maps = readDecompMaps(files), layouts = readDecompLayouts(files), species = readDecompSpecies(files);
   return { ...d, mapCount: maps.length, missingMaps: maps.filter(m => m.missing).length, layoutCount: layouts.length, speciesCount: species.filter(s => s.id > 0).length };
+}
+
+
+// Source-authoritative edits. This is deliberately a fixed-layout subset:
+// don't guess map masks, change the dimensions of a shared layout, add native
+// script roots, or reconstruct a ROM when the source describes the real data.
+const MAP_HEADER_FLAGS=['requires_flash','allow_cycling','allow_escaping','allow_running','show_map_name'];
+const EVENT_LISTS=['object_events','warp_events','coord_events','bg_events'];
+const OPPOSITE={up:'down',down:'up',left:'right',right:'left'};
+const CELLS_MAX=32768, EDITS_MAX=4096;
+const enc=new TextEncoder(), strictDec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+function mapError(msg){throw Error('Source maps: '+msg);}
+function own(o,k){return Object.hasOwn(o,k);}
+function int(n,min,max){return Number.isInteger(n)&&n>=min&&n<=max;}
+function pathName(n){return typeof n==='string'&&/^[A-Za-z0-9_]+$/.test(n)&&n.length<=160;}
+function layoutPath(p){safeRelative(p);if(!/\.bin$/i.test(p))mapError('Unsupported layout path.');return p;}
+function fileText(files,p){const b=files.get(p);if(!(b instanceof Uint8Array))mapError('Missing '+p+'.');return strictDec.decode(b);}
+function strictJSON(files,p){
+  const src=fileText(files,p);if(src.length>4*1024*1024)mapError('JSON too large.');
+  // Track just primitive token spans. Unlike JSON.stringify, replacing these
+  // spans preserves unknown properties, whitespace, escaping and order.
+  const spans=new Map(), values=new Map();let at=0;
+  const ws=()=>{while(/[ \t\r\n]/.test(src[at]||''))at++;};
+  const err=()=>mapError('Invalid or ambiguous JSON: '+p);
+  const str=()=>{const a=at++;let c;while(at<src.length){c=src[at++];if(c==='\\'){at++;continue;}if(c==='"'){try{return JSON.parse(src.slice(a,at));}catch{err();}}}err();};
+  function read(path,depth=0){
+    if(depth>40)err();ws();const a=at,c=src[at],key=JSON.stringify(path);
+    if(c==='{'){at++;ws();const seen=new Set();if(src[at]==='}'){at++;return;}
+      while(true){ws();if(src[at]!=='"')err();const k=str();if(seen.has(k))err();seen.add(k);ws();if(src[at++]!==':')err();read([...path,k],depth+1);ws();if(src[at]==='}'){at++;return;}if(src[at++]!==',')err();}
+    }
+    if(c==='['){at++;ws();if(src[at]===']'){at++;return;}let i=0;while(true){read([...path,i++],depth+1);ws();if(src[at]===']'){at++;return;}if(src[at++]!==',')err();}}
+    let v;if(c==='"')v=str();else{const m=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(src.slice(at));if(!m)err();at+=m[0].length;v=JSON.parse(m[0]);}
+    spans.set(key,[a,at]);values.set(key,v);
+  }
+  read([]);ws();if(at!==src.length)err();return {src,parsed:JSON.parse(src),spans,values};
+}
+function editJSON(doc,changes){let src=doc.src;const edits=[];for(const {path,before,after} of changes){const key=JSON.stringify(path),span=doc.spans.get(key);if(!span||doc.values.get(key)!==before)mapError('Map JSON field changed; review again.');if(before===after)continue;edits.push({span,after});}
+  edits.sort((a,b)=>b.span[0]-a.span[0]);let end=src.length;for(const {span:[a,b],after} of edits){if(b>end)mapError('Conflicting JSON edits.');src=src.slice(0,a)+JSON.stringify(after)+src.slice(b);end=a;}return enc.encode(src);
+}
+function mapMasks(files,paths=porymapPaths(files)){
+  const p=paths.fieldmap;const s=fileText(files,p).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  for(const [key,configKey,identKey,expected] of [['METATILE_ID','block_metatile_id_mask','define_mask_metatile',0x3ff],['COLLISION','block_collision_mask','define_mask_collision',0xc00],['ELEVATION','block_elevation_mask','define_mask_elevation',0xf000]]){
+    const symbol=paths.cfg.get('ident/'+identKey)||'MAPGRID_'+key+'_MASK';const mask=directDefine(s,symbol),over=paths.cfg.get(configKey),global=paths.cfg.get('global_constant/'+symbol);
+    if(mask!==expected||over!==undefined&&configInt(over)!==expected||global!==undefined&&configInt(global)!==expected)mapError('Unsupported or ambiguous map masks; no writes attempted.');
+  }
+  return true;
+}
+function sourceMapIndex(files){
+  const paths=porymapPaths(files);mapMasks(files,paths);
+  const groups=strictJSON(files,paths.groups).parsed;
+  if(!Array.isArray(groups.group_order)||new Set(groups.group_order).size!==groups.group_order.length)mapError('Invalid map group table.');
+  const names=[];for(const label of groups.group_order){if(!pathName(label)||!Array.isArray(groups[label]))mapError('Unknown map group.');for(const name of groups[label]){if(!pathName(name))mapError('Invalid map directory.');names.push(name);}}
+  if(!names.length||names.length>4096||new Set(names).size!==names.length)mapError('Ambiguous map directories.');
+  const layoutDoc=strictJSON(files,paths.layouts).parsed;if(!Array.isArray(layoutDoc.layouts))mapError('Missing layouts.');
+  const layouts=new Map();for(const l of layoutDoc.layouts){if(!l||!pathName(l.id)||layouts.has(l.id))mapError('Ambiguous layout IDs.');layouts.set(l.id,l);}
+  return {names,layouts,paths};
+}
+export function sourceMapSupported(files){try{sourceMapIndex(files);return true;}catch{return false;}}
+export function sourceMapNames(files){return sourceMapIndex(files).names;}
+function mapDocument(files,name,index){if(!pathName(name)||!index.names.includes(name))mapError('Map not in the original source groups.');const path=index.paths.maps+'/'+name+'/map.json',doc=strictJSON(files,path),j=doc.parsed;
+ if(!j||!pathName(j.id)||!pathName(j.layout)||!index.layouts.has(j.layout))mapError('Unknown map or layout.');return {path,doc,j};}
+function canonicalConnections(j,w,h,documents,index){
+ const rows=Array.isArray(j.connections)?j.connections:[],result=[];
+ for(const [i,c] of rows.entries()){
+   if(!c||!own(OPPOSITE,c.direction)||!pathName(c.map)||!int(c.offset,-511,511)||i>255||JSON.stringify(c).length>4096||c.map===j.id)continue;
+   const matches=documents.filter(d=>d.j.id===c.map),sourceMatches=documents.filter(d=>d.j.id===j.id);
+   if(matches.length!==1||sourceMatches.length!==1)continue;
+   const target=matches[0],l=index.layouts.get(target.j.layout);
+   if(!int(l.width,1,512)||!int(l.height,1,512)||l.width*l.height>CELLS_MAX||!Array.isArray(target.j.connections))continue;
+   // A mirrored seam is editable only when both existing native rows are
+   // unique and already reciprocal. Do not invent a missing route.
+   if(rows.filter(r=>r?.map===c.map&&r.direction===c.direction).length!==1)continue;
+   const mirrors=target.j.connections.map((v,k)=>({v,k})).filter(x=>x.v?.map===j.id&&x.v.direction===OPPOSITE[c.direction]);
+   if(mirrors.length!==1)continue;
+   const {v,k}=mirrors[0];if(k>255||v.offset!==-c.offset||JSON.stringify(v).length>4096)continue;
+   const vertical=c.direction==='up'||c.direction==='down',a=vertical?w:h,b=vertical?l.width:l.height;
+   const min=1-b,max=a-1;if(!int(c.offset,min,max))continue;
+   result.push({index:i,direction:c.direction,targetName:target.name,targetId:c.map,targetIndex:k,targetLayout:l.id,identity:JSON.stringify(c),mirrorIdentity:JSON.stringify(v),offset:c.offset,min,max});
+ }
+ return result;
+}
+function readCanonicalMap(files,name,index,checkOwners=true){
+  const {path,doc,j}=mapDocument(files,name,index),l=index.layouts.get(j.layout),w=l.width,h=l.height,blockdata=layoutPath(l.blockdata_filepath);if(!blockdata.startsWith(index.paths.layoutFolder+'/'))mapError('Layout binary is outside the configured layout folder.');
+  if(!int(w,1,512)||!int(h,1,512)||w*h>CELLS_MAX)mapError('Unsupported map size.');
+  const bytes=files.get(blockdata);if(!(bytes instanceof Uint8Array)||bytes.length!==2*w*h)mapError('Map.bin size differs from the layout.');
+  const blocks=Array.from(readLayoutBlocks(files,{width:w,height:h,blockdata}));
+  const owners=[],documents=[],borderOwners=[];
+  const bp=l.border_filepath,bw=l.border_width,bh=l.border_height;
+  const bb=typeof bp==='string'&&bp.startsWith(index.paths.layoutFolder+'/')&&/\.bin$/i.test(bp)&&!bp.split('/').some(x=>!x||x==='.'||x==='..')&&!bp.includes('\\')?files.get(bp):null;
+  const borderLayouts=[...index.layouts.values()].filter(x=>x.border_filepath===bp);
+  const validBorder=bp!==blockdata&&int(bw,1,16)&&int(bh,1,16)&&bb instanceof Uint8Array&&bb.length===2*bw*bh&&borderLayouts.every(x=>x.border_width===bw&&x.border_height===bh&&x.primary_tileset===l.primary_tileset&&x.secondary_tileset===l.secondary_tileset)&&![...index.layouts.values()].some(x=>x.blockdata_filepath===bp);
+  if(checkOwners){
+    // Also consider layouts reusing the same blockdata path, not only layout IDs.
+    const ids=new Set([...index.layouts.values()].filter(x=>x.blockdata_filepath===blockdata).map(x=>x.id));
+    for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout))owners.push(m);if(validBorder&&borderLayouts.some(x=>x.id===other.layout))borderOwners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
+  }
+  const header=Object.fromEntries(MAP_HEADER_FLAGS.filter(k=>typeof j[k]==='boolean').map(k=>[k,j[k]]));
+  const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096)events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??list).slice(0,100)});});}
+  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,border:validBorder?{path:bp,width:bw,height:bh,owners:borderOwners,tilesets:[l.primary_tileset??null,l.secondary_tileset??null],blocks:Array.from(readLayoutBlocks(files,{width:bw,height:bh,blockdata:bp}))}:null,header,events,connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
+}
+export function sourceMapView(files,name){
+  const m=readCanonicalMap(files,name,sourceMapIndex(files));const {doc,path,...view}=m;return view;
+}
+export function validateSourceMapEdits(s){
+ const a=s?.mapEdits;if(a===undefined)return;if(!Array.isArray(a)||a.length>128)mapError('Invalid saved source-map edits.');
+ const names=new Set();let count=0;
+ for(const e of a){
+   if(!e||!pathName(e.name)||names.has(e.name)||!pathName(e.layout)||!pathName(e.id)||!Array.isArray(e.cells)||!Array.isArray(e.flags)||!Array.isArray(e.events)||!Array.isArray(e.owners)||e.owners.length>4096||e.owners.some(n=>!pathName(n))||new Set(e.owners).size!==e.owners.length||!int(e.width,1,512)||!int(e.height,1,512)||e.width*e.height>CELLS_MAX)mapError('Invalid saved map binding.');
+   layoutPath(e.blockdata);names.add(e.name);const connections=e.connections??[];if(!Array.isArray(connections)||connections.length>256||e.flags.length>MAP_HEADER_FLAGS.length||e.events.length>256||(count+=e.cells.length+e.flags.length+e.events.length+connections.length*2)>EDITS_MAX)mapError('Too many edits; export this batch first.');
+   const cells=new Set(),flags=new Set(),events=new Set();
+   for(const c of e.cells){if(!c||!int(c.at,0,e.width*e.height-1)||cells.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid cell edit.');cells.add(c.at);}
+   for(const f of e.flags){if(!f||!MAP_HEADER_FLAGS.includes(f.key)||flags.has(f.key)||typeof f.before!=='boolean'||typeof f.after!=='boolean'||f.before===f.after)mapError('Invalid header edit.');flags.add(f.key);}
+   for(const v of e.events){const key=v?.list+':'+v?.index;if(!v||!EVENT_LISTS.includes(v.list)||!int(v.index,0,255)||events.has(key)||typeof v.identity!=='string'||v.identity.length>4096||![v.beforeX,v.afterX].every(n=>int(n,0,e.width-1))||![v.beforeY,v.afterY].every(n=>int(n,0,e.height-1))||(v.beforeX===v.afterX&&v.beforeY===v.afterY))mapError('Invalid event position edit.');events.add(key);}
+   const seams=new Set();for(const c of connections){if(!c||!int(c.index,0,255)||seams.has(c.index)||!pathName(c.targetName)||c.targetName===e.name||!pathName(c.targetId)||!pathName(c.targetLayout)||!int(c.targetIndex,0,255)||!own(OPPOSITE,c.direction)||typeof c.identity!=='string'||c.identity.length>4096||typeof c.mirrorIdentity!=='string'||c.mirrorIdentity.length>4096||!int(c.min,-511,0)||!int(c.max,0,511)||!int(c.before,c.min,c.max)||!int(c.after,c.min,c.max)||c.before===c.after)mapError('Invalid connection offset edit.');seams.add(c.index);}
+   if(e.border!==undefined){
+     const b=e.border;if(!b||!int(b.width,1,16)||!int(b.height,1,16)||!Array.isArray(b.owners)||!b.owners.includes(e.name)||b.owners.length>4096||b.owners.some(x=>!pathName(x))||new Set(b.owners).size!==b.owners.length||!Array.isArray(b.tilesets)||b.tilesets.length!==2||b.tilesets.some(x=>x!==null&&!pathName(x))||!Array.isArray(b.cells)||!b.cells.length||b.cells.length>b.width*b.height||(count+=b.cells.length)>EDITS_MAX)mapError('Invalid border binding.');
+     layoutPath(b.path);const seen=new Set();for(const c of b.cells){if(!c||!int(c.at,0,b.width*b.height-1)||seen.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid border cell.');seen.add(c.at);}
+   }
+   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length&&!e.border)mapError('Empty saved map edit.');
+ }
+}
+export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,connections=view.connections??[],borderBlocks=view.border?.blocks,allowSharedBorder=false,allowShared=false}={}){
+ const e={name:view.name,id:view.id,layout:view.layout,width:view.width,height:view.height,blockdata:view.blockdata,owners:[...view.owners],cells:[],flags:[],events:[]};
+ if(!Array.isArray(blocks)||blocks.length!==view.blocks.length||blocks.some(n=>!int(n,0,65535)))mapError('Invalid cell grid.');
+ blocks.forEach((after,at)=>{const before=view.blocks[at];if(after!==before)e.cells.push({at,before,after});});
+ if(e.cells.length&&view.owners.length>1&&!allowShared)mapError('This layout is shared. Confirm all listed map owners before editing.');
+ for(const [key,before] of Object.entries(view.header)){const after=header[key];if(after!==before)e.flags.push({key,before,after});}
+ const lookup=new Map(events.map(v=>[v.list+':'+v.index,v]));if(lookup.size!==view.events.length)mapError('Cannot add or remove events in this editor.');
+ for(const v of view.events){const next=lookup.get(v.list+':'+v.index);if(!next)mapError('Event selection changed.');if(next.x!==v.x||next.y!==v.y)e.events.push({list:v.list,index:v.index,identity:v.identity,beforeX:v.x,beforeY:v.y,afterX:next.x,afterY:next.y});}
+ const current=view.connections??[],nextConnections=new Map(connections.map(c=>[c.index,c]));
+ if(connections.length!==current.length||nextConnections.size!==current.length)mapError('Cannot add or remove connections in this editor.');
+ for(const c of current){const n=nextConnections.get(c.index);if(!n)mapError('Connection selection changed.');if(n.offset!==c.offset){const {offset,...binding}=c;(e.connections??=[]).push({...binding,before:offset,after:n.offset});}}
+ if(view.border){const {blocks:original,...binding}=view.border;
+   if(!Array.isArray(borderBlocks)||borderBlocks.length!==original.length||borderBlocks.some(n=>!int(n,0,65535)))mapError('Invalid border grid.');
+   const cells=original.flatMap((before,at)=>before===borderBlocks[at]?[]:[{at,before,after:borderBlocks[at]}]);
+   if(cells.length){if(binding.owners.length>1&&!allowSharedBorder)mapError('Confirm all shared border owners before editing.');e.border={...binding,cells};}
+ }
+ if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border)return null;validateSourceMapEdits({mapEdits:[e]});return e;
+}
+export function applySourceMapEdits(files,settings){
+ validateSourceMapEdits(settings);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
+ const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map();
+ const stageJSON=(path,doc,changes)=>{if(!changes.length)return;const row=jsonPlanned.get(path)??{doc,changes:[],keys:new Set()};for(const c of changes){const key=JSON.stringify(c.path);if(c.before===c.after)continue;if(row.keys.has(key))mapError('Conflicting mirrored connection or JSON edits; edit each seam from one map only.');row.keys.add(key);row.changes.push(c);}jsonPlanned.set(path,row);};
+ for(const e of settings.mapEdits){
+   const m=readCanonicalMap(files,e.name,index);if(e.id!==m.id||e.layout!==m.layout||e.width!==m.width||e.height!==m.height||e.blockdata!==m.blockdata||JSON.stringify(e.owners)!==JSON.stringify(m.owners))mapError('Layout or ownership changed; reattach and review.');
+   if(e.cells.length){
+     if(seenBlocks.has(m.blockdata))mapError('Two queued edits write the same shared layout; combine them in a single map.');
+     seenBlocks.add(m.blockdata);
+     const allowed=new Set(m.blocks.map(blockMetatile));const blocks=[...m.blocks];
+     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout.');blocks[c.at]=c.after;}
+     planned.set(m.blockdata,writeLayoutBlocks(files,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));
+   }
+   if(e.border){
+     if(!m.border)mapError('Original border is unavailable.');
+     const {blocks:original,...binding}=m.border,b=e.border;
+     for(const [k,v] of Object.entries(binding))if(JSON.stringify(b[k])!==JSON.stringify(v))mapError('Border binding changed; reattach and review.');
+     if(planned.has(b.path))mapError('Two queued edits write the same border.');
+     const blocks=[...original],allowed=new Set([...original,...m.blocks].map(blockMetatile));
+     for(const c of b.cells){if(blocks[c.at]!==c.before||!allowed.has(blockMetatile(c.after))||((c.before^c.after)&~1023))mapError('Original border changed, or unsupported metatile or flags.');blocks[c.at]=c.after;}
+     planned.set(b.path,writeLayoutBlocks(files,{width:b.width,height:b.height,blockdata:b.path},blocks).get(b.path));
+   }
+   const changes=e.flags.map(f=>({path:[f.key],before:f.before,after:f.after}));
+   for(const v of e.events){const event=m.events.find(x=>x.list===v.list&&x.index===v.index);if(!event||event.identity!==v.identity||event.x!==v.beforeX||event.y!==v.beforeY)mapError('Original event changed; reattach and review.');changes.push({path:[v.list,v.index,'x'],before:v.beforeX,after:v.afterX},{path:[v.list,v.index,'y'],before:v.beforeY,after:v.afterY});}
+   for(const c of e.connections??[]){
+     const actual=m.connections.find(v=>v.index===c.index);if(!actual)mapError('Original reciprocal connection changed; reattach and review.');
+     const {offset,...binding}=actual;
+     for(const [k,v] of Object.entries(binding))if(c[k]!==v)mapError('Original reciprocal connection changed; reattach and review.');
+     if(c.before!==offset||!int(c.after,actual.min,actual.max))mapError('Connection offset is stale or breaks edge overlap.');
+     changes.push({path:['connections',c.index,'offset'],before:offset,after:c.after});
+     const target=mapDocument(files,c.targetName,index);
+     stageJSON(target.path,target.doc,[{path:['connections',c.targetIndex,'offset'],before:-offset,after:-c.after}]);
+   }
+   stageJSON(m.path,m.doc,changes);
+   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,...(e.border?{borderCells:e.border.cells.length,borderOwners:e.border.owners}:{}),flags:e.flags.length,events:e.events.length,...(e.connections?.length?{connections:e.connections.length,mirroredMaps:[...new Set(e.connections.map(c=>c.targetName))]}:{})});
+ }
+ // Only publish after all rows pass; inputs are never mutated.
+ for(const [path,row] of jsonPlanned)planned.set(path,editJSON(row.doc,row.changes));
+ const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,changedMaps};
+}
+
+
+// Porymap 6.3.1 writes a line-oriented key=value project config, and a
+// top-level array of sparse prefab metatile selections. Accept the generated
+// formats as data only; no scripts, external references, or code execute.
+export function parsePorymapConfig(input){
+ const src=typeof input==='string'?input:strictDec.decode(input);if(src.length>256*1024)mapError('Porymap config exceeds 256 KiB.');const vals=new Map();
+ for(const [i,line] of src.split(/\r?\n/).entries()){const s=line.split('#',1)[0].trim();if(!s)continue;const match=/^([^=]+)=(.*)$/.exec(s);if(!match)mapError('Invalid Porymap config line '+(i+1)+'.');const k=match[1].trim(),v=match[2].trim();if(!k||k.length>256||v.length>8192||vals.has(k))mapError('Invalid or duplicate Porymap config key: '+k);vals.set(k,v);}
+ return vals;
+}
+function safeRelative(p){if(typeof p!=='string'||!p||p.length>512||p.includes('\\')||p.includes('\0')||p.startsWith('/')||/^[a-z]:/i.test(p)||p.split('/').some(x=>!x||x==='.'||x==='..'))mapError('Use a safe relative project path.');return p;}
+function porymapPaths(files){
+ const cfg=files.has('porymap.project.cfg')?parsePorymapConfig(files.get('porymap.project.cfg')):new Map();
+ const entry=(k,d,folder=false)=>{const p=cfg.get('path/'+k)||d;return safeRelative(folder?p.replace(/\/+$/,''):p);};
+ const maps=entry('data_map_folders','data/maps',true),groups=entry('json_map_groups','data/maps/map_groups.json'),layouts=entry('json_layouts','data/layouts/layouts.json'),fieldmap=entry('global_fieldmap','include/global.fieldmap.h'),layoutFolder=entry('data_layouts_folders','data/layouts',true),constants=entry('constants_fieldmap','include/fieldmap.h');
+ return {cfg,maps,groups,layouts,fieldmap,layoutFolder,constants};
+}
+export function porymapLayoutEntry(files){return porymapPaths(files).layouts;}
+function configInt(v){if(typeof v==='number')return v;if(typeof v==='string'&&/^(?:0[xX][0-9a-fA-F]+|\d+)$/.test(v))return Number(v);return NaN;}
+function directDefine(s,key){if(!pathName(key))return null;const found=[...s.matchAll(new RegExp('^\\s*#\\s*define\\s+'+key+'\\b([^\\n]*)$','gm'))];if(found.length!==1)return null;const x=configInt(found[0][1].trim());return Number.isInteger(x)?x:null;}
+function porymapSplit(files,paths){const b=files.get(paths.constants);if(!(b instanceof Uint8Array))return null;const s=strictDec.decode(b).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');const key=paths.cfg.get('ident/define_metatiles_primary')||'NUM_METATILES_IN_PRIMARY',split=directDefine(s,key);if(!int(split,1,1023))return null;const override=paths.cfg.get('global_constant/'+key);if(override!==undefined&&configInt(override)!==split)return null;return split;}
+export function porymapPrefabSource(files){
+ const cfg=porymapPaths(files).cfg;const path=safeRelative(cfg.get('prefabs_filepath')||'prefabs.json');if(!/\.json$/i.test(path))mapError('Prefab path must be JSON.');
+ const bytes=files.get(path);return bytes?{path,text:strictDec.decode(bytes)}:null;
+}
+export function parsePorymapPrefabs(input){
+ const src=typeof input==='string'?input:strictDec.decode(input);if(src.length>1024*1024)mapError('Prefab library exceeds 1 MiB.');
+ const doc=strictJSON(new Map([['prefabs.json',enc.encode(src)]]),'prefabs.json').parsed;
+ if(!Array.isArray(doc)||!doc.length||doc.length>256)mapError('Use a Porymap prefab array with 1–256 selections.');
+ let total=0;return doc.map((p,i)=>{if(!p||typeof p.name!=='string'||p.name.length>200||typeof p.primary_tileset!=='string'||typeof p.secondary_tileset!=='string'||(p.primary_tileset&&!pathName(p.primary_tileset))||(p.secondary_tileset&&!pathName(p.secondary_tileset)))mapError('Invalid prefab '+(i+1)+' tileset/name.');
+   const width=configInt(p.width),height=configInt(p.height);if(!int(width,1,128)||!int(height,1,128)||width*height>4096||!Array.isArray(p.metatiles)||!p.metatiles.length||(total+=p.metatiles.length)>32768)mapError('Invalid prefab size.');
+   const seen=new Set(),cells=p.metatiles.map(c=>{if(!c)mapError('Invalid prefab cell.');const x=configInt(c.x),y=configInt(c.y),id=configInt(c.metatile_id),collision=configInt(c.collision),elevation=configInt(c.elevation),key=y*width+x;if(!int(x,0,width-1)||!int(y,0,height-1)||!int(id,0,1023)||!int(collision,0,3)||!int(elevation,0,15)||seen.has(key))mapError('Invalid or duplicate prefab cell.');seen.add(key);return{x,y,id,collision,elevation};});
+   return{name:p.name,width,height,primaryTileset:p.primary_tileset,secondaryTileset:p.secondary_tileset,cells};
+ });
+}
+export function stampPorymapPrefab(view,blocks,prefab,x,y){
+ if(!prefab||!int(prefab.width,1,128)||!int(prefab.height,1,128)||prefab.width*prefab.height>4096||!Array.isArray(prefab.cells)||!prefab.cells.length||prefab.cells.length>prefab.width*prefab.height||!int(x,0,view.width-1)||!int(y,0,view.height-1)||x+prefab.width>view.width||y+prefab.height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Prefab must fit completely inside the selected layout.');
+ if(!view.primaryTileset||!view.secondaryTileset||(prefab.primaryTileset&&prefab.primaryTileset!==view.primaryTileset)||(prefab.secondaryTileset&&prefab.secondaryTileset!==view.secondaryTileset))mapError('Prefab tilesets do not match the selected layout.');
+ const next=[...blocks],allowed=new Set(view.blocks.map(blockMetatile)),seen=new Set();
+ for(const c of prefab.cells){
+   if(!c||!int(c.x,0,prefab.width-1)||!int(c.y,0,prefab.height-1)||!int(c.id,0,1023)||!int(c.collision,0,3)||!int(c.elevation,0,15)||seen.has(c.y*prefab.width+c.x))mapError('Invalid prefab cell.');seen.add(c.y*prefab.width+c.x);
+   if(!allowed.has(c.id))mapError('Prefab uses a tile not yet verified on this original layout.');
+   if(!prefab.primaryTileset||!prefab.secondaryTileset){
+     if(!int(view.primarySplit,1,1023))mapError('Cannot verify wildcard prefab tilesets without the original bank split.');
+     if(c.id<view.primarySplit&&!prefab.primaryTileset||c.id>=view.primarySplit&&!prefab.secondaryTileset)mapError('Prefab omits the tileset identity of an occupied cell.');
+   }
+   next[(y+c.y)*view.width+x+c.x]=c.id|(c.collision<<10)|(c.elevation<<12);
+ }
+ return next;
+}
+export function validatePorymapFormats(s){
+ if(s?.porymapConfigText!==undefined){if(typeof s.porymapConfigText!=='string')mapError('Invalid Porymap project configuration.');parsePorymapConfig(s.porymapConfigText);}
+ if(s?.porymapPrefabsText!==undefined){if(typeof s.porymapPrefabsText!=='string')mapError('Invalid Porymap prefab library.');parsePorymapPrefabs(s.porymapPrefabsText);}
+}
+export function applyPorymapConfig(files,s){
+ if(s?.porymapConfigText===undefined)return files;
+ validatePorymapFormats(s);const next=new Map(files);next.set('porymap.project.cfg',enc.encode(s.porymapConfigText));
+ // Standalone config import is only applied if the project paths and masks
+ // can actually be read. No host path resolution, fallback, or script loading.
+ const index=sourceMapIndex(next);for(const name of index.names)mapDocument(next,name,index);for(const l of index.layouts.values()){const path=layoutPath(l.blockdata_filepath);if(!path.startsWith(index.paths.layoutFolder+'/')||!next.has(path))mapError('Configured layout binary is missing or outside the layout folder.');}return next;
+}
+
+
+// Porymap 6.3.1 palette interchange. Source RGB triplets remain intact;
+// the GBA display/compiler performs its normal 5-bit conversion.
+function paletteError(msg){mapError('Palette: '+msg);}
+function rgb(v){return Array.isArray(v)&&v.length===3&&v.every(n=>int(n,0,255));}
+function jascSource(text){
+ const rows=text.split(/\r?\n/),eol=text.includes('\r\n')?'\r\n':'\n';
+ if(rows[rows.length-1]==='')rows.pop();
+ if(rows[0]!=='JASC-PAL'||rows[1]!=='0100'||!/^\d+$/.test(rows[2]||''))paletteError('Invalid JASC header.');
+ const n=Number(rows[2]);if(!int(n,16,256)||n%16!==0||rows.length!==n+3)paletteError('Expected a complete palette with 16–256 colors, in 16-color banks.');
+ const colors=rows.slice(3).map(line=>{const m=/^(\s*)(\d+)([ \t]+)(\d+)([ \t]+)(\d+)(\s*)$/.exec(line);if(!m)paletteError('Invalid JASC color row.');const c=[+m[2],+m[4],+m[6]];if(!rgb(c))paletteError('Color outside RGB range.');return c;});
+ return {colors,rows,eol,final:text.endsWith('\n')};
+}
+export function parsePorymapPalette(name,bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length>16384)paletteError('Invalid or oversized palette input.');
+ const ext=String(name).split('.').pop().toLowerCase();let colors=[],format;
+ if(ext==='pal'&&new TextDecoder().decode(bytes.subarray(0,8))==='JASC-PAL'){colors=jascSource(strictDec.decode(bytes)).colors;format='JASC-PAL';}
+ else if(ext==='pal'){if(bytes.length%4)paletteError('Invalid Advance Map RGBx palette size.');for(let i=0;i<bytes.length;i+=4)colors.push([...bytes.subarray(i,i+3)]);format='Advance Map RGBx';}
+ else if(ext==='act'||ext==='tpl'){const start=ext==='tpl'?4:0;if(bytes.length!==768+start||start&&!(bytes[0]===84&&bytes[1]===76&&bytes[2]===80&&bytes[3]===0))paletteError('Invalid ACT/TLP header or exact size.');for(let i=start;i<bytes.length;i+=3)colors.push([...bytes.subarray(i,i+3)]);format=ext==='act'?'Adobe ACT':'Tile Layer Pro';}
+ else if(ext==='gpl'){const rows=strictDec.decode(bytes).split(/\r?\n/);if(rows.shift()!=='[APE Palette]')paletteError('Expected Advance Palette Editor header. GNU GPL files are not accepted.');for(const line of rows){if(!line.trim())continue;if(!/^\d+$/.test(line.trim())||!int(Number(line.trim()),0,65535))paletteError('Invalid APE word.');const raw=Number(line.trim()),word=((raw&255)<<8)|(raw>>>8);if(word&0x8000)paletteError('Invalid BGR555 high bit.');colors.push([(word&31)*8,((word>>>5)&31)*8,((word>>>10)&31)*8]);}format='Advance Palette Editor';}
+ else paletteError('Choose .pal, .act, .tpl or APE .gpl.');
+ if(!int(colors.length,16,256)||colors.length%16||colors.some(c=>!rgb(c)))paletteError('Expected complete 16-color banks, up to 256 colors.');
+ return {format,colors,banks:colors.length/16};
+}
+export function encodePorymapJasc(colors){if(!Array.isArray(colors)||colors.length!==16||colors.some(c=>!rgb(c)))paletteError('Choose exactly one 16-color bank.');return enc.encode('JASC-PAL\r\n0100\r\n16\r\n'+colors.map(c=>c.join(' ')).join('\r\n')+'\r\n');}
+function updateJasc(before,colors){
+ const data=jascSource(before);if(data.colors.length!==16)paletteError('Source target must be exactly one 16-color JASC file.');
+ const parts=before.split(/(\r?\n)/);colors.forEach((c,i)=>{if(c.every((v,j)=>v===data.colors[i][j]))return;const at=(i+3)*2;parts[at]=parts[at].replace(/^(\s*)\d+([ \t]+)\d+([ \t]+)\d+(\s*)$/,(_,a,b,d,e)=>a+c[0]+b+c[1]+d+c[2]+e);});
+ return enc.encode(parts.join(''));
+}
+function palettePath(paths,key,def,folder=false){const p=paths.cfg.get('path/'+key)||def;return safeRelative(folder?p.replace(/\/+$/,''):p);}
+function definePaletteCount(files,paths,key,def){
+ const src=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');const sym=paths.cfg.get('ident/'+key)||def,n=directDefine(src,sym),over=paths.cfg.get('global_constant/'+sym);
+ if(!int(n,1,16)||over!==undefined&&configInt(over)!==n)paletteError('Unsupported or ambiguous palette bank limits.');return n;
+}
+function tilesetHeaders(text){
+ const map=new Map();for(const m of text.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)){
+  const p=[...m[2].matchAll(/\.palettes\s*=\s*([A-Za-z_]\w*)\s*,/g)],sec=[...m[2].matchAll(/\.isSecondary\s*=\s*(TRUE|FALSE)\s*,/g)];
+  if(p.length!==1||sec.length!==1)continue;if(map.has(m[1]))map.set(m[1],null);else map.set(m[1],{symbol:p[0][1],secondary:sec[0][1]==='TRUE'});
+ }return map;
+}
+function paletteArray(graphics,symbol){
+ if(!pathName(symbol))paletteError('Unsupported palette symbol.');
+ const candidates=[...graphics.matchAll(new RegExp('\\bconst\\s+u16\\s+'+symbol+'\\s*\\[\\s*(?:\\d+)?\\s*\\]\\s*\\[\\s*16\\s*\\]\\s*=\\s*\\{([^{}]*)\\}\\s*;','g'))];
+ if(candidates.length!==1)paletteError('Palette declaration is not a unique direct source bank.');
+ const body=candidates[0][1],parts=[];let rest=body;
+ const token=/^\s*(?:INCGFX_U16\(\s*"([^"]+\.pal)"\s*,\s*"\.gbapal"\s*\)|INCBIN_U16\(\s*"([^"]+\.gbapal)"\s*\))\s*,?/;
+ while(rest.trim()){const m=token.exec(rest);if(!m)paletteError('Palette bank includes unsupported macros or conditional entries.');parts.push({source:m[1]||m[2].replace(/\.gbapal$/,'.pal'),compiled:m[2]||null,reference:m[1]||m[2]});rest=rest.slice(m[0].length);}
+ if(!int(parts.length,1,16))paletteError('Invalid direct palette bank count.');return parts;
+}
+export function sourceTilesetPalettes(files,name){
+ const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),paths=index.paths,primary=definePaletteCount(files,paths,'define_pals_primary','NUM_PALS_IN_PRIMARY'),total=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL');
+ if(primary>=total)paletteError('Palette bank split is not valid.');
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),gp=palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),header=fileText(files,hp),graphics=fileText(files,gp),headers=tilesetHeaders(header),slots=[],problems=[];
+ for(const bank of [{label:view.primaryTileset,secondary:false,min:0,max:primary},{label:view.secondaryTileset,secondary:true,min:primary,max:total}]){
+  try{
+   const h=headers.get(bank.label);if(!h||h.secondary!==bank.secondary)paletteError('No unique direct declaration for '+bank.label+'.');
+   const array=paletteArray(graphics,h.symbol),aliases=[...headers].filter(([,v])=>v&&v.symbol===h.symbol).map(([k])=>k);
+   if([...headers.values()].some(v=>v===null))paletteError('Ambiguous tileset declarations; review source.');
+   if(aliases.some(label=>headers.get(label).secondary!==bank.secondary))paletteError('Palette bank is shared across incompatible primary/secondary declarations.');
+   const owners=[];for(const n of index.names){const m=mapDocument(files,n,index).j,l=index.layouts.get(m.layout);if(aliases.includes(bank.secondary?l.secondary_tileset:l.primary_tileset))owners.push(n);}
+   if(!owners.includes(name))paletteError('Palette ownership unresolved.');
+   const folder=palettePath(paths,bank.secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',bank.secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
+   for(let slot=bank.min;slot<bank.max;slot++){
+    const part=array[slot];if(!part)continue;const p=safeRelative(part.source);if(!p.startsWith(folder+'/')||!p.endsWith('.pal')||graphics.split('"'+part.reference+'"').length!==2)continue;
+    // Don't pretend a compiled palette is the editable source. If a generated
+    // .gbapal is already attached, reject the ambiguous cached target.
+    if(part.compiled&&files.has(part.compiled))continue;
+    if(part.compiled){const mk=files.get('graphics_file_rules.mk')||files.get('Makefile');if(!mk||!/\.\w*gbapal\s*:\s*[^\n]*\.pal\b/.test(strictDec.decode(mk)))continue;}
+    const b=files.get(p);if(!(b instanceof Uint8Array))continue;let prior;try{prior=strictDec.decode(b);const d=jascSource(prior);if(d.colors.length!==16)continue;
+      slots.push({map:name,label:bank.label,slot,path:p,array:h.symbol,owners:[...owners],before:prior,colors:d.colors,graphicsPath:gp,reference:part.reference});
+    }catch{}
+   }
+  }catch(e){problems.push(e.message);}
+ }
+ return{slots,problems};
+}
+export function validateSourcePaletteEdits(s){
+ const a=s?.tilesetPaletteEdits;if(a===undefined)return;if(!Array.isArray(a)||a.length>128)paletteError('Too many queued palettes.');const seen=new Set();for(const e of a){
+ if(!e||!pathName(e.map)||!pathName(e.label)||!pathName(e.array)||!int(e.slot,0,15)||!Array.isArray(e.owners)||!e.owners.length||e.owners.length>4096||e.owners.some(n=>!pathName(n))||new Set(e.owners).size!==e.owners.length||typeof e.before!=='string'||e.before.length>4096||!Array.isArray(e.colors)||e.colors.length!==16||e.colors.some(c=>!rgb(c)))paletteError('Invalid palette edit.');safeRelative(e.path);if(seen.has(e.path))paletteError('Two queued edits for one source palette.');seen.add(e.path);}
+}
+export function snapshotSourcePaletteEdit(slot,colors,confirmShared=false){
+ if(!slot||!Array.isArray(colors)||colors.length!==16||colors.some(c=>!rgb(c)))paletteError('Choose one 16-color bank.');
+ if(colors.every((c,i)=>c.every((n,j)=>n===slot.colors[i][j])))return null;
+ if(slot.owners.length>1&&!confirmShared)paletteError('Confirm the listed shared map owners.');
+ const {map,label,slot:id,path,array,owners,before}=slot,e={map,label,slot:id,path,array,owners:[...owners],before,colors:colors.map(c=>[...c])};validateSourcePaletteEdits({tilesetPaletteEdits:[e]});return e;
+}
+export function applySourcePaletteEdits(files,s){
+ validateSourcePaletteEdits(s);if(!s.tilesetPaletteEdits?.length)return{files,palettes:[]};const planned=new Map(),palettes=[],cache=new Map(),refs=new Map();
+ for(const e of s.tilesetPaletteEdits){if(!cache.has(e.map))cache.set(e.map,sourceTilesetPalettes(files,e.map).slots);const slot=cache.get(e.map).find(x=>x.slot===e.slot);
+  if(!slot||slot.label!==e.label||slot.array!==e.array||slot.path!==e.path||slot.before!==e.before||JSON.stringify(slot.owners)!==JSON.stringify(e.owners))paletteError('Original palette binding, bytes or ownership changed; review again.');
+  refs.set(slot.path,slot.graphicsPath);refs.set(slot.reference,slot.graphicsPath);
+  planned.set(e.path,updateJasc(e.before,e.colors));palettes.push({map:e.map,tileSet:e.label,slot:e.slot,path:e.path,owners:e.owners});
+ }
+ // Verify all queued targets in one scan; known direct references outside their graphics declarations refuse.
+ for(const [p,b] of files){if(!(/\.(?:c|h|s|inc|mk)$/i.test(p)||p==='Makefile')||!(b instanceof Uint8Array))continue;for(const m of new TextDecoder().decode(b).matchAll(/"([^"\r\n]+)"/g))if(refs.has(m[1])&&refs.get(m[1])!==p)paletteError('Additional direct reference to palette in '+p+'; review source.');}
+ const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return{files:next,palettes};
+}
+
+// Advance Map 1.92 .bvd interchange, independently implemented from Porymap
+// 6.3.1 AdvanceMapParser::parseMetatiles. Only exact same-family, same-count
+// source banks are writable; no resizing, triple-layer conversion or guessed pointers.
+const bvdError=m=>{throw Error('Tileset metatiles: '+m);};
+const bvdWidth=family=>family==='RSE '?2:family==='FRLG'?4:0;
+export function parsePorymapBvd(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length<26||bytes.length>20488)bvdError('Invalid BVD size.');
+ const family=String.fromCharCode(...bytes.slice(-4)),width=bvdWidth(family),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=v.getUint32(0,true);
+ if(!width||!int(n,1,1024)||bytes.length!==8+n*(16+width))bvdError('Invalid BVD header, family or exact length.');
+ return {family,count:n,tiles:bytes.slice(4,4+n*16),attributes:bytes.slice(4+n*16,-4)};
+}
+export function encodePorymapBvd(family,tiles,attributes){
+ const width=bvdWidth(family),count=tiles?.length/16;
+ if(!width||!(tiles instanceof Uint8Array)||!(attributes instanceof Uint8Array)||!int(count,1,1024)||attributes.length!==count*width)bvdError('Invalid exact metatile/attribute pair.');
+ const b=new Uint8Array(8+tiles.length+attributes.length);new DataView(b.buffer).setUint32(0,count,true);b.set(tiles,4);b.set(attributes,4+tiles.length);b.set(enc.encode(family),b.length-4);return b;
+}
+function bvdHeader(src){
+ const out=new Map();for(const m of src.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)){
+  const field=k=>[...m[2].matchAll(new RegExp('\\.'+k+'\\s*=\\s*([A-Za-z_]\\w*)\\s*,','g'))],tiles=field('metatiles'),attrs=field('metatileAttributes'),sec=field('isSecondary');
+  if(tiles.length!==1||attrs.length!==1||sec.length!==1||!['TRUE','FALSE'].includes(sec[0][1]))continue;
+  if(out.has(m[1]))bvdError('Duplicate tileset declaration.');
+  out.set(m[1],{tiles:tiles[0][1],attrs:attrs[0][1],secondary:sec[0][1]==='TRUE'});
+ }return out;
+}
+function bvdPath(src,sym,width){
+ if(!pathName(sym))bvdError('Invalid native symbol.');
+ const match=[...src.matchAll(new RegExp('\\bconst\\s+u'+width+'\\s+'+sym+'\\s*\\[\\s*\\]\\s*=\\s*INCBIN_U'+width+'\\(\\s*"([^"\\r\\n]+)"\\s*\\)\\s*;','g'))];
+ if(match.length!==1)bvdError('Unsupported or ambiguous direct '+sym+' binary declaration.');
+ const p=safeRelative(match[0][1]);if(!p.endsWith('.bin')||src.split('"'+p+'"').length!==2)bvdError('Ambiguous native binary path.');return p;
+}
+function bvdProfile(files,paths){
+ const d=detectDecomp(files);if(!d)bvdError('Unsupported source engine.');
+ const family=d.engine==='pokefirered'?'FRLG':'RSE ',w=bvdWidth(family);
+ const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),split=porymapSplit(files,paths);
+ const totalKey=paths.cfg.get('ident/define_metatiles_total')||'NUM_METATILES_TOTAL',total=directDefine(defs,totalKey),n=directDefine(defs,'NUM_TILES_PER_METATILE');
+ if(n!==8||!int(split,1,1023)||!int(total,split+1,1024)||paths.cfg.has('global_constant/'+totalKey)&&configInt(paths.cfg.get('global_constant/'+totalKey))!==total)bvdError('Unsupported source metatile layer count or bank limits.');
+ // Verify actual source attribute packing, not only width or the game name.
+ const defaults=family==='FRLG'?[0x1ff,0x3e00,0x07000000,0x60000000]:[0xff,0,0,0xf000];
+ if(family==='RSE '){
+  const attrs=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  if(directDefine(attrs,paths.cfg.get('ident/define_mask_behavior')||'METATILE_ATTR_BEHAVIOR_MASK')!==defaults[0]||directDefine(attrs,paths.cfg.get('ident/define_mask_layer')||'METATILE_ATTR_LAYER_MASK')!==defaults[3])bvdError('Source attributes are not vanilla RSE packing.');
+ }else{
+  const body=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  const sym=paths.cfg.get('ident/symbol_attribute_table')||'sMetatileAttrMasks';if(!pathName(sym))bvdError('Unsupported FRLG attribute symbol.');
+  const tables=[...body.matchAll(new RegExp('\\b'+sym+'\\s*\\[\\s*METATILE_ATTRIBUTE_COUNT\\s*\\]\\s*=\\s*\\{([^{}]*)\\}','g'))];
+  if(tables.length!==1)bvdError('Missing unique FRLG attribute table.');
+  const rows=[...tables[0][1].matchAll(/\[METATILE_ATTRIBUTE_([A-Z0-9_]+)\]\s*=\s*(0x[0-9a-f]+|\d+)/gi)],expected={BEHAVIOR:0x1ff,TERRAIN:0x3e00,'2':0x3c000,'3':0xfc0000,ENCOUNTER_TYPE:0x07000000,'5':0x18000000,LAYER_TYPE:0x60000000,'7':0x80000000};
+  if(rows.length!==8||new Set(rows.map(m=>m[1])).size!==8||rows.some(m=>Number(m[2])!==expected[m[1]]))bvdError('Source attributes are not vanilla FRLG packing.');
+ }
+ const cfgDefaults={metatile_attributes_size:w,metatile_behavior_mask:defaults[0],metatile_terrain_type_mask:defaults[1],metatile_encounter_type_mask:defaults[2],metatile_layer_type_mask:defaults[3],enable_triple_layer_metatiles:0};
+ for(const [k,v] of paths.cfg)if(Object.hasOwn(cfgDefaults,k)&&configInt(v)!==cfgDefaults[k]&&!(k==='enable_triple_layer_metatiles'&&v==='false'))bvdError('Custom metatile attribute/layer configuration requires manual review.');
+ const configured=paths.cfg.get('base_game_version');if(configured&&((family==='FRLG'&&!/firered/i.test(configured))||(family==='RSE '&&!/emerald|ruby/i.test(configured))))bvdError('Porymap base game conflicts with detected source.');
+ return{family,width:w,split,total};
+}
+export function sourceTilesetMetatiles(files,name){
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),paths=index.paths,profile=bvdProfile(files,paths);
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),src=fileText(files,mp),banks=[],problems=[];
+ for(const [kind,label] of [['primary',m.primaryTileset],['secondary',m.secondaryTileset]]){
+  try{
+   const bank=h.get(label),secondary=kind==='secondary';
+   if(!bank||bank.secondary!==secondary)bvdError('No direct '+kind+' tileset binding.');
+   const aliases=[...h].filter(([,v])=>v.tiles===bank.tiles||v.attrs===bank.attrs);
+   if(aliases.some(([,v])=>v.secondary!==secondary||v.tiles!==bank.tiles||v.attrs!==bank.attrs))bvdError('Partial or cross-bank metatile aliases require manual review.');
+   const names=new Set(aliases.map(([n])=>n)),owners=[];
+   for(const n of index.names){const doc=mapDocument(files,n,index),l=index.layouts.get(doc.j.layout);if(names.has(secondary?l.secondary_tileset:l.primary_tileset))owners.push(n);}
+   if(!owners.includes(name))bvdError('Unresolved map owners.');
+   const tilePath=bvdPath(src,bank.tiles,16),attrPath=bvdPath(src,bank.attrs,profile.width*8);
+   const folder=palettePath(paths,secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
+   if(!tilePath.startsWith(folder+'/')||!attrPath.startsWith(folder+'/')||tilePath===attrPath)bvdError('Source file outside its verified bank.');
+   const tiles=files.get(tilePath),attributes=files.get(attrPath),data=encodePorymapBvd(profile.family,tiles,attributes),count=tiles.length/16;
+   if(count>(secondary?profile.total-profile.split:profile.split))bvdError('Source bank exceeds native capacity.');
+   banks.push({name,kind,label,owners,tilePath,attrPath,symbols:[bank.tiles,bank.attrs],declaration:mp,family:profile.family,count,tiles:tiles.slice(),attributes:attributes.slice(),data});
+  }catch(e){problems.push(e.message);}
+ }
+ return {banks,problems};
+}
+const sameArray=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+export function validateSourceBvdEdits(s){
+ const edits=s?.tilesetBvdEdits;if(edits===undefined)return;
+ if(!Array.isArray(edits)||edits.length>16)bvdError('Too many pending metatile banks; export this batch first.');
+ const paths=new Set();
+ for(const e of edits){
+  if(!e||!pathName(e.name)||!pathName(e.label)||!['primary','secondary'].includes(e.kind)||!int(e.count,1,1024)||!bvdWidth(e.family)||!Array.isArray(e.owners)||!e.owners.length||e.owners.length>4096||e.owners.some(x=>!pathName(x))||new Set(e.owners).size!==e.owners.length||!Array.isArray(e.symbols)||e.symbols.length!==2||e.symbols.some(x=>!pathName(x)))bvdError('Invalid saved bank binding.');
+  for(const p of [e.tilePath,e.attrPath]){safeRelative(p);if(paths.has(p))bvdError('Duplicate native metatile target.');paths.add(p);}
+  for(const key of ['before','after']){const b=e[key];if(!Array.isArray(b)||b.length!==8+e.count*(16+bvdWidth(e.family))||b.some(x=>!int(x,0,255)))bvdError('Invalid saved BVD bytes.');const d=parsePorymapBvd(Uint8Array.from(b));if(d.count!==e.count||d.family!==e.family)bvdError('Saved BVD provenance mismatch.');}
+ }
+}
+export function snapshotSourceBvdEdit(bank,bytes,confirm=false){
+ const d=parsePorymapBvd(bytes);if(d.family!==bank.family||d.count!==bank.count)bvdError('Choose BVD from the same game family with the exact original bank count. Resize and conversion are not supported.');
+ if(sameArray(bytes,bank.data))return null;if(!confirm)bvdError('Confirm raw tile/attribute replacement for all listed owners.');
+ const {name,kind,label,owners,tilePath,attrPath,symbols,count,family}=bank,e={name,kind,label,owners:[...owners],tilePath,attrPath,symbols:[...symbols],count,family,before:Array.from(bank.data),after:Array.from(bytes)};
+ validateSourceBvdEdits({tilesetBvdEdits:[e]});return e;
+}
+export function applySourceBvdEdits(files,s){
+ validateSourceBvdEdits(s);if(!s.tilesetBvdEdits?.length)return {files,metatiles:[]};
+ const planned=new Map(),metatiles=[],refs=new Map(),cache=new Map();
+ for(const e of s.tilesetBvdEdits){
+  if(!cache.has(e.name))cache.set(e.name,sourceTilesetMetatiles(files,e.name).banks);
+  const b=cache.get(e.name).find(x=>x.kind===e.kind);
+  if(!b||b.label!==e.label||b.family!==e.family||b.count!==e.count||b.tilePath!==e.tilePath||b.attrPath!==e.attrPath||!sameArray(b.symbols,e.symbols)||!sameArray(b.owners,e.owners)||!sameArray(b.data,e.before))bvdError('Original bank binding, bytes or ownership changed; review again.');
+  const d=parsePorymapBvd(Uint8Array.from(e.after));for(const [p,data,old] of [[b.tilePath,d.tiles,b.tiles],[b.attrPath,d.attributes,b.attributes]]){refs.set(p,b.declaration);if(!sameArray(data,old))planned.set(p,data);}
+  metatiles.push({map:e.name,kind:e.kind,label:e.label,owners:e.owners,count:e.count,tilePath:e.tilePath,attrPath:e.attrPath});
+ }
+ for(const [p,b] of files){if(!(/\.(?:c|h|s|inc|mk)$/i.test(p)||p==='Makefile')||!(b instanceof Uint8Array))continue;for(const m of dec.decode(b).matchAll(/"([^"\r\n]+)"/g))if(refs.has(m[1])&&refs.get(m[1])!==p)bvdError('Additional direct reference in '+p+'; review source.');}
+ const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,metatiles};
 }

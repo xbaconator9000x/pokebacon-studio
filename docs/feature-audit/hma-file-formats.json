@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "baseline": "a9561a8679830c86ed7319efb32c760735534973",
+  "note": "Separate interchange acceptance rows; do not count these as HMA parity promotion. All formal parity remains not_verified until independently verified.",
+  "requirements": [
+    {
+      "id": "HMA-FMT-01",
+      "priority": "P0",
+      "feature": "Matched .gba and original .toml metadata",
+      "acceptance": "Import user-supplied exact ROM and same-basename metadata; preserve unsupported content, edit allowed fields, reopen project, export original-source sidecar and validate independently in HMA.",
+      "status": "partial_source_verified",
+      "existingIds": [
+        "HMA-HEX-06",
+        "HMA-HEX-12"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/wiki/Toml-and-You%3A-How-Metadata-Works",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.WPF/Implementations/WindowsFileSystem.cs"
+      ]
+    },
+    {
+      "id": "HMA-FMT-02",
+      "priority": "P0",
+      "feature": "Relocated-ROM HMA metadata compatibility",
+      "acceptance": "Derive correct addresses, lengths and pointer/anchor relations for reviewed relocated output; export matching .gba/.toml pair, reopen with actual HMA and native game behavior unchanged except deliberate edits.",
+      "status": "not_verified",
+      "existingIds": [
+        "HMA-HEX-06",
+        "HMA-HEX-12",
+        "HMA-TBL-10"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/wiki/Toml-and-You%3A-How-Metadata-Works",
+        "https://github.com/haven1433/HexManiacAdvance/wiki/Formats"
+      ]
+    },
+    {
+      "id": "HMA-FMT-03",
+      "priority": "P0",
+      "feature": "Explicit raw .hma smart patches",
+      "acceptance": "Load an actual UTF-8 .hma file; match exact source SHA when declared and code/revision conditions; preview all bytes, reject unsupported token or stale/overlapping edits atomically, stage common overlay, reopen, export .hma and actual HMA reapply against same exact input.",
+      "status": "partial_source_verified",
+      "existingIds": [
+        "HMA-SCR-10",
+        "HMA-SCR-13"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/wiki/What-are-HMA-Scripts%3F",
+        "https://github.com/haven1433/HexManiacAdvance/wiki/HexManiac-Automation-Scripts",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/ViewPort.cs"
+      ]
+    },
+    {
+      "id": "HMA-FMT-04",
+      "priority": "P1",
+      "feature": "Typed HMA paste/automation syntax and metadata references",
+      "acceptance": "Resolve exact source-bound named anchors, field/row/enum/tuple syntax and reviewed pointer follows through existing typed data adapters; reject unknown owners; compare actual HMA output.",
+      "status": "partial_source_verified",
+      "existingIds": [
+        "HMA-HEX-05",
+        "HMA-SCR-10"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/wiki/HexManiac-Automation-Scripts",
+        "https://github.com/haven1433/HexManiacAdvance/wiki/Formats",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/Models/PokemonModel.cs#L835-L905",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/Selection.cs#L179-L211",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/Visitors/CompleteCellEdit.cs#L482-L545",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/Models/Runs/ArrayRun.cs#L214-L273"
+      ],
+      "evidence": "Guarded named fixed-width numeric field /decimal-row/field locator with @!put, matched TOML, complete field byte width and overlap/stale refusal, existing typed layout and shared overlay. Other syntax and HMA desktop output still not verified. Named field export reproduces the exact original sparse overlay with complete numeric fields, embeds source and original TOML checksums, and reimports through the actual same editor. Nonmatching tables, pointers and relocated metadata remain refused. One explicit typed numeric literal for each original named field is now supported (decimal ordinary/signed, bare hexadecimal |h); no cursor-inferred stream or pointer-dependent table side effects. Canonical field bytes remain the export format."
+    },
+    {
+      "id": "HMA-FMT-05",
+      "priority": "P1",
+      "feature": "HMA Thumb blocks and script commands",
+      "acceptance": "Import supported .thumb/.end statements into the existing reviewed native code tool; exact region and pointer review; no unknown instructions or automatic relocation; execute exact known revised function.",
+      "status": "not_verified",
+      "existingIds": [
+        "HMA-SCR-07",
+        "HMA-SCR-10"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/wiki/HexManiac-Automation-Scripts"
+      ]
+    },
+    {
+      "id": "HMA-FMT-06",
+      "priority": "P2",
+      "feature": "Sandboxed HMA Python and relative asset actions",
+      "acceptance": "Explicit restricted interpreter separate from app/browser privileges; no arbitrary filesystem, network, host execution or implicit path traversal; user-authorized named assets, atomic preview/rollback; independently verified supported script subset.",
+      "status": "not_verified",
+      "existingIds": [
+        "HMA-SCR-10",
+        "HMA-SCR-11"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/wiki/HexManiac-Automation-Scripts"
+      ]
+    },
+    {
+      "id": "HMA-FMT-07",
+      "priority": "P0",
+      "feature": ".ips/.ups patch exchange",
+      "acceptance": "Existing BPS/UPS/IPS workflow accepts independently HMA-created patches; verify source checksums where format supports, export and reapply in both tools, preserve source and exact target bytes.",
+      "status": "partial_source_verified",
+      "existingIds": [
+        "HMA-UTL-01",
+        "HMA-UTL-02"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/src/HexManiac.Core/ViewModels/ViewPort.cs"
+      ]
+    },
+    {
+      "id": "HMA-FMT-08",
+      "priority": "P1",
+      "feature": "Indexed .png sprite/icon/tilemap exchange",
+      "acceptance": "Import HMA-generated indexed PNG and export equivalent indexed palette/transparency with verified shared palette ownership; reimport in HMA and native render on supported source.",
+      "status": "not_verified",
+      "existingIds": [
+        "HMA-TXT-04",
+        "HMA-TXT-08"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md"
+      ]
+    },
+    {
+      "id": "HMA-FMT-09",
+      "priority": "P1",
+      "feature": "Other formatted HMA code and data exchange",
+      "acceptance": "Document actual upstream paste/export syntax for event/battle/AI/animation commands and native typed rows; route through existing PB workflows rather than claiming undocumented project/file extensions.",
+      "status": "not_verified",
+      "existingIds": [
+        "HMA-SCR-01",
+        "HMA-SCR-04",
+        "HMA-SCR-05",
+        "HMA-SCR-06"
+      ],
+      "upstream": [
+        "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
+        "https://github.com/haven1433/HexManiacAdvance/wiki/HexManiac-Automation-Scripts"
+      ]
+    }
+  ]
+}

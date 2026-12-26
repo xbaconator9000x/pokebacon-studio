@@ -1,0 +1,545 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "version": "6.3.1",
+    "documentation": "https://huderlem.github.io/porymap/",
+    "repository": "https://github.com/huderlem/porymap"
+  },
+  "policy": "Additive source-authoritative map adapter to existing PokéBacon canvas and editors; retain unknown source data, no duplicate tools or claim of arbitrary binary support.",
+  "requirements": [
+    {
+      "id": "PM-PRJ-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "REL01",
+        "MAP09"
+      ],
+      "requirement": "Detect exact source engine and parse project maps/layouts/identifiers",
+      "status": "not_verified",
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-PRJ-02",
+      "priority": "P0",
+      "existing_inventory": [
+        "REL05",
+        "MAP09"
+      ],
+      "requirement": "Write Porymap-compatible source layout, map metadata and event files from existing canvas, retain unknown data",
+      "status": "not_verified",
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified.",
+        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified.",
+        "Partial source tileset palette format import, exact shared-owner source writeback and JASC export; docs/feature-audit/PORYMAP_PALETTE_DEV.md. Full parity not verified.",
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-PRJ-03",
+      "priority": "P0",
+      "existing_inventory": [
+        "REL03",
+        "REL04",
+        "REL07"
+      ],
+      "requirement": "Atomic undo/reopen/export, discard unsaved additions, no unrelated changes",
+      "status": "not_verified",
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified.",
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-PRJ-04",
+      "priority": "P1",
+      "existing_inventory": [
+        "REL01",
+        "MAP10"
+      ],
+      "requirement": "Project-specific paths, symbol regexes, constants, masks and schema settings",
+      "status": "not_verified",
+      "evidence": [
+        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified."
+      ]
+    },
+    {
+      "id": "PM-NAV-01",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP10"
+      ],
+      "requirement": "Map list by groups, section, layout, search/back-forward incl standalone layouts",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-NAV-02",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP10",
+        "REL08"
+      ],
+      "requirement": "Reorder/rename groups/layouts with reference review and valid IDs",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-MAP-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP01"
+      ],
+      "requirement": "Pencil, rectangle/multi-metatile selection, eyedropper, grid",
+      "status": "not_verified",
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-MAP-02",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP01"
+      ],
+      "requirement": "Contiguous and noncontiguous bucket fills",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-MAP-03",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP03",
+        "MAP04"
+      ],
+      "requirement": "Move selection/shift whole map incl event positions",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-MAP-04",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP06"
+      ],
+      "requirement": "Smart paths and straight brush with orientation",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-MAP-05",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP04"
+      ],
+      "requirement": "Resize map/custom border preserving or explicitly moving events/connections",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-MAP-06",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP01",
+        "MAP07"
+      ],
+      "requirement": "Change/share/duplicate layouts and swap primary/secondary tilesets with ownership checks",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-MAP-07",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP07"
+      ],
+      "requirement": "Prefab save/import/export across projects with tile/tileset mapping",
+      "status": "not_verified",
+      "evidence": [
+        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified."
+      ]
+    },
+    {
+      "id": "PM-COL-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP02"
+      ],
+      "requirement": "Visual collision/elevation overlay and paint tools",
+      "status": "not_verified",
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-COL-02",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP02"
+      ],
+      "requirement": "Engine-specific multilevel/transition/surf movement validation and custom masks",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "EVT01",
+        "NPC01"
+      ],
+      "requirement": "Object locate/drag/create/delete/duplicate, graphics, movement, trainer/event flags",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-02",
+      "priority": "P0",
+      "existing_inventory": [
+        "EVT01",
+        "EVT08"
+      ],
+      "requirement": "Signed/off-map positions, multi-select, copy/paste, ruler",
+      "status": "not_verified",
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-EVT-03",
+      "priority": "P0",
+      "existing_inventory": [
+        "EVT01",
+        "MAP03"
+      ],
+      "requirement": "Warp target map and index, reciprocal references, target preview",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-04",
+      "priority": "P1",
+      "existing_inventory": [
+        "EVT01"
+      ],
+      "requirement": "Clone objects and target identity, engine-specific",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-05",
+      "priority": "P0",
+      "existing_inventory": [
+        "EVT06",
+        "EVT08"
+      ],
+      "requirement": "Coord triggers, vars/values and script labels",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-06",
+      "priority": "P1",
+      "existing_inventory": [
+        "EVT01"
+      ],
+      "requirement": "Weather coordinate triggers",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-07",
+      "priority": "P0",
+      "existing_inventory": [
+        "EVT01",
+        "ITM02"
+      ],
+      "requirement": "Signs/hidden items and native facing/flags/item/quantity",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-08",
+      "priority": "P1",
+      "existing_inventory": [
+        "EVT01"
+      ],
+      "requirement": "Secret base event and heal/respawn/Fly location, profile-specific",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EVT-09",
+      "priority": "P1",
+      "existing_inventory": [
+        "EVT05",
+        "EVT03",
+        "MAP09"
+      ],
+      "requirement": "Custom attributes retained, script-label navigation and external .inc/.pory editing without removing unknown fields",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-HDR-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP10"
+      ],
+      "requirement": "Native map header incl music reference, section/name, Flash/weather/type/battle scene/show name, supported running/biking/escape/floor",
+      "status": "not_verified",
+      "evidence": [
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-HDR-02",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP10",
+        "MAP09"
+      ],
+      "requirement": "Custom header attributes, source constants and unsupported fields flagged",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-CON-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP03"
+      ],
+      "requirement": "Visual connected maps, direction/offset, mirror reciprocal connection atomically",
+      "status": "not_verified",
+      "evidence": [
+        "Bounded paired cardinal source offsets with atomic reciprocal writeback, shared project history/source ZIP and exact EE source data check; docs/feature-audit/PORYMAP_CONNECTIONS_DEV.md. Native traversal and full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-CON-02",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP03",
+        "EVT01"
+      ],
+      "requirement": "Dive/emerge destination/opacity preview and correct traversal",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-NEW-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP07",
+        "MAP09"
+      ],
+      "requirement": "New map from scratch or shared layout/default group/header",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-NEW-02",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP09",
+        "REL08"
+      ],
+      "requirement": "Add layout binaries, map.json, map_groups/layouts tables and script includes together",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-NEW-03",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP09"
+      ],
+      "requirement": "Duplicate map vs independent duplicate layout and unsaved discard",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-TIL-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP05",
+        "ART06"
+      ],
+      "requirement": "8x8 indexed tile/metatile editing, flip/palette and true 2/3 layers",
+      "status": "not_verified",
+      "evidence": [
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-TIL-02",
+      "priority": "P0",
+      "existing_inventory": [
+        "MAP05"
+      ],
+      "requirement": "Behavior/layer/FR encounter/terrain attributes and named labels, bitmask validation",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-TIL-03",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP05",
+        "ART08"
+      ],
+      "requirement": "Tileset creation, count/graphics growth and safe capacity",
+      "status": "not_verified",
+      "evidence": [
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-TIL-04",
+      "priority": "P1",
+      "existing_inventory": [
+        "ART06",
+        "MAP05"
+      ],
+      "requirement": "Palette editor import/export and 15-bit preview preserving shared ownership",
+      "status": "not_verified",
+      "evidence": [
+        "Partial source tileset palette format import, exact shared-owner source writeback and JASC export; docs/feature-audit/PORYMAP_PALETTE_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-TIL-05",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP05",
+        "REL08"
+      ],
+      "requirement": "Whole-project tile/metatile where-used and unused reports",
+      "status": "not_verified",
+      "evidence": [
+        "Partial source tileset palette format import, exact shared-owner source writeback and JASC export; docs/feature-audit/PORYMAP_PALETTE_DEV.md. Full parity not verified."
+      ]
+    },
+    {
+      "id": "PM-TIL-06",
+      "priority": "P2",
+      "existing_inventory": [
+        "ART08",
+        "MAP05"
+      ],
+      "requirement": "Advance Map .bvd and Porytiles layer image interchange without palette loss",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-REG-01",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP10",
+        "MAP09"
+      ],
+      "requirement": "Multiple region maps, background/tilemap edit with palette/flips",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-REG-02",
+      "priority": "P1",
+      "existing_inventory": [
+        "MAP10"
+      ],
+      "requirement": "Region layout sections and entries edit/swap/coordinates",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-WLD-01",
+      "priority": "P0",
+      "existing_inventory": [
+        "NPC04"
+      ],
+      "requirement": "Wild tables per map, field rates/species/levels with enable/disable copy/paste",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-WLD-02",
+      "priority": "P1",
+      "existing_inventory": [
+        "NPC04",
+        "MAP09"
+      ],
+      "requirement": "Encounter group CRUD incl custom/day-night groups only with supported native selector",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-WLD-03",
+      "priority": "P1",
+      "existing_inventory": [
+        "NPC04",
+        "MAP09"
+      ],
+      "requirement": "Custom field slot weights/quantity, fishing subsets, engine capacity",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-WLD-04",
+      "priority": "P1",
+      "existing_inventory": [
+        "NPC04"
+      ],
+      "requirement": "Species/level distribution charts and global species search",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-SCR-01",
+      "priority": "P2",
+      "existing_inventory": [
+        "UI06",
+        "EVT05"
+      ],
+      "requirement": "Opt-in sandbox editor ECMAScript API for callbacks/actions, not gameplay scripts",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-SCR-02",
+      "priority": "P2",
+      "existing_inventory": [
+        "UI06",
+        "REL04"
+      ],
+      "requirement": "Map/tileset/overlay utilities, batched transactional rollback and preview-only palettes",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-EXP-01",
+      "priority": "P1",
+      "existing_inventory": [
+        "ART08",
+        "MAP03"
+      ],
+      "requirement": "Map/Porytiles images with true layer composition and connected-map options",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PM-UX-01",
+      "priority": "P1",
+      "existing_inventory": [
+        "UX03",
+        "UX04",
+        "UX05"
+      ],
+      "requirement": "Touch/desktop navigation and large-project performance, keyboard optional",
+      "status": "not_verified",
+      "evidence": []
+    }
+  ]
+}

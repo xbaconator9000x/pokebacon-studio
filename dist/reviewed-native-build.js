@@ -12,6 +12,7 @@ export function nativeBuildProblem(s,project){
  if(!s?.nativeSpecies)return 'No native species selection.';
  if(s.archiveId!==REVIEWED_NATIVE_ARCHIVE||s.engine!=='pokeemerald')return 'This in-app build requires the exact reviewed Emerald Expansion 1.17.2 source archive. Export source for other compatible source revisions.';
  if(s.nativeSpecies.confirmedNewGame!==true)return 'Confirm that you will start a new save.';
+ if(project?.spriteStudio?.groups?.some(g=>s.nativeSpecies?.keys?.includes(g.portableSpecies?.key)&&Object.values(g.portableSpecies?.abilities||{}).some(a=>a?.custom)))return 'Custom abilities on imported Pokémon require the reviewed external Emerald Expansion source build.';
  if(s.heldRules?.length)return 'Generalized held-item rules require a reviewed external native source build.';
  if(s.nativeSpecies.heldFormItem!==undefined)return 'Custom held-item forms currently require Review & export source, followed by an external native source build. In-app compilation of this combination is not yet verified.';
  if(Object.keys(s.features||{}).length||s.sprites?.length||s.music?.length||s.moveEffects?.length||s.heldForms?.length||s.customSourceMove!==undefined||s.customSourceAbility!==undefined||s.fluffyRecipe!==undefined||project.authoring?.presentation?.sourceWindows?.length)return 'Build the native Pokémon selection on its own first. Combined source modifications have not been verified in the in-app compiler.';

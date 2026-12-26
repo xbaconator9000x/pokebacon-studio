@@ -1,3 +1,4 @@
+import {porymapLayoutEntry} from './decomp-project.js';
 import {fireRedTradeOptions,isFireRedTradeOption,applyFireRedTradeOptions,fireRedClockOptions,isFireRedClockOption,applyFireRedClockOption} from './firered-source-options.js';
 import{sourceBytes,sourceText}from'./source-archive.js';
 import{sourceGameplayOptions,isSourceGameplayOption,applySourceGameplayOptions}from'./source-gameplay-options.js';
@@ -9,7 +10,7 @@ const deps={DNS_IN_BATTLE:['TIME_ENABLED'],DEBUG_MEGA:['MEGA_EVOLUTION_FEATURE']
 const conflicts=[['BW_SUMMARY_SCREEN','NATURE_COLORS_ON_SUMMARY_SCREEN'],['OPEN_WORLD_TRAINERS','EXPAND_TRAINERS'],['CRIT_CHANCE_GEN_6','CRIT_CHANCE_GEN_2_TO_5'],['OLD_CONFUSION_HEAL_BERRIES','GEN_7_CONFUSION_HEAL_BERRIES']];
 const title=n=>labels[n]||n.toLowerCase().split('_').map(w=>w[0]?.toUpperCase()+w.slice(1)).join(' ');
 const category=n=>/DEBUG|SKIP_INTRO|REMOVE_OAK/.test(n)?'Development':/HM|TM|TUTOR/.test(n)?'Field moves & teaching':/FOLLOW|OW_|TIME_|DNS_|FOOTSTEP|RUN_|POISON|REPEL|NPC|STAIR|DOOR|BIKE/.test(n)?'World & travel':/SCREEN|MENU|TEXT|UI|BOX|ICON|DISPLAY|SUMMARY|ACQUIRE|NAME|HEALTH/.test(n)?'Interface':/MUSIC|CRY/.test(n)?'Audio':/BATTLE|MEGA|DYNAMAX|TERA|CRIT|DAMAGE|CONFUSION|EXP_|CAPTURE|WEATHER|TERRAIN|FROSTBITE|POWER|BOOST|NERF/.test(n)?'Battle & progression':'Other features';
-export function detectSourceEngine(files){const has=p=>files.has(p),text=p=>has(p)?sourceText(files.get(p)):'';if(has('scripts/make.py')&&has('src/config.h')&&has('hooks')&&has('BPRE.ld'))return /Shiny|Tha Code Mining|CFRU.expansion/i.test(text('README.md'))||/ENABLE_FOLLOWER_POKEMON|TERASTAL_FEATURE/.test(text('src/config.h'))?'shiny':'cfru';if(has('Makefile')&&has('src/main.c')&&has('data/layouts/layouts.json')&&has('include/global.h')){const mk=text('Makefile');
+export function detectSourceEngine(files){const has=p=>files.has(p),text=p=>has(p)?sourceText(files.get(p)):'';if(has('scripts/make.py')&&has('src/config.h')&&has('hooks')&&has('BPRE.ld'))return /Shiny|Tha Code Mining|CFRU.expansion/i.test(text('README.md'))||/ENABLE_FOLLOWER_POKEMON|TERASTAL_FEATURE/.test(text('src/config.h'))?'shiny':'cfru';if(has('Makefile')&&has('src/main.c')&&(has('data/layouts/layouts.json')||has(porymapLayoutEntry(files)))&&has('include/global.h')){const mk=text('Makefile');
  // Expansion has an optional FireRed map/build target. Detect its Emerald
  // engine before the legacy Makefile keyword fallback.
  if(has('include/config/battle.h')&&/^GAME_VERSION[ \t]*\?=[ \t]*EMERALD[ \t]*\r?$/m.test(mk)

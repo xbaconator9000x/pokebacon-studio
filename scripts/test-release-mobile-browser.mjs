@@ -5,11 +5,20 @@ import path from 'node:path';
 import http from 'node:http';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+import {crc32} from '../dist/zip.js';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const candidateRoot=path.resolve('dist');let root=process.env.PB_UPGRADE_OLD_DIST?path.resolve(process.env.PB_UPGRADE_OLD_DIST):candidateRoot;const screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
-const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,abilities:()=>abilityTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,source:()=>sourceTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,exportDialog,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+// A synthetic reviewed-profile identity exists only in this test HTTP response.
+// Production profile selection remains exact hash-pinned and cannot use the fixture.
+const pdFixtureRom=Buffer.alloc(0x1000000),pdFixtureTables={species:0x245ee0,moves:0x247094,baseStats:0x254784,items:0x3db028,battleMoves:0x250c04,itemCount:375},pdFixtureEvo=0x259754;
+pdFixtureRom.write('BQA0',0xac);
+for(const [key,at] of Object.entries({species:324,moves:328,baseStats:444,items:456,battleMoves:460}))pdFixtureRom.writeUInt32LE(0x08000000+pdFixtureTables[key],at);
+const pdFirstEvo=pdFixtureEvo+5*8;pdFixtureRom.writeUInt16LE(4,pdFirstEvo);pdFixtureRom.writeUInt16LE(16,pdFirstEvo+2);pdFixtureRom.writeUInt16LE(2,pdFirstEvo+4);
+const pdFixtureProfile={sha256:createHash('sha256').update(pdFixtureRom).digest('hex'),code:'BQA0',revision:0,crc:crc32(pdFixtureRom),label:'Synthetic evolution QA',engine:'firered',base:'firered_rev0_retail',dexBase:'POKEDEX_FIRERED_REV0',tables:pdFixtureTables,pc:0x03005010,evolutions:0x08000000+pdFixtureEvo};
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
  if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
@@ -18,7 +27,7 @@ const server=http.createServer((req,res)=>{
  const mime=({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream';
  if(mime==='application/octet-stream'&&req.headers['sec-fetch-dest']==='script')console.log('Unknown script MIME:',name);
  res.setHeader('Content-Type',mime);
- const bytes=fs.readFileSync(file);res.end(name==='app.js'?bytes.toString()+hook:bytes);
+ const bytes=fs.readFileSync(file);if(name==='pokedaisy-kit.js'&&root===candidateRoot){const marker='const stock=Object.freeze([';return res.end(bytes.toString().replace(marker,marker+JSON.stringify(pdFixtureProfile)+','));}res.end(name==='app.js'?bytes.toString()+hook:bytes);
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 // The local serverless Chromium needs a single process and bundled SwiftShader.
@@ -58,6 +67,42 @@ try{
   console.log('PASS existing 4.75.3 IndexedDB project and original pixel preserved on 4.75.4 reload');
  }
 
+ // PokéDaisy kit: genuine Export entry point, local-only inputs and fail-closed header impostor.
+ await page.evaluate(()=>__releaseQA.exportDialog());
+ await page.locator('#exportPokedaisyKit').click();
+ await page.locator('#pdKitAuthor').fill('QA');
+ await page.locator('#pdKitId').fill('qa.synthetic');
+ const fake=Buffer.alloc(512);fake.write('BPRE',0xac);
+ await page.locator('#pdKitBase').setInputFiles({name:'synthetic.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitFinal').setInputFiles({name:'synthetic-final.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitExport').click();
+ await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('exact supported stock'));
+ assert.equal(await page.locator('#pdKitExport').isEnabled(),true);
+ const pdOverflow=await page.evaluate(()=>{const el=document.querySelector('#dialogBody');return el.scrollWidth-el.clientWidth;});assert.ok(pdOverflow<=1);
+ await page.locator('#pdKitId').fill('official.fake');
+ await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('not start with official'));
+ console.log('PASS actual mobile PokéDaisy Export entry, local file selection and fail-closed unsupported profile/official ID');
+
+ // Successful and refused exports use actual mobile UI and synthetic hash-pinned table fixture.
+ await page.locator('#pdKitId').fill('qa.evolution');
+ await page.locator('#pdKitBase').setInputFiles({name:'reviewed-fixture.gba',mimeType:'application/octet-stream',buffer:pdFixtureRom});
+ const evo17=Buffer.from(pdFixtureRom);evo17.writeUInt16LE(17,pdFirstEvo+2);
+ for(const [expected,rom] of [[16,pdFixtureRom],[17,evo17]]){
+  await page.locator('#pdKitFinal').setInputFiles({name:'final.gba',mimeType:'application/octet-stream',buffer:rom});
+  const download=page.waitForEvent('download');await page.locator('#pdKitExport').click();
+  const dl=await download;assert.equal(dl.suggestedFilename(),'qa.evolution.pdkit');
+  await page.waitForFunction(n=>document.querySelector('#pdKitStatus').textContent.includes('Evolution probe Lv '+n+' ·'),expected);
+  const zip=fs.readFileSync(await dl.path()),len=zip.readUInt32LE(18),start=30+zip.readUInt16LE(26)+zip.readUInt16LE(28),manifest=zip.subarray(start,start+len).toString('utf8');
+  assert.match(manifest,new RegExp('probeLevel = '+expected+' \\}'));
+  assert.match(manifest,/\[config\.pokedex\]/);assert(manifest.includes(createHash('sha1').update(rom).digest('hex')));
+ }
+ const invalidEvo=Buffer.from(evo17);invalidEvo.writeUInt16LE(3,pdFirstEvo+4);
+ await page.locator('#pdKitFinal').setInputFiles({name:'unrepresentable.gba',mimeType:'application/octet-stream',buffer:invalidEvo});
+ const beforeRejected=context.pages().length;let rejectedDownload=false;const unexpected=()=>{rejectedDownload=true};page.on('download',unexpected);
+ await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('probe cannot be represented'));page.off('download',unexpected);assert.equal(rejectedDownload,false);assert.equal(context.pages().length,beforeRejected);assert(await page.locator('#pdKitExport').isEnabled());
+ console.log('PASS actual mobile PokéDaisy validated final-table probe Lv16/Lv17, exact ZIP and blocked unrepresentable evolution');
+
+ await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);
  await page.evaluate(async()=>{
   const {chooseNPCAppearance}=await import('/npc-picker.js');
   const qa=globalThis.__releaseQA;
@@ -416,6 +461,176 @@ try{
  assert.equal(restored.toml,metadataText);
  assert.equal(restored.repoint,0x550);
  assert.equal(restored.autoTable,2);
+ {
+ await page.setViewportSize({width:412,height:915});
+ const makeHexFixture=async()=>page.evaluate(async()=>{
+  const {syntheticROM}=await import('/__fixture.mjs'),{GbaMaps}=await import('/rom.js'),{encodeScriptText}=await import('/script-engine.js');
+  const rom=syntheticROM();rom.set([65,66,65,66],0x1E010);
+  const gameText=encodeScriptText('Hello');rom.set(gameText,0x1E060);rom.set(gameText,0x1E080);
+  rom.set(encodeScriptText('Goodbye'),0x1E0C0);const pointers=new DataView(rom.buffer,rom.byteOffset,rom.byteLength);pointers.setUint32(0x1E0A1,0x0801E0C0,true);pointers.setUint32(0x1E0B0,0x0801E0C0,true);
+  const reader=await new GbaMaps(rom,'Reviewed-fixture.gba').discover();
+  __releaseQA.attachROM(reader,'hma-reviewed-fixture');globalThis.__hmaFixtureBytes=Array.from(reader.bytes);
+  await __releaseQA.openWorkspace('hex');return Array.from(gameText);
+ });
+ const gameText=await makeHexFixture();
+ const hexOf=a=>Array.from(a,v=>v.toString(16).padStart(2,'0').toUpperCase()).join(' ');
+ const staged=()=>page.evaluate(()=>__releaseQA.project().hexStudio?.sources?.['hma-reviewed-fixture']?.patches||[]);
+ const gotoHex=async v=>{if(!await page.locator('#hmaGoto').count())await page.locator('[data-hex-tab="hex"]').click();await page.locator('#hmaGoto').fill(v);await page.locator('#hmaGo').click();};
+ const readRange=async(at,length)=>{await page.locator('#hmaEditAt').fill(at);await page.locator('#hmaRangeLength').fill(String(length));await page.locator('#hmaRangeRead').click();return (await page.locator('#hmaEditHex').inputValue()).toUpperCase();};
+ const assertHexFit=async()=>{const fit=await page.evaluate(()=>{const b=document.querySelector('#dialogBody'),d=document.querySelector('#dialog').getBoundingClientRect();return {overflow:b.scrollWidth-b.clientWidth,left:d.left,right:d.right,width:innerWidth};});assert.ok(fit.overflow<=1&&fit.left>=-1&&fit.right<=fit.width+1,JSON.stringify(fit));};
+ await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'41 42 41 42');assert.equal((await staged()).length,0);
+ await page.locator('#hmaTextEncoding').selectOption('gba-terminated');await page.locator('#hmaTextValue').fill('Hello');await page.locator('#hmaTextToHex').click();
+ assert.equal((await page.locator('#hmaEditHex').inputValue()).toUpperCase(),hexOf(gameText));
+ await page.locator('#hmaTextToSearch').click();await page.locator('#hmaMaskFind').click();
+ assert.equal(await page.locator('[data-hma-mask-hit="122976"]').count(),1);assert.equal(await page.locator('[data-hma-mask-hit="123008"]').count(),1);assert.equal((await staged()).length,0);
+ await gotoHex('0x1E000');await page.locator('[data-hex-at="122896"]').click();
+ await page.locator('#hmaReplaceReview').click();assert.equal((await page.locator('#hmaReplaceStart').inputValue()).toUpperCase(),'0X1E010','Review should use selected byte, not viewport address');
+ await page.locator('#hmaReplaceEnd').fill('0x1E014');await page.locator('#hmaReplaceMode').selectOption('ascii');await page.locator('#hmaReplaceNeedle').fill('AB');await page.locator('#hmaReplaceBytes').fill('CD');
+ await page.locator('#hmaReplacePreview').click();assert.match(await page.locator('#hmaReplaceSummary').innerText(),/2 exact match\(es\); 4 bytes reviewed/);
+ assert.equal(await page.locator('#hmaReplaceApply').isEnabled(),true);assert.equal((await staged()).length,0);
+ await page.locator('#hmaReplaceBytes').fill('EF');assert.equal(await page.locator('#hmaReplaceApply').isDisabled(),true);
+ assert.match(await page.locator('#hmaReplaceSummary').innerText(),/Preview again/);assert.equal(await page.locator('#hmaReplaceMatches').innerText(),'');
+ await page.locator('#hmaReplacePreview').click();assert.equal(await page.locator('#hmaReplaceApply').isEnabled(),true);
+ await assertHexFit();await page.screenshot({path:path.join(screens,'hma-reviewed-preview-412.png')});
+ await page.locator('#hmaReplaceApply').click();assert.equal((await staged()).length,4);assert.deepEqual((await staged()).map(p=>p.after),[69,70,69,70]);
+ // Real app history (test-only exposure).
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await staged()).length,0);await page.evaluate(()=>__releaseQA.redo());assert.equal((await staged()).length,4);
+ await page.evaluate(()=>__releaseQA.openWorkspace('hex'));await gotoHex('0x1E060');
+ await page.locator('#hmaReplaceReview').click();await page.locator('#hmaReplaceEnd').fill('0x1E090');await page.locator('#hmaReplaceMode').selectOption('gba-terminated');await page.locator('#hmaReplaceNeedle').fill('Hello');await page.locator('#hmaReplaceBytes').fill('World');
+ await page.locator('#hmaReplacePreview').click();assert.match(await page.locator('#hmaReplaceSummary').innerText(),/2 exact match/);await page.locator('#hmaReplaceApply').click();const allChanges=await staged();assert.ok(allChanges.length>4);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await staged(),allChanges,'Reviewed batch survives IndexedDB cold reopen');
+ await makeHexFixture();await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'45 46 45 46');await assertHexFit();await page.locator('[data-hex-tab="changes"]').click();
+ const sourceBytes=await page.evaluate(()=>__hmaFixtureBytes),expected=Buffer.from(sourceBytes);for(const p of allChanges){assert.equal(expected[p.at],p.before);expected[p.at]=p.after;}
+ const downloadPromise=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const download=await downloadPromise;assert.match(download.suggestedFilename(),/_hex_edited\.gba$/);
+ const exported=fs.readFileSync(await download.path());assert.deepEqual(exported,expected,'Source-only export must match every byte');
+ await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-reviewed-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-reviewed-reimport');await __releaseQA.openWorkspace('hex');},Array.from(exported));
+ await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'45 46 45 46');const world=await page.evaluate(async()=>Array.from((await import('/script-engine.js')).encodeScriptText('World')));assert.equal(await readRange('0x1E060',world.length),hexOf(world));assert.equal(await readRange('0x1E080',world.length),hexOf(world));
+ await page.screenshot({path:path.join(screens,'hma-reviewed-reimport-412.png')});console.log('PASS actual mobile HMA staged read, ASCII/GBA search/replacement, invalidation, app history, IndexedDB reload and exact export/reimport');
+ // Same real application, new copy-on-write text growth, two explicitly
+ // reviewed native owners (one packed), with real export and reimport.
+ await makeHexFixture();await gotoHex('0x1E0C0');await page.locator('#hmaTextGrow').click();
+ assert.equal((await page.locator('#hmaGrowAt').inputValue()).toUpperCase(),'0X1E0C0');
+ await page.locator('#hmaGrowOriginal').fill('Goodbye');await page.locator('#hmaGrowReplacement').fill('Goodbye, and have a wonderful day!');
+ await page.locator('#hmaGrowPreview').click();assert.match(await page.locator('#hmaGrowSummary').innerText(),/2 direct pointer candidate/);
+ assert.equal(await page.locator('#hmaGrowApply').isDisabled(),true);
+ await page.locator('[data-hma-grow-owner]').first().check();assert.equal(await page.locator('#hmaGrowApply').isDisabled(),true);
+ await page.locator('[data-hma-grow-owner]').last().check();assert.equal(await page.locator('#hmaGrowApply').isEnabled(),true);
+ await page.locator('#hmaGrowReplacement').fill('Goodbye, and have a wonderful adventure!');
+ assert.equal(await page.locator('#hmaGrowApply').isDisabled(),true);assert.equal(await page.locator('[data-hma-grow-owner]').count(),0);
+ await page.locator('#hmaGrowPreview').click();for(const owner of await page.locator('[data-hma-grow-owner]').all())await owner.check();
+ await assertHexFit();await page.locator('#hmaGrowApply').click();
+ const queuedText=()=>page.evaluate(()=>__releaseQA.project().hexStudio?.sources?.['hma-reviewed-fixture']?.textRepoints||[]);
+ const plans=await queuedText();assert.equal(plans.length,1);assert.deepEqual(plans[0].sites,[0x1E0A1,0x1E0B0]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await queuedText()).length,0);await page.evaluate(()=>__releaseQA.redo());assert.deepEqual(await queuedText(),plans);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await queuedText(),plans);
+ await makeHexFixture();await page.locator('[data-hex-tab="changes"]').click();
+ assert.equal(await page.locator('[data-hma-text-discard]').count(),1);
+ const textDownloadPromise=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const textDownload=await textDownloadPromise;
+ const textExport=fs.readFileSync(await textDownload.path()),originalBytes=Buffer.from(await page.evaluate(()=>__hmaFixtureBytes));
+ const destination=textExport.readUInt32LE(0x1E0A1)-0x08000000;
+ assert.equal(textExport.readUInt32LE(0x1E0B0)-0x08000000,destination);
+ assert.notEqual(destination,0x1E0C0);assert.deepEqual([...textExport.slice(destination,destination+plans[0].replacement.length)],plans[0].replacement);
+ const exact=Buffer.alloc(textExport.length,255);originalBytes.copy(exact);for(const p of await staged())exact[p.at]=p.after;exact.writeUInt32LE(0x08000000+destination,0x1E0A1);exact.writeUInt32LE(0x08000000+destination,0x1E0B0);exact.set(plans[0].replacement,destination);assert.deepEqual(textExport,exact);
+ await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-grown-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-grown-reimport');await __releaseQA.openWorkspace('hex');},Array.from(textExport));
+ await gotoHex('0x'+destination.toString(16));assert.equal(await readRange('0x'+destination.toString(16),plans[0].replacement.length),hexOf(plans[0].replacement));
+ console.log('PASS actual mobile HMA longer text, explicit packed/direct ownership, invalidation, history, cold reopen, exact export/reimport');
+ // Same actual editor, separate source identity: reviewed Thumb instruction editing.
+ const makeThumbFixture=async()=>page.evaluate(async()=>{
+  const {syntheticROM}=await import('/__fixture.mjs'),{GbaMaps}=await import('/rom.js');
+  const rom=syntheticROM();rom.set([7,32,1,48,112,71,192,70],0x1E180);
+  const reader=await new GbaMaps(rom,'Thumb-fixture.gba').discover();
+  __releaseQA.attachROM(reader,'hma-thumb-fixture');globalThis.__thumbFixtureBytes=Array.from(reader.bytes);
+  await __releaseQA.openWorkspace('hex');
+ });
+ const thumbStage=()=>page.evaluate(()=>__releaseQA.project().hexStudio?.sources?.['hma-thumb-fixture']?.patches||[]);
+ await makeThumbFixture();await gotoHex('0x1E180');await page.locator('#hmaThumb').click();
+ assert.equal((await page.locator('#hmaThumbAt').inputValue()).toUpperCase(),'0X1E180');
+ await page.locator('#hmaThumbInspect').click();assert.equal(await page.locator('#hmaThumbAssembly').inputValue(),'movs r0, #7\nadds r0, #1\nbx lr\nnop');
+ await page.locator('#hmaThumbAssembly').fill('movs r0, #9');await page.locator('#hmaThumbPreview').click();
+ assert.match(await page.locator('#hmaThumbSummary').innerText(),/Code-size mismatch: 2 bytes assembled for the selected 8-byte region/);
+ assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);assert.equal((await thumbStage()).length,0);
+ await page.locator('#hmaThumbAssembly').fill('movs r0, #9\nadds r0, #2\nbx lr\nnop');await page.locator('#hmaThumbPreview').click();
+ assert.match(await page.locator('#hmaThumbSummary').innerText(),/8 bytes fit the exact 8-byte region/);
+ assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);await page.locator('#hmaThumbKnown').click();assert.equal(await page.locator('#hmaThumbApply').isEnabled(),true);
+ await page.locator('#hmaThumbAssembly').fill('movs r0, #11\nadds r0, #2\nbx lr\nnop');assert.equal(await page.locator('#hmaThumbApply').isDisabled(),true);assert.equal(await page.locator('#hmaThumbKnown').getAttribute('aria-pressed'),'false');
+ await page.locator('#hmaThumbPreview').click();await page.locator('#hmaThumbKnown').click();assert.equal((await thumbStage()).length,0);
+ await assertHexFit();await page.locator('#hmaThumbApply').click();const thumbEdits=await thumbStage();assert.deepEqual(thumbEdits.map(p=>[p.at,p.before,p.after]),[[0x1E180,7,11],[0x1E182,1,2]]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await thumbStage()).length,0);await page.evaluate(()=>__releaseQA.redo());assert.deepEqual(await thumbStage(),thumbEdits);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await thumbStage(),thumbEdits);
+ await makeThumbFixture();await page.locator('[data-hex-tab="changes"]').click();const thumbDl=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const thumbExport=fs.readFileSync(await (await thumbDl).path());
+ const thumbExpected=Buffer.from(await page.evaluate(()=>__thumbFixtureBytes));for(const p of thumbEdits){assert.equal(thumbExpected[p.at],p.before);thumbExpected[p.at]=p.after;}assert.deepEqual(thumbExport,thumbExpected);
+ await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-thumb-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-thumb-reimport');await __releaseQA.openWorkspace('hex');},Array.from(thumbExport));
+ await gotoHex('0x1E180');await page.locator('#hmaThumb').click();await page.locator('#hmaThumbInspect').click();assert.equal(await page.locator('#hmaThumbAssembly').inputValue(),'movs r0, #11\nadds r0, #2\nbx lr\nnop');
+ console.log('PASS actual mobile HMA Thumb code size, review invalidation, explicit region confirmation, history, cold reopen and exact export/reimport');
+ // Real HMA file loading, explicit raw script preview/stage, exact export and
+ // metadata sidecar export. No script interpreter or raw game fixtures in CI.
+ const makeFormatFixture=async(id)=>page.evaluate(async key=>{
+  const {syntheticROM}=await import('/__fixture.mjs'),{GbaMaps}=await import('/rom.js');
+  const rom=syntheticROM();const reader=await new GbaMaps(rom,'HMA-format-fixture.gba').discover();
+  __releaseQA.attachROM(reader,key);globalThis.__formatFixtureBytes=Array.from(reader.bytes);await __releaseQA.openWorkspace('hex');
+ },id);
+ const formatStage=id=>page.evaluate(k=>__releaseQA.project().hexStudio?.sources?.[k]?.patches||[],id);
+ const formatId='hma-format-fixture';
+ const rawScript='# test\n@!game(TEST1) @1E1B0 @!put(FF)\n@!game(TEST0) @1E1B0 @!put(1234)\n@!game(All) @1E1C0 @!put(5678)\n';
+ const loadHma=async raw=>{await page.locator('#hmaScriptFile').setInputFiles({name:'fixture.hma',mimeType:'text/plain',buffer:Buffer.from(raw)});await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('File loaded'));};
+ await makeFormatFixture(formatId);await gotoHex('0x1E1B0');await page.locator('#hmaScriptImport').click();
+ await loadHma('@1E1B0 .python\n.end');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('unsupported HMA syntax'));assert.equal((await formatStage(formatId)).length,0);
+ await loadHma(rawScript);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('4 changed byte(s)'));
+ assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptConfirm').click();assert.equal(await page.locator('#hmaScriptApply').isEnabled(),true);assert.equal((await formatStage(formatId)).length,0);
+ await page.locator('#hmaScriptText').fill(rawScript+'# changed after review\n');assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('4 changed byte(s)'));
+ await page.locator('#hmaScriptConfirm').click();await assertHexFit();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));
+ const formatEdits=await formatStage(formatId);assert.deepEqual(formatEdits.map(r=>[r.at,r.after]),[[0x1E1B0,0x12],[0x1E1B1,0x34],[0x1E1C0,0x56],[0x1E1C1,0x78]]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await formatStage(formatId)).length,0);await page.evaluate(()=>__releaseQA.redo());assert.deepEqual(await formatStage(formatId),formatEdits);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await formatStage(formatId),formatEdits);
+ await makeFormatFixture(formatId);await page.locator('[data-hex-tab="changes"]').click();const hmaDownload=page.waitForEvent('download');await page.locator('#hmaExportHma').click();const hmaFile=await hmaDownload;assert.match(hmaFile.suggestedFilename(),/_raw\.hma$/);const exportText=fs.readFileSync(await hmaFile.path(),'utf8');assert.match(exportText,/PokeBacon source SHA-256: [0-9a-f]{64}/);assert.match(exportText,/@1E1B0 @!put\(1234\)/);
+ const formatRomDownload=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const formatRom=fs.readFileSync(await (await formatRomDownload).path());const formatExpected=Buffer.from(await page.evaluate(()=>__formatFixtureBytes));for(const p of formatEdits){assert.equal(formatExpected[p.at],p.before);formatExpected[p.at]=p.after;}assert.deepEqual(formatRom,formatExpected);
+ await page.locator('[data-hex-tab="metadata"]').click();const rawToml='# original metadata\n[[NamedAnchors]]\nName = "format.demo"\nAddress = 0x1E1D0\nFormat = "[value.]1"\n[Unknown]\nCustom = "retained"\n';
+ await page.locator('#hmaTomlInput').setInputFiles({name:'HMA-format-fixture.toml',mimeType:'text/plain',buffer:Buffer.from(rawToml)});await page.waitForFunction(()=>document.querySelector('#hmaTomlExport')&&!document.querySelector('#hmaTomlExport').disabled);
+ const tomlDownload=page.waitForEvent('download');await page.locator('#hmaTomlExport').click();const toml=await tomlDownload;assert.match(toml.suggestedFilename(),/\.toml$/);assert.equal(fs.readFileSync(await toml.path(),'utf8'),rawToml);
+ const second='hma-format-reimport';await makeFormatFixture(second);await gotoHex('0x1E1B0');await page.locator('#hmaScriptImport').click();await loadHma(exportText);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('Embedded source SHA-256 matches'));
+ await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));assert.deepEqual(await formatStage(second),formatEdits);
+ console.log('PASS actual mobile HMA raw .hma file preview, refusal, exact source binding, undo/reopen, exact export/reimport, retained .toml sidecar export');
+
+ // The official HMA anchor/decimal-row/field locator resolves via the
+ // imported source TOML; actual file load + typed preview + staged overlay.
+ const typedId='hma-typed-format-fixture';await makeFormatFixture(typedId);await page.locator('[data-hex-tab="metadata"]').click();
+ const typedToml='[[NamedAnchors]]\nName = "data.demo"\nAddress = 0x1E1D0\nFormat = "[hp. power:]3"\n';
+ await page.locator('#hmaTomlInput').setInputFiles({name:'typed.toml',mimeType:'text/plain',buffer:Buffer.from(typedToml)});await page.waitForFunction(()=>document.querySelector('#hmaTomlExport')&&!document.querySelector('#hmaTomlExport').disabled);
+ await page.locator('[data-hma-auto]').first().click();await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();
+ await loadHma('@data.demo/1/power @!put(12)');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('one complete numeric field'));assert.equal((await formatStage(typedId)).length,0);
+ await loadHma('@!game(TEST0) @data.demo/1/power!put(3412)\n');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptRows')?.textContent.includes('data.demo / row 1 / power (u16)'));
+ assert.match(await page.locator('#hmaScriptRows').textContent(),/1E1D4/i);assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));
+ assert.deepEqual((await formatStage(typedId)).map(x=>[x.at,x.after]),[[0x1E1D4,0x34],[0x1E1D5,0x12]]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await formatStage(typedId)).length,0);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await makeFormatFixture(typedId);await page.locator('[data-hex-tab="changes"]').click();const typedDownload=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const typedRom=fs.readFileSync(await(await typedDownload).path()),typedExpected=Buffer.from(await page.evaluate(()=>__formatFixtureBytes));typedExpected[0x1E1D4]=0x34;typedExpected[0x1E1D5]=0x12;assert.deepEqual(typedRom,typedExpected);
+ console.log('PASS actual mobile HMA named numeric field import, exact TOML resolution, field-width refusal, undo/cold reopen and exact ROM export');
+
+ // Export the exact same registered native fields as a portable named script.
+ const namedDownload=page.waitForEvent('download');await page.locator('#hmaExportHma').click();const namedScript=fs.readFileSync(await (await namedDownload).path(),'utf8');assert.match(namedScript,/PokeBacon metadata SHA-256: [0-9a-f]{64}/);assert.match(namedScript,/@data.demo\/1\/power @!put\(3412\)/);
+ const namedId='hma-typed-export-roundtrip';await makeFormatFixture(namedId);await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();await loadHma(namedScript);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('exact original TOML'));assert.equal((await formatStage(namedId)).length,0);
+ // Dismiss the review, attach the original TOML, register the native table,
+ // then import the actual exported .hma file, not a reconstructed input.
+ await page.locator('#closeDialog').click();await page.evaluate(()=>__releaseQA.openWorkspace('hex'));await page.locator('[data-hex-tab="metadata"]').click();await page.locator('#hmaTomlInput').setInputFiles({name:'typed.toml',mimeType:'text/plain',buffer:Buffer.from(typedToml)});await page.waitForFunction(()=>document.querySelector('[data-hma-auto]'));
+ await page.locator('[data-hma-auto]').first().click();await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();await loadHma(namedScript);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('Exact TOML metadata SHA-256 matches.'));
+ await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));assert.deepEqual(await formatStage(namedId),await formatStage(typedId));
+ console.log('PASS actual mobile HMA registered typed field .hma export, paired TOML SHA refusal and exact reimport');
+
+ const directId='hma-numeric-value-fixture';await makeFormatFixture(directId);await page.locator('[data-hex-tab="metadata"]').click();
+ const directToml='[[NamedAnchors]]\nName="data.stats"\nAddress=0x1E1D0\nFormat="[hp. power: mask::|h signed:|z]3"\n';
+ await page.locator('#hmaTomlInput').setInputFiles({name:'stats.toml',mimeType:'text/plain',buffer:Buffer.from(directToml)});await page.locator('[data-hma-auto]').first().waitFor({state:'visible'});await page.locator('[data-hma-auto]').first().click();await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();
+ await loadHma('@data.stats/1/power 65536');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('between 0 and 65535'));assert.equal((await formatStage(directId)).length,0);
+ await loadHma('@!game(TEST0) @data.stats/1/power 1234\n@data.stats/2/mask F0ABCDEF\n@data.stats/2/signed -12\n');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptRows')?.textContent.includes('power (u16) = 1234'));
+ assert.match(await page.locator('#hmaScriptRows').textContent(),/mask \(u32\) = 0xF0ABCDEF/);assert.match(await page.locator('#hmaScriptRows').textContent(),/signed \(s16\) = -12/);
+ assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.locator('#hmaExportHma').waitFor({state:'visible'});const directBefore=await formatStage(directId);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await formatStage(directId)).length,0);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await formatStage(directId),directBefore);
+ await makeFormatFixture(directId);await page.locator('[data-hex-tab="changes"]').click();const directScriptDownload=page.waitForEvent('download');await page.locator('#hmaExportHma').click();const directScript=fs.readFileSync(await(await directScriptDownload).path(),'utf8');assert.match(directScript,/@data.stats\/1\/power @!put\(D204\)/);assert.match(directScript,/@data.stats\/2\/mask @!put\(EFCDABF0\)/);
+ const directDownload=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const directRom=fs.readFileSync(await(await directDownload).path()),directExpected=Buffer.from(await page.evaluate(()=>__formatFixtureBytes));directExpected.set([210,4],0x1E1DA);directExpected.set([239,205,171,240],0x1E1E5);directExpected.set([244,255],0x1E1E9);assert.deepEqual(directRom,directExpected);
+ console.log('PASS actual mobile HMA ordinary decimal, signed and hexadecimal field values, overflow refusal, undo/cold reopen and exact script/ROM export');
+
+
+
+ }
+
 
  // Game maker: wrapped chips with a More menu, one bottom action sheet, nothing sideways.
  for(const [width,height] of [[360,800],[412,915],[640,360]]){
@@ -546,6 +761,131 @@ try{
  await page.mouse.move(ox+tile*3.5,oy+tile*4.5);await page.mouse.down();await page.mouse.move(ox+tile*5.5,oy+tile*5.5);await page.mouse.up();
  assert.deepEqual(await page.evaluate(()=>{const w=__layoutQA.authoring.presentation.sourceWindows[0];return[w.tilemapLeft,w.tilemapTop];}),[3,3]);
  await page.setViewportSize({width:412,height:915});
+
+ // Porymap-shaped source project uses the actual Engine & source workshop, save store,
+ // queue and source export. Test-only map fixtures contain no ROM or game graphics.
+ await page.evaluate(async()=>{document.querySelector('#closeDialog').click();
+  const enc=s=>new TextEncoder().encode(s),qa=__releaseQA,bin='data/layouts/Town/map.bin',map='data/maps/Town/map.json';
+  const files=new Map([['Makefile',enc('ROM_NAME = pokeemerald\n')],['src/main.c',enc('void main(void) {}')],['include/global.h',enc('')],
+   ['include/global.fieldmap.h',enc('#define MAPGRID_METATILE_ID_MASK 0x3ff\n#define MAPGRID_COLLISION_MASK 0xC00\n#define MAPGRID_ELEVATION_MASK 0xF000\n#define METATILE_ATTR_BEHAVIOR_MASK 0xFF\n#define METATILE_ATTR_LAYER_MASK 0xF000\n')],
+   ['data/maps/map_groups.json',enc('{"group_order":["gMapGroup_A"],"gMapGroup_A":["Town","Neighbor"]}')],
+   ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,primary_tileset:'gTileset_A',secondary_tileset:'gTileset_B',blockdata_filepath:bin,border_width:2,border_height:2,border_filepath:'data/layouts/Town/border.bin'},{id:'LAYOUT_NEIGHBOR',width:3,height:2,primary_tileset:'gTileset_A',secondary_tileset:'gTileset_B',blockdata_filepath:'data/layouts/Neighbor/map.bin'}]}))],
+   ['data/layouts/Town/border.bin',Uint8Array.of(1,0x30,1,0,1,0,1,0)],[bin,Uint8Array.of(1,0x30,2,0x34,2,0x30,1,0x30)],
+   ['data/layouts/Neighbor/map.bin',new Uint8Array(12)],
+   ['data/maps/Neighbor/map.json',enc('{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":0,"direction":"down","custom":1e5}]}\n')],
+   [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":0,"direction":"up"}],"object_events":[{"x":1,"y":0,"script":"Event_X"}]}\n')]]);
+
+  const pp='data/tilesets/primary/test/palettes/00.pal',s0='data/tilesets/secondary/test/palettes/00.pal',s1='data/tilesets/secondary/test/palettes/01.pal';const pal='JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},()=> '0 0 0').join('\r\n')+'\r\n';
+  files.set('include/fieldmap.h',enc('#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n#define NUM_METATILES_IN_PRIMARY 2\n#define NUM_METATILES_TOTAL 4\n#define NUM_TILES_PER_METATILE 8\n'));
+  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_A = { .isSecondary = FALSE, .palettes = gPal_A, .metatiles = gTiles_A, .metatileAttributes = gAttrs_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .palettes = gPal_B, .metatiles = gTiles_B, .metatileAttributes = gAttrs_B, };'));
+  files.set('src/data/tilesets/graphics.h',enc('const u16 gPal_A[][16] = { INCGFX_U16("'+pp+'", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+s0+'", ".gbapal"), INCGFX_U16("'+s1+'", ".gbapal"), };'));
+  for(const path of [pp,s0,s1])files.set(path,enc(pal));
+  const pt='data/tilesets/primary/test/metatiles.bin',pa='data/tilesets/primary/test/metatile_attributes.bin',st='data/tilesets/secondary/test/metatiles.bin',sa='data/tilesets/secondary/test/metatile_attributes.bin';
+  files.set('src/data/tilesets/metatiles.h',enc('const u16 gTiles_A[] = INCBIN_U16("'+pt+'");\nconst u16 gAttrs_A[] = INCBIN_U16("'+pa+'");\nconst u16 gTiles_B[] = INCBIN_U16("'+st+'");\nconst u16 gAttrs_B[] = INCBIN_U16("'+sa+'");'));
+  for(const name of [pt,st])files.set(name,new Uint8Array(32));for(const name of [pa,sa])files.set(name,new Uint8Array(4));
+
+  await qa.source().attach(files,'Source map QA');await qa.source().open('maps');
+ });
+ await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ await page.locator('#sourceMapGrid').click({position:{x:12,y:12}});
+ await page.locator('#sourceBorderTile').selectOption('2');await page.locator('#sourceBorderApply').click();
+ await page.locator('#sourceMapTile').selectOption('2');await page.locator('#sourceMapCollision').selectOption('1');await page.locator('#sourceMapElevation').fill('5');await page.locator('#sourceMapCellApply').click();
+ await page.locator('[data-source-map-flag="allow_running"]').uncheck();
+ await page.locator('#sourceEventX').fill('0');await page.locator('#sourceEventY').fill('1');await page.locator('#sourceMapEventApply').click();
+ await page.locator('#sourceConnectionOffset').fill('-1');await page.locator('#sourceConnectionApply').click();
+ await page.locator('#sourceMapQueue').click();
+ assert.deepEqual(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].cells),[{at:0,before:0x3001,after:0x5402}]);assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].connections[0].after),-1);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits),undefined);
+ await page.evaluate(()=>__releaseQA.redo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].events[0].afterY),1);
+ await page.evaluate(()=>__releaseQA.persist());
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ assert.equal(await page.locator('#sourceMapTile').inputValue(),'2');assert.equal(await page.locator('#sourceMapElevation').inputValue(),'5');assert.equal(await page.locator('[data-source-map-flag="allow_running"]').isChecked(),false);assert.equal(await page.locator('#sourceEventY').inputValue(),'1');assert.equal(await page.locator('#sourceConnectionOffset').inputValue(),'-1');
+ await page.locator('#sourceMapPick').selectOption('Neighbor');assert.equal(await page.locator('#sourceConnectionOffset').count(),0);assert.match(await page.locator('#sourceContent').innerText(),/Mirrored edit from Town · offset 1/);await page.locator('#sourceMapPick').selectOption('Town');
+ await page.locator('[data-source-tab="build"]').click();await page.locator('#sourceExport').waitFor({state:'visible'});
+ const mapDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const mapZip=await mapDownload;
+ const {readSourceZip}=await import('../dist/source-archive.js'),{sourceMapView}=await import('../dist/decomp-project.js');
+ const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"script":"Event_X"}]}\n');
+ assert.equal(read.connections[0].offset,-1);assert.equal(sourceMapView(exported,'Neighbor').connections[0].offset,1);assert.equal(new TextDecoder().decode(exported.get('data/maps/Neighbor/map.json')),'{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":1,"direction":"down","custom":1e5}]}\n');
+ console.log('PASS actual mobile source map cell, header and event position, history, cold reopen and source ZIP readback');
+
+ await page.evaluate(()=>__releaseQA.source().open('maps'));
+ const poryCfg='# Porymap export\nbase_game_version=pokeemerald\nblock_metatile_id_mask=0x3ff\nprefabs_filepath=prefabs.json\n';
+ const poryPrefab='[{"name":"One tile","width":1,"height":1,"primary_tileset":"gTileset_A","secondary_tileset":"gTileset_B","metatiles":[{"x":0,"y":0,"metatile_id":1,"collision":0,"elevation":3}],"extra":"preserve"}]\n';
+ await page.locator('#sourcePorymapFile').setInputFiles({name:'porymap.project.cfg',mimeType:'text/plain',buffer:Buffer.from(poryCfg)});await page.locator('#sourcePorymapConfigSave').waitFor({state:'visible'});
+ await page.locator('#sourcePorymapFile').setInputFiles({name:'prefabs.json',mimeType:'application/json',buffer:Buffer.from(poryPrefab)});await page.locator('#sourceMapPrefab').waitFor({state:'visible'});
+ await page.locator('#sourceMapGrid').click({position:{x:36,y:12}});await page.locator('#sourceMapPrefabStamp').click();await page.locator('#sourceMapQueue').click();
+ const draft=await page.evaluate(()=>__releaseQA.project().sourceEngine);assert.equal(draft.porymapConfigText,poryCfg);assert.equal(draft.porymapPrefabsText,poryPrefab);assert.deepEqual(draft.mapEdits[0].cells,[{at:0,before:0x3001,after:0x5402},{at:1,before:0x3402,after:0x3001}]);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapPrefabStamp').waitFor({state:'visible'});
+ const prefabDownload=page.waitForEvent('download');await page.locator('#sourcePorymapPrefabsSave').click();assert.equal(fs.readFileSync(await (await prefabDownload).path(),'utf8'),poryPrefab);
+ await page.locator('[data-source-tab="build"]').click();const poryDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPory=await readSourceZip(new Uint8Array(fs.readFileSync(await (await poryDownload).path())));assert.equal(new TextDecoder().decode(exportedPory.get('porymap.project.cfg')),poryCfg);assert.deepEqual(sourceMapView(exportedPory,'Town').blocks.slice(0,2),[0x5402,0x3001]);
+ console.log('PASS actual mobile Porymap project CFG and prefab JSON import, stamp, cold reopen, exact prefab download and source ZIP');
+
+ await page.evaluate(()=>__releaseQA.source().open('sourcePalettes'));await page.locator('#sourcePaletteSlot').waitFor({state:'visible'});await page.locator('#sourcePaletteSlot').selectOption('1');
+ const paletteACT=Buffer.from(Array.from({length:256},(_,i)=>[i,(i+1)%256,(i+2)%256]).flat());await page.locator('#sourcePaletteFile').setInputFiles({name:'art.act',mimeType:'application/octet-stream',buffer:paletteACT});await page.locator('#sourcePaletteBankIndex').waitFor({state:'visible'});await page.locator('#sourcePaletteBankIndex').selectOption('1');await page.locator('#sourcePaletteBankApply').click();assert.equal(await page.locator('#sourcePaletteColor0').inputValue(),'#101112');
+ await page.locator('#sourcePaletteShared').check();await page.locator('#sourcePaletteQueue').click();const paletteDraft=await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetPaletteEdits[0]);assert.equal(paletteDraft.slot,1);assert.deepEqual(paletteDraft.colors[0],[16,17,18]);await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetPaletteEdits),undefined);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('sourcePalettes'));await page.locator('#sourcePaletteSlot').waitFor({state:'visible'});await page.locator('#sourcePaletteSlot').selectOption('1');assert.equal(await page.locator('#sourcePaletteColor0').inputValue(),'#101112');
+ const {parsePorymapPalette,sourceTilesetPalettes}=await import('../dist/decomp-project.js');const paletteDownload=page.waitForEvent('download');await page.locator('#sourcePaletteDownload').click();assert.deepEqual(parsePorymapPalette('palette.pal',new Uint8Array(fs.readFileSync(await (await paletteDownload).path()))).colors,paletteDraft.colors);
+ await page.locator('[data-source-tab="build"]').click();const paletteZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPalette=await readSourceZip(new Uint8Array(fs.readFileSync(await (await paletteZip).path())));assert.deepEqual(sourceTilesetPalettes(exportedPalette,'Town').slots.find(s=>s.slot===1).colors,paletteDraft.colors);assert.equal(new TextDecoder().decode(exportedPalette.get('data/tilesets/primary/test/palettes/00.pal')),'JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},()=> '0 0 0').join('\r\n')+'\r\n');
+ console.log('PASS actual mobile Porymap ACT bank import, source palette owner confirmation, undo/redo, cold reopen, exact JASC download and source ZIP');
+
+ await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
+ const {parsePorymapBvd,encodePorymapBvd,sourceTilesetMetatiles}=await import('../dist/decomp-project.js'),tileBytes=new Uint8Array(32),attrBytes=new Uint8Array(4);tileBytes[3]=42;attrBytes[2]=0xa5;
+ const bvd=encodePorymapBvd('RSE ',tileBytes,attrBytes);
+ await page.locator('#sourceBvdFile').setInputFiles({name:'test.bvd',mimeType:'application/octet-stream',buffer:Buffer.from(bvd)});await page.waitForFunction(()=>document.querySelector('#sourceBvdSummary').textContent.includes('1 changed metatile graphics'));
+ await page.locator('#sourceBvdConfirm').check();await page.locator('#sourceBvdQueue').click();const savedBvd=await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetBvdEdits[0]);assert.deepEqual(savedBvd.after,[...bvd]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetBvdEdits),undefined);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');assert.match(await page.locator('#sourceBvdSummary').innerText(),/1 changed metatile graphics records · 1 changed attribute records/);
+ const downloadBvd=page.waitForEvent('download');await page.locator('#sourceBvdDownload').click();assert.deepEqual(new Uint8Array(fs.readFileSync(await (await downloadBvd).path())),bvd);
+ await page.locator('[data-source-tab="build"]').click();const bvdZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedBvd=await readSourceZip(new Uint8Array(fs.readFileSync(await (await bvdZip).path())));assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='secondary').data,bvd);assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='primary').tiles,new Uint8Array(32));
+ console.log('PASS actual mobile Advance Map BVD bank import, exact source ownership, undo/redo, cold reopen, BVD download and source ZIP');
+
+
+
+
+
+ // Build two multi-clause abilities using the real mobile form, not templates or model stubs.
+ const abilityRecipeCases=[
+  {name:'Audacity QA',description:'Sound rules.',rules:[
+   {when:'move_used',condition:'sound_attack',target:'self',effect:'change_move_type',value:1,parameter:'primary_type'},
+   {when:'move_used',condition:'sound_attack',target:'self',effect:'skip_accuracy',value:1,parameter:''},
+   {when:'move_used',condition:'sound_attack',target:'enemy',effect:'bypass_soundproof',value:1,parameter:''}]},
+  {name:'Storm Guard QA',description:'A mixed ability.',rules:[
+   {when:'switch_in',condition:'always',target:'field',effect:'weather',value:5,parameter:'sandstorm'},
+   {when:'turn_end',condition:'always',target:'self',effect:'stat_stage',value:2,parameter:'Sp. Defense'},
+   {when:'damage_calculation',condition:'contact_dragon',target:'self',effect:'damage_multiplier',value:50,parameter:'incoming'}]}
+ ];
+ await page.evaluate(()=>__releaseQA.abilities().open());
+ for(const recipe of abilityRecipeCases){
+  await page.locator('#abilityMakerNew').click();
+  await page.locator('#makerAbilityName').fill(recipe.name);
+  await page.locator('#makerAbilityDescription').fill(recipe.description);
+  for(const [i,r] of recipe.rules.entries()){
+   await page.locator('#makerAbilityRuleAdd').click();
+   for(const [key,control] of [['when','maWhen'],['condition','maIf'],['target','maTarget'],['effect','maEffect']])await page.locator('#'+control+i).selectOption(r[key]);
+   await page.locator('#maValue'+i).fill(String(r.value));
+   await page.locator('#maParam'+i).fill(r.parameter);
+   await page.locator('#makerAbilityName').click();
+  }
+  assert.match(await page.locator('#makerAbilitySourcePlan').textContent(),/These clauses can be queued on the exact reviewed Emerald Expansion source/);
+  assert.equal(await page.locator('#makerAbilityNative').isChecked(),false);
+  assert(await page.locator('#dialogBody').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Ability form overflows phone width');
+  await page.locator('#submitDialog').click();
+  await page.locator('#abilityMakerNew').waitFor({state:'visible'});
+ }
+ const recipeDownload=page.waitForEvent('download');await page.locator('#abilityMakerExportPack').click();
+ const recipePack=JSON.parse(fs.readFileSync(await (await recipeDownload).path(),'utf8'));
+ for(const recipe of abilityRecipeCases)assert.deepEqual(recipePack.abilities.find(a=>a.name===recipe.name),recipe);
+ await page.locator('#abilityMakerRecipeFile').setInputFiles({name:'ability-recipes.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({kind:'pokebacon-ability-recipes',version:1,abilities:abilityRecipeCases}))});
+ await page.waitForFunction(names=>names.every(name=>__releaseQA.project().abilityStudio.abilities.filter(a=>a.name===name).length===2),abilityRecipeCases.map(a=>a.name));
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.abilities().open());await page.locator('#abilityMakerNew').waitFor({state:'visible'});
+ const actualAbilityRows=await page.evaluate(()=>__releaseQA.project().abilityStudio.abilities);
+ for(const recipe of abilityRecipeCases){
+  const rows=actualAbilityRows.filter(a=>a.name===recipe.name);assert.equal(rows.length,2);assert.notEqual(rows[0].id,rows[1].id);
+  for(const row of rows){assert.deepEqual(row.rules,recipe.rules);assert.equal(row.description,recipe.description);assert(!row.native?.enabled);}
+ }
+ console.log('PASS actual mobile Ability Maker custom sound, weather, stat and typed contact recipes, JSON round trip and IndexedDB reload');
+
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);
 }finally{await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}

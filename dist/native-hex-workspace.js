@@ -61,6 +61,21 @@ export function validateHexStudio(model){
    if(!item||typeof item.name!=='string'||!item.name.trim()||item.name!==item.name.trim()||item.name.length>64||/[\x00-\x1f\x7f]/.test(item.name)||!Number.isInteger(item.at)||item.at<0||item.at>=LIMIT||names.has(item.name.toLowerCase()))throw Error('Invalid or duplicated source ROM bookmark.');
    names.add(item.name.toLowerCase());
   }
+  const textRepoints=state.textRepoints||[];
+  if(!Array.isArray(textRepoints)||textRepoints.length>32)throw Error('Invalid saved GBA text relocation list.');
+  const textAddresses=new Set(),textSites=new Set();
+  for(const item of textRepoints){
+   const validText=arr=>Array.isArray(arr)&&arr.length>=2&&arr.length<=4096&&arr.at(-1)===255&&arr.slice(0,-1).every(v=>Number.isInteger(v)&&v>=0&&v<=254&&v!==252&&v!==253);
+   if(!item||!Number.isInteger(item.address)||item.address<512||!validText(item.original)||!validText(item.replacement)||
+      item.address+item.original.length>LIMIT||item.replacement.length<=item.original.length||
+      !Array.isArray(item.sites)||item.sites.length<1||item.sites.length>64||textAddresses.has(item.address))
+    throw Error('Invalid saved longer GBA text relocation.');
+   textAddresses.add(item.address);
+   for(const at of item.sites){
+    if(!Number.isInteger(at)||at<512||at+4>LIMIT||textSites.has(at))throw Error('Invalid or duplicate saved GBA text pointer.');
+    textSites.add(at);
+   }
+  }
   const repoints=state.repoints||[];
   if(!Array.isArray(repoints)||repoints.length>32)throw Error('Saved HMA table repoint list is invalid or exceeds its safe limit.');
   const usedSites=new Set(),usedTables=new Set();
@@ -170,6 +185,22 @@ export function stageROMHex(project,sourceId,source,at,bytes){
  if(!changed)return {changed:0,total:old.length};
  const destination=store(project,sourceId,true);destination.patches=[...byAt.values()].sort((a,b)=>a.at-b.at);
  return{changed,total:destination.patches.length};
+}
+// Commit reviewed disjoint native ranges atomically through the same sparse overlay.
+export function stageROMHexBatch(project,sourceId,source,writes){
+ if(!Array.isArray(writes)||!writes.length||writes.length>256)throw Error('Choose 1–256 reviewed byte ranges.');
+ const old=checked(store(project,sourceId),source),byAt=new Map(old.map(row=>[row.at,{...row}])),seen=new Set();let count=0,changed=0;
+ for(const write of writes){
+  const {at,bytes}=write||{};
+  if(!validAt(at,source.length)||!(bytes instanceof Uint8Array)||!bytes.length||at+bytes.length>source.length||(count+=bytes.length)>MAX_BATCH)throw Error('Review at most 4,096 bytes inside the original ROM.');
+  for(let i=0;i<bytes.length;i++){const where=at+i,before=source[where],after=bytes[i];if(seen.has(where))throw Error('Reviewed byte ranges overlap.');seen.add(where);
+   if((byAt.get(where)?.after??before)!==after)changed++;
+   if(after===before)byAt.delete(where);else byAt.set(where,{at:where,before,after});
+  }
+ }
+ if(byAt.size>MAX_EDITS)throw Error('The project exceeds its edited-byte safety limit.');
+ if(changed)store(project,sourceId,true).patches=[...byAt.values()].sort((a,b)=>a.at-b.at);
+ return {changed,total:byAt.size};
 }
 export function hexRows(project,sourceId,source,at,{rows=16}={}){
  if(!validAt(at,source.length))throw Error('ROM hex viewport is out of bounds.');
@@ -300,4 +331,58 @@ export function deleteHexBookmark(project,sourceId,name){
  if(index<0)throw Error('The selected ROM bookmark no longer exists.');
  entries.splice(index,1);store(project,sourceId,true).bookmarks=entries;
  return entries.length;
+}
+
+// Bounded staged-range inspection and text-as-hex replacement. No implicit
+// repointing: callers review exact equal-length bytes before changing anything.
+export function readROMHexRange(project,sourceId,source,at,length){
+ if(!Number.isInteger(at)||!Number.isInteger(length)||at<0||length<1||length>MAX_BATCH||at+length>source.length)throw Error('Choose 1–4,096 bytes within the original ROM.');
+ const before=source.slice(at,at+length),current=before.slice();
+ for(const p of checked(store(project,sourceId),source))if(p.at>=at&&p.at<at+length)current[p.at-at]=p.after;
+ return {at,before,current};
+}
+export function encodeHexText(text,mode,encodeGameText){
+ if(typeof text!=='string'||!text.length)throw Error('Enter text to encode.');
+ if(text.length>4096)throw Error('Text input exceeds 4,096 characters.');
+ let bytes;
+ if(mode==='ascii'){
+  if(!/^[\x20-\x7e]+$/.test(text))throw Error('ASCII mode accepts printable ASCII only.');
+  bytes=Uint8Array.from(text,c=>c.charCodeAt(0));
+ }else if(mode==='gba'||mode==='gba-terminated'){
+  if(typeof encodeGameText!=='function')throw Error('The game text encoder is unavailable.');
+  const encoded=encodeGameText(text);
+  if(!(encoded instanceof Uint8Array)||encoded.at(-1)!==255)throw Error('Invalid game text encoding.');
+  bytes=mode==='gba'?encoded.slice(0,-1):encoded;
+ }else throw Error('Choose ASCII or GBA text encoding.');
+ if(!bytes.length||bytes.length>MAX_BATCH)throw Error('Encode 1–4,096 bytes.');
+ return bytes;
+}
+export function previewROMHexReplace(project,sourceId,source,{start,end,needle,replacement}){
+ if(!(needle instanceof Uint8Array)||!(replacement instanceof Uint8Array)||needle.length<1||needle.length>256||needle.length!==replacement.length)throw Error('Find and replacement must be the same size, 1–256 bytes; repointing is not automatic.');
+ if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||end>source.length||end-start>262144)throw Error('Review a source range of at most 256 KiB, with exclusive end.');
+ if(needle.every((v,i)=>v===replacement[i]))throw Error('Replacement bytes are unchanged.');
+ const pending=checked(store(project,sourceId),source),edits=new Map(pending.map(p=>[p.at,p.after])),matches=[];
+ for(let at=start;at+needle.length<=end;at++){
+  if(!needle.every((value,i)=>(edits.get(at+i)??source[at+i])===value))continue;
+  if(matches.length&&at<matches.at(-1)+needle.length)throw Error('Overlapping matches; narrow the review range.');
+  matches.push(at);
+  if(matches.length>256||matches.length*needle.length>MAX_BATCH)throw Error('Too many matches for an atomic 4,096-byte action. Narrow the review range.');
+ }
+ return {sourceId,start,end,needle:Array.from(needle),replacement:Array.from(replacement),matches,bytes:matches.length*needle.length};
+}
+export function applyReviewedROMHexReplace(project,sourceId,source,review){
+ if(!review||review.sourceId!==sourceId||!Array.isArray(review.needle)||!Array.isArray(review.replacement)||[review.needle,review.replacement].some(a=>a.some(v=>!Number.isInteger(v)||v<0||v>255)))throw Error('Reopen the replacement review on the same source ROM.');
+ const replacement=Uint8Array.from(review.replacement),next=previewROMHexReplace(project,sourceId,source,{start:review.start,end:review.end,needle:Uint8Array.from(review.needle),replacement});
+ if(JSON.stringify(next)!==JSON.stringify(review))throw Error('Staged data changed after review. Preview the replacement again.');
+ if(!next.matches.length)return {matches:0,changed:0,total:checked(store(project,sourceId),source).length};
+ const old=checked(store(project,sourceId),source),byAt=new Map(old.map(p=>[p.at,{...p}]));
+ let changed=0;
+ for(const at of next.matches)for(let i=0;i<replacement.length;i++){
+  const where=at+i,before=source[where],after=replacement[i];
+  if((byAt.get(where)?.after??before)!==after)changed++;
+  if(after===before)byAt.delete(where);else byAt.set(where,{at:where,before,after});
+ }
+ if(byAt.size>MAX_EDITS)throw Error('The project is at the 65,536 edited-byte safety limit. Export a ROM copy before making more changes.');
+ if(changed)store(project,sourceId,true).patches=[...byAt.values()].sort((a,b)=>a.at-b.at);
+ return {matches:next.matches.length,changed,total:byAt.size};
 }

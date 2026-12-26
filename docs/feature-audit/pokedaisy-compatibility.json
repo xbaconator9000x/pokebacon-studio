@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "version": "1.7.2",
+    "documentation": "https://pokedaisy.com/docs/game-kits/",
+    "specification": "https://gitlab.com/pokedaisy/pokedaisy/-/raw/main/docs/game-kits/README.md"
+  },
+  "policy": "Local exact-ROM game-kit export, not commercial ROM distribution, no unverified runtime ABI or unsupported platform claims.",
+  "requirements": [
+    {
+      "id": "PD-KIT-01",
+      "priority": "P0",
+      "requirement": "Local .pdkit metadata/ZIP exporter with exact final ROM identity (raw and normalized SHA1, raw CRC32, size/game code), safe TOML escaping, no ROM/save/code/media",
+      "status": "not_verified",
+      "evidence": [
+        "Candidate dist/pokedaisy-kit.js + UI: exact target hash and metadata-only ZIP; actual Node tests include two exact private originals, changed data and compiled-output UI handler. No Android native proof."
+      ]
+    },
+    {
+      "id": "PD-KIT-02",
+      "priority": "P0",
+      "requirement": "Verified built-in GBA base profiles for exact stock FR/LG/E/R/S, reject unsupported or header-only",
+      "status": "not_verified",
+      "evidence": [
+        "Five exact SHA256/CRC32 profile pins reused from verified PokéBacon stock native profiles; upstream kitBaseConfig keys checked. Actual local originals available FireRed1.0 and Emerald1.0; other three native inputs still unavailable."
+      ]
+    },
+    {
+      "id": "PD-KIT-03",
+      "priority": "P1",
+      "requirement": "ROM-edited relocation discovery on exact base/final, pointer owners and readback",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-04",
+      "priority": "P1",
+      "requirement": "Source build ABI extraction from compiled symbols/struct offsets tied to final digest; EE/H&S first",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-05",
+      "priority": "P1",
+      "requirement": "Custom species/moves/items and native table/icon/description/region-map layout evidence",
+      "status": "not_verified",
+      "evidence": [
+        "Fixed-format stock FR/E names, species base stats/types, move data fields and item price only, verified byte-by-byte owners and changed rows. New/rebuilt/relocated tables refused.",
+        "Fixed table-shaped VANILLA evolution records on reviewed FireRed/Emerald are validated and may be edited; exact final first-link level is serialized explicitly. Unsupported layouts and unrepresentable first links fail closed."
+      ]
+    },
+    {
+      "id": "PD-KIT-06",
+      "priority": "P1",
+      "requirement": "Live party/bag/battle/PC/save layouts and records; compatible pockets",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-07",
+      "priority": "P1",
+      "requirement": "Native dex/encounters/trainers and user-authored guide, no wrong inherited guide",
+      "status": "not_verified",
+      "evidence": [
+        "Upstream e421cf64 DexDetails readEvolutions safety probe checked. The native table address is pinned by stock profile; no header-only inference. Derived probeLevel is serialized; no blanket claim for arbitrary hacks or other evolution schemes."
+      ]
+    },
+    {
+      "id": "PD-KIT-08",
+      "priority": "P2",
+      "requirement": "Optional field actions/QoL independently verified using native code CRC and RAM scratch; fail closed if unproved",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-09",
+      "priority": "P2",
+      "requirement": "Multi-build import/update/rollback with exact identity",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-10",
+      "priority": "P0",
+      "requirement": "Actual Android import and PARTY/BAG/BATTLE/DEX/MAP/GUIDE comparison, save unchanged during viewing",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-11",
+      "priority": "P2",
+      "requirement": "DS compatible cart extension only separate exact source/runtime support, no protection bypass",
+      "status": "not_verified",
+      "evidence": []
+    },
+    {
+      "id": "PD-KIT-12",
+      "priority": "P2",
+      "requirement": "Desktop/export/report and explicit unsupported ABI/platform, no 3DS or XGBA sidecar claim",
+      "status": "not_verified",
+      "evidence": [
+        "Explicit local GBA-only refusal of unknown/expanded/relocated layouts; 3DS/DS/XGBA sidecars not implemented."
+      ]
+    }
+  ]
+}
