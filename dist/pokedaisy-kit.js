@@ -14,6 +14,14 @@ const stock=Object.freeze([
  {sha256:'02ca41513580a8b780989dee428df747b52a0b1a55bec617886b4059eb1152fb',code:'AXPE',revision:2,crc:2630107406,label:'Sapphire US 1.2',engine:'emerald',base:'sapphire',dexBase:'POKEDEX_SAPPHIRE',evolutions:0x08203b10,tables:{species:0x1f7114,moves:0x1f82c8,baseStats:0x1febc0,items:0x3c55dc,battleMoves:0x1fb0d4,itemCount:349},ownerSites:{species:[0xfa58,0xfb14],moves:[0x2e18c,0x4a40c],baseStats:[0x10b64,0x112bc],items:[0xa9910,0xa9b44],battleMoves:[0xca54,0x10cf4]},itemSlotsRequireId:true},
 ].map(p=>Object.freeze({...p,...(p.tables?{tables:Object.freeze(p.tables)}:{}),...(p.ownerSites?{ownerSites:Object.freeze(Object.fromEntries(Object.entries(p.ownerSites).map(([k,v])=>[k,Object.freeze(v)])))}:{})})));
 export const POKEDAISY_KIT_PROFILES=stock;
+// Independently reviewed user-owned Ghost Grey 1.0.5 original. Exact native
+// tables and metadata from the prior v5 game kit; no guide text or assets.
+export const POKEDAISY_HACK_PROFILES=Object.freeze([Object.freeze({
+ sha256:'2acb9cfc6e31400a6fe254cb2f0f061e9e997849a647c39a77cd0e897b2e965c',size:0x2000000,code:'BPRE',revision:0,crc:0x919bf820,
+ label:'Ghost Grey 1.0.5',engine:'firered',base:'firered_rev0',dexBase:'POKEDEX_FIRERED_REV0',evolutions:0x08259754,
+ tables:Object.freeze({species:0x245ee0,moves:0x901800,baseStats:0x254784,items:0x3db028,battleMoves:0x900000,itemCount:375,moveCount:487}),
+ pc:0x03005010,itemSlotsRequireId:true,extraType:23,ghostGrey:true
+})]);
 const SIZE=0x1000000, BASE=0x08000000, SPECIES=412, MOVES=355, MAX_ROM=0x2000000;
 const enc=new TextEncoder(),hex=(n,w=8)=>n.toString(16).padStart(w,'0'),ascii=b=>String.fromCharCode(...b);
 const fail=message=>{throw Error(message);};
@@ -56,7 +64,7 @@ export async function pokedaisyROMFacts(input){
  return {sha1:raw,gameSha1:masked?await sha1(b):raw,sha256:fingerprint,crc32:crc,size:b.length,code,revision};
 }
 function profileFor(facts){
- return stock.find(p=>p.sha256===facts.sha256&&p.code===facts.code&&p.revision===facts.revision&&hex(p.crc)===facts.crc32&&facts.size===SIZE)||null;
+ return [...stock,...POKEDAISY_HACK_PROFILES].find(p=>p.sha256===facts.sha256&&p.code===facts.code&&p.revision===facts.revision&&hex(p.crc)===facts.crc32&&facts.size===(p.size??SIZE))||null;
 }
 const ptr=(b,i)=>new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(i,true)-BASE;
 const glyph=n=>n===0||(n>=161&&n<=170)||(n>=187&&n<=238)||[171,172,173,174,180,181,182,186,240].includes(n);
@@ -76,6 +84,7 @@ function checkAllowedChanges(original,final,p){
  for(const [key,sites] of Object.entries(ownerSites))for(const at of sites){
   if(ptr(original,at)!==t[key]||ptr(final,at)!==t[key])fail('A data table moved or its owner changed. This kit only accepts the reviewed fixed layout.');
  }
+ const validType=n=>n<=17||n===p.extraType;
  const ranges=[],counts={nameRows:0,speciesRows:0,moveRows:0,itemRows:0,evolutionRows:0,changedBytes:0};
  const row=(start,end,kind,check)=>{
   if(start<0x200||end>original.length)fail('A reviewed table is outside the ROM.');
@@ -84,13 +93,13 @@ function checkAllowedChanges(original,final,p){
  for(let i=1;i<SPECIES;i++){
   const n=t.species+i*11,s=t.baseStats+i*28;
   row(n,n+11,'nameRows',checkName);
-  row(s,s+8,'speciesRows',v=>{if(v.subarray(0,6).some(n=>n===0)||v[6]>17||v[7]>17)fail('Invalid base stats or type in the fixed native species table.');});
+  row(s,s+8,'speciesRows',v=>{if(v.subarray(0,6).some(n=>n===0)||!validType(v[6])||!validType(v[7]))fail('Invalid base stats or type in the fixed native species table.');});
   const evo=p.evolutions-BASE+i*5*8;row(evo,evo+5*8,'evolutionRows',()=>{});
  }
- for(let i=1;i<MOVES;i++){
+ for(let i=1;i<(t.moveCount??MOVES);i++){
   const n=t.moves+i*13,m=t.battleMoves+i*12;
   row(n,n+13,'nameRows',checkName);
-  row(m+1,m+6,'moveRows',v=>{if(v[1]>17||v[2]>100||v[3]<1||v[3]>64||v[4]>100)fail('Invalid move type, accuracy, PP or chance in the fixed native move table.');});
+  row(m+1,m+6,'moveRows',v=>{if(!validType(v[1])||v[2]>100||v[3]<1||v[3]>64||v[4]>100)fail('Invalid move type, accuracy, PP or chance in the fixed native move table.');});
  }
  for(let i=1;i<t.itemCount;i++){
   const a=t.items+i*44;
@@ -165,19 +174,27 @@ function metadata(input){
 export async function makePokedaisyKit(source,final,options){
  const info=metadata(options),original=bytes(source).slice(),target=bytes(final).slice();
  const sourceFacts=await pokedaisyROMFacts(original),profile=profileFor(sourceFacts);
- if(!profile)fail('The original ROM is not one of the exact supported stock revisions. Rebuilt/unknown hacks need their own verified game-kit profile.');
+ if(!profile)fail('The original ROM is not an exact supported stock revision or reviewed hack profile. Rebuilt/unknown hacks need their own verified game-kit profile.');
  const edits=checkAllowedChanges(original,target,profile),facts=await pokedaisyROMFacts(target);
  const evolution=derivePokedaisyEvolutionLayout(target,{table:profile.evolutions,itemCount:profile.tables?.itemCount});
  if(facts.code!==profile.code||facts.revision!==profile.revision)fail('ROM identity changed.');
  const lines=['format = 1','','[kit]','id = '+quoted(info.id),'name = '+quoted(info.name),'author = '+quoted(info.author),'version = '+info.version,'','[game]','title = '+quoted(info.title),...(info.gameVersion?['version = '+quoted(info.gameVersion)]:[]),'engine = '+quoted(profile.engine),'code = '+quoted(facts.code),'sha1 = ['+[...new Set([facts.sha1,facts.gameSha1])].map(quoted).join(', ')+']','crc32 = '+quoted(facts.crc32),'size = '+facts.size,'','[config]','base = '+quoted(profile.base)];
  if(profile.pc!==undefined)lines.push('pokemonStoragePtr = 0x'+hex(profile.pc));
- if(profile.tables)lines.push('shinyBelow = 8');
+ if(profile.tables&&!profile.ghostGrey)lines.push('shinyBelow = 8');
+ if(profile.ghostGrey)lines.push('partyMenu = 0x0203b0a0','enemyParty = 0x0202402c','battlerPartyIndexes = 0x02023bce','battleStructPtr = 0x02023fe8','monToSwitchIntoOff = 0x5c','actionCursor = 0x02023ff8','moveCursor = 0x02023ffc');
  lines.push(...evolutionToml(evolution,profile.dexBase));
+ if(profile.ghostGrey)lines.push('abilityNames = 0x08950000','categorySuffix = '+quoted('Pokémon'),'probeCategory = '+quoted('Grass Quill'),'probeHeight = 3','probeWeight = 15','probeSpecies = 1','','[config.guideTables]','base = '+quoted('GUIDE_TABLES_FIRERED_REV0'),'wildHeaders = 0x09300100','mapGroups = 0x083526a8','probeTrainer = 414','probeName = '+quoted('Aston'));
  if(profile.tables){
   const t=profile.tables;
-  lines.push('','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+SPECIES,'baseStats = 0x'+hex(BASE+t.baseStats),'moves = 0x'+hex(BASE+t.moves),'moveCount = '+MOVES,'battleMoves = 0x'+hex(BASE+t.battleMoves),'items = 0x'+hex(BASE+t.items),'itemCount = '+t.itemCount);
+  lines.push('','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+SPECIES,'baseStats = 0x'+hex(BASE+t.baseStats),'moves = 0x'+hex(BASE+t.moves),'moveCount = '+(t.moveCount??MOVES),'battleMoves = 0x'+hex(BASE+t.battleMoves),'items = 0x'+hex(BASE+t.items),'itemCount = '+t.itemCount);
+ }
+ if(profile.ghostGrey){
+  lines.push('speciesNameLength = 11','baseStatsStride = 28','typesAt = 6','genderAt = 16','growthAt = 19','battleMovesStride = 12','powerAt = 1','typeAt = 2','itemStride = 44','itemNameLength = 14',
+    'typeChart = 0x089619e0','typeNames = [[23, '+quoted('Fairy')+']]','mapSections = 0x083f1cac','mapSectionCount = 109','mapSectionFirst = 88','mapSectionStride = 4','mapSectionNameAt = 0','mapSectionNamePointer = true','mapSectionNameLength = 32','mixedCase = true',
+    '','[map]','style = '+quoted('firered'),'tiles = 0x093d0f80','palette = 0x083ef2dc','tilemaps = [0x0880dc00, 0x08fe9b80, 0x08811500, 0x08811640]','names = 0x083f1cac','corners = 0x083f1e60','boxes = 0x083f2178','grids = [0x083f2490, 0x083f2724, 0x083f29b8, 0x083f2c4c]','regions = 0x083f1aa4','regionsStart = 0x8f','first = 0x58','sections = 109','gridNone = 0xc5',
+    '','[guide]','keep = false');
  }
  const manifest=lines.join('\n')+'\n';if(enc.encode(manifest).length>256*1024)fail('Game kit manifest is too large.');
  const blob=makeZip([['kit.toml',manifest]]);if(blob.size>2*1024*1024)fail('Game kit is too large.');
- return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,evolution,scope:'Fixed stock layout with an explicit validated evolution probe; schema and profile candidate, not verified in PokéDaisy gameplay.'};
+ return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,evolution,scope:'Fixed reviewed layout with an explicit validated evolution probe; schema and profile candidate, not verified in PokéDaisy gameplay.'};
 }

@@ -14,7 +14,8 @@
       "status": "not_verified",
       "evidence": [
         "Candidate dist/pokedaisy-kit.js + UI: exact target hash and metadata-only ZIP; actual Node tests include two exact private originals, changed data and compiled-output UI handler. No Android native proof.",
-        "Edited fixed-table candidate added for exact private LeafGreen US1.1, Ruby US1.1 and Sapphire US1.2. Header pointer or independent ROM code-literal owner checks; exact donor and UI export tests. See POKEDAISY_FIVE_STOCK_DEV.md; actual companion gameplay remains unverified."
+        "Edited fixed-table candidate added for exact private LeafGreen US1.1, Ruby US1.1 and Sapphire US1.2. Header pointer or independent ROM code-literal owner checks; exact donor and UI export tests. See POKEDAISY_FIVE_STOCK_DEV.md; actual companion gameplay remains unverified.",
+        "Exact Ghost Grey 1.0.5 original and bounded fixed-table edit export; expanded 487 move names/records, Fairy ID23, native 17-level evolution probe, prior v5 metadata/guide suppression. Explicitly unverified companion TM/runtime. See POKEDAISY_GHOST_GREY_DEV.md."
       ]
     },
     {
@@ -24,7 +25,8 @@
       "status": "not_verified",
       "evidence": [
         "Five exact SHA256/CRC32 profile pins reused from verified Pok\u00e9Bacon stock native profiles; upstream kitBaseConfig keys checked. Actual local originals available FireRed1.0 and Emerald1.0; other three native inputs still unavailable.",
-        "Edited fixed-table candidate added for exact private LeafGreen US1.1, Ruby US1.1 and Sapphire US1.2. Header pointer or independent ROM code-literal owner checks; exact donor and UI export tests. See POKEDAISY_FIVE_STOCK_DEV.md; actual companion gameplay remains unverified."
+        "Edited fixed-table candidate added for exact private LeafGreen US1.1, Ruby US1.1 and Sapphire US1.2. Header pointer or independent ROM code-literal owner checks; exact donor and UI export tests. See POKEDAISY_FIVE_STOCK_DEV.md; actual companion gameplay remains unverified.",
+        "Exact Ghost Grey 1.0.5 original and bounded fixed-table edit export; expanded 487 move names/records, Fairy ID23, native 17-level evolution probe, prior v5 metadata/guide suppression. Explicitly unverified companion TM/runtime. See POKEDAISY_GHOST_GREY_DEV.md."
       ]
     },
     {
@@ -49,7 +51,8 @@
       "evidence": [
         "Fixed-format stock FR/E names, species base stats/types, move data fields and item price only, verified byte-by-byte owners and changed rows. New/rebuilt/relocated tables refused.",
         "Fixed table-shaped VANILLA evolution records on reviewed FireRed/Emerald are validated and may be edited; exact final first-link level is serialized explicitly. Unsupported layouts and unrepresentable first links fail closed.",
-        "Edited fixed-table candidate added for exact private LeafGreen US1.1, Ruby US1.1 and Sapphire US1.2. Header pointer or independent ROM code-literal owner checks; exact donor and UI export tests. See POKEDAISY_FIVE_STOCK_DEV.md; actual companion gameplay remains unverified."
+        "Edited fixed-table candidate added for exact private LeafGreen US1.1, Ruby US1.1 and Sapphire US1.2. Header pointer or independent ROM code-literal owner checks; exact donor and UI export tests. See POKEDAISY_FIVE_STOCK_DEV.md; actual companion gameplay remains unverified.",
+        "Exact Ghost Grey 1.0.5 original and bounded fixed-table edit export; expanded 487 move names/records, Fairy ID23, native 17-level evolution probe, prior v5 metadata/guide suppression. Explicitly unverified companion TM/runtime. See POKEDAISY_GHOST_GREY_DEV.md."
       ]
     },
     {
@@ -65,7 +68,8 @@
       "requirement": "Native dex/encounters/trainers and user-authored guide, no wrong inherited guide",
       "status": "not_verified",
       "evidence": [
-        "Upstream e421cf64 DexDetails readEvolutions safety probe checked. The native table address is pinned by stock profile; no header-only inference. Derived probeLevel is serialized; no blanket claim for arbitrary hacks or other evolution schemes."
+        "Upstream e421cf64 DexDetails readEvolutions safety probe checked. The native table address is pinned by stock profile; no header-only inference. Derived probeLevel is serialized; no blanket claim for arbitrary hacks or other evolution schemes.",
+        "Exact Ghost Grey 1.0.5 original and bounded fixed-table edit export; expanded 487 move names/records, Fairy ID23, native 17-level evolution probe, prior v5 metadata/guide suppression. Explicitly unverified companion TM/runtime. See POKEDAISY_GHOST_GREY_DEV.md."
       ]
     },
     {

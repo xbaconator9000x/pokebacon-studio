@@ -108,3 +108,24 @@ test('compiled-output UI handler uses the exact captured final bytes',{skip:!pro
   const manifest=readZipManifest(new Uint8Array(await output.blob.arrayBuffer()));assert.ok(manifest.includes(digest('sha1',final)));assert.ok(!manifest.includes(digest('sha1',src)));
  }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });
+
+test('Ghost Grey exact profile is separate, pinned and not granted by stock game code',async()=>{
+ const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js');
+ assert.equal(POKEDAISY_HACK_PROFILES.length,1);const [p]=POKEDAISY_HACK_PROFILES;
+ assert.equal(p.code,'BPRE');assert.equal(p.size,0x2000000);assert.equal(p.tables.moveCount,487);assert.equal(p.extraType,23);assert.equal(p.sha256,'2acb9cfc6e31400a6fe254cb2f0f061e9e997849a647c39a77cd0e897b2e965c');
+});
+test('exact private Ghost Grey original and edited native data produce candidate kit without inherited guide',{skip:!process.env.PB_PD_GHOST},async()=>{
+ const {POKEDAISY_HACK_PROFILES}=await import('../dist/pokedaisy-kit.js'),[p]=POKEDAISY_HACK_PROFILES,src=new Uint8Array(fs.readFileSync(process.env.PB_PD_GHOST));
+ assert.equal(digest('sha256',src),p.sha256);const t=p.tables;
+ const original=await makePokedaisyKit(src,src,md);assert.equal(original.evolution.probeLevel,17);assert.equal(original.evolution.edgeCount,166);assert.equal(original.evolution.sourceCount,159);
+ assert.equal(original.edits.changedBytes,0);assert.equal(readZipManifest(new Uint8Array(await original.blob.arrayBuffer())),original.manifest);
+ assert.match(original.manifest,/moveCount = 487/);assert.match(original.manifest,/typeNames = \[\[23, "Fairy"\]\]/);assert.match(original.manifest,/\[config\.pokedex\]/);assert.match(original.manifest,/\[guide\]\nkeep = false/);assert.match(original.manifest,/mapSectionCount = 109/);
+ const edited=src.slice(),v=new DataView(edited.buffer),species=t.baseStats+28,move=t.battleMoves+486*12,evo=p.evolutions-0x08000000+5*8;
+ edited[species]=99;edited[species+6]=23;edited[move+1]=57;edited[move+2]=23;v.setUint16(evo+2,18,true);v.setUint16(t.items+13*44+16,123,true);
+ const candidate=await makePokedaisyKit(src,edited,md);assert.equal(candidate.evolution.probeLevel,18);assert.equal(candidate.edits.speciesRows,1);assert.equal(candidate.edits.moveRows,1);assert.equal(candidate.edits.evolutionRows,1);assert.equal(candidate.edits.itemRows,1);assert.equal(candidate.facts.sha1,digest('sha1',edited));assert.equal(digest('sha256',src),p.sha256);assert.match(candidate.manifest,/probeLevel = 18/);assert(!candidate.manifest.includes(original.facts.sha1));assert(candidate.blob.size<4096);
+ const reject=edited.slice();reject[move+2]=18;await assert.rejects(makePokedaisyKit(src,reject,md),/Invalid move type/);
+ const pointer=edited.slice();pointer[328]^=4;await assert.rejects(makePokedaisyKit(src,pointer,md),/owner changed/);
+ const outside=edited.slice();outside[0x200]^=1;await assert.rejects(makePokedaisyKit(src,outside,md),/Unverified edit/);
+ const beyond=edited.slice();beyond[t.battleMoves+487*12+1]^=1;await assert.rejects(makePokedaisyKit(src,beyond,md),/Unverified edit/);
+ const changedSource=src.slice();changedSource[0x200]^=1;await assert.rejects(makePokedaisyKit(changedSource,edited,md),/exact supported stock/);
+});
