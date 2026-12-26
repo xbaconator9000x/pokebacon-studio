@@ -1,0 +1,135 @@
+import {sha256} from './sha256.js';
+import {crc32,makeZip} from './zip.js';
+
+// Stock identities already reviewed by PokéBacon's native nature/IV-EV
+// profiles. Base keys: PokéDaisy 1.7.2 NativeConfigsGen.kt kitBaseConfig.
+// Edited layouts below use the five exact ROM-header pointers observed in
+// the two authorized clean originals, NOT discovery from the final header.
+const stock=Object.freeze([
+ {sha256:'3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac',code:'BPRE',revision:0,crc:3716707868,label:'FireRed US 1.0',engine:'firered',base:'firered_rev0_retail',tables:{species:0x245ee0,moves:0x247094,baseStats:0x254784,items:0x3db028,battleMoves:0x250c04,itemCount:375},pc:0x03005010},
+ {sha256:'a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af',code:'BPEE',revision:0,crc:521931003,label:'Emerald US 1.0',engine:'emerald',base:'emerald_retail',tables:{species:0x3185c8,moves:0x31977c,baseStats:0x3203cc,items:0x5839a0,battleMoves:0x31c898,itemCount:377},pc:0x03005d94},
+ {sha256:'2f978f635b9593f6ca26ec42481c53a6b39f6cddd894ad5c062c1419fac58825',code:'BPGE',revision:1,crc:3674205420,label:'LeafGreen US 1.1',engine:'firered',base:'leafgreen_rev1_retail'},
+ {sha256:'0d80909998a901c7edef5942068585bc855a85aec7e083aa6aeff84a5b2f8ec0',code:'AXVE',revision:1,crc:1633949046,label:'Ruby US 1.1',engine:'emerald',base:'ruby'},
+ {sha256:'02ca41513580a8b780989dee428df747b52a0b1a55bec617886b4059eb1152fb',code:'AXPE',revision:2,crc:2630107406,label:'Sapphire US 1.2',engine:'emerald',base:'sapphire'},
+].map(p=>Object.freeze({...p,...(p.tables?{tables:Object.freeze(p.tables)}:{})})));
+export const POKEDAISY_KIT_PROFILES=stock;
+const SIZE=0x1000000, BASE=0x08000000, SPECIES=412, MOVES=355, MAX_ROM=0x2000000;
+const enc=new TextEncoder(),hex=(n,w=8)=>n.toString(16).padStart(w,'0'),ascii=b=>String.fromCharCode(...b);
+const fail=message=>{throw Error(message);};
+function bytes(value){
+ if(!(value instanceof Uint8Array))fail('Choose a GBA ROM file.');
+ if(value.length<0x200||value.length>MAX_ROM)fail('Only standard GBA ROMs up to 32 MB are accepted.');
+ return value;
+}
+const rot=(n,s)=>(n<<s)|(n>>>(32-s));
+export function sha1Fallback(input){
+ if(!(input instanceof Uint8Array)||input.length>MAX_ROM)fail('SHA-1 input exceeds the supported size.');
+ const padded=(Math.floor((input.length+8)/64)+1)*64,b=new Uint8Array(padded);b.set(input);b[input.length]=0x80;
+ const dv=new DataView(b.buffer);dv.setUint32(padded-4,input.length*8,false);
+ const w=new Uint32Array(80),h=new Uint32Array([0x67452301,0xefcdab89,0x98badcfe,0x10325476,0xc3d2e1f0]);
+ for(let off=0;off<padded;off+=64){
+  for(let i=0;i<16;i++)w[i]=dv.getUint32(off+i*4,false);
+  for(let i=16;i<80;i++)w[i]=rot(w[i-3]^w[i-8]^w[i-14]^w[i-16],1);
+  let [a,c,d,e,f]=h;
+  for(let i=0;i<80;i++){
+   const r=i<20?((c&d)|(~c&e)):i<40?(c^d^e):i<60?((c&d)|(c&e)|(d&e)):(c^d^e);
+   const k=i<20?0x5a827999:i<40?0x6ed9eba1:i<60?0x8f1bbcdc:0xca62c1d6;
+   const t=(rot(a,5)+r+f+k+w[i])>>>0;f=e;e=d;d=rot(c,30);c=a;a=t;
+  }
+  h[0]=(h[0]+a)>>>0;h[1]=(h[1]+c)>>>0;h[2]=(h[2]+d)>>>0;h[3]=(h[3]+e)>>>0;h[4]=(h[4]+f)>>>0;
+ }
+ return [...h].map(n=>hex(n)).join('');
+}
+async function sha1(b){
+ if(globalThis.crypto?.subtle)try{return [...new Uint8Array(await crypto.subtle.digest('SHA-1',b))].map(n=>hex(n,2)).join('');}catch{}
+ return sha1Fallback(b);
+}
+// Game hashes exclude the six mutable runtime-header bytes. The raw hash
+// always names the actual file. Never modify even a single byte of that file.
+export async function pokedaisyROMFacts(input){
+ const b=bytes(input).slice(),code=ascii(b.subarray(0xac,0xb0));
+ if(!/^[A-Z0-9]{4}$/.test(code))fail('Invalid GBA game code.');
+ const raw=await sha1(b),crc=hex(crc32(b)),fingerprint=await sha256(b),revision=b[0xbc];
+ const masked=b.subarray(0xc4,0xca).some(v=>v!==0);
+ if(masked)b.fill(0,0xc4,0xca);
+ return {sha1:raw,gameSha1:masked?await sha1(b):raw,sha256:fingerprint,crc32:crc,size:b.length,code,revision};
+}
+function profileFor(facts){
+ return stock.find(p=>p.sha256===facts.sha256&&p.code===facts.code&&p.revision===facts.revision&&hex(p.crc)===facts.crc32&&facts.size===SIZE)||null;
+}
+const ptr=(b,i)=>new DataView(b.buffer,b.byteOffset,b.byteLength).getUint32(i,true)-BASE;
+const glyph=n=>n===0||(n>=161&&n<=170)||(n>=187&&n<=238)||[171,172,173,174,180,181,182,186,240].includes(n);
+function checkName(row){
+ const end=row.indexOf(255);
+ if(end<1||!row.subarray(0,end).some(n=>n!==0)||!row.subarray(0,end).every(glyph)||!row.subarray(end+1).every(n=>n===0||n===255))fail('A changed native name is empty, unterminated or uses an unsupported glyph/padding.');
+}
+function changed(a,b,begin,end){for(let i=begin;i<end;i++)if(a[i]!==b[i])return true;return false;}
+function checkAllowedChanges(original,final,p){
+ if(final.length!==original.length)fail('This game kit cannot prove resized or relocated ROM data yet.');
+ if(!p.tables){
+  if(changed(original,final,0,original.length))fail('Edited '+p.label+' layouts are not verified yet. Use the unmodified ROM or wait for its reviewed adapter.');
+  return {nameRows:0,speciesRows:0,moveRows:0,itemRows:0,changedBytes:0};
+ }
+ const t=p.tables;
+ for(const [key,at] of Object.entries({species:324,moves:328,baseStats:444,items:456,battleMoves:460})){
+  if(ptr(original,at)!==t[key]||ptr(final,at)!==t[key])fail('A data table moved or its owner changed. This kit only accepts the reviewed fixed layout.');
+ }
+ const ranges=[],counts={nameRows:0,speciesRows:0,moveRows:0,itemRows:0,changedBytes:0};
+ const row=(start,end,kind,check)=>{
+  if(start<0x200||end>original.length)fail('A reviewed table is outside the ROM.');
+  ranges.push([start,end]);if(changed(original,final,start,end)){check(final.subarray(start,end));counts[kind]++;}
+ };
+ for(let i=1;i<SPECIES;i++){
+  const n=t.species+i*11,s=t.baseStats+i*28;
+  row(n,n+11,'nameRows',checkName);
+  row(s,s+8,'speciesRows',v=>{if(v.subarray(0,6).some(n=>n===0)||v[6]>17||v[7]>17)fail('Invalid base stats or type in the fixed native species table.');});
+ }
+ for(let i=1;i<MOVES;i++){
+  const n=t.moves+i*13,m=t.battleMoves+i*12;
+  row(n,n+13,'nameRows',checkName);
+  row(m+1,m+6,'moveRows',v=>{if(v[1]>17||v[2]>100||v[3]<1||v[3]>64||v[4]>100)fail('Invalid move type, accuracy, PP or chance in the fixed native move table.');});
+ }
+ for(let i=1;i<t.itemCount;i++){
+  const a=t.items+i*44;
+  row(a,a+14,'nameRows',checkName);
+  row(a+16,a+18,'itemRows',()=>{});
+ }
+ ranges.sort((a,b)=>a[0]-b[0]);let pos=0;
+ for(const [start,end] of ranges){
+  if(start<pos)fail('Overlapping fixed data ranges.');
+  for(let i=pos;i<start;i++)if(original[i]!==final[i])fail('Unverified edit at ROM offset 0x'+hex(i,6)+'. Code, maps, expanded or relocated data require a reviewed adapter.');
+  for(let i=start;i<end;i++)if(original[i]!==final[i])counts.changedBytes++;
+  pos=end;
+ }
+ for(let i=pos;i<original.length;i++)if(original[i]!==final[i])fail('Unverified edit at ROM offset 0x'+hex(i,6)+'. Code, maps, expanded or relocated data require a reviewed adapter.');
+ return counts;
+}
+const label=(value,key)=>{
+ if(typeof value!=='string'||!value.trim()||[...value.trim()].length>64||/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u.test(value))fail(key+' must be 1–64 visible characters.');
+ return value.trim();
+};
+const quoted=s=>JSON.stringify(s); // only visible strings allowed above
+function metadata(input){
+ const {id,name,author,title,gameVersion,version}=input||{};
+ if(gameVersion!==undefined&&gameVersion!==null&&typeof gameVersion!=='string')fail('Game version must be text.');
+ if(typeof id!=='string'||!/^[a-z0-9][a-z0-9._-]{2,63}$/.test(id)||id.startsWith('official.'))fail('Kit ID must be 3–64 lowercase letters, digits, dots, underscores or dashes, and not start with official.');
+ if(!Number.isInteger(version)||version<1||version>1000000)fail('Kit version must be a whole number from 1 to 1,000,000.');
+ return{id,name:label(name,'Kit name'),author:label(author,'Author'),title:label(title,'Game title'),version,...(gameVersion?.trim()?{gameVersion:label(gameVersion,'Game version')}:{} )};
+}
+// Recompute exact identity on actual bytes on every export. The caller
+// cannot select a base by header or assign a claimed digest/profile.
+export async function makePokedaisyKit(source,final,options){
+ const info=metadata(options),original=bytes(source).slice(),target=bytes(final).slice();
+ const sourceFacts=await pokedaisyROMFacts(original),profile=profileFor(sourceFacts);
+ if(!profile)fail('The original ROM is not one of the exact supported stock revisions. Rebuilt/unknown hacks need their own verified game-kit profile.');
+ const edits=checkAllowedChanges(original,target,profile),facts=await pokedaisyROMFacts(target);
+ if(facts.code!==profile.code||facts.revision!==profile.revision)fail('ROM identity changed.');
+ const lines=['format = 1','','[kit]','id = '+quoted(info.id),'name = '+quoted(info.name),'author = '+quoted(info.author),'version = '+info.version,'','[game]','title = '+quoted(info.title),...(info.gameVersion?['version = '+quoted(info.gameVersion)]:[]),'engine = '+quoted(profile.engine),'code = '+quoted(facts.code),'sha1 = ['+[...new Set([facts.sha1,facts.gameSha1])].map(quoted).join(', ')+']','crc32 = '+quoted(facts.crc32),'size = '+facts.size,'','[config]','base = '+quoted(profile.base)];
+ if(profile.tables){
+  const t=profile.tables;
+  lines.push('pokemonStoragePtr = 0x'+hex(profile.pc),'shinyBelow = 8','','[names]','species = 0x'+hex(BASE+t.species),'speciesCount = '+SPECIES,'baseStats = 0x'+hex(BASE+t.baseStats),'moves = 0x'+hex(BASE+t.moves),'moveCount = '+MOVES,'battleMoves = 0x'+hex(BASE+t.battleMoves),'items = 0x'+hex(BASE+t.items),'itemCount = '+t.itemCount);
+ }
+ const manifest=lines.join('\n')+'\n';if(enc.encode(manifest).length>256*1024)fail('Game kit manifest is too large.');
+ const blob=makeZip([['kit.toml',manifest]]);if(blob.size>2*1024*1024)fail('Game kit is too large.');
+ return {blob,manifest,filename:info.id+'.pdkit',profile:profile.label,facts,edits,scope:'Fixed stock layout only; schema and profile candidate, not verified in PokéDaisy gameplay.'};
+}

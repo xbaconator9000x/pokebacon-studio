@@ -9,7 +9,7 @@ const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const candidateRoot=path.resolve('dist');let root=process.env.PB_UPGRADE_OLD_DIST?path.resolve(process.env.PB_UPGRADE_OLD_DIST):candidateRoot;const screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
-const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,exportDialog,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
  if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
@@ -622,6 +622,21 @@ try{
  await page.mouse.move(ox+tile*3.5,oy+tile*4.5);await page.mouse.down();await page.mouse.move(ox+tile*5.5,oy+tile*5.5);await page.mouse.up();
  assert.deepEqual(await page.evaluate(()=>{const w=__layoutQA.authoring.presentation.sourceWindows[0];return[w.tilemapLeft,w.tilemapTop];}),[3,3]);
  await page.setViewportSize({width:412,height:915});
+ // PokéDaisy kit: genuine Export entry point, local-only inputs and fail-closed header impostor.
+ await page.evaluate(()=>{document.querySelector('#closeDialog').click();__releaseQA.exportDialog();});
+ await page.locator('#exportPokedaisyKit').click();
+ await page.locator('#pdKitAuthor').fill('QA');
+ await page.locator('#pdKitId').fill('qa.synthetic');
+ const fake=Buffer.alloc(512);fake.write('BPRE',0xac);
+ await page.locator('#pdKitBase').setInputFiles({name:'synthetic.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitFinal').setInputFiles({name:'synthetic-final.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitExport').click();
+ await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('exact supported stock'));
+ assert.equal(await page.locator('#pdKitExport').isEnabled(),true);
+ const pdOverflow=await page.evaluate(()=>{const el=document.querySelector('#dialogBody');return el.scrollWidth-el.clientWidth;});assert.ok(pdOverflow<=1);
+ await page.locator('#pdKitId').fill('official.fake');
+ await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('not start with official'));
+ console.log('PASS actual mobile PokéDaisy Export entry, local file selection and fail-closed unsupported profile/official ID');
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);
 }finally{await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}
