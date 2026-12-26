@@ -1,5 +1,6 @@
 // Exact H&S source-only compiler; no native binary or new ability ID support.
 // H&S 2.0.6 source pin 167aa6d537b109bb229c231ddce4616974c4da71.
+import {usesEmeraldOnlyDamageConditions} from './effect-recipes.js';
 import {crc32} from './zip.js';
 import {sourceText,sourceBytes} from './source-archive.js';
 import {emeraldAbilityFactors,emeraldAbilityFactorTypes} from './emerald-source-ability.js';
@@ -28,6 +29,7 @@ export function hnsFluffyCandidateSupport(files){
  return section.includes(anchor)&&section.includes('switch (ctx->abilityDef)')&&section.includes('RecordAbilityBattle(ctx->battlerDef, ctx->abilityDef);');
 }
 export function compileHnsFluffyCandidate(files,rules){
+ if(usesEmeraldOnlyDamageConditions(rules))throw Error('This additional elemental damage rule requires the reviewed Emerald Expansion source.');
  if(!hnsFluffyCandidateSupport(files))throw Error('Unreviewed H&S 2.0.6 battle source; no changes made.');
  const factors=emeraldAbilityFactors(rules),types=emeraldAbilityFactorTypes(rules),body=['    case ABILITY_FLUFFY:', '    {', '        bool32 contact = '+contact+';'];
  for(let i=1;i<types.length;i++)body.push(`        ${i===1?'if':'else if'} (ctx->moveType == TYPE_${types[i].toUpperCase()})`,`            modifier = contact ? ${factors[i][1]} : ${factors[i][0]};`);

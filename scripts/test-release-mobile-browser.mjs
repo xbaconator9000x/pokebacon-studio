@@ -9,7 +9,7 @@ const runtime=process.env.MAP_STUDIO_QA_RUNTIME;
 if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the installed QA dependencies.');
 const require=createRequire(path.resolve(runtime,'package.json')),{chromium}=require('playwright');
 const candidateRoot=path.resolve('dist');let root=process.env.PB_UPGRADE_OLD_DIST?path.resolve(process.env.PB_UPGRADE_OLD_DIST):candidateRoot;const screens=path.resolve(process.env.MAP_STUDIO_SCREENSHOTS||'/tmp/pokebacon-release-screens');fs.mkdirSync(screens,{recursive:true});
-const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,source:()=>sourceTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,exportDialog,attachROM(reader,id){romSession={reader,id};},romBrowser};';
+const hook='\nglobalThis.__releaseQA={project:()=>project,sprites:()=>spriteTools,abilities:()=>abilityTools,events:()=>eventsUI,story:()=>storyTools,presentation:()=>presentationTools,source:()=>sourceTools,workspaceMenu,openWorkspace,persist,change,undo,redo,modal,esc,exportDialog,attachROM(reader,id){romSession={reader,id};},romBrowser};';
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
  if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');res.end('null');return;}
@@ -769,6 +769,49 @@ try{
  console.log('PASS actual mobile Porymap ACT bank import, source palette owner confirmation, undo/redo, cold reopen, exact JASC download and source ZIP');
 
 
+
+
+ // Build two multi-clause abilities using the real mobile form, not templates or model stubs.
+ const abilityRecipeCases=[
+  {name:'Audacity QA',description:'Sound rules.',rules:[
+   {when:'move_used',condition:'sound_attack',target:'self',effect:'change_move_type',value:1,parameter:'primary_type'},
+   {when:'move_used',condition:'sound_attack',target:'self',effect:'skip_accuracy',value:1,parameter:''},
+   {when:'move_used',condition:'sound_attack',target:'enemy',effect:'bypass_soundproof',value:1,parameter:''}]},
+  {name:'Storm Guard QA',description:'A mixed ability.',rules:[
+   {when:'switch_in',condition:'always',target:'field',effect:'weather',value:5,parameter:'sandstorm'},
+   {when:'turn_end',condition:'always',target:'self',effect:'stat_stage',value:2,parameter:'Sp. Defense'},
+   {when:'damage_calculation',condition:'contact_dragon',target:'self',effect:'damage_multiplier',value:50,parameter:'incoming'}]}
+ ];
+ await page.evaluate(()=>__releaseQA.abilities().open());
+ for(const recipe of abilityRecipeCases){
+  await page.locator('#abilityMakerNew').click();
+  await page.locator('#makerAbilityName').fill(recipe.name);
+  await page.locator('#makerAbilityDescription').fill(recipe.description);
+  for(const [i,r] of recipe.rules.entries()){
+   await page.locator('#makerAbilityRuleAdd').click();
+   for(const [key,control] of [['when','maWhen'],['condition','maIf'],['target','maTarget'],['effect','maEffect']])await page.locator('#'+control+i).selectOption(r[key]);
+   await page.locator('#maValue'+i).fill(String(r.value));
+   await page.locator('#maParam'+i).fill(r.parameter);
+   await page.locator('#makerAbilityName').click();
+  }
+  assert.match(await page.locator('#makerAbilitySourcePlan').textContent(),/These clauses can be queued on the exact reviewed Emerald Expansion source/);
+  assert.equal(await page.locator('#makerAbilityNative').isChecked(),false);
+  assert(await page.locator('#dialogBody').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Ability form overflows phone width');
+  await page.locator('#submitDialog').click();
+  await page.locator('#abilityMakerNew').waitFor({state:'visible'});
+ }
+ const recipeDownload=page.waitForEvent('download');await page.locator('#abilityMakerExportPack').click();
+ const recipePack=JSON.parse(fs.readFileSync(await (await recipeDownload).path(),'utf8'));
+ for(const recipe of abilityRecipeCases)assert.deepEqual(recipePack.abilities.find(a=>a.name===recipe.name),recipe);
+ await page.locator('#abilityMakerRecipeFile').setInputFiles({name:'ability-recipes.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({kind:'pokebacon-ability-recipes',version:1,abilities:abilityRecipeCases}))});
+ await page.waitForFunction(names=>names.every(name=>__releaseQA.project().abilityStudio.abilities.filter(a=>a.name===name).length===2),abilityRecipeCases.map(a=>a.name));
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.abilities().open());await page.locator('#abilityMakerNew').waitFor({state:'visible'});
+ const actualAbilityRows=await page.evaluate(()=>__releaseQA.project().abilityStudio.abilities);
+ for(const recipe of abilityRecipeCases){
+  const rows=actualAbilityRows.filter(a=>a.name===recipe.name);assert.equal(rows.length,2);assert.notEqual(rows[0].id,rows[1].id);
+  for(const row of rows){assert.deepEqual(row.rules,recipe.rules);assert.equal(row.description,recipe.description);assert(!row.native?.enabled);}
+ }
+ console.log('PASS actual mobile Ability Maker custom sound, weather, stat and typed contact recipes, JSON round trip and IndexedDB reload');
 
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);

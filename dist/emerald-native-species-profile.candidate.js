@@ -134,6 +134,7 @@ import {parseSpeciesPack,speciesPackJSON} from './species-pack.js';
 import {crc32} from './zip.js';
 import {sourceBytes,sourceText} from './source-archive.js';
 import {spritePNG} from './source-assets.js';
+import {applyEmeraldRegisteredAbilities,emeraldCustomAbilitySymbol} from './emerald-source-ability.js';
 import {HELD_FORM_ITEMS} from './source-held-form.js';
 export const EMERALD_SPECIES_PIN='79dd436920845ebc145577649de624f65298c209';
 const require=(ok,msg)=>{if(!ok)throw Error(msg);};
@@ -148,7 +149,7 @@ const palFile=p=>sourceBytes('JASC-PAL\r\n0100\r\n16\r\n'+p.map(c=>[1,3,5].map(i
 const lit=(s,max,label)=>{require(typeof s==='string'&&s.length>0&&s.length<=max&&/^[A-Za-z0-9 ,.!?'-]+$/.test(s),label+' must use reviewed plain game characters and fit '+max+' characters');return JSON.stringify(s);};
 const png=(v,layout)=>{const n=v.frames.length,w=v.width,h=v.height,vertical=layout!=='horizontal';const data=vertical?v.frames.flat():Array.from({length:h},(_,y)=>v.frames.flatMap(p=>p.slice(y*w,(y+1)*w))).flat();return spritePNG(data,vertical?w:w*n,vertical?h*n:h,v.normal);};
 function wrapDex(s){lit(s,90,'Dex entry');const lines=[];let line='';for(const word of s.split(' ')){require(word.length<=28,'Dex word too long');if((line+' '+word).trim().length>28){lines.push(line);line=word;}else line=(line+' '+word).trim();}if(line)lines.push(line);require(lines.length<=4,'Dex entry exceeds four reviewed handheld lines');return 'COMPOUND_STRING('+lines.map((l,i)=>JSON.stringify(l+(i===lines.length-1?'':'\n'))).join(' ')+')';}
-export function compileEmeraldSpeciesCandidate(files,packInput,{heldFormItem}={}){
+export function compileEmeraldSpeciesCandidate(files,packInput,{heldFormItem,original=files,starterAbility}={}){
  for(const [path,[len,crc]] of Object.entries(PROFILE_FILES)){const b=files.get(path);require(b?.length===len&&crc32(b)===crc,'Reviewed Emerald source differs: '+path);}
  const p=parseSpeciesPack(typeof packInput==='string'?packInput:speciesPackJSON(packInput));
  let rows=p.species;
@@ -169,7 +170,20 @@ export function compileEmeraldSpeciesCandidate(files,packInput,{heldFormItem}={}
  const result=new Map(),get=path=>sourceText(files.get(path)),set=(path,value)=>result.set(path,typeof value==='string'?sourceBytes(value):value);
  const replace=(path,anchor,value)=>{const s=result.has(path)?sourceText(result.get(path)):get(path);require(s.split(anchor).length===2,'Native source anchor changed: '+path);set(path,s.replace(anchor,value));};
  const native=(prefix,v,path)=>{const sym=symbol(prefix,v);require(new RegExp('\\b'+sym+'\\b').test(get(path)),'Unknown native reference: '+sym);return sym;};
- const moves=v=>native('MOVE',v,'include/constants/moves.h'),ability=v=>v===null?'ABILITY_NONE':native('ABILITY',v,'include/constants/abilities.h');
+ const designs=new Map();
+ for(const r of rows)for(const slot of ['primary','secondary','hidden']){
+   const key=r.abilities?.[slot]?.custom;if(!key)continue;
+   const design=r.abilityDesigns.find(a=>a.key===key),prior=designs.get(key);
+   require(!prior||JSON.stringify(prior.design)===JSON.stringify(design),'Conflicting portable ability recipe: '+key);
+   const record=prior??{design,bindings:[]};
+   record.bindings.push({species:r.key,slot});designs.set(key,record);
+ }
+ const sorted=[...designs.keys()].sort();
+ const abilities=new Map(sorted.map((key,i)=>{
+   const index=i+Number(!!starterAbility);
+   return [key,{...designs.get(key),symbol:emeraldCustomAbilitySymbol(index),id:320+index}];
+ }));
+ const moves=v=>native('MOVE',v,'include/constants/moves.h'),ability=v=>v===null?'ABILITY_NONE':v?.custom?abilities.get(v.custom).symbol:native('ABILITY',v,'include/constants/abilities.h');
  const con=(prefix,v)=>native(prefix,v,'include/constants/pokemon.h');
  const tms=get('include/constants/tms_hms.h'),tm=new Set([...tms.split('#define FOREACH_HM')[0].matchAll(/F\(([A-Z_0-9]+)\)/g)].map(x=>'MOVE_'+x[1])),hm=new Set([...tms.split('#define FOREACH_HM')[1].split('#define FOREACH_TMHM')[0].matchAll(/F\(([A-Z_0-9]+)\)/g)].map(x=>'MOVE_'+x[1])),tutor=new Set(["MOVE_BODY_SLAM", "MOVE_COUNTER", "MOVE_DEFENSE_CURL", "MOVE_DOUBLE_EDGE", "MOVE_DREAM_EATER", "MOVE_DYNAMIC_PUNCH", "MOVE_ENDURE", "MOVE_EXPLOSION", "MOVE_FIRE_PUNCH", "MOVE_FURY_CUTTER", "MOVE_ICE_PUNCH", "MOVE_ICY_WIND", "MOVE_MEGA_KICK", "MOVE_MEGA_PUNCH", "MOVE_METRONOME", "MOVE_MIMIC", "MOVE_MUD_SLAP", "MOVE_PSYCH_UP", "MOVE_ROCK_SLIDE", "MOVE_ROLLOUT", "MOVE_SEISMIC_TOSS", "MOVE_SLEEP_TALK", "MOVE_SNORE", "MOVE_SOFT_BOILED", "MOVE_SUBSTITUTE", "MOVE_SWAGGER", "MOVE_SWIFT", "MOVE_SWORDS_DANCE", "MOVE_THUNDER_PUNCH", "MOVE_THUNDER_WAVE"]);
  const iconPals=Array.from({length:6},(_,i)=>get('graphics/pokemon/icon_palettes/pal'+i+'.pal').trim().split(/\r?\n/).slice(3).map(l=>l.trim().split(/\s+/).map(Number).map(n=>n>>3).join(',')));
@@ -184,7 +198,6 @@ export function compileEmeraldSpeciesCandidate(files,packInput,{heldFormItem}={}
  let declarations='',learnsets='',pics='',records='';
  for(const d of defs){const {r,id}=d,tag='Pb'+id.slice(3),root='graphics/pokemon/pb_'+id.slice(3).toLowerCase();
    require(['new','evolution'].includes(r.kind)||heldPair&&r.kind==='alternate','Only new base species, direct level evolutions or a reviewed held-item alternate form supported');
-   require(!r.abilityDesigns?.length,'Custom abilities are not supported by this candidate');
    require(!r.parent||['evolution','alternate'].includes(r.kind)&&bykey.has(r.parent),'Native parent must be in this pack');
    require(r.kind!=='evolution'||r.parent&&bykey.get(r.parent)?.r.evolutions?.some(e=>e.target===r.key),'Missing native parent evolution');
    require(r.types?.length&&stat.every(k=>r.stats?.[k]!=null&&r.evYield?.[k]!=null),'Missing complete stats / EV yield');
@@ -240,5 +253,15 @@ export function compileEmeraldSpeciesCandidate(files,packInput,{heldFormItem}={}
  set('src/data/object_events/object_event_pic_tables_followers.h',get('src/data/object_events/object_event_pic_tables_followers.h')+pics);
  replace('src/pokemon.c','#include "data/pokemon/species_info.h"',learnsets+formTables+'\n#include "data/pokemon/species_info.h"');
  replace('src/data/pokemon/species_info.h','    /* You may add any custom species below this point based on the following structure: */',records+'\n    /* You may add any custom species below this point based on the following structure: */');
- return{changes:result,species:defs.map(({r,id,slot,dex})=>({key:r.key,symbol:'SPECIES_'+id,slot,dex})),profile:EMERALD_SPECIES_PIN,...(heldPair?{heldForm:{...heldPair,baseSlot:defs[0].slot,targetSlot:defs[1].slot,sharedDex:defs[0].dex}}:{}),limitations:['Candidate only: no existing-save compatibility claim','National Dex listing verified; alternative sort modes still need runtime tests','Cry/footprint use explicit native placeholders','Follower assets supplied, engine follower system off by default','No distinct shiny icon (native shared palette)','No regional dex, held-item odds, arbitrary forms, custom abilities or other evolutions']};
+ if(abilities.size||starterAbility){
+   const recipes=[...(starterAbility?[starterAbility.recipe]:[]),...Array.from(abilities.values(),a=>a.design)];
+   // Generate registration from the unmodified hooks only once.
+   const registered=applyEmeraldRegisteredAbilities(files,'pokeemerald',recipes,original,starterAbility?.species,{exact:!!abilities.size});
+   for(const [path,b] of registered)if(b!==files.get(path)){
+     require(!result.has(path),'Custom ability writes overlap native Pokémon source: '+path);result.set(path,b);
+   }
+ }
+ const list=[...abilities.values()].map(({design,symbol,id,bindings})=>({key:design.key,name:design.name,symbol,id,bindings}));
+ const singleton=list.length===1?{key:list[0].key,name:list[0].name,symbol:list[0].symbol,bindings:list[0].bindings}:null;
+ return{changes:result,...(list.length?{customAbilities:list}:{}),...(singleton?{customAbility:singleton}:{}),species:defs.map(({r,id,slot,dex})=>({key:r.key,symbol:'SPECIES_'+id,slot,dex})),profile:EMERALD_SPECIES_PIN,...(heldPair?{heldForm:{...heldPair,baseSlot:defs[0].slot,targetSlot:defs[1].slot,sharedDex:defs[0].dex}}:{}),limitations:['Candidate only: no existing-save compatibility claim','National Dex listing verified; alternative sort modes still need runtime tests','Cry/footprint use explicit native placeholders','Follower assets supplied, engine follower system off by default','No distinct shiny icon (native shared palette)','No regional dex, held-item odds, arbitrary forms or other evolutions']};
 }
