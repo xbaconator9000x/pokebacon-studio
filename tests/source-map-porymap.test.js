@@ -114,3 +114,33 @@ test('source bucket uses cardinal adjacency and selective masks, preserves other
  assert.throws(()=>fillSourceMap(v,original,0,1,{region:'diagonal'}),/Invalid/);
  const shared=sourceMapView(fixture(true),'Town');assert.throws(()=>snapshotSourceMapEdit(shared,{blocks:all.blocks}),/shared/);
 });
+
+test('rectangle transforms preserve complete native cells, snapshot overlaps and refuse unsafe bounds',async()=>{
+ const {transformSourceRectangle}=await import('../dist/decomp-project.js');
+ const view={width:4,height:3,blocks:[0x1001,0x2402,0x3803,0x4c04,0x5005,0x6406,0x7807,0x8c08,0x9009,0xa40a,0xb80b,0xcc0c]},b=view.blocks;
+ const op=(operation,extra={})=>transformSourceRectangle(view,b,{x:0,y:0,width:2,height:2,operation,...extra});
+ assert.deepEqual(op('copy',{dx:1,dy:1}).blocks,[0x1001,0x2402,0x3803,0x4c04,0x5005,0x1001,0x2402,0x8c08,0x9009,0x5005,0x6406,0xcc0c]);
+ assert.deepEqual(op('move',{dx:1,dy:1,fill:0xb80b}).blocks,[0xb80b,0xb80b,0x3803,0x4c04,0xb80b,0x1001,0x2402,0x8c08,0x9009,0x5005,0x6406,0xcc0c]);
+ assert.deepEqual(op('mirror-x').blocks.slice(0,6),[0x2402,0x1001,0x3803,0x4c04,0x6406,0x5005]);
+ assert.deepEqual(op('mirror-y').blocks.slice(0,6),[0x5005,0x6406,0x3803,0x4c04,0x1001,0x2402]);
+ assert.deepEqual(op('rotate-180').blocks.slice(0,6),[0x6406,0x5005,0x3803,0x4c04,0x2402,0x1001]);
+ assert.deepEqual(op('rotate-cw').blocks.slice(0,6),[0x5005,0x1001,0x3803,0x4c04,0x6406,0x2402]);
+ assert.deepEqual(op('rotate-ccw').blocks.slice(0,6),[0x2402,0x6406,0x3803,0x4c04,0x1001,0x5005]);
+ assert.equal(op('move',{dx:0,dy:0,fill:0x1001}).changed,0);
+ assert.throws(()=>op('copy',{dx:3,dy:1}),/beyond/);assert.throws(()=>op('rotate-cw',{width:3}),/square/);assert.throws(()=>op('move',{dx:1,dy:1,fill:1023}),/fill cell/);
+ const dirty=b.slice();dirty[0]=0x3ff;assert.throws(()=>transformSourceRectangle(view,dirty,{x:0,y:0,width:2,height:2,operation:'mirror-x'}),/unsupported metatile/);
+ assert.equal(b[0],0x1001);
+});
+test('native map rectangle changes keep shared-review, source undo/reopen and binary-only export guarantees',async()=>{
+ const {transformSourceRectangle}=await import('../dist/decomp-project.js');
+ const {files,settings}=await importSourceEntries(fixture(true),'Rectangles'),p=newProject();p.sourceEngine=settings;
+ const view=sourceMapView(files,'Town'),op=transformSourceRectangle(view,view.blocks,{x:0,y:0,width:2,height:2,operation:'rotate-cw'});
+ assert.deepEqual(op.blocks,[0x3002,0x3001,0x3001,0x3402]);
+ assert.throws(()=>snapshotSourceMapEdit(view,{blocks:op.blocks}),/shared/);
+ const before=captureEdit(p);settings.mapEdits=[snapshotSourceMapEdit(view,{blocks:op.blocks,allowShared:true})];validateProject(p);
+ const edit=finishEdit(p,before);applyEdit(p,edit);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,edit,true);
+ const next=newProject();restore(next,snapshot(p));const out=prepareSourceExport(files,next.sourceEngine,next);
+ assert.deepEqual(out.report.changes.map(c=>c.path),[bin]);
+ const raw=await readSourceZip(new Uint8Array(await makeZip([...out.files]).arrayBuffer()));
+ assert.deepEqual(sourceMapView(raw,'Alias').blocks,op.blocks);assert.equal(t(raw.get(map)),mapText);assert.equal(t(raw.get('data/maps/Town/scripts.inc')),t(files.get('data/maps/Town/scripts.inc')));
+});

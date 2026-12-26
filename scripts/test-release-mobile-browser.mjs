@@ -882,6 +882,24 @@ try{
  const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"elevation":4,"movement_range_x":5,"movement_range_y":2,"script":"Event_X"}]}\n');
  assert.equal(read.connections[0].offset,-1);assert.equal(sourceMapView(exported,'Neighbor').connections[0].offset,1);assert.equal(new TextDecoder().decode(exported.get('data/maps/Neighbor/map.json')),'{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":1,"direction":"down","custom":1e5}]}\n');
  console.log('PASS actual mobile source map cell, header and event position, history, cold reopen and source ZIP readback');
+ // Native source rectangle operations share the existing queued map transaction.
+ await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ await page.locator('details:has(#sourceRectApply) summary').click();
+ await page.locator('#sourceRectWidth').fill('2');await page.locator('#sourceRectHeight').fill('2');
+ await page.locator('#sourceRectOperation').selectOption('rotate-cw');await page.locator('#sourceRectApply').click();
+ assert.match(await page.locator('#sourceStatus').innerText(),/4 rectangle cells changed locally/);
+ await page.locator('#sourceMapQueue').click();
+ assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].events[0].afterY),1);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
+ await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ await page.locator('[data-source-tab="build"]').click();const rectangleDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();
+ const rectangleFiles=await readSourceZip(new Uint8Array(fs.readFileSync(await (await rectangleDownload).path())));
+ assert.deepEqual(sourceMapView(rectangleFiles,'Town').blocks,[0x3002,0x5402,0x3001,0x3402]);
+ assert.equal(new TextDecoder().decode(rectangleFiles.get('data/maps/Town/map.json')),new TextDecoder().decode(exported.get('data/maps/Town/map.json')));
+ // Restore the previously reviewed cell edit for later tests. The project
+ // history roundtrip for rectangles is exercised in the native Node test.
+ await page.evaluate(()=>__releaseQA.change(()=>{__releaseQA.project().sourceEngine.mapEdits[0].cells=[{at:0,before:0x3001,after:0x5402}];}));
+ console.log('PASS actual mobile source rectangle rotation, complete cell fields, queue, cold reopen and source ZIP; events unchanged');
  // Review contiguous versus all matching cells through actual phone controls.
  await page.evaluate(()=>__releaseQA.source().open('maps'));
  await page.locator('#sourceMapGrid').click({position:{x:36,y:36}});

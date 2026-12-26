@@ -87,6 +87,39 @@ export function fillSourceMap(view, blocks, seed, replacement, {field='metatile'
  }
  return {blocks:next,changed};
 }
+// Fixed-size source rectangle tooling. Snapshot before every copy/move so
+// overlapping selections cannot smear. A move fills only the vacated cells;
+// no tile graphic, event or connection is rotated or silently displaced.
+export function transformSourceRectangle(view,blocks,{x,y,width,height,operation,dx=x,dy=y,fill}={}){
+ const w=view.width,h=view.height,word=v=>int(v,0,65535);
+ if(!int(w,1,512)||!int(h,1,512)||w*h>CELLS_MAX||view.blocks.length!==w*h||blocks.length!==w*h||!Array.from(blocks).every(word)||
+    !int(x,0,w-1)||!int(y,0,h-1)||!int(width,1,w-x)||!int(height,1,h-y)||!['copy','move','mirror-x','mirror-y','rotate-180','rotate-cw','rotate-ccw'].includes(operation))mapError('Choose a valid in-bounds source rectangle.');
+ const moving=operation==='copy'||operation==='move',quarter=operation==='rotate-cw'||operation==='rotate-ccw';
+ const outW=quarter?height:width,outH=quarter?width:height;
+ if(!moving){dx=x;dy=y;}
+ if(!int(dx,0,w-outW)||!int(dy,0,h-outH))mapError('The destination rectangle extends beyond the map.');
+ // Non-square in-place rotation would leave holes; make that explicit
+ // rather than inventing a fill, cropping, or overwriting adjacent cells.
+ if(quarter&&width!==height)mapError('Quarter-turn rotation requires a square rectangle; use a half turn or a square.');
+ const allowed=new Set(view.blocks.map(blockMetatile));
+ if(operation==='move'&&(!word(fill)||!allowed.has(blockMetatile(fill))))mapError('Choose a valid fill cell already present on the original layout.');
+ const next=Array.from(blocks),snapshot=[];
+ for(let sy=0;sy<height;sy++)for(let sx=0;sx<width;sx++){
+  const v=blocks[(y+sy)*w+x+sx];if(!allowed.has(blockMetatile(v)))mapError('Rectangle contains an unsupported metatile.');snapshot.push(v);
+ }
+ if(operation==='move')for(let sy=0;sy<height;sy++)for(let sx=0;sx<width;sx++){
+  const px=x+sx,py=y+sy;if(px<dx||px>=dx+width||py<dy||py>=dy+height)next[py*w+px]=fill;
+ }
+ for(let sy=0;sy<height;sy++)for(let sx=0;sx<width;sx++){
+  let nx=sx,ny=sy;
+  if(operation==='mirror-x'||operation==='rotate-180')nx=width-1-sx;
+  if(operation==='mirror-y'||operation==='rotate-180')ny=height-1-sy;
+  if(operation==='rotate-cw'){nx=height-1-sy;ny=sx;}
+  if(operation==='rotate-ccw'){nx=sy;ny=width-1-sx;}
+  next[(dy+ny)*w+dx+nx]=snapshot[sy*width+sx];
+ }
+ return {blocks:next,changed:next.reduce((n,v,i)=>n+(v!==blocks[i]),0),x:dx,y:dy,width:outW,height:outH};
+}
 export function writeLayoutBlocks(files, layout, blocks) {
   const n = layout.width * layout.height;
   if (blocks.length !== n) throw new Error('Block count does not match the layout size.');
