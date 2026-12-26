@@ -58,6 +58,23 @@ try{
   console.log('PASS existing 4.75.3 IndexedDB project and original pixel preserved on 4.75.4 reload');
  }
 
+ // PokéDaisy kit: genuine Export entry point, local-only inputs and fail-closed header impostor.
+ await page.evaluate(()=>__releaseQA.exportDialog());
+ await page.locator('#exportPokedaisyKit').click();
+ await page.locator('#pdKitAuthor').fill('QA');
+ await page.locator('#pdKitId').fill('qa.synthetic');
+ const fake=Buffer.alloc(512);fake.write('BPRE',0xac);
+ await page.locator('#pdKitBase').setInputFiles({name:'synthetic.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitFinal').setInputFiles({name:'synthetic-final.gba',mimeType:'application/octet-stream',buffer:fake});
+ await page.locator('#pdKitExport').click();
+ await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('exact supported stock'));
+ assert.equal(await page.locator('#pdKitExport').isEnabled(),true);
+ const pdOverflow=await page.evaluate(()=>{const el=document.querySelector('#dialogBody');return el.scrollWidth-el.clientWidth;});assert.ok(pdOverflow<=1);
+ await page.locator('#pdKitId').fill('official.fake');
+ await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('not start with official'));
+ console.log('PASS actual mobile PokéDaisy Export entry, local file selection and fail-closed unsupported profile/official ID');
+ await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);
+
  await page.evaluate(async()=>{
   const {chooseNPCAppearance}=await import('/npc-picker.js');
   const qa=globalThis.__releaseQA;
@@ -622,21 +639,6 @@ try{
  await page.mouse.move(ox+tile*3.5,oy+tile*4.5);await page.mouse.down();await page.mouse.move(ox+tile*5.5,oy+tile*5.5);await page.mouse.up();
  assert.deepEqual(await page.evaluate(()=>{const w=__layoutQA.authoring.presentation.sourceWindows[0];return[w.tilemapLeft,w.tilemapTop];}),[3,3]);
  await page.setViewportSize({width:412,height:915});
- // PokéDaisy kit: genuine Export entry point, local-only inputs and fail-closed header impostor.
- await page.evaluate(()=>{document.querySelector('#closeDialog').click();__releaseQA.exportDialog();});
- await page.locator('#exportPokedaisyKit').click();
- await page.locator('#pdKitAuthor').fill('QA');
- await page.locator('#pdKitId').fill('qa.synthetic');
- const fake=Buffer.alloc(512);fake.write('BPRE',0xac);
- await page.locator('#pdKitBase').setInputFiles({name:'synthetic.gba',mimeType:'application/octet-stream',buffer:fake});
- await page.locator('#pdKitFinal').setInputFiles({name:'synthetic-final.gba',mimeType:'application/octet-stream',buffer:fake});
- await page.locator('#pdKitExport').click();
- await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('exact supported stock'));
- assert.equal(await page.locator('#pdKitExport').isEnabled(),true);
- const pdOverflow=await page.evaluate(()=>{const el=document.querySelector('#dialogBody');return el.scrollWidth-el.clientWidth;});assert.ok(pdOverflow<=1);
- await page.locator('#pdKitId').fill('official.fake');
- await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('not start with official'));
- console.log('PASS actual mobile PokéDaisy Export entry, local file selection and fail-closed unsupported profile/official ID');
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);
 }finally{await context.close();await browser.close();await new Promise(resolve=>server.close(resolve));}

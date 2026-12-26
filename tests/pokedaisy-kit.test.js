@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {makePokedaisyKit,pokedaisyROMFacts,sha1Fallback,POKEDAISY_KIT_PROFILES} from '../dist/pokedaisy-kit.js';
 import {crc32} from '../dist/zip.js';
+import {openPokedaisyKit} from '../dist/pokedaisy-kit-ui.js';
 
 const md={id:'wade.example',name:'Example "kit"',author:"Wade's name",title:'A local hack',gameVersion:'1.2',version:1};
 const digest=(s,b)=>createHash(s).update(b).digest('hex');
@@ -28,7 +29,7 @@ test('five exact reviewed stock identities, no user-selected/header-only profile
 });
 test('reject malformed metadata, unsupported container and forged official identity',async()=>{
  const b=fixture();
- for(const patch of [{id:'official.hack'},{id:'../outside'},{id:'bad ID'},{id:'-bad'},{id:'ABc'},{name:' '},{name:'a\nb'},{author:'a\u202eb'},{title:'x'.repeat(65)},{gameVersion:1},{version:0},{version:1.5},{version:1000001}]){
+ for(const patch of [{id:'official.hack'},{id:'../outside'},{id:'bad ID'},{id:'-bad'},{id:'ABc'},{name:' '},{name:'a\nb'},{author:'a\u202eb'},{author:'\ud800'},{title:'x'.repeat(65)},{gameVersion:1},{version:0},{version:1.5},{version:1000001}]){
   await assert.rejects(makePokedaisyKit(b,b,{...md,...patch}),/Kit|Author|Game/);
  }
  await assert.rejects(makePokedaisyKit(new Uint8Array(10),b,md),/standard GBA/);
@@ -68,3 +69,15 @@ for(const p of POKEDAISY_KIT_PROFILES){
   }else{assert.equal(r.edits.changedBytes,0);const unrelated=final.slice();unrelated[0x200]^=1;await assert.rejects(makePokedaisyKit(src,unrelated,md),/Edited .* layouts/);}
  });
 }
+
+test('compiled-output UI handler uses the exact captured final bytes',{skip:!process.env.PB_PD_BPRE},async()=>{
+ const src=new Uint8Array(fs.readFileSync(process.env.PB_PD_BPRE)),final=src.slice();
+ final[0x254784+28]=99;
+ const fields={pdKitStatus:{textContent:''},pdKitExport:{disabled:false},pdKitId:{value:'qa.compiled'},pdKitName:{value:'UI "test"'},pdKitAuthor:{value:"QA's name"},pdKitTitle:{value:'Changed species'},pdKitGameVersion:{value:'1'},pdKitVersion:{value:'1'}};
+ const previous=globalThis.document;globalThis.document={getElementById:id=>fields[id]};
+ try{
+  let output=null;openPokedaisyKit({modal:(title,body)=>{assert.equal(title,'PokéDaisy game kit');assert.ok(body.includes('exact plain .gba'));assert.ok(!body.includes('id="pdKitBase"'));},esc:String,save:async(blob,name)=>output={blob,name},source:src,target:final,filename:'private.gba',projectName:'Local compiled game'});
+  await fields.pdKitExport.onclick();assert.ok(output);assert.equal(output.name,'qa.compiled.pdkit');assert.match(fields.pdKitStatus.textContent,/Candidate kit saved/);
+  const manifest=readZipManifest(new Uint8Array(await output.blob.arrayBuffer()));assert.ok(manifest.includes(digest('sha1',final)));assert.ok(!manifest.includes(digest('sha1',src)));
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
+});

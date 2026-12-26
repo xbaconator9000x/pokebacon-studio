@@ -105,7 +105,7 @@ function checkAllowedChanges(original,final,p){
  return counts;
 }
 const label=(value,key)=>{
- if(typeof value!=='string'||!value.trim()||[...value.trim()].length>64||/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/u.test(value))fail(key+' must be 1–64 visible characters.');
+ if(typeof value!=='string'||!value.trim()||[...value.trim()].length>64||/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff\ud800-\udfff]/u.test(value))fail(key+' must be 1–64 visible characters.');
  return value.trim();
 };
 const quoted=s=>JSON.stringify(s); // only visible strings allowed above
