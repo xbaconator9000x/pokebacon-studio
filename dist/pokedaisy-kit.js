@@ -3,15 +3,16 @@ import {crc32,makeZip} from './zip.js';
 
 // Stock identities already reviewed by PokéBacon's native nature/IV-EV
 // profiles. Base keys: PokéDaisy 1.7.2 NativeConfigsGen.kt kitBaseConfig.
-// Edited layouts below use the five exact ROM-header pointers observed in
-// the two authorized clean originals, NOT discovery from the final header.
+// FRLG/Emerald layouts use their five authenticated header pointers. Ruby/
+// Sapphire have no such header pointers; fixed code literal owners from the
+// exact reviewed originals are checked instead, never discovered from final bytes.
 const stock=Object.freeze([
  {sha256:'3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac',code:'BPRE',revision:0,crc:3716707868,label:'FireRed US 1.0',engine:'firered',base:'firered_rev0_retail',dexBase:'POKEDEX_FIRERED_REV0',evolutions:0x08259754,tables:{species:0x245ee0,moves:0x247094,baseStats:0x254784,items:0x3db028,battleMoves:0x250c04,itemCount:375},pc:0x03005010},
  {sha256:'a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af',code:'BPEE',revision:0,crc:521931003,label:'Emerald US 1.0',engine:'emerald',base:'emerald_retail',dexBase:'POKEDEX_EMERALD',evolutions:0x0832531c,tables:{species:0x3185c8,moves:0x31977c,baseStats:0x3203cc,items:0x5839a0,battleMoves:0x31c898,itemCount:377},pc:0x03005d94},
- {sha256:'2f978f635b9593f6ca26ec42481c53a6b39f6cddd894ad5c062c1419fac58825',code:'BPGE',revision:1,crc:3674205420,label:'LeafGreen US 1.1',engine:'firered',base:'leafgreen_rev1_retail',dexBase:'POKEDEX_LEAFGREEN_REV1',evolutions:0x082597a4},
- {sha256:'0d80909998a901c7edef5942068585bc855a85aec7e083aa6aeff84a5b2f8ec0',code:'AXVE',revision:1,crc:1633949046,label:'Ruby US 1.1',engine:'emerald',base:'ruby',dexBase:'POKEDEX_RUBY',evolutions:0x08203b80},
- {sha256:'02ca41513580a8b780989dee428df747b52a0b1a55bec617886b4059eb1152fb',code:'AXPE',revision:2,crc:2630107406,label:'Sapphire US 1.2',engine:'emerald',base:'sapphire',dexBase:'POKEDEX_SAPPHIRE',evolutions:0x08203b10},
-].map(p=>Object.freeze({...p,...(p.tables?{tables:Object.freeze(p.tables)}:{})})));
+ {sha256:'2f978f635b9593f6ca26ec42481c53a6b39f6cddd894ad5c062c1419fac58825',code:'BPGE',revision:1,crc:3674205420,label:'LeafGreen US 1.1',engine:'firered',base:'leafgreen_rev1_retail',dexBase:'POKEDEX_LEAFGREEN_REV1',evolutions:0x082597a4,tables:{species:0x245f2c,moves:0x2470e0,baseStats:0x2547d0,items:0x3daed4,battleMoves:0x250c50,itemCount:375},pc:0x03005010,itemSlotsRequireId:true},
+ {sha256:'0d80909998a901c7edef5942068585bc855a85aec7e083aa6aeff84a5b2f8ec0',code:'AXVE',revision:1,crc:1633949046,label:'Ruby US 1.1',engine:'emerald',base:'ruby',dexBase:'POKEDEX_RUBY',evolutions:0x08203b80,tables:{species:0x1f7184,moves:0x1f8338,baseStats:0x1fec30,items:0x3c5580,battleMoves:0x1fb144,itemCount:349},ownerSites:{species:[0xfa58,0xfb14],moves:[0x2e18c,0x4a40c],baseStats:[0x10b64,0x112bc],items:[0xa9910,0xa9b44],battleMoves:[0xca54,0x10cf4]},itemSlotsRequireId:true},
+ {sha256:'02ca41513580a8b780989dee428df747b52a0b1a55bec617886b4059eb1152fb',code:'AXPE',revision:2,crc:2630107406,label:'Sapphire US 1.2',engine:'emerald',base:'sapphire',dexBase:'POKEDEX_SAPPHIRE',evolutions:0x08203b10,tables:{species:0x1f7114,moves:0x1f82c8,baseStats:0x1febc0,items:0x3c55dc,battleMoves:0x1fb0d4,itemCount:349},ownerSites:{species:[0xfa58,0xfb14],moves:[0x2e18c,0x4a40c],baseStats:[0x10b64,0x112bc],items:[0xa9910,0xa9b44],battleMoves:[0xca54,0x10cf4]},itemSlotsRequireId:true},
+].map(p=>Object.freeze({...p,...(p.tables?{tables:Object.freeze(p.tables)}:{}),...(p.ownerSites?{ownerSites:Object.freeze(Object.fromEntries(Object.entries(p.ownerSites).map(([k,v])=>[k,Object.freeze(v)])))}:{})})));
 export const POKEDAISY_KIT_PROFILES=stock;
 const SIZE=0x1000000, BASE=0x08000000, SPECIES=412, MOVES=355, MAX_ROM=0x2000000;
 const enc=new TextEncoder(),hex=(n,w=8)=>n.toString(16).padStart(w,'0'),ascii=b=>String.fromCharCode(...b);
@@ -71,7 +72,8 @@ function checkAllowedChanges(original,final,p){
   return {nameRows:0,speciesRows:0,moveRows:0,itemRows:0,evolutionRows:0,changedBytes:0};
  }
  const t=p.tables;
- for(const [key,at] of Object.entries({species:324,moves:328,baseStats:444,items:456,battleMoves:460})){
+ const ownerSites=p.ownerSites??{species:[324],moves:[328],baseStats:[444],items:[456],battleMoves:[460]};
+ for(const [key,sites] of Object.entries(ownerSites))for(const at of sites){
   if(ptr(original,at)!==t[key]||ptr(final,at)!==t[key])fail('A data table moved or its owner changed. This kit only accepts the reviewed fixed layout.');
  }
  const ranges=[],counts={nameRows:0,speciesRows:0,moveRows:0,itemRows:0,evolutionRows:0,changedBytes:0};
@@ -92,6 +94,7 @@ function checkAllowedChanges(original,final,p){
  }
  for(let i=1;i<t.itemCount;i++){
   const a=t.items+i*44;
+  if(p.itemSlotsRequireId&&new DataView(original.buffer,original.byteOffset,original.byteLength).getUint16(a+14,true)!==i)continue;
   row(a,a+14,'nameRows',checkName);
   row(a+16,a+18,'itemRows',()=>{});
  }
@@ -167,7 +170,8 @@ export async function makePokedaisyKit(source,final,options){
  const evolution=derivePokedaisyEvolutionLayout(target,{table:profile.evolutions,itemCount:profile.tables?.itemCount});
  if(facts.code!==profile.code||facts.revision!==profile.revision)fail('ROM identity changed.');
  const lines=['format = 1','','[kit]','id = '+quoted(info.id),'name = '+quoted(info.name),'author = '+quoted(info.author),'version = '+info.version,'','[game]','title = '+quoted(info.title),...(info.gameVersion?['version = '+quoted(info.gameVersion)]:[]),'engine = '+quoted(profile.engine),'code = '+quoted(facts.code),'sha1 = ['+[...new Set([facts.sha1,facts.gameSha1])].map(quoted).join(', ')+']','crc32 = '+quoted(facts.crc32),'size = '+facts.size,'','[config]','base = '+quoted(profile.base)];
- if(profile.tables)lines.push('pokemonStoragePtr = 0x'+hex(profile.pc),'shinyBelow = 8');
+ if(profile.pc!==undefined)lines.push('pokemonStoragePtr = 0x'+hex(profile.pc));
+ if(profile.tables)lines.push('shinyBelow = 8');
  lines.push(...evolutionToml(evolution,profile.dexBase));
  if(profile.tables){
   const t=profile.tables;

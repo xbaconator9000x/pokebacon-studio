@@ -101,6 +101,25 @@ try{
  const beforeRejected=context.pages().length;let rejectedDownload=false;const unexpected=()=>{rejectedDownload=true};page.on('download',unexpected);
  await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('probe cannot be represented'));page.off('download',unexpected);assert.equal(rejectedDownload,false);assert.equal(context.pages().length,beforeRejected);assert(await page.locator('#pdKitExport').isEnabled());
  console.log('PASS actual mobile PokéDaisy validated final-table probe Lv16/Lv17, exact ZIP and blocked unrepresentable evolution');
+ // Optional private originals exercise the production profile pins without
+ // test injection or network uploads. Hosted synthetic workflows still run.
+ const {POKEDAISY_KIT_PROFILES:reviewedPD}=await import('../dist/pokedaisy-kit.js');
+ for(const p of reviewedPD.filter(p=>['BPGE','AXVE','AXPE'].includes(p.code))){
+  const path=process.env['PB_PD_'+p.code];if(!path)continue;
+  const original=fs.readFileSync(path);assert.equal(createHash('sha256').update(original).digest('hex'),p.sha256);
+  const edited=Buffer.from(original);edited[p.tables.baseStats+28]=99;edited.writeUInt16LE(17,p.evolutions-0x08000000+5*8+2);
+  await page.locator('#pdKitBase').setInputFiles({name:'original.gba',mimeType:'application/octet-stream',buffer:original});
+  await page.locator('#pdKitFinal').setInputFiles({name:'final.gba',mimeType:'application/octet-stream',buffer:edited});
+  const received=page.waitForEvent('download');await page.locator('#pdKitExport').click();const result=await received;
+  await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('Evolution probe Lv 17 ·'));
+  const zip=fs.readFileSync(await result.path()),len=zip.readUInt32LE(18),start=30+zip.readUInt16LE(26)+zip.readUInt16LE(28),manifest=zip.subarray(start,start+len).toString('utf8');
+  assert(manifest.includes(createHash('sha1').update(edited).digest('hex')));assert(manifest.includes('base = "'+p.base+'"'));assert(manifest.includes('itemCount = '+p.tables.itemCount));assert(manifest.includes('probeLevel = 17'));
+  const rejected=Buffer.from(edited);rejected[p.ownerSites?.species[0]??324]^=4;
+  await page.locator('#pdKitFinal').setInputFiles({name:'moved-table.gba',mimeType:'application/octet-stream',buffer:rejected});
+  await page.locator('#pdKitExport').click();await page.waitForFunction(()=>document.querySelector('#pdKitStatus').textContent.includes('owner changed'));
+  assert(await page.locator('#pdKitExport').isEnabled());console.log('PASS exact private '+p.label+' mobile PokéDaisy changed-data ZIP and modified owner rejection');
+ }
+
 
  await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);
  await page.evaluate(async()=>{

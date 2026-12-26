@@ -85,7 +85,8 @@ for(const p of POKEDAISY_KIT_PROFILES){
    const evolved=final.slice(),ev=new DataView(evolved.buffer),evo=p.evolutions-0x08000000+5*8;
    ev.setUint16(evo+2,17,true);const changedEvo=await makePokedaisyKit(src,evolved,md);assert.equal(changedEvo.evolution.probeLevel,17);assert.equal(changedEvo.edits.evolutionRows,1);assert.match(changedEvo.manifest,/probeLevel = 17/);assert(!changedEvo.manifest.includes('probeLevel = 16'));
    ev.setUint16(evo+4,3,true);await assert.rejects(makePokedaisyKit(src,evolved,md),/probe cannot be represented/);assert.ok(text.includes('itemCount = '+p.tables.itemCount));assert.ok(!text.includes('BULBASAUR'));
-   const pointer=final.slice();pointer[324]^=4;await assert.rejects(makePokedaisyKit(src,pointer,md),/owner changed/);
+   if(p.ownerSites){assert(!text.includes('pokemonStoragePtr'));const owner2=final.slice();owner2[p.ownerSites.items[1]]^=4;await assert.rejects(makePokedaisyKit(src,owner2,md),/owner changed/);const dummy=final.slice(),bad= p.tables.items+348*44+16;dummy[bad]^=1;await assert.rejects(makePokedaisyKit(src,dummy,md),/Unverified edit/);}else assert.ok(text.includes('pokemonStoragePtr'));
+   const pointer=final.slice();pointer[p.ownerSites?.species[0]??324]^=4;await assert.rejects(makePokedaisyKit(src,pointer,md),/owner changed/);
    const unrelated=final.slice();unrelated[0x200]^=1;await assert.rejects(makePokedaisyKit(src,unrelated,md),/Unverified edit/);
    const noTerm=final.slice();noTerm.fill(187,p.tables.species+11,p.tables.species+22);await assert.rejects(makePokedaisyKit(src,noTerm,md),/unterminated/);
    const badType=final.slice();badType[p.tables.baseStats+28+6]=255;await assert.rejects(makePokedaisyKit(src,badType,md),/Invalid base stats/);
