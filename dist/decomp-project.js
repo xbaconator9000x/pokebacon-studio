@@ -340,12 +340,40 @@ export function porymapPrefabSource(files){
 export function parsePorymapPrefabs(input){
  const src=typeof input==='string'?input:strictDec.decode(input);if(src.length>1024*1024)mapError('Prefab library exceeds 1 MiB.');
  const doc=strictJSON(new Map([['prefabs.json',enc.encode(src)]]),'prefabs.json').parsed;
- if(!Array.isArray(doc)||!doc.length||doc.length>256)mapError('Use a Porymap prefab array with 1–256 selections.');
+ if(!Array.isArray(doc)||doc.length>256)mapError('Use a Porymap prefab array with 0–256 selections.');
  let total=0;return doc.map((p,i)=>{if(!p||typeof p.name!=='string'||p.name.length>200||typeof p.primary_tileset!=='string'||typeof p.secondary_tileset!=='string'||(p.primary_tileset&&!pathName(p.primary_tileset))||(p.secondary_tileset&&!pathName(p.secondary_tileset)))mapError('Invalid prefab '+(i+1)+' tileset/name.');
    const width=configInt(p.width),height=configInt(p.height);if(!int(width,1,128)||!int(height,1,128)||width*height>4096||!Array.isArray(p.metatiles)||!p.metatiles.length||(total+=p.metatiles.length)>32768)mapError('Invalid prefab size.');
    const seen=new Set(),cells=p.metatiles.map(c=>{if(!c)mapError('Invalid prefab cell.');const x=configInt(c.x),y=configInt(c.y),id=configInt(c.metatile_id),collision=configInt(c.collision),elevation=configInt(c.elevation),key=y*width+x;if(!int(x,0,width-1)||!int(y,0,height-1)||!int(id,0,1023)||!int(collision,0,3)||!int(elevation,0,15)||seen.has(key))mapError('Invalid or duplicate prefab cell.');seen.add(key);return{x,y,id,collision,elevation};});
    return{name:p.name,width,height,primaryTileset:p.primary_tileset,secondaryTileset:p.secondary_tileset,cells};
  });
+}
+// Capture a rectangular selection from the current source grid in Porymap's
+// data-only prefab format; the source map and all existing library rows remain unchanged.
+export function capturePorymapPrefab(view,blocks,{name,x,y,width,height},existing=null){
+ if(typeof name!=='string'||!name.trim()||name.length>200||!pathName(view.primaryTileset)||!pathName(view.secondaryTileset)||
+    !int(x,0,view.width-1)||!int(y,0,view.height-1)||!int(width,1,128)||!int(height,1,128)||width*height>4096||
+    x+width>view.width||y+height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Choose an in-bounds prefab rectangle and name with verified tilesets.');
+ const allowed=new Set(view.blocks.map(blockMetatile)),metatiles=[];
+ for(let dy=0;dy<height;dy++)for(let dx=0;dx<width;dx++){
+  const value=blocks[(y+dy)*view.width+x+dx];
+  if(!int(value,0,65535)||!allowed.has(blockMetatile(value)))mapError('Prefab contains a cell not verified on the original layout.');
+  metatiles.push({x:dx,y:dy,metatile_id:blockMetatile(value),collision:blockCollision(value),elevation:blockElevation(value)});
+ }
+ const row={name:name.trim(),width,height,primary_tileset:view.primaryTileset,secondary_tileset:view.secondaryTileset,metatiles};
+ const encoded=JSON.stringify(row);
+ // Append before the final array bracket after strict validation. Preserve all
+ // original rows verbatim, including unknown fields, escapes and formatting.
+ let next;
+ if(existing===null)next='['+encoded+']\n';
+ else {
+  if(typeof existing!=='string')mapError('Invalid existing prefab library.');
+  const parsed=parsePorymapPrefabs(existing);
+  if(parsed.some(p=>p.name===row.name))mapError('A prefab with this name already exists.');
+  const close=existing.lastIndexOf(']');
+  next=existing.slice(0,close)+(parsed.length?',':'')+encoded+existing.slice(close);
+ }
+ parsePorymapPrefabs(next);
+ return next;
 }
 export function stampPorymapPrefab(view,blocks,prefab,x,y){
  if(!prefab||!int(prefab.width,1,128)||!int(prefab.height,1,128)||prefab.width*prefab.height>4096||!Array.isArray(prefab.cells)||!prefab.cells.length||prefab.cells.length>prefab.width*prefab.height||!int(x,0,view.width-1)||!int(y,0,view.height-1)||x+prefab.width>view.width||y+prefab.height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Prefab must fit completely inside the selected layout.');

@@ -857,6 +857,26 @@ try{
  const prefabDownload=page.waitForEvent('download');await page.locator('#sourcePorymapPrefabsSave').click();assert.equal(fs.readFileSync(await (await prefabDownload).path(),'utf8'),poryPrefab);
  await page.locator('[data-source-tab="build"]').click();const poryDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPory=await readSourceZip(new Uint8Array(fs.readFileSync(await (await poryDownload).path())));assert.equal(new TextDecoder().decode(exportedPory.get('porymap.project.cfg')),poryCfg);assert.deepEqual(sourceMapView(exportedPory,'Town').blocks.slice(0,2),[0x5402,0x3001]);
  console.log('PASS actual mobile Porymap project CFG and prefab JSON import, stamp, cold reopen, exact prefab download and source ZIP');
+ await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ await page.locator('#sourceMapGrid').click({position:{x:12,y:12}});
+ await page.locator('details:has(#sourceMapPrefabCapture) summary').click();
+ await page.locator('#sourceMapPrefabName').fill('Town capture');await page.locator('#sourceMapPrefabWidth').fill('2');await page.locator('#sourceMapPrefabHeight').fill('2');
+ // Capture local unqueued changes without discarding those changes.
+ await page.locator('#sourceMapTile').selectOption('1');await page.locator('#sourceMapCellApply').click();
+ await page.locator('#sourceMapPrefabCapture').click();
+ assert.equal(await page.locator('#sourceMapTile').inputValue(),'1');
+ assert.equal(await page.locator('#sourceMapPrefab').inputValue(),'1');
+ const captured=await page.evaluate(()=>__releaseQA.project().sourceEngine.porymapPrefabsText);
+ assert.equal(captured.slice(0,poryPrefab.lastIndexOf(']')),poryPrefab.slice(0,poryPrefab.lastIndexOf(']')));
+ const captureRows=JSON.parse(captured);assert.equal(captureRows.length,2);assert.equal(captureRows[1].name,'Town capture');assert.equal(captureRows[1].metatiles[0].metatile_id,1);assert.equal(captureRows[1].metatiles[0].collision,1);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapPrefab').waitFor({state:'visible'});
+ assert.equal(await page.locator('#sourceMapTile').inputValue(),'2'); // draft was not queued
+ const captureDownload=page.waitForEvent('download');await page.locator('#sourcePorymapPrefabsSave').click();assert.equal(fs.readFileSync(await (await captureDownload).path(),'utf8'),captured);
+ await page.locator('#sourceMapPrefab').selectOption('1');await page.locator('#sourceMapPrefabStamp').click();await page.locator('#sourceMapQueue').click();assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].cells[0].after),0x5401);
+ // Restore existing map edit for later tests.
+ await page.evaluate(()=>__releaseQA.change(()=>{__releaseQA.project().sourceEngine.mapEdits[0].cells[0].after=0x5402;}));
+ console.log('PASS actual mobile Porymap prefab capture, local draft retention, existing JSON preservation, cold reload, download and stamp');
+
 
  await page.evaluate(()=>__releaseQA.source().open('sourcePalettes'));await page.locator('#sourcePaletteSlot').waitFor({state:'visible'});await page.locator('#sourcePaletteSlot').selectOption('1');
  const paletteACT=Buffer.from(Array.from({length:256},(_,i)=>[i,(i+1)%256,(i+2)%256]).flat());await page.locator('#sourcePaletteFile').setInputFiles({name:'art.act',mimeType:'application/octet-stream',buffer:paletteACT});await page.locator('#sourcePaletteBankIndex').waitFor({state:'visible'});await page.locator('#sourcePaletteBankIndex').selectOption('1');await page.locator('#sourcePaletteBankApply').click();assert.equal(await page.locator('#sourcePaletteColor0').inputValue(),'#101112');

@@ -161,7 +161,8 @@
       "requirement": "Prefab save/import/export across projects with tile/tileset mapping",
       "status": "not_verified",
       "evidence": [
-        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified."
+        "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified.",
+        "Source rectangular prefab capture with native cell fields, original library rows preserved, project history/store and Porymap JSON download/stamp; docs/feature-audit/PORYMAP_PREFAB_CAPTURE_DEV.md. Full parity unverified."
       ]
     },
     {
