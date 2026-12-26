@@ -218,12 +218,16 @@
         "status": "partial_source_verified",
         "source": [
           "dist/hma-pointer-navigation.js",
-          "dist/rom-writer.js"
+          "dist/rom-writer.js",
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js"
         ],
         "tests": [
-          "tests/hma-pointer-repoint.test.js"
+          "tests/hma-pointer-repoint.test.js",
+          "tests/hma-text-relocation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
         ],
-        "limitations": "Verified same-count table copy-on-write and explicit pointer-site repoint; no automatic expansion or generalized bytecode owner analysis."
+        "limitations": "Verified same-count table copy-on-write and explicit pointer-site repoint; no automatic expansion or generalized bytecode owner analysis. Reviewed longer plain native GBA text relocation adds explicit direct-pointer confirmation and copy-on-write; computed ownership and stock gameplay remain unverified."
       }
     },
     {
@@ -1094,12 +1098,16 @@
         "source": [
           "dist/native-hex-workspace.js",
           "dist/hma-hex-ui.js",
-          "dist/script-engine.js"
+          "dist/script-engine.js",
+          "dist/hma-pointer-navigation.js",
+          "dist/rom-writer.js"
         ],
         "tests": [
-          "tests/hma-hex-reviewed-replace.test.js"
+          "tests/hma-hex-reviewed-replace.test.js",
+          "tests/hma-text-relocation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
         ],
-        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only."
+        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only. Reviewed longer plain native GBA text relocation adds explicit direct-pointer confirmation and copy-on-write; computed ownership and stock gameplay remain unverified."
       }
     },
     {
@@ -1134,7 +1142,21 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-pointer-navigation.js",
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/rom-writer.js"
+        ],
+        "tests": [
+          "tests/hma-text-relocation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Guarded copy-on-write for longer plain native GBA text, with exact original-byte and explicit direct packed/aligned pointer review, cold-project state, allocation rollback and conflict guards. Dynamic/offset/interior pointers, compressed strings, advanced tokens and stock-native behavior remain unverified."
+      }
     },
     {
       "id": "HMA-TXT-04",

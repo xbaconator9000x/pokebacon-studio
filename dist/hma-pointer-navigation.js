@@ -267,11 +267,86 @@ function commitOutputRepoints(target,trial){
  for(const name of ['bytes','writes','allocations','cursor','freeSpans','immutablePools','sourcePointerSites','reusedBytes'])
   if(Object.hasOwn(trial,name))target[name]=trial[name];
 }
+// Native text growth is copy-on-write. Source bytes plus every direct owner
+// are reviewed explicitly; dynamic, offset and interior references fail closed.
+function strictTextBytes(value){
+ if(!(value instanceof Uint8Array)||value.length<2||value.length>4096||value.at(-1)!==255||
+  value.subarray(0,-1).some(v=>v===255||v===252||v===253))
+  throw Error('Use 1–4095 plain GBA text bytes and one final terminator; encoded control tokens are not supported in this relocation.');
+ return Array.from(value);
+}
+function textOwned(plan){return [{at:plan.address,width:plan.original.length},...plan.sites.map(at=>({at,width:4}))];}
+function tableOwned(plan){return [{at:plan.address,width:plan.length},...plan.sites.map(at=>({at,width:4})),...countRanges(plan),...(plan.engineSites||[]).map(s=>({at:s.at,width:2}))];}
+function anyOverlap(ranges,other){return ranges.some(a=>other.some(b=>intersects(a,b)));}
+function verifyTextPlan(project,id,source,plan,{queued=false}={}){
+ const original=strictTextBytes(Uint8Array.from(plan.original)),replacement=strictTextBytes(Uint8Array.from(plan.replacement));
+ if(!Array.isArray(plan.original)||!Array.isArray(plan.replacement)||original.some((v,i)=>v!==plan.original[i])||replacement.some((v,i)=>v!==plan.replacement[i])||
+    !Number.isInteger(plan.address)||plan.address<512||plan.address+original.length>source.length||replacement.length<=original.length)
+  throw Error('Choose a longer terminated replacement within the original GBA text range.');
+ if(original.some((v,i)=>source[plan.address+i]!==v))throw Error('Original text bytes do not match this source ROM.');
+ const validated=validatedRepointSites(project,id,source,plan.address,plan.sites,{length:original.length});
+ // Some byte patterns are not pointers. The user must affirm the candidate
+ // set; do not treat raw scanning as semantic proof.
+ const sites=validated.sites;
+ const owned=textOwned({...plan,sites});
+ if(owned.some((a,i)=>owned.slice(i+1).some(b=>intersects(a,b))))throw Error('Text and pointer byte ranges overlap.');
+ if((hexState(project,id)?.patches||[]).some(p=>owned.some(r=>p.at>=r.at&&p.at<r.at+r.width)))
+  throw Error('A staged raw edit already owns the original text or its pointer.');
+ for(const at of sites)if(u32(source,at,new Map())!==BASE+plan.address)throw Error('An original pointer changed after review.');
+ const state=hexState(project,id);
+ if((state?.repoints||[]).some(p=>anyOverlap(owned,tableOwned(p))))throw Error('A queued table relocation overlaps the text or its pointers.');
+ if((state?.textRepoints||[]).some(p=>p!==plan&&anyOverlap(owned,textOwned(p))))throw Error('Another queued text relocation overlaps these bytes.');
+ if(!queued&&(state?.textRepoints||[]).length>=32)throw Error('At most 32 text relocations per source ROM.');
+ return {address:plan.address,original,replacement,sites};
+}
+export function previewTextRepoint(project,id,source,{address,original,replacement}){
+ const a=strictTextBytes(original),b=strictTextBytes(replacement);
+ if(!Number.isInteger(address)||address<512||address+a.length>source.length||a.some((v,i)=>source[address+i]!==v))
+  throw Error('Original text bytes do not match this source ROM.');
+ const refs=findROMReferences(project,id,source,address,{limit:65,scanUnaligned:true});
+ if(!refs.length||refs.length>64||refs.some(r=>r.kind==='hma-offset-pointer'))
+  throw Error('Text relocation requires 1–64 direct candidate pointers; offset pointers or excessive/missing users are unsupported.');
+ const plan=verifyTextPlan(project,id,source,{address,original:a,replacement:b,sites:refs.map(r=>r.at)});
+ return {sourceId:id,...plan,candidates:refs.map(r=>({at:r.at,kind:r.kind,owner:r.owner}))};
+}
+export function stageTextRepoint(project,id,source,review,approvedSites){
+ if(!review||review.sourceId!==id||!Array.isArray(approvedSites)||approvedSites.length!==review.sites?.length||
+    new Set(approvedSites).size!==approvedSites.length||review.sites.some(at=>!approvedSites.includes(at)))
+  throw Error('Review and confirm every direct pointer on the same original ROM.');
+ const current=previewTextRepoint(project,id,source,{address:review.address,original:Uint8Array.from(review.original),replacement:Uint8Array.from(review.replacement)});
+ if(JSON.stringify(current)!==JSON.stringify(review))throw Error('Text or pointer candidates changed after review; reopen the preview.');
+ const {address,original,replacement,sites}=current;
+ project.hexStudio??={version:1,sources:{}};project.hexStudio.sources??={};project.hexStudio.sources[id]??={patches:[],tables:[],hmaToml:''};
+ const state=hexState(project,id);state.textRepoints??=[];state.textRepoints.push({address,original,replacement,sites});return state.textRepoints.length;
+}
+export function discardTextRepoint(project,id,address){
+ const state=hexState(project,id),plans=state?.textRepoints||[],next=plans.filter(p=>p.address!==address);
+ if(next.length===plans.length)throw Error('The queued text relocation no longer exists.');
+ state.textRepoints=next;
+}
+
 export function installSafeTableRepoints(project,id,source,output){
- const queued=hexState(project,id)?.repoints||[];
- if(!queued.length)return[];
+ const queued=hexState(project,id)?.repoints||[],texts=hexState(project,id)?.textRepoints||[];
+ if(!queued.length&&!texts.length)return[];
  if(!output?.bytes||!Array.isArray(output.writes)||!Array.isArray(output.allocations)||typeof output.allocate!=='function'||typeof output.int!=='function')throw Error('Native writer with tracked allocations is required for safe repoints.');
- if(queued.length>32)throw Error('Too many source table repoints.');
+ if(queued.length>32||texts.length>32)throw Error('Too many source table or text repoints.');
+ const textReviews=texts.map(plan=>verifyTextPlan(project,id,source,plan,{queued:true}));
+ for(const plan of textReviews)for(const range of textOwned(plan)){
+  if(output.writes.some(w=>range.at<w.address+w.length&&range.at+range.width>w.address)||
+    source.subarray(range.at,range.at+range.width).some((v,i)=>output.bytes[range.at+i]!==v))
+   throw Error('Other native edits own the reviewed text or its pointer at 0x'+range.at.toString(16).toUpperCase());
+ }
+ // Compiler allocations and edits can introduce new direct users that were
+ // absent from the original source review. Scan each written span with a
+ // three-byte halo for packed words; never silently leave such a user behind.
+ for(const plan of textReviews)for(const write of output.writes){
+  for(let at=Math.max(0,write.address-3),end=Math.min(output.bytes.length-3,write.address+write.length);at<end;at++){
+   const hi=output.bytes[at+3];if(hi!==8&&hi!==9)continue;
+   const target=((output.bytes[at]|output.bytes[at+1]<<8|output.bytes[at+2]<<16|hi<<24)>>>0)-BASE;
+   if(target>=plan.address&&target<plan.address+plan.original.length)
+    throw Error('Another compiled resource introduces a new reference to reviewed GBA text.');
+  }
+ }
  const definitions=tableDefinitions(project,id,source),reviews=[];
  verifyLinkedExpansionGroups(project,id,source,queued,definitions);
  for(const p of queued.filter(x=>x.newCount!==undefined&&!x.linkedGroup)){
@@ -336,6 +411,11 @@ export function installSafeTableRepoints(project,id,source,output){
   }
   for(const site of plan.engineSites||[])trial.write(site.at,Uint8Array.of(plan.newCount));
   results.push({tableId:plan.tableId,oldAddress:plan.address,newAddress:address,bytes:copy.length,updatedPointers:sites.length,...(plan.newCount!==undefined?{oldCount,appendedRows:plan.newCount-oldCount,newCount:plan.newCount,countSite:plan.countSite,countFields:countRanges(plan).length,engineInstructions:(plan.engineSites||[]).length}:{})});
+ }
+ for(const plan of textReviews){
+  const address=trial.allocate(Uint8Array.from(plan.replacement),'Reviewed HMA GBA text');
+  for(const site of plan.sites)trial.int(site,BASE+address);
+  results.push({kind:'text',tableId:'text@'+plan.address.toString(16),oldAddress:plan.address,newAddress:address,bytes:plan.replacement.length,updatedPointers:plan.sites.length});
  }
  commitOutputRepoints(output,trial);
  return results;

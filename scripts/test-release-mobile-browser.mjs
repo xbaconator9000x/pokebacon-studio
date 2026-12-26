@@ -422,6 +422,7 @@ try{
   const {syntheticROM}=await import('/__fixture.mjs'),{GbaMaps}=await import('/rom.js'),{encodeScriptText}=await import('/script-engine.js');
   const rom=syntheticROM();rom.set([65,66,65,66],0x1E010);
   const gameText=encodeScriptText('Hello');rom.set(gameText,0x1E060);rom.set(gameText,0x1E080);
+  rom.set(encodeScriptText('Goodbye'),0x1E0C0);const pointers=new DataView(rom.buffer,rom.byteOffset,rom.byteLength);pointers.setUint32(0x1E0A1,0x0801E0C0,true);pointers.setUint32(0x1E0B0,0x0801E0C0,true);
   const reader=await new GbaMaps(rom,'Reviewed-fixture.gba').discover();
   __releaseQA.attachROM(reader,'hma-reviewed-fixture');globalThis.__hmaFixtureBytes=Array.from(reader.bytes);
   await __releaseQA.openWorkspace('hex');return Array.from(gameText);
@@ -460,6 +461,35 @@ try{
  await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-reviewed-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-reviewed-reimport');await __releaseQA.openWorkspace('hex');},Array.from(exported));
  await gotoHex('0x1E010');assert.equal(await readRange('0x1E010',4),'45 46 45 46');const world=await page.evaluate(async()=>Array.from((await import('/script-engine.js')).encodeScriptText('World')));assert.equal(await readRange('0x1E060',world.length),hexOf(world));assert.equal(await readRange('0x1E080',world.length),hexOf(world));
  await page.screenshot({path:path.join(screens,'hma-reviewed-reimport-412.png')});console.log('PASS actual mobile HMA staged read, ASCII/GBA search/replacement, invalidation, app history, IndexedDB reload and exact export/reimport');
+ // Same real application, new copy-on-write text growth, two explicitly
+ // reviewed native owners (one packed), with real export and reimport.
+ await makeHexFixture();await gotoHex('0x1E0C0');await page.locator('#hmaTextGrow').click();
+ assert.equal((await page.locator('#hmaGrowAt').inputValue()).toUpperCase(),'0X1E0C0');
+ await page.locator('#hmaGrowOriginal').fill('Goodbye');await page.locator('#hmaGrowReplacement').fill('Goodbye, and have a wonderful day!');
+ await page.locator('#hmaGrowPreview').click();assert.match(await page.locator('#hmaGrowSummary').innerText(),/2 direct pointer candidate/);
+ assert.equal(await page.locator('#hmaGrowApply').isDisabled(),true);
+ await page.locator('[data-hma-grow-owner]').first().check();assert.equal(await page.locator('#hmaGrowApply').isDisabled(),true);
+ await page.locator('[data-hma-grow-owner]').last().check();assert.equal(await page.locator('#hmaGrowApply').isEnabled(),true);
+ await page.locator('#hmaGrowReplacement').fill('Goodbye, and have a wonderful adventure!');
+ assert.equal(await page.locator('#hmaGrowApply').isDisabled(),true);assert.equal(await page.locator('[data-hma-grow-owner]').count(),0);
+ await page.locator('#hmaGrowPreview').click();for(const owner of await page.locator('[data-hma-grow-owner]').all())await owner.check();
+ await assertHexFit();await page.locator('#hmaGrowApply').click();
+ const queuedText=()=>page.evaluate(()=>__releaseQA.project().hexStudio?.sources?.['hma-reviewed-fixture']?.textRepoints||[]);
+ const plans=await queuedText();assert.equal(plans.length,1);assert.deepEqual(plans[0].sites,[0x1E0A1,0x1E0B0]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal((await queuedText()).length,0);await page.evaluate(()=>__releaseQA.redo());assert.deepEqual(await queuedText(),plans);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();assert.deepEqual(await queuedText(),plans);
+ await makeHexFixture();await page.locator('[data-hex-tab="changes"]').click();
+ assert.equal(await page.locator('[data-hma-text-discard]').count(),1);
+ const textDownloadPromise=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const textDownload=await textDownloadPromise;
+ const textExport=fs.readFileSync(await textDownload.path()),originalBytes=Buffer.from(await page.evaluate(()=>__hmaFixtureBytes));
+ const destination=textExport.readUInt32LE(0x1E0A1)-0x08000000;
+ assert.equal(textExport.readUInt32LE(0x1E0B0)-0x08000000,destination);
+ assert.notEqual(destination,0x1E0C0);assert.deepEqual([...textExport.slice(destination,destination+plans[0].replacement.length)],plans[0].replacement);
+ const exact=Buffer.alloc(textExport.length,255);originalBytes.copy(exact);for(const p of await staged())exact[p.at]=p.after;exact.writeUInt32LE(0x08000000+destination,0x1E0A1);exact.writeUInt32LE(0x08000000+destination,0x1E0B0);exact.set(plans[0].replacement,destination);assert.deepEqual(textExport,exact);
+ await page.evaluate(async bytes=>{const {GbaMaps}=await import('/rom.js');const reader=await new GbaMaps(Uint8Array.from(bytes),'Reimported-grown-fixture.gba').discover();__releaseQA.attachROM(reader,'hma-grown-reimport');await __releaseQA.openWorkspace('hex');},Array.from(textExport));
+ await gotoHex('0x'+destination.toString(16));assert.equal(await readRange('0x'+destination.toString(16),plans[0].replacement.length),hexOf(plans[0].replacement));
+ console.log('PASS actual mobile HMA longer text, explicit packed/direct ownership, invalidation, history, cold reopen, exact export/reimport');
+
  }
 
 

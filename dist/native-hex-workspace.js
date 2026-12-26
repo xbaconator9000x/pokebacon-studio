@@ -61,6 +61,21 @@ export function validateHexStudio(model){
    if(!item||typeof item.name!=='string'||!item.name.trim()||item.name!==item.name.trim()||item.name.length>64||/[\x00-\x1f\x7f]/.test(item.name)||!Number.isInteger(item.at)||item.at<0||item.at>=LIMIT||names.has(item.name.toLowerCase()))throw Error('Invalid or duplicated source ROM bookmark.');
    names.add(item.name.toLowerCase());
   }
+  const textRepoints=state.textRepoints||[];
+  if(!Array.isArray(textRepoints)||textRepoints.length>32)throw Error('Invalid saved GBA text relocation list.');
+  const textAddresses=new Set(),textSites=new Set();
+  for(const item of textRepoints){
+   const validText=arr=>Array.isArray(arr)&&arr.length>=2&&arr.length<=4096&&arr.at(-1)===255&&arr.slice(0,-1).every(v=>Number.isInteger(v)&&v>=0&&v<=254&&v!==252&&v!==253);
+   if(!item||!Number.isInteger(item.address)||item.address<512||!validText(item.original)||!validText(item.replacement)||
+      item.address+item.original.length>LIMIT||item.replacement.length<=item.original.length||
+      !Array.isArray(item.sites)||item.sites.length<1||item.sites.length>64||textAddresses.has(item.address))
+    throw Error('Invalid saved longer GBA text relocation.');
+   textAddresses.add(item.address);
+   for(const at of item.sites){
+    if(!Number.isInteger(at)||at<512||at+4>LIMIT||textSites.has(at))throw Error('Invalid or duplicate saved GBA text pointer.');
+    textSites.add(at);
+   }
+  }
   const repoints=state.repoints||[];
   if(!Array.isArray(repoints)||repoints.length>32)throw Error('Saved HMA table repoint list is invalid or exceeds its safe limit.');
   const usedSites=new Set(),usedTables=new Set();
