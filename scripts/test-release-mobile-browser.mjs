@@ -675,7 +675,7 @@ try{
   const files=new Map([['Makefile',enc('ROM_NAME = pokeemerald\n')],['src/main.c',enc('void main(void) {}')],['include/global.h',enc('')],
    ['include/global.fieldmap.h',enc('#define MAPGRID_METATILE_ID_MASK 0x3ff\n#define MAPGRID_COLLISION_MASK 0xC00\n#define MAPGRID_ELEVATION_MASK 0xF000\n')],
    ['data/maps/map_groups.json',enc('{"group_order":["gMapGroup_A"],"gMapGroup_A":["Town"]}')],
-   ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,blockdata_filepath:bin}]}))],
+   ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,primary_tileset:'gTileset_A',secondary_tileset:'gTileset_B',blockdata_filepath:bin}]}))],
    [bin,Uint8Array.of(1,0x30,2,0x34,2,0x30,1,0x30)],
    [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"object_events":[{"x":1,"y":0,"script":"Event_X"}]}\n')]]);
   await qa.source().attach(files,'Source map QA');await qa.source().open('maps');
@@ -698,6 +698,19 @@ try{
  const {readSourceZip}=await import('../dist/source-archive.js'),{sourceMapView}=await import('../dist/decomp-project.js');
  const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"object_events":[{"x":0,"y":1,"script":"Event_X"}]}\n');
  console.log('PASS actual mobile source map cell, header and event position, history, cold reopen and source ZIP readback');
+
+ await page.evaluate(()=>__releaseQA.source().open('maps'));
+ const poryCfg='# Porymap export\nbase_game_version=pokeemerald\nblock_metatile_id_mask=0x3ff\nprefabs_filepath=prefabs.json\n';
+ const poryPrefab='[{"name":"One tile","width":1,"height":1,"primary_tileset":"gTileset_A","secondary_tileset":"gTileset_B","metatiles":[{"x":0,"y":0,"metatile_id":1,"collision":0,"elevation":3}],"extra":"preserve"}]\n';
+ await page.locator('#sourcePorymapFile').setInputFiles({name:'porymap.project.cfg',mimeType:'text/plain',buffer:Buffer.from(poryCfg)});await page.locator('#sourcePorymapConfigSave').waitFor({state:'visible'});
+ await page.locator('#sourcePorymapFile').setInputFiles({name:'prefabs.json',mimeType:'application/json',buffer:Buffer.from(poryPrefab)});await page.locator('#sourceMapPrefab').waitFor({state:'visible'});
+ await page.locator('#sourceMapGrid').click({position:{x:36,y:12}});await page.locator('#sourceMapPrefabStamp').click();await page.locator('#sourceMapQueue').click();
+ const draft=await page.evaluate(()=>__releaseQA.project().sourceEngine);assert.equal(draft.porymapConfigText,poryCfg);assert.equal(draft.porymapPrefabsText,poryPrefab);assert.deepEqual(draft.mapEdits[0].cells,[{at:0,before:0x3001,after:0x5402},{at:1,before:0x3402,after:0x3001}]);
+ await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapPrefabStamp').waitFor({state:'visible'});
+ const prefabDownload=page.waitForEvent('download');await page.locator('#sourcePorymapPrefabsSave').click();assert.equal(fs.readFileSync(await (await prefabDownload).path(),'utf8'),poryPrefab);
+ await page.locator('[data-source-tab="build"]').click();const poryDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPory=await readSourceZip(new Uint8Array(fs.readFileSync(await (await poryDownload).path())));assert.equal(new TextDecoder().decode(exportedPory.get('porymap.project.cfg')),poryCfg);assert.deepEqual(sourceMapView(exportedPory,'Town').blocks.slice(0,2),[0x5402,0x3001]);
+ console.log('PASS actual mobile Porymap project CFG and prefab JSON import, stamp, cold reopen, exact prefab download and source ZIP');
+
 
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS mobile sprite tools, IndexedDB reload, event search, named-state branch creation, saved structure after reload and shared-script confirmation. Screenshots: '+screens);

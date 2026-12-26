@@ -6,7 +6,8 @@ const text = (files, path) => { const b = files.get(path); return b ? dec.decode
 const json = (files, path) => { const t = text(files, path); if (t == null) return null; try { return JSON.parse(t); } catch { return null; } };
 
 export function detectDecomp(files) {
-  if (!files.has('data/maps/map_groups.json') || !files.has('data/layouts/layouts.json')) return null;
+  let paths;try{paths=porymapPaths(files);}catch{return null;}
+  if (!files.has(paths.groups) || !files.has(paths.layouts)) return null;
   const make = text(files, 'Makefile') || '';
   const has = p => [...files.keys()].some(k => k.startsWith(p));
   let engine = 'pokeemerald';
@@ -17,7 +18,7 @@ export function detectDecomp(files) {
 }
 
 export function readMapGroups(files) {
-  const g = json(files, 'data/maps/map_groups.json'); if (!g) return [];
+  let paths;try{paths=porymapPaths(files);}catch{return [];}const g = json(files, paths.groups); if (!g) return [];
   const out = [];
   (g.group_order || []).forEach((label, group) => {
     (g[label] || []).forEach((name, index) => out.push({ group, index, groupLabel: label, name }));
@@ -26,8 +27,8 @@ export function readMapGroups(files) {
 }
 
 export function readDecompMaps(files) {
-  return readMapGroups(files).map(m => {
-    const j = json(files, `data/maps/${m.name}/map.json`);
+  let paths;try{paths=porymapPaths(files);}catch{return [];}return readMapGroups(files).map(m => {
+    const j = json(files, `${paths.maps}/${m.name}/map.json`);
     if (!j) return { ...m, missing: true };
     return {
       ...m, id: j.id, layout: j.layout, music: j.music, section: j.region_map_section, type: j.map_type,
@@ -39,7 +40,7 @@ export function readDecompMaps(files) {
 }
 
 export function readDecompLayouts(files) {
-  const l = json(files, 'data/layouts/layouts.json'); if (!l) return [];
+  let paths;try{paths=porymapPaths(files);}catch{return [];}const l = json(files, paths.layouts); if (!l) return [];
   return (l.layouts || []).filter(x => x && x.id).map(x => ({
     id: x.id, name: x.name, width: x.width, height: x.height,
     primaryTileset: x.primary_tileset, secondaryTileset: x.secondary_tileset,
@@ -115,7 +116,7 @@ function mapError(msg){throw Error('Source maps: '+msg);}
 function own(o,k){return Object.hasOwn(o,k);}
 function int(n,min,max){return Number.isInteger(n)&&n>=min&&n<=max;}
 function pathName(n){return typeof n==='string'&&/^[A-Za-z0-9_]+$/.test(n)&&n.length<=160;}
-function layoutPath(p){if(typeof p!=='string'||p.length>512||p.includes('\\')||!/^data\/layouts\/[A-Za-z0-9_./-]+\.bin$/.test(p)||p.split('/').some(x=>x==='.'||x==='..'||x===''))mapError('Unsupported layout path.');return p;}
+function layoutPath(p){safeRelative(p);if(!/\.bin$/i.test(p))mapError('Unsupported layout path.');return p;}
 function fileText(files,p){const b=files.get(p);if(!(b instanceof Uint8Array))mapError('Missing '+p+'.');return strictDec.decode(b);}
 function strictJSON(files,p){
   const src=fileText(files,p);if(src.length>4*1024*1024)mapError('JSON too large.');
@@ -139,30 +140,30 @@ function strictJSON(files,p){
 function editJSON(doc,changes){let src=doc.src;const edits=[];for(const {path,before,after} of changes){const key=JSON.stringify(path),span=doc.spans.get(key);if(!span||doc.values.get(key)!==before)mapError('Map JSON field changed; review again.');if(before===after)continue;edits.push({span,after});}
   edits.sort((a,b)=>b.span[0]-a.span[0]);let end=src.length;for(const {span:[a,b],after} of edits){if(b>end)mapError('Conflicting JSON edits.');src=src.slice(0,a)+JSON.stringify(after)+src.slice(b);end=a;}return enc.encode(src);
 }
-function mapMasks(files){
-  const p='include/global.fieldmap.h';const s=fileText(files,p).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
-  for(const [key,expected] of [['METATILE_ID',0x3ff],['COLLISION',0xc00],['ELEVATION',0xf000]]){
-    const found=[...s.matchAll(new RegExp('^\\s*#\\s*define\\s+MAPGRID_'+key+'_MASK\\b([^\\n]*)$','gm'))];
-    if(found.length!==1||!/^\s*(?:0[xX][0-9a-fA-F]+|\d+)\s*$/.test(found[0][1])||Number(found[0][1].trim())!==expected)mapError('Unsupported or ambiguous map masks; no writes attempted.');
+function mapMasks(files,paths=porymapPaths(files)){
+  const p=paths.fieldmap;const s=fileText(files,p).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  for(const [key,configKey,identKey,expected] of [['METATILE_ID','block_metatile_id_mask','define_mask_metatile',0x3ff],['COLLISION','block_collision_mask','define_mask_collision',0xc00],['ELEVATION','block_elevation_mask','define_mask_elevation',0xf000]]){
+    const symbol=paths.cfg.get('ident/'+identKey)||'MAPGRID_'+key+'_MASK';const mask=directDefine(s,symbol),over=paths.cfg.get(configKey),global=paths.cfg.get('global_constant/'+symbol);
+    if(mask!==expected||over!==undefined&&configInt(over)!==expected||global!==undefined&&configInt(global)!==expected)mapError('Unsupported or ambiguous map masks; no writes attempted.');
   }
   return true;
 }
 function sourceMapIndex(files){
-  mapMasks(files);
-  const groups=strictJSON(files,'data/maps/map_groups.json').parsed;
+  const paths=porymapPaths(files);mapMasks(files,paths);
+  const groups=strictJSON(files,paths.groups).parsed;
   if(!Array.isArray(groups.group_order)||new Set(groups.group_order).size!==groups.group_order.length)mapError('Invalid map group table.');
   const names=[];for(const label of groups.group_order){if(!pathName(label)||!Array.isArray(groups[label]))mapError('Unknown map group.');for(const name of groups[label]){if(!pathName(name))mapError('Invalid map directory.');names.push(name);}}
   if(!names.length||names.length>4096||new Set(names).size!==names.length)mapError('Ambiguous map directories.');
-  const layoutDoc=strictJSON(files,'data/layouts/layouts.json').parsed;if(!Array.isArray(layoutDoc.layouts))mapError('Missing layouts.');
+  const layoutDoc=strictJSON(files,paths.layouts).parsed;if(!Array.isArray(layoutDoc.layouts))mapError('Missing layouts.');
   const layouts=new Map();for(const l of layoutDoc.layouts){if(!l||!pathName(l.id)||layouts.has(l.id))mapError('Ambiguous layout IDs.');layouts.set(l.id,l);}
-  return {names,layouts};
+  return {names,layouts,paths};
 }
 export function sourceMapSupported(files){try{sourceMapIndex(files);return true;}catch{return false;}}
 export function sourceMapNames(files){return sourceMapIndex(files).names;}
-function mapDocument(files,name,index){if(!pathName(name)||!index.names.includes(name))mapError('Map not in the original source groups.');const path='data/maps/'+name+'/map.json',doc=strictJSON(files,path),j=doc.parsed;
+function mapDocument(files,name,index){if(!pathName(name)||!index.names.includes(name))mapError('Map not in the original source groups.');const path=index.paths.maps+'/'+name+'/map.json',doc=strictJSON(files,path),j=doc.parsed;
  if(!j||!pathName(j.id)||!pathName(j.layout)||!index.layouts.has(j.layout))mapError('Unknown map or layout.');return {path,doc,j};}
 function readCanonicalMap(files,name,index,checkOwners=true){
-  const {path,doc,j}=mapDocument(files,name,index),l=index.layouts.get(j.layout),w=l.width,h=l.height,blockdata=layoutPath(l.blockdata_filepath);
+  const {path,doc,j}=mapDocument(files,name,index),l=index.layouts.get(j.layout),w=l.width,h=l.height,blockdata=layoutPath(l.blockdata_filepath);if(!blockdata.startsWith(index.paths.layoutFolder+'/'))mapError('Layout binary is outside the configured layout folder.');
   if(!int(w,1,512)||!int(h,1,512)||w*h>CELLS_MAX)mapError('Unsupported map size.');
   const bytes=files.get(blockdata);if(!(bytes instanceof Uint8Array)||bytes.length!==2*w*h)mapError('Map.bin size differs from the layout.');
   const blocks=Array.from(readLayoutBlocks(files,{width:w,height:h,blockdata}));
@@ -174,7 +175,7 @@ function readCanonicalMap(files,name,index,checkOwners=true){
   }
   const header=Object.fromEntries(MAP_HEADER_FLAGS.filter(k=>typeof j[k]==='boolean').map(k=>[k,j[k]]));
   const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096)events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??list).slice(0,100)});});}
-  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,header,events,doc,path};
+  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,header,events,doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
 }
 export function sourceMapView(files,name){
   const m=readCanonicalMap(files,name,sourceMapIndex(files));const {doc,path,...view}=m;return view;
@@ -221,4 +222,65 @@ export function applySourceMapEdits(files,settings){
  }
  // Only publish after all rows pass; inputs are never mutated.
  const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,changedMaps};
+}
+
+
+// Porymap 6.3.1 writes a line-oriented key=value project config, and a
+// top-level array of sparse prefab metatile selections. Accept the generated
+// formats as data only; no scripts, external references, or code execute.
+export function parsePorymapConfig(input){
+ const src=typeof input==='string'?input:strictDec.decode(input);if(src.length>256*1024)mapError('Porymap config exceeds 256 KiB.');const vals=new Map();
+ for(const [i,line] of src.split(/\r?\n/).entries()){const s=line.split('#',1)[0].trim();if(!s)continue;const match=/^([^=]+)=(.*)$/.exec(s);if(!match)mapError('Invalid Porymap config line '+(i+1)+'.');const k=match[1].trim(),v=match[2].trim();if(!k||k.length>256||v.length>8192||vals.has(k))mapError('Invalid or duplicate Porymap config key: '+k);vals.set(k,v);}
+ return vals;
+}
+function safeRelative(p){if(typeof p!=='string'||!p||p.length>512||p.includes('\\')||p.includes('\0')||p.startsWith('/')||/^[a-z]:/i.test(p)||p.split('/').some(x=>!x||x==='.'||x==='..'))mapError('Use a safe relative project path.');return p;}
+function porymapPaths(files){
+ const cfg=files.has('porymap.project.cfg')?parsePorymapConfig(files.get('porymap.project.cfg')):new Map();
+ const entry=(k,d,folder=false)=>{const p=cfg.get('path/'+k)||d;return safeRelative(folder?p.replace(/\/+$/,''):p);};
+ const maps=entry('data_map_folders','data/maps',true),groups=entry('json_map_groups','data/maps/map_groups.json'),layouts=entry('json_layouts','data/layouts/layouts.json'),fieldmap=entry('global_fieldmap','include/global.fieldmap.h'),layoutFolder=entry('data_layouts_folders','data/layouts',true),constants=entry('constants_fieldmap','include/fieldmap.h');
+ return {cfg,maps,groups,layouts,fieldmap,layoutFolder,constants};
+}
+export function porymapLayoutEntry(files){return porymapPaths(files).layouts;}
+function configInt(v){if(typeof v==='number')return v;if(typeof v==='string'&&/^(?:0[xX][0-9a-fA-F]+|\d+)$/.test(v))return Number(v);return NaN;}
+function directDefine(s,key){if(!pathName(key))return null;const found=[...s.matchAll(new RegExp('^\\s*#\\s*define\\s+'+key+'\\b([^\\n]*)$','gm'))];if(found.length!==1)return null;const x=configInt(found[0][1].trim());return Number.isInteger(x)?x:null;}
+function porymapSplit(files,paths){const b=files.get(paths.constants);if(!(b instanceof Uint8Array))return null;const s=strictDec.decode(b).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');const key=paths.cfg.get('ident/define_metatiles_primary')||'NUM_METATILES_IN_PRIMARY',split=directDefine(s,key);if(!int(split,1,1023))return null;const override=paths.cfg.get('global_constant/'+key);if(override!==undefined&&configInt(override)!==split)return null;return split;}
+export function porymapPrefabSource(files){
+ const cfg=porymapPaths(files).cfg;const path=safeRelative(cfg.get('prefabs_filepath')||'prefabs.json');if(!/\.json$/i.test(path))mapError('Prefab path must be JSON.');
+ const bytes=files.get(path);return bytes?{path,text:strictDec.decode(bytes)}:null;
+}
+export function parsePorymapPrefabs(input){
+ const src=typeof input==='string'?input:strictDec.decode(input);if(src.length>1024*1024)mapError('Prefab library exceeds 1 MiB.');
+ const doc=strictJSON(new Map([['prefabs.json',enc.encode(src)]]),'prefabs.json').parsed;
+ if(!Array.isArray(doc)||!doc.length||doc.length>256)mapError('Use a Porymap prefab array with 1–256 selections.');
+ let total=0;return doc.map((p,i)=>{if(!p||typeof p.name!=='string'||p.name.length>200||typeof p.primary_tileset!=='string'||typeof p.secondary_tileset!=='string'||(p.primary_tileset&&!pathName(p.primary_tileset))||(p.secondary_tileset&&!pathName(p.secondary_tileset)))mapError('Invalid prefab '+(i+1)+' tileset/name.');
+   const width=configInt(p.width),height=configInt(p.height);if(!int(width,1,128)||!int(height,1,128)||width*height>4096||!Array.isArray(p.metatiles)||!p.metatiles.length||(total+=p.metatiles.length)>32768)mapError('Invalid prefab size.');
+   const seen=new Set(),cells=p.metatiles.map(c=>{if(!c)mapError('Invalid prefab cell.');const x=configInt(c.x),y=configInt(c.y),id=configInt(c.metatile_id),collision=configInt(c.collision),elevation=configInt(c.elevation),key=y*width+x;if(!int(x,0,width-1)||!int(y,0,height-1)||!int(id,0,1023)||!int(collision,0,3)||!int(elevation,0,15)||seen.has(key))mapError('Invalid or duplicate prefab cell.');seen.add(key);return{x,y,id,collision,elevation};});
+   return{name:p.name,width,height,primaryTileset:p.primary_tileset,secondaryTileset:p.secondary_tileset,cells};
+ });
+}
+export function stampPorymapPrefab(view,blocks,prefab,x,y){
+ if(!prefab||!int(prefab.width,1,128)||!int(prefab.height,1,128)||prefab.width*prefab.height>4096||!Array.isArray(prefab.cells)||!prefab.cells.length||prefab.cells.length>prefab.width*prefab.height||!int(x,0,view.width-1)||!int(y,0,view.height-1)||x+prefab.width>view.width||y+prefab.height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Prefab must fit completely inside the selected layout.');
+ if(!view.primaryTileset||!view.secondaryTileset||(prefab.primaryTileset&&prefab.primaryTileset!==view.primaryTileset)||(prefab.secondaryTileset&&prefab.secondaryTileset!==view.secondaryTileset))mapError('Prefab tilesets do not match the selected layout.');
+ const next=[...blocks],allowed=new Set(view.blocks.map(blockMetatile)),seen=new Set();
+ for(const c of prefab.cells){
+   if(!c||!int(c.x,0,prefab.width-1)||!int(c.y,0,prefab.height-1)||!int(c.id,0,1023)||!int(c.collision,0,3)||!int(c.elevation,0,15)||seen.has(c.y*prefab.width+c.x))mapError('Invalid prefab cell.');seen.add(c.y*prefab.width+c.x);
+   if(!allowed.has(c.id))mapError('Prefab uses a tile not yet verified on this original layout.');
+   if(!prefab.primaryTileset||!prefab.secondaryTileset){
+     if(!int(view.primarySplit,1,1023))mapError('Cannot verify wildcard prefab tilesets without the original bank split.');
+     if(c.id<view.primarySplit&&!prefab.primaryTileset||c.id>=view.primarySplit&&!prefab.secondaryTileset)mapError('Prefab omits the tileset identity of an occupied cell.');
+   }
+   next[(y+c.y)*view.width+x+c.x]=c.id|(c.collision<<10)|(c.elevation<<12);
+ }
+ return next;
+}
+export function validatePorymapFormats(s){
+ if(s?.porymapConfigText!==undefined){if(typeof s.porymapConfigText!=='string')mapError('Invalid Porymap project configuration.');parsePorymapConfig(s.porymapConfigText);}
+ if(s?.porymapPrefabsText!==undefined){if(typeof s.porymapPrefabsText!=='string')mapError('Invalid Porymap prefab library.');parsePorymapPrefabs(s.porymapPrefabsText);}
+}
+export function applyPorymapConfig(files,s){
+ if(s?.porymapConfigText===undefined)return files;
+ validatePorymapFormats(s);const next=new Map(files);next.set('porymap.project.cfg',enc.encode(s.porymapConfigText));
+ // Standalone config import is only applied if the project paths and masks
+ // can actually be read. No host path resolution, fallback, or script loading.
+ const index=sourceMapIndex(next);for(const name of index.names)mapDocument(next,name,index);for(const l of index.layouts.values()){const path=layoutPath(l.blockdata_filepath);if(!path.startsWith(index.paths.layoutFolder+'/')||!next.has(path))mapError('Configured layout binary is missing or outside the layout folder.');}return next;
 }
