@@ -64,3 +64,17 @@ test('mirrored source edits survive project history, export report and reimport 
  const raw=await readSourceZip(new Uint8Array(await makeZip([...out.files]).arrayBuffer()));assert.equal(sourceMapView(raw,'Town').connections[0].offset,1);assert.equal(sourceMapView(raw,'Neighbor').connections[0].offset,-1);
  for(const path of [bin,otherBin,layout])assert.deepEqual(raw.get(path),files.get(path));
 });
+test('explicit native border geometry, shared consent, stale and flag guards, exact ZIP roundtrip',async()=>{
+ const f=fixture(true),p='data/layouts/Town/border.bin',l=JSON.parse(t(f.get(layout)));
+ Object.assign(l.layouts[0],{border_width:2,border_height:2});f.set(layout,b(JSON.stringify(l)));
+ f.set(p,Uint8Array.of(1,0x34,1,0,1,0,1,0));
+ const v=sourceMapView(f,'Town');assert.deepEqual(v.border.owners,['Town','Alias']);
+ const borderBlocks=v.border.blocks.slice();borderBlocks[0]=0x3402;
+ assert.throws(()=>snapshotSourceMapEdit(v,{borderBlocks}),/shared border/);
+ const e=snapshotSourceMapEdit(v,{borderBlocks,allowSharedBorder:true});
+ const out=applySourceMapEdits(f,{mapEdits:[e]});assert.deepEqual([...out.files.get(p)],[2,0x34,1,0,1,0,1,0]);
+ for(const [k,x] of f)if(k!==p)assert.equal(out.files.get(k),x,k);
+ const bytes=await makeZip([...out.files]).arrayBuffer();assert.equal(sourceMapView(await readSourceZip(new Uint8Array(bytes)),'Alias').border.blocks[0],0x3402);
+ assert.throws(()=>applySourceMapEdits(out.files,{mapEdits:[e]}),/border changed/);
+ assert.throws(()=>applySourceMapEdits(f,{mapEdits:[{...e,border:{...e.border,cells:[{...e.border.cells[0],after:2}]}}]}),/unsupported metatile or flags/);
+});
