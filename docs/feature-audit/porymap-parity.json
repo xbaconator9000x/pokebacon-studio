@@ -32,7 +32,8 @@
       "evidence": [
         "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified.",
         "Partial Porymap 6.3.1 project config and sparse prefab JSON import/stamp/export; docs/feature-audit/PORYMAP_FORMATS_DEV.md. Full parity unverified.",
-        "Partial source tileset palette format import, exact shared-owner source writeback and JASC export; docs/feature-audit/PORYMAP_PALETTE_DEV.md. Full parity not verified."
+        "Partial source tileset palette format import, exact shared-owner source writeback and JASC export; docs/feature-audit/PORYMAP_PALETTE_DEV.md. Full parity not verified.",
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
       ]
     },
     {
@@ -46,7 +47,8 @@
       "requirement": "Atomic undo/reopen/export, discard unsaved additions, no unrelated changes",
       "status": "not_verified",
       "evidence": [
-        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified."
+        "Partial fixed-layout decomp source adapter and existing Engine & source tab: docs/feature-audit/PORYMAP_SOURCE_MAP_DEV.md. Full parity not verified.",
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
       ]
     },
     {
@@ -365,7 +367,9 @@
       ],
       "requirement": "8x8 indexed tile/metatile editing, flip/palette and true 2/3 layers",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-TIL-02",
@@ -386,7 +390,9 @@
       ],
       "requirement": "Tileset creation, count/graphics growth and safe capacity",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded original-count Advance Map 1.92 .bvd source bank import/export, RSE/FRLG vanilla attribute layouts, shared-owner project history and exact source writeback; docs/feature-audit/PORYMAP_BVD_DEV.md. Full parity not verified."
+      ]
     },
     {
       "id": "PM-TIL-04",

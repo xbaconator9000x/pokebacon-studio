@@ -864,12 +864,17 @@
         "dist/world-model.js",
         "dist/rom-import.js",
         "dist/rom-writer.js",
-        "dist/crop-model.js"
+        "dist/crop-model.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js",
+        "docs/feature-audit/PORYMAP_BVD_DEV.md"
       ],
       "testEvidence": [
         "tests/map-seams.test.js",
         "tests/model.test.js",
-        "tests/map-border.test.js"
+        "tests/map-border.test.js",
+        "tests/porymap-bvd-interchange.test.js",
+        "scripts/test-release-mobile-browser.mjs"
       ],
       "dependencies": [
         "REL"
@@ -885,7 +890,7 @@
       ],
       "verification": {
         "implemented": false,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix. Bounded Advance Map 1.92 BVD bank source writeback and source history tests pass; native compile/gameplay not established.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false

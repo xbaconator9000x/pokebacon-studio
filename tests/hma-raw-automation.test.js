@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {sha256,sha256Small} from '../dist/sha256.js';
 import {hmaSourceFingerprint,parseHmaRawAutomation,previewHmaRawAutomation,applyReviewedHmaRawAutomation,exportHmaRawAutomation} from '../dist/hma-raw-automation.js';
 import {importHMAToml,hmaMetadata,fixedNumericHMATable,saveTableDefinition,tableRecord} from '../dist/hma-table-workspace.js';
 import {stageROMHex,stageROMHexBatch,hexState,installROMHexEdits,validateHexStudio} from '../dist/native-hex-workspace.js';
@@ -52,7 +53,7 @@ test('HMA official decimal-row/field navigation uses the exact source TOML and s
  assert.equal(tableRecord(p,sourceId,rom,table,1).values.power,0x1234);assert.equal(tableRecord(p,sourceId,rom,table,2).values.signed,-1);
  const expected=rom.slice();expected.set([52,18],0x40c);expected.set([255,255,255,255],0x419);expected[0x490]=170;
  const output={bytes:rom.slice(),write(at,bytes){this.bytes.set(bytes,at);}};installROMHexEdits(p,sourceId,rom,output);assert.deepEqual(output.bytes,expected);
- assert.throws(()=>exportHmaRawAutomation(p,sourceId,rom,sha),/typed-table/); // use ROM/binary patch until field-aware export is implemented
+ const portable=exportHmaRawAutomation(p,sourceId,rom,sha);assert.match(portable,/@data.demo\/1\/power @!put\(3412\)/);assert.match(portable,/@data.demo\/2\/signed @!put\(FFFFFFFF\)/);
 });
 test('typed HMA field import refuses widths, pointers, overlaps, ambiguous metadata and foreign owners atomically',()=>{
  const rom=fixture(),sha=hash(rom),p={},toml='[[NamedAnchors]]\nName = "data.demo"\nAddress = 0x400\nFormat = "[hp. power: pointer<>]2"\n';
@@ -67,3 +68,27 @@ test('typed HMA field import refuses widths, pointers, overlaps, ambiguous metad
  importHMAToml(p,sourceId,rom,toml);hexState(p,sourceId).tables.push({name:'another',address:0x401,stride:2,count:1,fields:[{name:'x',type:'u16',offset:0}]});
  assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,'@data.demo/0/power @!put(1122)',sha),/typed-table/);
 });
+
+test('named HMA field export reconstructs full numeric encodings and binds exact paired TOML',()=>{
+ const rom=fixture(),sha=hash(rom),p={},toml='[[NamedAnchors]]\nName = "data.demo"\nAddress = 0x400\nFormat = "[hp. power: pointer<>]3"\n';
+ rom[0x402]=0x12;const digest=hash(rom);importHMAToml(p,sourceId,rom,toml);
+ const meta=hmaMetadata(p,sourceId,rom),table=fixedNumericHMATable(meta.anchors[0],rom.length,{anchors:meta.anchors});saveTableDefinition(p,sourceId,rom,table);
+ stageROMHex(p,sourceId,rom,0x401,Uint8Array.of(0x34));stageROMHex(p,sourceId,rom,0x408,Uint8Array.of(0x56));stageROMHex(p,sourceId,rom,0x490,Uint8Array.of(0x78));
+ const portable=exportHmaRawAutomation(p,sourceId,rom,digest);
+ assert.match(portable,/^# PokeBacon source SHA-256: [a-f0-9]{64}\n# PokeBacon metadata SHA-256: [a-f0-9]{64}/);assert.ok(portable.includes('# PokeBacon metadata SHA-256: '+createHash('sha256').update(toml,'utf8').digest('hex')));
+ assert.match(portable,/@data.demo\/0\/power @!put\(3412\)/);assert.match(portable,/@data.demo\/1\/power @!put\(5600\)/);assert.match(portable,/@490 @!put\(78\)/);
+ const other={};assert.throws(()=>previewHmaRawAutomation(other,sourceId,rom,portable,digest),/exact original TOML/);
+ importHMAToml(other,sourceId,rom,toml+'# changed\n');assert.throws(()=>previewHmaRawAutomation(other,sourceId,rom,portable,digest),/exact original TOML/);
+ importHMAToml(other,sourceId,rom,toml);const review=previewHmaRawAutomation(other,sourceId,rom,portable,digest);assert.equal(review.requiresExactMetadata,true);assert.equal(review.changed,3);assert.equal(review.ranges.reduce((n,r)=>n+r.bytes.length,0),5);
+ applyReviewedHmaRawAutomation(other,sourceId,rom,review,digest);assert.deepEqual(hexState(other,sourceId).patches,hexState(p,sourceId).patches);
+ const snapshot=JSON.stringify(p);assert.throws(()=>previewHmaRawAutomation(p,sourceId,rom,portable+'# PokeBacon metadata SHA-256: '+ '0'.repeat(64)+'\n',digest),/duplicate/);assert.equal(JSON.stringify(p),snapshot);
+ stageROMHex(p,sourceId,rom,0x403,Uint8Array.of(1));assert.throws(()=>exportHmaRawAutomation(p,sourceId,rom,digest),/pointer/);
+});
+test('named HMA export rejects custom unknown ownership, mismatching format and expanded full field budget',()=>{
+ const rom=fixture(),digest=hash(rom),p={};saveTableDefinition(p,sourceId,rom,{id:'custom',name:'data.demo',address:0x400,stride:2,count:1,fields:[{name:'power',type:'u16',offset:0}]});stageROMHex(p,sourceId,rom,0x400,Uint8Array.of(1));
+ assert.throws(()=>exportHmaRawAutomation(p,sourceId,rom,digest),/no matching original HMA TOML/);
+ importHMAToml(p,sourceId,rom,'[[NamedAnchors]]\nName="data.demo"\nAddress=0x400\nFormat="[power.]2"\n');assert.throws(()=>exportHmaRawAutomation(p,sourceId,rom,digest),/disagrees/);
+ const big=new Uint8Array(8192);big.set([66,80,82,69],0xac);const q={};importHMAToml(q,sourceId,big,'[[NamedAnchors]]\nName="data.big"\nAddress=0x400\nFormat="[value::]300"\n');for(let i=0;i<257;i++)stageROMHex(q,sourceId,big,0x400+i*4,Uint8Array.of(1));assert.throws(()=>exportHmaRawAutomation(q,sourceId,big,hash(big)),/256 complete ranges/);
+});
+
+test('bounded exact metadata SHA-256 agrees with trusted Node and yielding ROM fallback',async()=>{const bytes=new TextEncoder().encode('Gondara #\r\n'.repeat(30000));const expected=createHash('sha256').update(bytes).digest('hex');assert.equal(sha256Small(bytes),expected);assert.equal(await sha256(bytes),expected);assert.throws(()=>sha256Small(new Uint8Array(2*1024*1024+1)),/2 MiB/);});

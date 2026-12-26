@@ -567,7 +567,7 @@ try{
  const typedId='hma-typed-format-fixture';await makeFormatFixture(typedId);await page.locator('[data-hex-tab="metadata"]').click();
  const typedToml='[[NamedAnchors]]\nName = "data.demo"\nAddress = 0x1E1D0\nFormat = "[hp. power:]3"\n';
  await page.locator('#hmaTomlInput').setInputFiles({name:'typed.toml',mimeType:'text/plain',buffer:Buffer.from(typedToml)});await page.waitForFunction(()=>document.querySelector('#hmaTomlExport')&&!document.querySelector('#hmaTomlExport').disabled);
- await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();
+ await page.locator('[data-hma-auto]').first().click();await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();
  await loadHma('@data.demo/1/power @!put(12)');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('one complete numeric field'));assert.equal((await formatStage(typedId)).length,0);
  await loadHma('@!game(TEST0) @data.demo/1/power!put(3412)\n');await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptRows')?.textContent.includes('data.demo / row 1 / power (u16)'));
  assert.match(await page.locator('#hmaScriptRows').textContent(),/1E1D4/i);assert.equal(await page.locator('#hmaScriptApply').isDisabled(),true);await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));
@@ -575,6 +575,16 @@ try{
  await page.evaluate(()=>__releaseQA.undo());assert.equal((await formatStage(typedId)).length,0);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  await makeFormatFixture(typedId);await page.locator('[data-hex-tab="changes"]').click();const typedDownload=page.waitForEvent('download');await page.locator('#hmaExportSource').click();const typedRom=fs.readFileSync(await(await typedDownload).path()),typedExpected=Buffer.from(await page.evaluate(()=>__formatFixtureBytes));typedExpected[0x1E1D4]=0x34;typedExpected[0x1E1D5]=0x12;assert.deepEqual(typedRom,typedExpected);
  console.log('PASS actual mobile HMA named numeric field import, exact TOML resolution, field-width refusal, undo/cold reopen and exact ROM export');
+
+ // Export the exact same registered native fields as a portable named script.
+ const namedDownload=page.waitForEvent('download');await page.locator('#hmaExportHma').click();const namedScript=fs.readFileSync(await (await namedDownload).path(),'utf8');assert.match(namedScript,/PokeBacon metadata SHA-256: [0-9a-f]{64}/);assert.match(namedScript,/@data.demo\/1\/power @!put\(3412\)/);
+ const namedId='hma-typed-export-roundtrip';await makeFormatFixture(namedId);await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();await loadHma(namedScript);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('exact original TOML'));assert.equal((await formatStage(namedId)).length,0);
+ // Dismiss the review, attach the original TOML, register the native table,
+ // then import the actual exported .hma file, not a reconstructed input.
+ await page.locator('#closeDialog').click();await page.evaluate(()=>__releaseQA.openWorkspace('hex'));await page.locator('[data-hex-tab="metadata"]').click();await page.locator('#hmaTomlInput').setInputFiles({name:'typed.toml',mimeType:'text/plain',buffer:Buffer.from(typedToml)});await page.waitForFunction(()=>document.querySelector('[data-hma-auto]'));
+ await page.locator('[data-hma-auto]').first().click();await page.locator('[data-hex-tab="hex"]').click();await gotoHex('0x1E1D0');await page.locator('#hmaScriptImport').click();await loadHma(namedScript);await page.locator('#hmaScriptPreview').click();await page.waitForFunction(()=>document.querySelector('#hmaScriptSummary')?.textContent.includes('Exact TOML metadata SHA-256 matches.'));
+ await page.locator('#hmaScriptConfirm').click();await page.locator('#hmaScriptApply').click();await page.waitForFunction(()=>document.querySelector('#hmaExportHma'));assert.deepEqual(await formatStage(namedId),await formatStage(typedId));
+ console.log('PASS actual mobile HMA registered typed field .hma export, paired TOML SHA refusal and exact reimport');
 
 
 
@@ -716,17 +726,21 @@ try{
  await page.evaluate(async()=>{document.querySelector('#closeDialog').click();
   const enc=s=>new TextEncoder().encode(s),qa=__releaseQA,bin='data/layouts/Town/map.bin',map='data/maps/Town/map.json';
   const files=new Map([['Makefile',enc('ROM_NAME = pokeemerald\n')],['src/main.c',enc('void main(void) {}')],['include/global.h',enc('')],
-   ['include/global.fieldmap.h',enc('#define MAPGRID_METATILE_ID_MASK 0x3ff\n#define MAPGRID_COLLISION_MASK 0xC00\n#define MAPGRID_ELEVATION_MASK 0xF000\n')],
+   ['include/global.fieldmap.h',enc('#define MAPGRID_METATILE_ID_MASK 0x3ff\n#define MAPGRID_COLLISION_MASK 0xC00\n#define MAPGRID_ELEVATION_MASK 0xF000\n#define METATILE_ATTR_BEHAVIOR_MASK 0xFF\n#define METATILE_ATTR_LAYER_MASK 0xF000\n')],
    ['data/maps/map_groups.json',enc('{"group_order":["gMapGroup_A"],"gMapGroup_A":["Town"]}')],
    ['data/layouts/layouts.json',enc(JSON.stringify({layouts:[{id:'LAYOUT_TOWN',width:2,height:2,primary_tileset:'gTileset_A',secondary_tileset:'gTileset_B',blockdata_filepath:bin}]}))],
    [bin,Uint8Array.of(1,0x30,2,0x34,2,0x30,1,0x30)],
    [map,enc('{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":true,"custom":1e5,"object_events":[{"x":1,"y":0,"script":"Event_X"}]}\n')]]);
 
   const pp='data/tilesets/primary/test/palettes/00.pal',s0='data/tilesets/secondary/test/palettes/00.pal',s1='data/tilesets/secondary/test/palettes/01.pal';const pal='JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},()=> '0 0 0').join('\r\n')+'\r\n';
-  files.set('include/fieldmap.h',enc('#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n'));
-  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_A = { .isSecondary = FALSE, .palettes = gPal_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .palettes = gPal_B, };'));
+  files.set('include/fieldmap.h',enc('#define NUM_PALS_IN_PRIMARY 1\n#define NUM_PALS_TOTAL 2\n#define NUM_METATILES_IN_PRIMARY 2\n#define NUM_METATILES_TOTAL 4\n#define NUM_TILES_PER_METATILE 8\n'));
+  files.set('src/data/tilesets/headers.h',enc('const struct Tileset gTileset_A = { .isSecondary = FALSE, .palettes = gPal_A, .metatiles = gTiles_A, .metatileAttributes = gAttrs_A, };\nconst struct Tileset gTileset_B = { .isSecondary = TRUE, .palettes = gPal_B, .metatiles = gTiles_B, .metatileAttributes = gAttrs_B, };'));
   files.set('src/data/tilesets/graphics.h',enc('const u16 gPal_A[][16] = { INCGFX_U16("'+pp+'", ".gbapal"), };\nconst u16 gPal_B[][16] = { INCGFX_U16("'+s0+'", ".gbapal"), INCGFX_U16("'+s1+'", ".gbapal"), };'));
   for(const path of [pp,s0,s1])files.set(path,enc(pal));
+  const pt='data/tilesets/primary/test/metatiles.bin',pa='data/tilesets/primary/test/metatile_attributes.bin',st='data/tilesets/secondary/test/metatiles.bin',sa='data/tilesets/secondary/test/metatile_attributes.bin';
+  files.set('src/data/tilesets/metatiles.h',enc('const u16 gTiles_A[] = INCBIN_U16("'+pt+'");\nconst u16 gAttrs_A[] = INCBIN_U16("'+pa+'");\nconst u16 gTiles_B[] = INCBIN_U16("'+st+'");\nconst u16 gAttrs_B[] = INCBIN_U16("'+sa+'");'));
+  for(const name of [pt,st])files.set(name,new Uint8Array(32));for(const name of [pa,sa])files.set(name,new Uint8Array(4));
+
   await qa.source().attach(files,'Source map QA');await qa.source().open('maps');
  });
  await page.locator('#sourceMapGrid').waitFor({state:'visible'});
@@ -767,6 +781,18 @@ try{
  const {parsePorymapPalette,sourceTilesetPalettes}=await import('../dist/decomp-project.js');const paletteDownload=page.waitForEvent('download');await page.locator('#sourcePaletteDownload').click();assert.deepEqual(parsePorymapPalette('palette.pal',new Uint8Array(fs.readFileSync(await (await paletteDownload).path()))).colors,paletteDraft.colors);
  await page.locator('[data-source-tab="build"]').click();const paletteZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPalette=await readSourceZip(new Uint8Array(fs.readFileSync(await (await paletteZip).path())));assert.deepEqual(sourceTilesetPalettes(exportedPalette,'Town').slots.find(s=>s.slot===1).colors,paletteDraft.colors);assert.equal(new TextDecoder().decode(exportedPalette.get('data/tilesets/primary/test/palettes/00.pal')),'JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},()=> '0 0 0').join('\r\n')+'\r\n');
  console.log('PASS actual mobile Porymap ACT bank import, source palette owner confirmation, undo/redo, cold reopen, exact JASC download and source ZIP');
+
+ await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
+ const {parsePorymapBvd,encodePorymapBvd,sourceTilesetMetatiles}=await import('../dist/decomp-project.js'),tileBytes=new Uint8Array(32),attrBytes=new Uint8Array(4);tileBytes[3]=42;attrBytes[2]=0xa5;
+ const bvd=encodePorymapBvd('RSE ',tileBytes,attrBytes);
+ await page.locator('#sourceBvdFile').setInputFiles({name:'test.bvd',mimeType:'application/octet-stream',buffer:Buffer.from(bvd)});await page.waitForFunction(()=>document.querySelector('#sourceBvdSummary').textContent.includes('1 changed metatile graphics'));
+ await page.locator('#sourceBvdConfirm').check();await page.locator('#sourceBvdQueue').click();const savedBvd=await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetBvdEdits[0]);assert.deepEqual(savedBvd.after,[...bvd]);
+ await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetBvdEdits),undefined);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());
+ await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');assert.match(await page.locator('#sourceBvdSummary').innerText(),/1 changed metatile graphics records · 1 changed attribute records/);
+ const downloadBvd=page.waitForEvent('download');await page.locator('#sourceBvdDownload').click();assert.deepEqual(new Uint8Array(fs.readFileSync(await (await downloadBvd).path())),bvd);
+ await page.locator('[data-source-tab="build"]').click();const bvdZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedBvd=await readSourceZip(new Uint8Array(fs.readFileSync(await (await bvdZip).path())));assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='secondary').data,bvd);assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='primary').tiles,new Uint8Array(32));
+ console.log('PASS actual mobile Advance Map BVD bank import, exact source ownership, undo/redo, cold reopen, BVD download and source ZIP');
+
 
 
 
