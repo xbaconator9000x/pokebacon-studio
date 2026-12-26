@@ -662,10 +662,58 @@ export function sourceTilesetMetatiles(files,name){
    if(!tilePath.startsWith(folder+'/')||!attrPath.startsWith(folder+'/')||tilePath===attrPath)bvdError('Source file outside its verified bank.');
    const tiles=files.get(tilePath),attributes=files.get(attrPath),data=encodePorymapBvd(profile.family,tiles,attributes),count=tiles.length/16;
    if(count>(secondary?profile.total-profile.split:profile.split))bvdError('Source bank exceeds native capacity.');
-   banks.push({name,kind,label,owners,tilePath,attrPath,symbols:[bank.tiles,bank.attrs],declaration:mp,family:profile.family,count,behaviorLabels,tiles:tiles.slice(),attributes:attributes.slice(),data});
+   banks.push({name,kind,label,owners,tilePath,attrPath,symbols:[bank.tiles,bank.attrs],declaration:mp,family:profile.family,count,behaviorLabels,aliases:[...names],idStart:secondary?profile.split:0,tiles:tiles.slice(),attributes:attributes.slice(),data});
   }catch(e){problems.push(e.message);}
  }
  return {banks,problems};
+}
+// Count native map and border cells using the verified bank's identity, not
+// a globally ambiguous metatile number. Include standalone layouts and
+// shared physical files once in totals, while listing each layout's owners.
+export function sourceMetatileUsage(files,name,kind,localId){
+ const index=sourceMapIndex(files),bank=sourceTilesetMetatiles(files,name).banks.find(b=>b.kind===kind);
+ if(!bank||!int(localId,0,bank.count-1))bvdError('Choose a verified bank and metatile index.');
+ const owners=new Map();for(const n of index.names){const {j}=mapDocument(files,n,index);if(!owners.has(j.layout))owners.set(j.layout,[]);owners.get(j.layout).push(n);}
+ const counts=new Uint32Array(bank.count),rows=[],problems=[],seen=new Set(),aliases=new Set(bank.aliases),target=bank.idStart+localId;
+ let scannedLayouts=0,scannedFiles=0,scannedCells=0;
+ function scan(p,n,width){
+  if(typeof p!=='string'||!p.startsWith(index.paths.layoutFolder+'/'))mapError('Unverified layout binary path.');
+  layoutPath(p);const b=files.get(p);if(!(b instanceof Uint8Array)||b.length!==n*2)mapError('Layout binary size differs from declared geometry.');
+  const duplicate=seen.has(p),matches=[];let found=0;
+  for(let i=0;i<n;i++){
+   const id=blockMetatile(b[2*i]|b[2*i+1]<<8),slot=id-bank.idStart;
+   if(!duplicate&&slot>=0&&slot<bank.count)counts[slot]++;
+   if(id===target){found++;if(matches.length<32)matches.push(width?{x:i%width,y:Math.floor(i/width)}:{index:i});}
+  }
+  if(!duplicate){seen.add(p);scannedFiles++;scannedCells+=n;}
+  return {found,matches,path:p,shared:duplicate};
+ }
+ for(const l of index.layouts.values()){
+  if(!aliases.has(kind==='primary'?l.primary_tileset:l.secondary_tileset))continue;
+  scannedLayouts++;const mapNames=owners.get(l.id)||[],r={layout:l.id,maps:mapNames,map:null,border:null};
+  try{
+   if(!int(l.width,1,512)||!int(l.height,1,512)||l.width*l.height>CELLS_MAX)mapError('Unsupported layout dimensions.');
+   r.map=scan(l.blockdata_filepath,l.width*l.height,l.width);
+  }catch(e){problems.push({layout:l.id,part:'map',message:e.message});}
+  try{
+   if(l.border_filepath!==undefined){
+    if(l.border_width===undefined&&l.border_height===undefined){
+     // Some fixed classic projects omit geometry. The verified four-word
+     // border can still be counted without inventing x/y coordinates.
+     r.border=scan(l.border_filepath,4,null);
+    }else{
+     if(!int(l.border_width,1,16)||!int(l.border_height,1,16))mapError('Unsupported border dimensions.');
+     r.border=scan(l.border_filepath,l.border_width*l.border_height,l.border_width);
+    }
+   }
+  }catch(e){problems.push({layout:l.id,part:'border',message:e.message});}
+  if(r.map?.found||r.border?.found)rows.push(r);
+ }
+ // A zero in an incomplete scan is not evidence of non-use. Script-created
+ // tiles and runtime edits are not part of the static report either way.
+ return {label:bank.label,kind,localId,globalId:target,aliases:bank.aliases.slice(),scannedLayouts,scannedFiles,scannedCells,
+  count:counts[localId],used:Array.from(counts,(_,i)=>i).filter(i=>counts[i]>0),
+  unused:problems.length?null:Array.from(counts,(_,i)=>i).filter(i=>counts[i]===0),rows,problems};
 }
 const sameArray=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 export function validateSourceBvdEdits(s){

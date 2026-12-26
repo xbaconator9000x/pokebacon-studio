@@ -119,3 +119,22 @@ test('native FireRed reserved empty layout slots remain untouched and do not blo
  assert.equal(out.files.get(p),raw);assert.deepEqual(sourceTilesetMetatiles(out.files,'Alias').banks[1].data,edited);
  const invalid=new Map(f);j.layouts.push({width:1});invalid.set(p,b(JSON.stringify(j)));assert.throws(()=>sourceTilesetMetatiles(invalid,'Town'),/Ambiguous layout IDs/);
 });
+test('native metatile usage resolves bank identity, alias layouts, standalone borders and unique physical cells',async()=>{
+ const {sourceMetatileUsage}=await import('../dist/decomp-project.js'),f=fixture(),lp='data/layouts/layouts.json',j=JSON.parse(new TextDecoder().decode(f.get(lp))),orig=j.layouts[0];
+ const p='data/layouts/Town/map.bin',border='data/layouts/Town/border.bin',stand='data/layouts/Standalone/map.bin',other='data/layouts/Other/map.bin';
+ const h='src/data/tilesets/headers.h';f.set(h,b(new TextDecoder().decode(f.get(h))+'\nconst struct Tileset gTileset_BAlias = { .isSecondary = TRUE, .metatiles = gMetatiles_B, .metatileAttributes = gAttrs_B, };'));
+ Object.assign(orig,{width:2,height:1,border_filepath:border,border_width:2,border_height:1});f.set(p,Uint8Array.of(2,0x30,3,0x34));f.set(border,Uint8Array.of(2,0,2,0x40));
+ j.layouts.push({...orig,id:'LAYOUT_ALIAS_STANDALONE',secondary_tileset:'gTileset_BAlias'}, {...orig,id:'LAYOUT_STANDALONE',blockdata_filepath:stand,secondary_tileset:'gTileset_BAlias'}, {...orig,id:'LAYOUT_OTHER',blockdata_filepath:other,secondary_tileset:'gTileset_Unrelated'});
+ f.set(lp,b(JSON.stringify(j)));f.set(stand,Uint8Array.of(2,0x50,3,0));f.set(other,Uint8Array.of(2,0,2,0));
+ const report=sourceMetatileUsage(f,'Town','secondary',0);assert.equal(report.globalId,2);assert.deepEqual(report.aliases,['gTileset_B','gTileset_BAlias']);assert.equal(report.count,4);assert.equal(report.scannedLayouts,3);assert.equal(report.scannedFiles,3);assert.equal(report.scannedCells,6);assert.deepEqual(report.used,[0,1]);assert.deepEqual(report.unused,[]);
+ assert.deepEqual(report.rows[0].maps,['Town','Alias']);assert.deepEqual(report.rows[0].map.matches,[{x:0,y:0}]);assert.equal(report.rows[1].map.shared,true);assert.deepEqual(report.rows[1].maps,[]);assert.equal(report.rows[2].border.shared,true);assert.equal(report.problems.length,0);
+ const primary=sourceMetatileUsage(f,'Town','primary',1);assert.equal(primary.count,0);assert.deepEqual(primary.unused,[0,1]);
+ assert.throws(()=>sourceMetatileUsage(f,'Town','secondary',2),/verified bank/);
+ const missing=new Map(f);missing.delete(stand);const partial=sourceMetatileUsage(missing,'Town','secondary',0);assert.equal(partial.unused,null);assert.equal(partial.problems[0].layout,'LAYOUT_STANDALONE');
+});
+test('metatile usage reports queued source grid edits without mutating original bytes',async()=>{
+ const {sourceMetatileUsage,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits}=await import('../dist/decomp-project.js'),f=fixture();
+ const p='data/layouts/Town/map.bin';f.set(p,Uint8Array.of(0,0));const lp='data/layouts/layouts.json',j=JSON.parse(new TextDecoder().decode(f.get(lp)));j.layouts[0].width=2;f.set(lp,b(JSON.stringify(j)));f.set(p,Uint8Array.of(0,0,1,0));
+ const v=sourceMapView(f,'Town'),blocks=v.blocks.slice();blocks[0]=1;const e=snapshotSourceMapEdit(v,{blocks,allowShared:true}),out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(sourceMetatileUsage(f,'Town','primary',1).count,1);const r=sourceMetatileUsage(out.files,'Town','primary',1);assert.equal(r.count,2);assert.deepEqual(r.unused,[0]);assert.deepEqual([...f.get(p)],[0,0,1,0]);
+});

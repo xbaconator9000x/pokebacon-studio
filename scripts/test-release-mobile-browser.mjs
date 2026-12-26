@@ -994,6 +994,19 @@ try{
  await page.locator('[data-source-tab="build"]').click();const attributeZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedAttributes=await readSourceZip(new Uint8Array(fs.readFileSync(await (await attributeZip).path())));
  assert.deepEqual(sourceTilesetMetatiles(exportedAttributes,'Town').banks.find(b=>b.kind==='secondary').data,Uint8Array.from(attributeDraft.after));
  console.log('PASS actual mobile individual native behavior/layer fields, existing BVD graphics retained, owner approval, undo/redo, cold reopen and source ZIP');
+ // Static where-used includes the actual queued source map, not just the original bank.
+ await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapPick').waitFor({state:'visible'});await page.locator('#sourceMapPick').selectOption('Town');
+ await page.locator('#sourceMapGrid').click({position:{x:36,y:36}});await page.locator('#sourceMapTile').selectOption('2');await page.locator('#sourceMapCellApply').click();await page.locator('#sourceMapQueue').click();
+ await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
+ await page.locator('details:has(#sourceUsageScan) summary').click();await page.locator('#sourceUsageScan').click();
+ const {sourceMetatileUsage}=await import('../dist/decomp-project.js'),priorUsage=sourceMetatileUsage(exportedAttributes,'Town','secondary',0);
+ assert.match(await page.locator('#sourceUsageSummary').innerText(),new RegExp((priorUsage.count+1)+' stored cells'));
+ const usageDownload=page.waitForEvent('download');await page.locator('#sourceUsageDownload').click();const usage=JSON.parse(fs.readFileSync(await (await usageDownload).path(),'utf8'));
+ assert.equal(usage.count,priorUsage.count+1);assert.equal(usage.globalId,2);assert.equal(usage.problems.length,0);
+ await page.locator('[data-source-tab="build"]').click();const usageZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const usagesource=await readSourceZip(new Uint8Array(fs.readFileSync(await (await usageZip).path())));
+ assert.deepEqual(sourceMetatileUsage(usagesource,'Town','secondary',0),usage);
+ await page.evaluate(()=>__releaseQA.undo());
+ console.log('PASS actual mobile statically bank-scoped native metatile where-used, queued map projection, JSON report and independent source ZIP readback');
 
 
 

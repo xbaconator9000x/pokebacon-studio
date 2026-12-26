@@ -74,7 +74,9 @@
       ],
       "requirement": "Map list by groups, section, layout, search/back-forward incl standalone layouts",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bank-aware static native metatile where-used and absent slots, matching primary/secondary aliases, standalone layouts, map and border bytes, unique physical files, queued source map projection and JSON receipt. Incomplete scans withhold absent IDs; script/runtime references not covered. See PORYMAP_METATILE_USAGE_DEV.md."
+      ]
     },
     {
       "id": "PM-NAV-02",
@@ -431,7 +433,8 @@
       "requirement": "Whole-project tile/metatile where-used and unused reports",
       "status": "not_verified",
       "evidence": [
-        "Partial source tileset palette format import, exact shared-owner source writeback and JASC export; docs/feature-audit/PORYMAP_PALETTE_DEV.md. Full parity not verified."
+        "Partial source tileset palette format import, exact shared-owner source writeback and JASC export; docs/feature-audit/PORYMAP_PALETTE_DEV.md. Full parity not verified.",
+        "Bank-aware static native metatile where-used and absent slots, matching primary/secondary aliases, standalone layouts, map and border bytes, unique physical files, queued source map projection and JSON receipt. Incomplete scans withhold absent IDs; script/runtime references not covered. See PORYMAP_METATILE_USAGE_DEV.md."
       ]
     },
     {
