@@ -146,7 +146,9 @@
       ],
       "requirement": "Resize map/custom border preserving or explicitly moving events/connections",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion single-owner disconnected indoor right/down growth, preview/undo/ZIP/re-attach/native mapjson layouts; see PORYMAP_SOURCE_RESIZE_DEV.md. Shrink, relocation and connected-map resizing not verified."
+      ]
     },
     {
       "id": "PM-MAP-06",

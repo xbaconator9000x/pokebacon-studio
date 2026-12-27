@@ -1,3 +1,4 @@
+import{crc32}from'./zip.js';
 import{BG_FIELDS,BG_DEFAULTS,bgPropertyValid,sourceBackgroundCatalogue,sourceBackgroundProperties}from'./source-bg-events.js';
 // Reads a pret-style decomp project (pokeemerald, pokeemerald-expansion, pokefirered,
 // Heart & Soul) straight from its own files. Input is a Map of path -> Uint8Array, the
@@ -383,6 +384,29 @@ function appendObject(doc,row){
 export function sourceMapView(files,name){
   const m=readCanonicalMap(files,name,sourceMapIndex(files));const {doc,path,...view}=m;return view;
 }
+// The native map buffer includes a 15×14-tile padding region. Only the
+// reviewed Emerald Expansion runtime and compiler are supported for resizing.
+export const SOURCE_RESIZE_PROFILE=Object.freeze({'include/fieldmap.h':[2917,0x6cfe28c7],'src/fieldmap.c':[32044,0x098ff6fb],'tools/mapjson/mapjson.cpp':[38460,0x9426fcfc],'include/global.fieldmap.h':[14509,0xbbbf7fc5],'asm/macros/map.inc':[6341,0xd5da9050]});
+export function sourceMapResizeCandidate(files,name,index=sourceMapIndex(files),m=readCanonicalMap(files,name,index)){
+ for(const [p,[n,crc]] of Object.entries(SOURCE_RESIZE_PROFILE)){const b=files.get(p);if(b?.length!==n||crc32(b)!==crc)mapError('Map expansion needs the reviewed Emerald Expansion runtime and compiler.');}
+ if(!/^GAME_VERSION[ \t]*\?=[ \t]*EMERALD[ \t]*\r?$/m.test(fileText(files,'Makefile')))mapError('Map expansion requires the Emerald build.');
+ if(index.paths.layouts!=='data/layouts/layouts.json'||index.paths.maps!=='data/maps')mapError('Custom layout location is not reviewed for expansion.');
+ const j=m.doc.parsed,l=index.layouts.get(m.layout),layoutDoc=strictJSON(files,index.paths.layouts),layoutIndex=layoutDoc.parsed.layouts.findIndex(x=>x?.id===m.layout);
+ if(j.map_type!=='MAP_TYPE_INDOOR'||l.layout_version!=='emerald'||j.shared_events_map||j.shared_scripts_map)mapError('Only ordinary Emerald indoor layouts can expand here.');
+ if(m.owners.length!==1||m.owners[0]!==name||[...index.layouts.values()].filter(x=>x.blockdata_filepath===m.blockdata).length!==1||[...index.layouts.values()].some(x=>x.border_filepath===m.blockdata))mapError('Shared layout or binary cannot expand.');
+ if(j.connections!==null&&(!Array.isArray(j.connections)||j.connections.length))mapError('Connected maps cannot expand here.');
+ for(const other of index.names){const d=mapDocument(files,other,index).j;if(other!==name&&d.id===m.id)mapError('Duplicate map identity.');if(d.connections!==null&&d.connections!==0&&!Array.isArray(d.connections))mapError('Unreviewed map connection table.');if((d.connections||[]).some(c=>!c||!pathName(c.map)||c.map===m.id))mapError('Incoming or unknown connection prevents expansion.');}
+ for(const list of EVENT_LISTS){if(!Array.isArray(j[list])||j[list].some(e=>!e||!int(e.x,0,m.width-1)||!int(e.y,0,m.height-1)))mapError('Unreviewed existing event coordinates.');}
+ const bp=l.border_filepath,border=typeof bp==='string'&&bp.startsWith(index.paths.layoutFolder+'/')&&files.get(layoutPath(bp));if(!(border instanceof Uint8Array)||border.length!==8||layoutIndex<0||[...index.layouts.values()].some(x=>x.blockdata_filepath===bp))mapError('Layout or native 2×2 border geometry is unverified.');
+ return {layoutIndex,mapCrc:crc32(files.get(m.path)),layoutCrc:crc32(enc.encode(JSON.stringify(l))),blocksCrc:crc32(files.get(m.blockdata)),borderCrc:crc32(border)};
+}
+const validResizeSize=(w,h,ow,oh)=>int(w,ow,512)&&int(h,oh,512)&&(w!==ow||h!==oh)&&(w+15)*(h+14)<=10240;
+export function previewSourceMapResize(view,width,height,fill){
+ if(!validResizeSize(width,height,view.width,view.height))mapError('Grow right/down only, within the native padded map buffer (10,240 cells).');
+ if(!int(fill,0,65535)||!view.blocks.includes(fill))mapError('Choose an existing complete tile including collision and elevation.');
+ const blocks=Array(width*height).fill(fill);for(let y=0;y<view.height;y++)for(let x=0;x<view.width;x++)blocks[y*width+x]=view.blocks[y*view.width+x];return{width,height,blocks,added:blocks.length-view.blocks.length};
+}
+export function snapshotSourceMapResize(files,name,width,height,fill){const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index),binding=sourceMapResizeCandidate(files,name,index,m);previewSourceMapResize(m,width,height,fill);return{name:m.name,id:m.id,layout:m.layout,width:m.width,height:m.height,blockdata:m.blockdata,owners:m.owners,cells:[],flags:[],events:[],resize:{...binding,width,height,fill}};}
 export function validateSourceMapEdits(s){
  const a=s?.mapEdits;if(a===undefined)return;if(!Array.isArray(a)||a.length>128)mapError('Invalid saved source-map edits.');
  const names=new Set();let count=0;
@@ -402,7 +426,8 @@ export function validateSourceMapEdits(s){
      const b=e.border;if(!b||!int(b.width,1,16)||!int(b.height,1,16)||!Array.isArray(b.owners)||!b.owners.includes(e.name)||b.owners.length>4096||b.owners.some(x=>!pathName(x))||new Set(b.owners).size!==b.owners.length||!Array.isArray(b.tilesets)||b.tilesets.length!==2||b.tilesets.some(x=>x!==null&&!pathName(x))||!Array.isArray(b.cells)||!b.cells.length||b.cells.length>b.width*b.height||(count+=b.cells.length)>EDITS_MAX)mapError('Invalid border binding.');
      layoutPath(b.path);const seen=new Set();for(const c of b.cells){if(!c||!int(c.at,0,b.width*b.height-1)||seen.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid border cell.');seen.add(c.at);}
    }
-   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate)mapError('Empty saved map edit.');
+   if(e.resize!==undefined){const r=e.resize;if(!r||!validResizeSize(r.width,r.height,e.width,e.height)||!int(r.fill,0,65535)||!int(r.layoutIndex,0,65535)||!['mapCrc','layoutCrc','blocksCrc','borderCrc'].every(k=>int(r[k],0,0xffffffff))||e.owners.length!==1||e.owners[0]!==e.name||e.cells.length||e.flags.length||e.events.length||connections.length||e.border||e.newConnection||e.removedConnection||e.warpDestinations?.length||e.objectDuplicate||a.some(x=>x.newConnection?.targetName===e.name))mapError('Invalid map expansion or conflicting map edits.');}
+   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate&&!e.resize)mapError('Empty saved map edit.');
  }
 }
 export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,connections=view.connections??[],newConnection,removeConnectionIndex,warpDestinations=[],objectDuplicate,borderBlocks=view.border?.blocks,allowSharedBorder=false,allowShared=false}={}){
@@ -442,6 +467,7 @@ export function applySourceMapEdits(files,settings){
  const stageJSON=(path,doc,changes)=>{if(!changes.length)return;const row=jsonPlanned.get(path)??{doc,changes:[],keys:new Set()};for(const c of changes){const key=JSON.stringify(c.path);if(c.before===c.after)continue;if(row.keys.has(key))mapError('Conflicting mirrored connection or JSON edits; edit each seam from one map only.');row.keys.add(key);row.changes.push(c);}jsonPlanned.set(path,row);};
  for(const e of settings.mapEdits){
    const m=readCanonicalMap(files,e.name,index);if(e.id!==m.id||e.layout!==m.layout||e.width!==m.width||e.height!==m.height||e.blockdata!==m.blockdata||JSON.stringify(e.owners)!==JSON.stringify(m.owners))mapError('Layout or ownership changed; reattach and review.');
+   if(e.resize){const r=e.resize,actual=sourceMapResizeCandidate(files,e.name,index,m);if(Object.entries(actual).some(([k,v])=>r[k]!==v))mapError('Original map expansion binding changed; reattach and review.');const result=previewSourceMapResize(m,r.width,r.height,r.fill);if(seenBlocks.has(m.blockdata))mapError('Two queued edits write the same layout.');seenBlocks.add(m.blockdata);planned.set(m.blockdata,writeLayoutBlocks(files,{width:r.width,height:r.height,blockdata:m.blockdata},result.blocks).get(m.blockdata));const ld=strictJSON(files,index.paths.layouts);stageJSON(index.paths.layouts,ld,[{path:['layouts',r.layoutIndex,'width'],before:m.width,after:r.width},{path:['layouts',r.layoutIndex,'height'],before:m.height,after:r.height}]);changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:m.owners,cells:0,flags:0,events:0,resize:{before:[m.width,m.height],after:[r.width,r.height],added:result.added,fill:r.fill}});continue;}
    if(e.cells.length){
      if(seenBlocks.has(m.blockdata))mapError('Two queued edits write the same shared layout; combine them in a single map.');
      seenBlocks.add(m.blockdata);
