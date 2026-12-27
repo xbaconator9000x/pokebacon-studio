@@ -144,3 +144,32 @@ test('native map rectangle changes keep shared-review, source undo/reopen and bi
  const raw=await readSourceZip(new Uint8Array(await makeZip([...out.files]).arrayBuffer()));
  assert.deepEqual(sourceMapView(raw,'Alias').blocks,op.blocks);assert.equal(t(raw.get(map)),mapText);assert.equal(t(raw.get('data/maps/Town/scripts.inc')),t(files.get('data/maps/Town/scripts.inc')));
 });
+
+test('create a native reciprocal connection atomically, preserve other rows and null/array source format',async()=>{
+ const {sourceMapConnectionCandidate}=await import('../dist/decomp-project.js');
+ const f=connectedFixture(), original=t(f.get(map)), neighbor=t(f.get(other));
+ f.set(other,b(neighbor.replace('"connections":[{"direction":"down","map":"MAP_TOWN","offset":0,"keep":"a\\u0041"}]','"connections":null')));
+ // Do not duplicate an already present direction, even if its mirror is absent.
+ assert.throws(()=>sourceMapConnectionCandidate(f,'Town','Neighbor','up',0),/edge is already occupied/);
+ const c=sourceMapConnectionCandidate(f,'Town','Neighbor','left',1);
+ const v=sourceMapView(f,'Town'),e=snapshotSourceMapEdit(v,{newConnection:c,header:{...v.header,allow_running:false}});
+ const out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(out.files.get(map)),original.replace('"allow_running": true','"allow_running": false').replace('"custom":1e5}]','"custom":1e5},{"map":"MAP_NEIGHBOR","offset":1,"direction":"left"}]'));
+ assert.equal(t(out.files.get(other)),t(f.get(other)).replace('"connections":null','"connections":[{"map":"MAP_TOWN","offset":-1,"direction":"right"}]'));
+ assert.deepEqual(out.changedMaps[0].mirroredMaps,['Neighbor']);
+ assert.equal(out.changedMaps[0].connections,1);
+ assert.deepEqual(sourceMapView(out.files,'Town').connections.map(x=>x.offset),[1]);
+ assert.deepEqual(sourceMapView(out.files,'Neighbor').connections.map(x=>x.offset),[-1]);
+ for(const [p,bytes] of f)if(p!==map&&p!==other)assert.equal(out.files.get(p),bytes,p);
+ const duplicate=snapshotSourceMapEdit(sourceMapView(f,'Neighbor'),{newConnection:sourceMapConnectionCandidate(f,'Neighbor','Town','right',-1)});
+ assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,duplicate]}),/only one new/);
+ assert.throws(()=>applySourceMapEdits(out.files,{mapEdits:[e]}),/occupied/);
+ assert.throws(()=>sourceMapConnectionCandidate(f,'Town','Neighbor','left',2),/overlap/);
+ assert.throws(()=>sourceMapConnectionCandidate(f,'Town','Town','left',0),/another map/);
+ assert.throws(()=>sourceMapConnectionCandidate(f,'Town','Neighbor','constructor',0),/cardinal/);
+ const forged=structuredClone(e);forged.newConnection.width=3;assert.throws(()=>applySourceMapEdits(f,{mapEdits:[forged]}),/layout changed/);
+ const settings=(await importSourceEntries(f,'New reciprocal routes')).settings,p=newProject();p.sourceEngine=settings;
+ const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,before);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
+ const next=newProject();restore(next,snapshot(p));
+ const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Neighbor').connections[0].offset,-1);
+});
