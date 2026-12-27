@@ -118,14 +118,14 @@ export function optionsScreenEditor(api) {
     }).join("");
     api.modal.replace(
       "Options screen",
-      `<div class="bag-art screen-editor">
-<div class="screen-stage"><div class="screen-frame"><canvas id="optionsCanvas" width="${WIDTH}" height="${HEIGHT}" aria-label="Options screen window positions from your ROM"></canvas><canvas id="optionsOverlay" width="960" height="640" data-tool="windows"></canvas></div></div>
-<div class="bag-tools"><button type="button" id="optionsUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="optionsRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="optionsGrid" aria-pressed="${grid}" class="${grid ? "active" : ""}">8 px grid</button></div>
+      `<div class="bag-art screen-editor layout-font-editor">
+<div class="layout-preview-column"><div class="screen-stage"><div class="screen-frame"><canvas id="optionsCanvas" width="${WIDTH}" height="${HEIGHT}" aria-label="Options screen window positions from your ROM"></canvas><canvas id="optionsOverlay" width="960" height="640" data-tool="windows"></canvas></div></div>
+<div class="bag-tools"><button type="button" id="optionsUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="optionsRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="optionsGrid" aria-pressed="${grid}" class="${grid ? "active" : ""}">8 px grid</button></div></div><div class="layout-controls-column">
 <div class="chip-bar"><select id="optionsPart" aria-label="Window to drag">${parts().map(([id, label]) => `<option value="${id}" ${id === part ? "selected" : ""}>Drag: ${label}</option>`).join("")}</select></div>
 <div class="screen-windows">${fields}<p class="ui-note">Numbers are in 8-pixel tiles. Only the text windows move. The game draws the frames around them from its code, so a moved window can cover part of a frame.</p></div>
 <div class="chip-bar"><button type="button" id="optionsReset" ${optionsEditCount(saved()) ? "" : "disabled"}>Restore original</button></div>
 <button type="button" id="optionsSaveROM" class="primary">Save ROM copy with my Options screen</button>
-<p class="ui-note">The window positions come from your ROM. The background, frame places and choices are as on the standard ${GAMES[screen.game].name} screen, with ${rom.text ? "text colours from your ROM" : "the standard text colours"}.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${rom.frame ? "" : " The frame border is a stand-in."} Check the result in Playtest.</p></div>`,
+<p class="ui-note">The window positions come from your ROM. The background, frame places and choices are as on the standard ${GAMES[screen.game].name} screen, with ${rom.text ? "text colours from your ROM" : "the standard text colours"}.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${rom.frame ? "" : " The frame border is a stand-in."} Check the result in Playtest.</p></div></div>`,
       null,
       "Done",
     );
