@@ -1,5 +1,93 @@
 # PokéBacon Studio
 
+## What is PokéBacon Studio?
+
+**Build and edit Pokémon GBA ROM hacks on your phone, Android handheld or computer.**
+
+I wanted to be able to work on a ROM hack without being stuck at a PC or having a dozen different programs open. That's why I started building PokéBacon Studio. The idea is to bring the tools you need to make a Pokémon hack into one place, with an interface that also works on a touchscreen.
+
+You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
+
+**Current release: 4.77.0** ([release notes](release-notes/v4.77.0.md))
+
+- [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
+- [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
+- [Read the training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html) and [step-by-step tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html).
+
+## Current features
+
+These are available in the current release. What you can actually write into a game depends on the base ROM or source project you're using.
+
+- **Map and region editor:** paint tiles and layers, edit collision, place buildings and trees, link routes and interiors, generate towns or a small region, and import supported Cartographer projects.
+- **Events and scripting:** place NPCs and triggers, write dialogue, set conditions and flags, create quests and shops, and preview scenes. Import and export supported events as JSON.
+- **Pokémon and game data:** edit supported Pokémon stats, types, abilities, movesets, trainers, encounters, items and evolution data. Edit supported IV/EV displays, nature colours, badges and game settings. Import portable Pokémon packages, including adding new species to reviewed Emerald Expansion source.
+- **Sprite workshop:** create and edit front and back battle sprites, icons, overworld frames and palettes, make NPCs from reusable parts, copy/paste pixel selections, draw with layers and edit supported player throwing animations. A sprite group keeps the artwork and palettes for one Pokémon or character together.
+- **Battle and engine tools:** edit supported moves and animations, create custom ability recipes and configure held-item type/form rules. Reviewed source projects can compile supported changes; unsupported recipes remain editable drafts.
+- **Interface designer:** edit supported menus, battle panels, party screens and Pokédex colours, or draft new layouts using menu references.
+- **Music maker:** import MIDI or compatible ROM tracks, edit notes and arrangements, compose new music, and preview it.
+- **HexManiac Advance and Porymap:** import and export supported file formats, use reviewed hex, text, pointer, Thumb-1 and source-map tools alongside the existing visual editors.
+- **PokéDaisy:** export candidate game kits for reviewed GBA versions. These aren't universal compatibility patches.
+- **Playtesting, source builds and export:** check errors, preview maps and events, build supported decompilation projects, and export a separate ROM. Keep editable project backups without altering your original ROM.
+
+There are more detailed examples and guides further down the page.
+
+## In development (not yet released)
+
+Since 4.77.0, I've been working on getting closer to full HexManiac Advance and Porymap support without replacing the existing Studio editors. The current [development draft](https://github.com/xbaconator9000x/pokebacon-studio/pull/222) includes:
+
+- Native reciprocal warp editing, with review of both ends of a connection.
+- Editing existing native coordinate-trigger comparison values.
+- Duplicating compatible ordinary NPC events into free map positions with unique native IDs.
+
+These changes have been tested in the editor and source export. They aren't in the downloadable 4.77.0 APK, and native gameplay testing for those changes still needs to happen.
+
+## Planned features
+
+Ultimately, I'd like PokéBacon to be the one tool you can use to build a whole Pokémon hack rather than having to jump between editors. A few of the bigger things I want to work towards:
+
+- Full HexManiac Advance and Porymap feature parity, including more of their native editing workflows and file formats.
+- Better support for existing ROM hacks, source projects, expanded game bases and PokéDaisy compatibility.
+- More freedom in creating custom moves, abilities, evolutions, items, forms and battle mechanics.
+- More editable native interfaces, map/event scripting and art/animation tools.
+- Configurable crafting, material drops, vendors, lures and catch combos, with reusable recipes and JSON settings.
+- Expanded ROM/engine workflows, including XGBA integration where the target supports it.
+
+See the [roadmap](docs/feature-audit/ROADMAP.md) and [feature backlog](https://github.com/xbaconator9000x/pokebacon-studio/issues/15) for more detail. These are things I'm working towards, not a list of features that are already available.
+
+## Compatibility and a few things to keep in mind
+
+The editor is intended for Generation III GBA games. Reviewed stock profiles include FireRed, LeafGreen, Ruby, Sapphire and Emerald, with further profile-specific support for ROM hacks and decompilation projects such as Emerald Expansion, Heart & Soul and Shattered. Not every version of a game exposes the same tables or has the same engine features.
+
+Some changes can be applied directly to a compiled ROM. Others need a compatible source project and a rebuild. If Studio doesn't recognise a native layout or cannot safely export a change, it should tell you rather than guess at ROM addresses.
+
+You'll need to provide your own authorised game files. No ROMs are included. Keep a backup of your project, ROM and saves before trying an update or an experimental export.
+
+## Try it
+
+**[Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest)** — grab the `.apk` under Assets, open it on your phone and allow installation from your browser when Android asks.
+
+**[Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/)** — no install needed. Open the link in your browser, choose **Open ROM**, and select your own `.gba` file. You don't need GitHub or a development setup to use it.
+
+[Launcher page](https://xbaconator9000x.github.io/pokebacon-studio/launcher.html) has shortcuts to the editor, Android download and tutorials. The editor link above still opens the app directly.
+
+The Android APK packages the editor for offline use. The browser version is available at the link above. Back up your projects before clearing app or browser data; those saves aren't a cloud account or an automatic sync between devices.
+
+**[Install the web app on your Home Screen](https://xbaconator9000x.github.io/pokebacon-studio/install.html)** — Android gets an install prompt when supported; iPhone and iPad get the short Safari instructions. The Apple web version needs no signing or App Store download. It uses the same web editor; keep exported project backups.
+
+**iPhone and iPad:** the native offline port is available to build from [the iOS project](ios/README.md). It includes Files import/export, Share and a Back button. [Release downloads](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) include an unsigned iOS device package and an Apple Silicon simulator build. Installing on an iPhone still needs Apple signing; there is no App Store or TestFlight download yet.
+
+**Found a bug or something that won’t work?** [Open an issue](https://github.com/xbaconator9000x/pokebacon-studio/issues) and tell me what you were doing, your app version and device/browser. Screenshots or a short screen recording would be brilliant, plus the steps to make it happen again.
+
+**[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. The [written version](docs/manual/README.md) and [printable PDF](docs/manual/PokeBacon-Studio-Training-Manual.pdf?raw=true) are in the repo.
+
+**[Tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html)** — editing wild Pokémon and moves, using source projects, and updating. The [written version](docs/tutorials/README.md) is in the repo.
+
+- [Export movesets, items or moves](docs/tutorials/README.md#export-game-data): leave the two map artwork options off. Only tick **Export only the linked maps** if you're happy keeping unlinked maps and copies out of the ROM. Use **Compile & review** to check what was written.
+- [Edit long NPC dialogue](docs/tutorials/README.md#npc-dialogue): open the imported pin and choose **Edit original dialogue (keep script behaviour)**. Test each branch in a separate export. On the current source editor, pin settings only show fields that apply to the event, such as NPC movement, a trigger condition or a hidden-item reward. Editing dialogue doesn't change the original script.
+- [Find game text without a pin](docs/tutorials/README.md#find-game-text): go to **Projects → Game text and rules → ROM dialogue** to search decoded messages, including map-entry text. Use **Menu text** for supported menu labels. Unindexed text isn't editable through these tools.
+
+See the [Starting options and Dex expansion notes](docs/feature-audit/STARTING_OPTIONS_DEV.md) for planned engine-specific features and verified FireRed source options.
+
 Development tracking: [capability audit and current roadmap](docs/feature-audit/README.md)
 · [feature backlog #15](https://github.com/xbaconator9000x/pokebacon-studio/issues/15)
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
@@ -82,38 +170,6 @@ Compatible FireRed and Emerald source options are also available in **Engine & s
 - The Android app can download the compiler and starter builds, and only those, from the published page.
 - There's now a full [training manual](docs/manual/README.md) that walks through making a hack from start to finish, with screenshots, plus an [interactive version](https://xbaconator9000x.github.io/pokebacon-studio/manual.html). It's in the app under Help too.
 - There are now step by step [tutorials](docs/tutorials/README.md), and an [interactive version](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html) that's also in the app under Help.
-
-**Build and export Pokémon ROM hacks on your phone or Android handheld.**
-
-I wanted to build a ROM hack without being tied to a PC or needing a dozen different programs open. PokéBacon Studio puts maps, events, quests, sprites, music and game data in one place, with touch controls made for a phone or handheld Android device.
-
-Open a supported base ROM, build your world, add its characters and story, make the music, playtest it, and export a separate playable ROM—all on the same device. The APK works offline. You don't need a PC for that editing and supported ROM-export workflow. This builds on an existing game base; it isn't a new GBA engine or a guarantee that every ROM hack supports every native feature.
-
-## Try it
-
-**[Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest)** — grab the `.apk` under Assets, open it on your phone and allow installation from your browser when Android asks.
-
-**[Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/)** — no install needed. Open the link in your browser, choose **Open ROM**, and select your own `.gba` file. You don't need GitHub or a development setup to use it.
-
-[Launcher page](https://xbaconator9000x.github.io/pokebacon-studio/launcher.html) has shortcuts to the editor, Android download and tutorials. The editor link above still opens the app directly.
-
-The Android APK packages the editor for offline use. The browser version is available at the link above. Back up your projects before clearing app or browser data; those saves aren't a cloud account or an automatic sync between devices.
-
-**[Install the web app on your Home Screen](https://xbaconator9000x.github.io/pokebacon-studio/install.html)** — Android gets an install prompt when supported; iPhone and iPad get the short Safari instructions. The Apple web version needs no signing or App Store download. It uses the same web editor; keep exported project backups.
-
-**iPhone and iPad:** the native offline port is available to build from [the iOS project](ios/README.md). It includes Files import/export, Share and a Back button. [Release downloads](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) include an unsigned iOS device package and an Apple Silicon simulator build. Installing on an iPhone still needs Apple signing; there is no App Store or TestFlight download yet.
-
-**Found a bug or something that won’t work?** [Open an issue](https://github.com/xbaconator9000x/pokebacon-studio/issues) and tell me what you were doing, your app version and device/browser. Screenshots or a short screen recording would be brilliant, plus the steps to make it happen again.
-
-**[Training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html)** — the whole process in order, with screenshots. The [written version](docs/manual/README.md) and [printable PDF](docs/manual/PokeBacon-Studio-Training-Manual.pdf?raw=true) are in the repo.
-
-**[Tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html)** — editing wild Pokémon and moves, using source projects, and updating. The [written version](docs/tutorials/README.md) is in the repo.
-
-- [Export movesets, items or moves](docs/tutorials/README.md#export-game-data): leave the two map artwork options off. Only tick **Export only the linked maps** if you're happy keeping unlinked maps and copies out of the ROM. Use **Compile & review** to check what was written.
-- [Edit long NPC dialogue](docs/tutorials/README.md#npc-dialogue): open the imported pin and choose **Edit original dialogue (keep script behaviour)**. Test each branch in a separate export. On the current source editor, pin settings only show fields that apply to the event, such as NPC movement, a trigger condition or a hidden-item reward. Editing dialogue doesn't change the original script.
-- [Find game text without a pin](docs/tutorials/README.md#find-game-text): go to **Projects → Game text and rules → ROM dialogue** to search decoded messages, including map-entry text. Use **Menu text** for supported menu labels. Unindexed text isn't editable through these tools.
-
-See the [Starting options and Dex expansion notes](docs/feature-audit/STARTING_OPTIONS_DEV.md) for planned engine-specific features and verified FireRed source options.
 
 ## On a phone
 
