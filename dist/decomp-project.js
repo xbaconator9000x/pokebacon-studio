@@ -951,3 +951,6 @@ export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={
  }
  return out;
 }
+// Share the existing strict token-preserving JSON reader/writer with reviewed
+// source authoring adapters. Never rewrite unrelated JSON fields or whitespace.
+export {strictJSON as readSourceJSONTokens,editJSON as editSourceJSONTokens};

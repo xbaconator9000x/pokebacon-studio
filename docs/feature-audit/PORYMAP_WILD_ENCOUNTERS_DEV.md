@@ -1,0 +1,11 @@
+# Existing source wild encounters — reviewed Emerald Expansion
+
+**Scope:** additive source-authoritative editor for Emerald Expansion 1.17.2, pin `79dd436920845ebc145577649de624f65298c209`. The actual encounter runtime, generator, species constants, enabled-species configuration and populated family files are fingerprinted; unsupported configurations fail closed. This does not replace the existing binary encounter editor.
+
+- Engine & source → Wild encounters, or Source maps → Open this map’s wild encounters. Maps without an existing table are explicitly identified instead of creating one or selecting an unrelated map.
+- Search existing map/variant labels; pick grass/land, water, Rock Smash or fishing. The map variant's existing native slot weights and fishing rod subsets are displayed and preserved. Native encounter rate is a byte (not a percent), and some methods ignore it; zero is not advertised as a general disable switch.
+- Search 958 source species from verified enabled canonical records or forms already present in the original wild tables. Choose levels 1–100 with a valid min/max range. Copy effective values from an existing donor of the identical method; the destination map/variant, counts, weights and selectors stay the same.
+- Queue explicitly, discard local changes, remove individual queued edits, undo/redo, reopen; download the reviewed full Porymap `wild_encounters.json` or export the normal complete source ZIP. Writes change only primitive tokens in the existing file, preserving order, whitespace, all other tables and unknown outer metadata. Prior source changes or stale identity are refused; no silent reallocation.
+- Independent reviewed source export and exact existing compiler generators are verified. No new methods/groups, slot counts, weight editing, time-of-day selector edits, arbitrary source profile support, combined native-species in-app build or runtime encounter guarantee is claimed.
+
+Tests: `tests/source-wild-encounters.test.js` (`PB_WILD_SOURCE` points to the reviewed original source); `scripts/test-source-wild-encounters-mobile.mjs` for actual 412×915 Android-style browser, exact native Python generator and existing in-app JavaScript header equivalent. No original ROM or private source archive included in the tests. Full Porymap and Hex Maniac Advance native parity remain unverified.

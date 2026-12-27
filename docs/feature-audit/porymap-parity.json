@@ -485,7 +485,9 @@
       ],
       "requirement": "Wild tables per map, field rates/species/levels with enable/disable copy/paste",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion existing source map/variant encounter rate, species and level slot table editor; matching-method copy, queued project history, source JSON/ZIP and exact native Python plus browser generated header. Weights, selectors and other tokens preserved; new methods, groups, slot management and runtime execution remain unverified. docs/feature-audit/PORYMAP_WILD_ENCOUNTERS_DEV.md."
+      ]
     },
     {
       "id": "PM-WLD-02",
