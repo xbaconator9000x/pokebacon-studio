@@ -4,7 +4,7 @@
 
 **Build and edit Pokémon GBA ROM hacks on your phone, Android handheld or computer.**
 
-I wanted to be able to work on a ROM hack without being stuck at a PC or having a dozen different programs open. That's why I started building PokéBacon Studio. The idea is to bring the tools you need to make a Pokémon hack into one place, with an interface that also works on a touchscreen.
+The idea is to bring the tools you need to make a Pokémon hack into one place, with an interface that also works on a touchscreen.
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
@@ -13,6 +13,22 @@ You can work on a supported GBA ROM or source project, build maps, write events 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
 - [Read the training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html) and [step-by-step tutorials](https://xbaconator9000x.github.io/pokebacon-studio/tutorials.html).
+
+## Why I made it
+
+I originally started this project because I was frustrated by how difficult it was to make a ROM hack on Android. I wanted to be able to work on my own project on my phone, and I wanted to learn how to code. I figured ChatGPT might be able to teach me.
+
+The idea with PokéBacon Studio is to lower the barrier for entry into romhacking. Not everyone has easy access to a computer, and even if they do, learning how to use a dozen different tools can be fairly intimidating if you've never made a hack before.
+
+## AI disclosure
+
+I want to be very upfront about how extensively AI has been used in the development of PokéBacon Studio. When I first started showing people the app, I went so far as to call it Vibeware and say that it was 99.99% AI coded. In retrospect, I don't think that was a particularly fair assessment of my own contribution. I've written a significant amount of code myself, designed the app and its features, and spent a good chunk of my time testing the damn thing (and yelling at ChatGPT and Claude when things inevitably broke).
+
+Having said that, AI has been used VERY extensively. There were plenty of times where I knew exactly what I wanted to do, but couldn't figure out how to get from A to B with my own code. That's where AI was particularly useful. It's also been instrumental in helping me debug things and run regression tests. The ideas, design and creative direction behind Studio are mine; I used AI as a coding and testing tool to help implement them.
+
+Broadly speaking, I don't believe in using AI in creative projects. But I'd like to think that using AI to help develop a tool that allows people to express themselves creatively without having to rely on AI themselves could actually be a net positive. There are optional generation tools in Studio, but you don't need to use them to make your own hack.
+
+PokéBacon Studio isn't going to make a game for you. You still need to put in the work, and that's kind of the point. I'd just like to make it a little easier for people to do so. Hopefully somebody who otherwise wouldn't have tried their hand at romhacking will give it a go.
 
 ## Current features
 
