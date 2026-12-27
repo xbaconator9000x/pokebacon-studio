@@ -5,7 +5,7 @@ import {newProject,validateProject} from '../dist/model.js';
 import {planSave,assembleSavedProject,savedProjectKeys} from '../dist/project-store.js';
 import {makeZip} from '../dist/zip.js';
 import {formRecord,formSpriteEdits} from '../dist/creature-model.js';
-import{SPECIES_PACK_FORMAT,parseSpeciesPack,readSpeciesPackFile,reviewSpeciesPack,applySpeciesPack,exportSpeciesPack,exportSpeciesPackZip,speciesPackJSON,speciesFramePNG,updatePortableSpecies,portableSpeciesCopy}from '../dist/species-pack.js';
+import{SPECIES_PACK_FORMAT,parseSpeciesPack,readSpeciesPackFile,reviewSpeciesPack,applySpeciesPack,exportSpeciesPack,exportSpeciesPackZip,speciesPackJSON,speciesFramePNG,updatePortableSpecies,portableSpeciesCopy,normalizeNewSpeciesKey,suggestNewSpeciesKey,reviewNewSpeciesKey}from '../dist/species-pack.js';
 const pack=species=>({format:SPECIES_PACK_FORMAT,version:1,species});
 const pal=['#000000','#ffffff','#297bf8','#ffcc00'],shiny=['#000000','#ffffff','#f82b97','#eebb00'];
 const art=(w,h,n)=>({width:w,height:h,normal:pal,shiny,frames:Array.from({length:n},(_,i)=>Array.from({length:w*h},(_,n)=>n===w+i?2:n===i?1:0))});
@@ -123,4 +123,10 @@ test('promotion fails without resolving numeric references or with existing nati
  g.creature.abilities=[0,0,0];g.creature.category='regional';assert.throws(()=>promoteSpriteGroup(p,g.id,{key:'test:guard'}),/native form/);
  g.creature.category='new';g.source={hash:'0'.repeat(64)};assert.throws(()=>promoteSpriteGroup(p,g.id,{key:'test:guard'}),/native source/);delete g.source;
  p.romEdits={a:{forms:[{groupId:g.id}]}};assert.throws(()=>promoteSpriteGroup(p,g.id,{key:'test:guard'}),/native source/);
+});
+
+test('new stable key authoring accepts capitals and whitespace, suggests safe editable IDs, preserves strict package identities',()=>{
+ const p=newProject('Gondara');assert.equal(suggestNewSpeciesKey('Gondara','Platy'),'gondara:platy');assert.equal(suggestNewSpeciesKey(' Pokémon Region! ','Évo ♀'),'pokemon-region:evo');assert.equal(normalizeNewSpeciesKey(' Gondara : Platy Pup '),'gondara:platy-pup');assert.equal(normalizeNewSpeciesKey('Gondara:Platy'),'gondara:platy');assert.throws(()=>normalizeNewSpeciesKey('gondara:platy:extra'),/project:species/);assert.throws(()=>normalizeNewSpeciesKey('gondara:platy!'),/letters, numbers/);
+ applySpeciesPack(p,pack([{key:'gondara:platy',name:'Platy',art:{}}]));const before=JSON.stringify(p);assert.throws(()=>reviewNewSpeciesKey(p,'Gondara:Platy'),/already in use/);assert.equal(JSON.stringify(p),before);assert.throws(()=>parseSpeciesPack(JSON.stringify(pack([{key:'Gondara:Platy',name:'Platy',art:{}}]))),/stable species key/);
+ const g=p.spriteStudio.groups[0];updatePortableSpecies(p,g.id,{...g.portableSpecies,name:'Platy Pup'});assert.equal(g.portableSpecies.key,'gondara:platy');assert.throws(()=>updatePortableSpecies(p,g.id,{...g.portableSpecies,key:'gondara:platy-pup'}),/cannot be changed/);
 });
