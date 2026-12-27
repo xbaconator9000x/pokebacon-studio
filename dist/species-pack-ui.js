@@ -1,11 +1,11 @@
 import{workshopTools,ensureWorkshopRole}from'./pokemon-workshop.js';
-import{abilityDefinitions}from'./ability-native.js';
+import{BASE_STAT_KEYS,buildPokemonReference,statReferenceControls,abilityReferenceControls}from'./pokemon-reference.js';
 import{SPECIES_PACK_FORMAT,readSpeciesPackFile,reviewSpeciesPack,applySpeciesPack,exportSpeciesPack,exportSpeciesPackZip,speciesPackJSON,speciesMissing,updatePortableSpecies,reviewGroupPromotion,promoteSpriteGroup,suggestNewSpeciesKey,normalizeNewSpeciesKey,reviewNewSpeciesKey}from'./species-pack.js';
 const makePack=species=>({format:SPECIES_PACK_FORMAT,version:1,species});
 const safeName=s=>String(s).replace(/[^a-z0-9_-]/gi,'_').slice(0,70)||'Pokemon';
-export function portablePokemonTools(api,{open,browser}){
+export function portablePokemonTools(api,{open,browser,context=()=>null}){
  const $=s=>document.querySelector(s),esc=api.esc,groups=()=>api.project().spriteStudio?.groups.filter(g=>g.portableSpecies)||[];
- const guided=workshopTools(api,{detail:edit,editMetadata,browser});
+ const guided=workshopTools(api,{detail:edit,editMetadata,browser,context});
  function savePack(pack,zip){return api.save(zip?exportSpeciesPackZip(pack):new Blob([speciesPackJSON(pack)],{type:'application/json'}),(pack.species.length===1?safeName(pack.species[0].name):'Pokemon_line')+(zip?'.zip':'.json'));}
  function showReview(pack,onComplete=null,{newOnly=false}={}){
   const r=reviewSpeciesPack(api.project(),pack),counts=Object.fromEntries(['add','replace','same','blocked'].map(s=>[s,r.rows.filter(x=>x.status===s).length]));
@@ -61,36 +61,17 @@ export function portablePokemonTools(api,{open,browser}){
   const asList=v=>v?.join(', ')||'',list=v=>v.split(',').map(x=>x.trim()).filter(Boolean);
   const moveList=(k,label)=>field('learnsets.'+k,label,{multi:true,format:v=>v?.join('\n')||'',parse:v=>v.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)});
   const levelList=field('learnsets.levelUp','Level-up moves (level: move, one per row)',{multi:true,format:v=>v?.map(r=>r.level+': '+r.move).join('\n')||'',parse:v=>v.split(/\r?\n/).filter(s=>s.trim()).map(s=>{const m=s.match(/^\s*(\d+)\s*:\s*(.+?)\s*$/);if(!m)throw Error('Use a level and move name, e.g. 7: Tackle.');return{level:Number(m[1]),move:m[2]};})});
-  const embedded=data.abilityDesigns||[], byId=abilityDefinitions(api.project());
-  const definitions=byId.filter(a=>/^[a-z0-9][a-z0-9_-]{0,79}$/.test(a.id)&&byId.filter(b=>b.id===a.id).length===1);
-  const abilitySlots=['primary','secondary','hidden'];
-  const abilityField=(k,label)=>{
-   const current=data.abilities?.[k]?.custom;
-   const choice='<label>'+esc(label+' source')+'<select id="portableAbility-'+k+'"><option value="">Standard / None</option>'+embedded.map((a,i)=>'<option value="embedded:'+i+'"'+(a.key===current?' selected':'')+'>Saved recipe: '+esc(a.name)+' · '+esc(a.key)+'</option>').join('')+definitions.map((a,i)=>'<option value="project:'+i+'">Copy from Ability Maker: '+esc(a.name)+'</option>').join('')+'</select></label>';
-   return choice+field('abilities.'+k,label+' standard name (or None)',{format:v=>v===null?'None':typeof v==='string'?v:'',parse:v=>v.trim().toLowerCase()==='none'?null:v.trim()||undefined});
-  };
+  const catalog=buildPokemonReference(context()),abilityUI=abilityReferenceControls(api,catalog,'portableAbility',data);
   const identity=ordinary('name','Display name')+ordinary('kind','Kind (new / regional / alternate / evolution)')+ordinary('parent','Parent species key')+field('types','Types (comma-separated)',{format:asList,parse:v=>v.trim()?list(v):undefined});
-  const stats=['hp','attack','defense','speed','specialAttack','specialDefense'].map((n,i)=>numeric('stats.'+n,['HP','Attack','Defence','Speed','Sp. Attack','Sp. Defence'][i],1,255)).join('');
-  const abilities=abilityField('primary','Primary ability')+abilityField('secondary','Secondary ability')+abilityField('hidden','Hidden ability');
+  const stats=BASE_STAT_KEYS.map((n,i)=>numeric('stats.'+n,['HP','Attack','Defence','Speed','Sp. Attack','Sp. Defence'][i],1,255)).join(''),statUI=statReferenceControls(api,catalog,'portableStat',BASE_STAT_KEYS.map(k=>rows.find(r=>r.path==='stats.'+k).id));
+  const abilities=abilityUI.render('primary','Primary ability')+abilityUI.render('secondary','Secondary ability')+abilityUI.render('hidden','Hidden ability');
   const learn=levelList+moveList('tm','TM moves (one per row)')+moveList('hm','HM moves (one per row)')+moveList('tutor','Tutor moves (one per row)')+moveList('egg','Egg moves (one per row)');
   const dex=ordinary('dex.category','Dex category')+field('dex.entry','Pokédex entry',{multi:true,parse:v=>v})+numeric('dex.heightDm','Height (decimetres)',0,65535)+numeric('dex.weightHg','Weight (hectograms)',0,65535)+numeric('dex.regionalNumber','Regional number',0,65535)+numeric('dex.nationalNumber','National number',0,65535);
   const breeding=field('breeding.eggGroups','Egg groups (comma-separated)',{format:asList,parse:list})+field('breeding.genderRatio','Female percentage or genderless',{parse:v=>v.trim()===''?undefined:v.trim().toLowerCase()==='genderless'?'genderless':Number(v)})+numeric('breeding.eggCycles','Egg cycles',0,255)+ordinary('breeding.hatchSpecies','Hatch species key');
   const other=numeric('catchRate','Catch rate',0,255)+numeric('baseExperience','Base experience',0,65535)+numeric('friendship','Friendship',0,255)+ordinary('growthRate','Growth rate');
-  api.modal('Edit portable Pokémon',`<p>Stable key: <b>${esc(data.key)}</b>. Pick a standard ability or copy a custom Ability Maker recipe into a slot. Copying keeps the pack self-contained; later Ability Maker edits do not change it unless copied again.</p><details open><summary>Identity &amp; types</summary>${identity}</details><details open><summary>Base stats &amp; abilities</summary><div class="creature-stats">${stats}</div>${abilities}</details><details><summary>Learnsets</summary>${learn}</details><details><summary>Pokédex &amp; breeding</summary>${dex}${breeding}</details><details><summary>Other data</summary>${other}</details><p>Evolution branches, form criteria, EV yield and item drops can be edited in the guided Workshop, while the complete definition retains all fields and custom notes.</p><div class="smart-actions"><button id="portableFieldsSave" type="button" class="primary">Save Pokémon</button><button id="portableRawEdit" type="button">Complete definition (JSON)</button><button id="portableFieldsCancel" type="button">Cancel</button></div>`);
-  const save=()=>{const next=structuredClone(data);for(const row of rows){const raw=$('#'+row.id).value;if(raw===row.initial)continue;const value=row.parse(raw),parts=row.path.split('.');let o=next;for(const k of parts.slice(0,-1))o=o[k]??={};const k=parts.at(-1);if(value===undefined)delete o[k];else o[k]=value;}for(const k of abilitySlots){
-   const value=$('#portableAbility-'+k).value;
-   if(!value){if(next.abilities?.[k]?.custom)delete next.abilities[k];continue;}
-   const [source,index]=value.split(':');
-   let design=embedded[Number(index)];
-   if(source==='project'){
-    const a=definitions[Number(index)];
-    design={key:'ability:'+a.id,name:a.name,description:a.description||'',rules:a.rules};
-    const existing=next.abilityDesigns?.find(x=>x.key===design.key);
-    // Replace the embedded snapshot only when the user explicitly selects the project recipe again.
-    next.abilityDesigns=existing?next.abilityDesigns.map(x=>x.key===design.key?design:x):[...(next.abilityDesigns||[]),design];
-   }
-   (next.abilities??={})[k]={custom:design.key};
-  }api.change(()=>updatePortableSpecies(api.project(),g.id,next));api.refresh();};
+  api.modal('Edit portable Pokémon',`<p>Stable key: <b>${esc(data.key)}</b>. Pick a standard ability or copy a custom Ability Maker recipe into a slot. Copying keeps the pack self-contained; later Ability Maker edits do not change it unless copied again.</p><details open><summary>Identity &amp; types</summary>${identity}</details><details open><summary>Base stats &amp; abilities</summary><div class="creature-stats">${stats}</div>${statUI.html}${abilities}</details><details><summary>Learnsets</summary>${learn}</details><details><summary>Pokédex &amp; breeding</summary>${dex}${breeding}</details><details><summary>Other data</summary>${other}</details><p>Evolution branches, form criteria, EV yield and item drops can be edited in the guided Workshop, while the complete definition retains all fields and custom notes.</p><div class="smart-actions"><button id="portableFieldsSave" type="button" class="primary">Save Pokémon</button><button id="portableRawEdit" type="button">Complete definition (JSON)</button><button id="portableFieldsCancel" type="button">Cancel</button></div>`);
+  statUI.bind();abilityUI.bind();
+  const save=()=>{const next=structuredClone(data);for(const row of rows){const raw=$('#'+row.id).value;if(raw===row.initial)continue;const value=row.parse(raw),parts=row.path.split('.');let o=next;for(const k of parts.slice(0,-1))o=o[k]??={};const k=parts.at(-1);if(value===undefined)delete o[k];else o[k]=value;}abilityUI.apply(next);api.change(()=>updatePortableSpecies(api.project(),g.id,next));api.refresh();};
   $('#portableFieldsCancel').onclick=()=>edit(g);$('#portableFieldsSave').onclick=()=>{try{save();edit(g);}catch(e){api.error(e);}};
   $('#portableRawEdit').onclick=()=>{try{save();editRawMetadata(g);}catch(e){api.error(e);}};
  }

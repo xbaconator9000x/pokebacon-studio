@@ -12,7 +12,7 @@ import{portablePokemonTools}from'./species-pack-ui.js';
 import{readFormDonor,encodeCreatureText,EXPANDED_TYPE_NAMES}from'./expanded-form-native.js';
 export function creatureWorkshop(api){
  const $=s=>document.querySelector(s),esc=api.esc,state={context:null,groupId:null};
- const portable=portablePokemonTools(api,{open,browser});
+ const portable=portablePokemonTools(api,{open,browser,context:()=>state.context});
  const groups=()=>studioData(api.project()).groups.filter(g=>g.kind==='pokemon');
  const group=()=>groups().find(g=>g.id===state.groupId);
  const edits=()=>state.context?editsFor(api.project(),state.context.hash):null;

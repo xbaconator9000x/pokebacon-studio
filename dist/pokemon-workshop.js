@@ -1,3 +1,4 @@
+import{buildPokemonReference,statReferenceControls,abilityReferenceControls}from'./pokemon-reference.js';
 // Guided portable Pokémon authoring: no second species database or sprite canvas.
 import {PACK_ROLES,exportSpeciesPack,speciesMissing,updatePortableSpecies,validatePortableSpeciesProject} from './species-pack.js';
 import {VIEW_SIZES,VIEW_NAMES,validateSpriteStudio} from './sprite-workbench.js';
@@ -39,7 +40,7 @@ export function confirmWorkshopShiny(p,id,role,confirmed){
  const g=group(p,id);if(!g?.views[role]||!g.views[role].frames.some(f=>f.some(Boolean)))throw Error('Paint this sprite before confirming shiny colours.');
  g.portableShinyRoles=confirmed?[...new Set([...g.portableShinyRoles,role])]:g.portableShinyRoles.filter(r=>r!==role);
 }
-export function workshopTools(api,{detail,editMetadata,browser}){
+export function workshopTools(api,{detail,editMetadata,browser,context=()=>null}){
  const $=s=>document.querySelector(s),esc=api.esc,P=()=>api.project();
  const cap=s=>s[0].toUpperCase()+s.slice(1),opt=(a,v)=>a.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(cap(x))}</option>`).join('');
  function show(id,step='art'){
@@ -52,12 +53,13 @@ export function workshopTools(api,{detail,editMetadata,browser}){
    const set=(o,k,v)=>{if(v===undefined)delete o[k];else o[k]=v;};
    const known=linked(P()).filter(x=>x.id!==id),keyList=`<datalist id="pw-key-options">${known.map(x=>`<option value="${esc(x.portableSpecies.key)}">${esc(x.name)}</option>`).join('')}</datalist>`;
    const keyField=(k,label,v)=>`<label>${esc(label)}<input id="pw-${k}" value="${esc(v??'')}" list="pw-key-options" placeholder="region:species"></label>`;
-   let body='',save=null;
+   let body='',save=null,statUI=null,abilityUI=null;
    if(step==='art'){
     body=`<p>Paint every frame using the existing Sprite Workshop. Normal and shiny share indexed artwork; edit the shiny palette separately or explicitly confirm an identical palette. Native Emerald Expansion uses front/back, two icon frames and six 32×32 follower frames; the nine-frame human-style overworld is an optional portable page.</p><div class="creature-cards">${pr.art.map(a=>`<article><b>${esc(VIEW_NAMES[a.role])} · ${a.required?'Required':'Optional'}</b><small>${a.exists?a.painted+'/'+a.frames+' frames painted':'Not created'} · ${a.complete?'Ready':a.shiny?'Shiny reviewed':'Shiny not reviewed'}</small><div class="smart-actions"><button type="button" data-pw-art="${a.role}">🎨 ${a.exists?'Normal':'Create'}</button><button type="button" data-pw-shiny="${a.role}">Shiny palette</button>${a.painted?`<label class="check"><input type="checkbox" data-pw-confirm="${a.role}" ${a.shiny?'checked':''}> Shiny reviewed</label>`:''}</div></article>`).join('')}</div>`;
    }else if(step==='identity'){
-    body=input('name','Display name',m.name)+select('type1','Primary type',TYPES,m.types?.[0])+select('type2','Secondary type (optional)',TYPES,m.types?.[1])+`<div class="creature-stats">${STATS.map((k,i)=>input(k,LABELS[i],m.stats?.[k],'number',1,255)).join('')}</div><p>Enter exact standard ability names, None for empty slots, or retain a saved custom recipe.</p>${['primary','secondary','hidden'].map(k=>input(k,cap(k)+' ability',m.abilities?.[k]===null?'None':typeof m.abilities?.[k]==='string'?m.abilities[k]:m.abilities?.[k]?.custom?'[Saved custom recipe]':'')).join('')}<button type="button" id="pw-custom">Ability Maker recipes / complete editor</button>`;
-    save=()=>{set(meta,'name',text('name'));const types=[text('type1'),text('type2')].filter(Boolean);if(types.length)meta.types=types;else delete meta.types;meta.stats={};for(const k of STATS)set(meta.stats,k,num(k));meta.abilities??={};for(const k of ['primary','secondary','hidden']){const n=text(k);if(n==='[Saved custom recipe]'&&meta.abilities[k]?.custom)continue;set(meta.abilities,k,n?.toLowerCase()==='none'?null:n);}};
+    const catalog=buildPokemonReference(context());statUI=statReferenceControls(api,catalog,'pw-stat',STATS.map(k=>'pw-'+k));abilityUI=abilityReferenceControls(api,catalog,'pw-ability',meta,{inputId:k=>'pw-'+k});
+    body=input('name','Display name',m.name)+select('type1','Primary type',TYPES,m.types?.[0])+select('type2','Secondary type (optional)',TYPES,m.types?.[1])+`<div class="creature-stats">${STATS.map((k,i)=>input(k,LABELS[i],m.stats?.[k],'number',1,255)).join('')}</div>${statUI.html}<p>Pick standard abilities or copy an Ability Maker recipe into the portable design.</p>${['primary','secondary','hidden'].map(k=>abilityUI.render(k,cap(k)+' ability')).join('')}<button type="button" id="pw-custom">Complete definition editor</button>`;
+    save=()=>{set(meta,'name',text('name'));const types=[text('type1'),text('type2')].filter(Boolean);if(types.length)meta.types=types;else delete meta.types;meta.stats={};for(const k of STATS)set(meta.stats,k,num(k));abilityUI.apply(meta);};
    }else if(step==='evolution'){
     const ev=m.evolutions||[],incoming=known.flatMap(x=>(x.portableSpecies.evolutions||[]).filter(e=>e.target===m.key).map(e=>x.name+' → '+m.name+' ('+e.method+')'));
     body=select('kind','Species kind',['new','evolution','regional','alternate'],m.kind)+keyField('parent','Parent / base species key',m.parent)+keyList+`<h3>Evolution tree</h3><p>${esc(incoming.join(' · ')||'No incoming evolution recorded.')}<br>${esc(m.name)}${ev.length?' → '+esc(ev.map(e=>known.find(x=>x.portableSpecies.key===e.target)?.name||e.target).join(' / ')):' · No outgoing evolution recorded.'}</p><label class="check"><input type="checkbox" id="pw-evo-reviewed" ${m.evolutions!==undefined&&m.evolutions!==null?'checked':''}> Evolution pathway reviewed (empty means no evolution)</label><div id="pw-evolutions"></div><button type="button" id="pw-add-evolution">＋ Add evolution branch</button><h3>Alternative form trigger</h3>${select('formMethod','Trigger',['heldItem','custom'],m.formCriteria?.method)}${input('formItem','Held item name',m.formCriteria?.item)}${area('formCondition','Custom condition (portable draft)',m.formCriteria?.condition)}<p>Alternative form rules are portable. Native review supports only a selected paired base and a reviewed held item; other criteria remain drafts.</p>`;
@@ -76,6 +78,7 @@ export function workshopTools(api,{detail,editMetadata,browser}){
    }
    const index=STEPS.findIndex(x=>x[0]===step);
    api.modal('Pokémon Workshop · '+g.name,`<p><b>${esc(m.key)}</b> · ${pr.done}/${pr.total} sections reviewed</p><div class="smart-actions" style="flex-wrap:wrap">${STEPS.map(([k,label],i)=>`<button type="button" data-pw-step="${k}" ${k===step?'class="primary" aria-current="step"':''}>${i+1}. ${esc(label)}${k!=='review'&&!pr.issues[k]?.length?' ✓':''}</button>`).join('')}</div><h3>${esc(STEPS[index][1])}</h3>${body}<div class="smart-actions">${save?'<button type="button" id="pw-save" class="primary">Save section</button>':''}${index>0?'<button type="button" id="pw-prev">Previous</button>':''}${index<STEPS.length-1?'<button type="button" id="pw-next" class="primary">Save & next</button>':''}<button id="pw-back" type="button">All Pokémon</button></div>`);
+   statUI?.bind();abilityUI?.bind();
    function commit(){if(save){save();api.change(()=>updatePortableSpecies(P(),id,meta));api.refresh();}}
    function go(next){try{commit();show(id,next);}catch(e){api.error(e);}}
    $('#pw-back').onclick=()=>{try{commit();browser();}catch(e){api.error(e);}};
