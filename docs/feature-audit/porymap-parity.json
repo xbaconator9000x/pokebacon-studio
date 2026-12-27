@@ -360,7 +360,9 @@
       ],
       "requirement": "New map from scratch or shared layout/default group/header",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion independent indoor room from reviewed template, append group/layout, source files/script and optional fixed return, actual mobile ZIP/re-attach/edit/link and native mapjson generation; see PORYMAP_SOURCE_ROOM_CREATE_DEV.md. General map creation/shared layout not verified."
+      ]
     },
     {
       "id": "PM-NEW-02",
@@ -371,7 +373,9 @@
       ],
       "requirement": "Add layout binaries, map.json, map_groups/layouts tables and script includes together",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion independent indoor room from reviewed template, append group/layout, source files/script and optional fixed return, actual mobile ZIP/re-attach/edit/link and native mapjson generation; see PORYMAP_SOURCE_ROOM_CREATE_DEV.md. General map creation/shared layout not verified."
+      ]
     },
     {
       "id": "PM-NEW-03",
@@ -381,7 +385,9 @@
       ],
       "requirement": "Duplicate map vs independent duplicate layout and unsaved discard",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion independent indoor room from reviewed template, append group/layout, source files/script and optional fixed return, actual mobile ZIP/re-attach/edit/link and native mapjson generation; see PORYMAP_SOURCE_ROOM_CREATE_DEV.md. General map creation/shared layout not verified."
+      ]
     },
     {
       "id": "PM-TIL-01",
