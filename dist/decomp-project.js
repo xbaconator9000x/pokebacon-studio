@@ -172,8 +172,12 @@ const MAP_HEADER_FLAGS=['requires_flash','allow_cycling','allow_escaping','allow
 const EVENT_LISTS=['object_events','warp_events','coord_events','bg_events'];
 // Native event compiler stores elevation and object movement ranges in
 // four-bit fields. Only existing numeric values are editable.
-const eventPropertyKeys=list=>list==='object_events'?['elevation','movement_range_x','movement_range_y']:['elevation'];
-function eventProperties(list,e){return Object.fromEntries(eventPropertyKeys(list).filter(k=>int(e[k],0,15)).map(k=>[k,e[k]]));}
+const eventPropertyKeys=list=>list==='object_events'?['elevation','movement_range_x','movement_range_y']:list==='coord_events'?['elevation','var_value']:['elevation'];
+// mapjson accepts decimal strings as well as numbers. Preserve the native representation;
+// symbolic expressions, weather events and missing/dynamic conditions remain read-only.
+const triggerValue=n=>typeof n==='string'&&/^(0|[1-9][0-9]{0,4})$/.test(n)?Number(n):n;
+const validEventProperty=(list,key,n)=>key==='var_value'?list==='coord_events'&&(typeof n==='number'||typeof n==='string')&&int(triggerValue(n),0,65535):int(n,0,15);
+function eventProperties(list,e){return Object.fromEntries(eventPropertyKeys(list).filter(k=>validEventProperty(list,k,e[k])&&(k!=='var_value'||e.type==='trigger'&&typeof e.var==='string'&&/^VAR_[A-Z0-9_]+$/.test(e.var)&&pathName(e.script))).map(k=>[k,e[k]]));}
 const OPPOSITE={up:'down',down:'up',left:'right',right:'left'};
 const CELLS_MAX=32768, EDITS_MAX=4096;
 const enc=new TextEncoder(), strictDec=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
@@ -271,6 +275,29 @@ function removeConnection(doc,index){
  if(index<rows.length-1){const next=doc.spans.get(JSON.stringify(['connections',index+1]));if(!next)mapError('Unsupported neighboring connection.');return {span:[a,next[0]],raw:''};}
  const prev=doc.spans.get(JSON.stringify(['connections',index-1]));if(!prev)mapError('Unsupported neighboring connection.');return {span:[prev[1],b],raw:''};
 }
+// Native Porymap warps use stable array indices (not a generated
+// object event ID). Review the exact destination row, never infer a warp
+// from coordinates or overwrite the destination map's return route.
+function warpIndex(v){return typeof v==='string'&&/^(0|[1-9][0-9]{0,2})$/.test(v)?Number(v):v;}
+function validWarp(row,l){return row&&int(row.x,0,l.width-1)&&int(row.y,0,l.height-1)&&JSON.stringify(row).length<=4096;}
+export function sourceMapWarpTargets(files,name,sourceIndex,targetName,index=sourceMapIndex(files)){
+ const a=mapDocument(files,name,index),b=mapDocument(files,targetName,index),al=index.layouts.get(a.j.layout),bl=index.layouts.get(b.j.layout);
+ const ids=index.names.map(n=>({name:n,id:mapDocument(files,n,index).j.id}));
+ if(ids.filter(x=>x.id===a.j.id).length!==1||ids.filter(x=>x.id===b.j.id).length!==1)mapError('Ambiguous map IDs.');
+ for(const l of [al,bl])if(!int(l.width,1,512)||!int(l.height,1,512)||l.width*l.height>CELLS_MAX||typeof l.blockdata_filepath!=='string'||!l.blockdata_filepath.startsWith(index.paths.layoutFolder+'/')||files.get(layoutPath(l.blockdata_filepath))?.length!==l.width*l.height*2)mapError('Unsupported warp layout.');
+ const row=a.j.warp_events?.[sourceIndex],old=warpIndex(row?.dest_warp_id);
+ if(!int(sourceIndex,0,254)||!Array.isArray(a.j.warp_events)||!validWarp(row,al)||!int(old,0,254)||!ids.some(x=>x.id===row.dest_map))mapError('Select a fixed native warp; dynamic or unknown destinations are not editable.');
+ const originalName=ids.filter(x=>x.id===row.dest_map);
+ if(originalName.length!==1)mapError('Original destination is ambiguous.');
+ const original=mapDocument(files,originalName[0].name,index),originalLayout=index.layouts.get(original.j.layout);
+ if(!Array.isArray(original.j.warp_events)||!validWarp(original.j.warp_events[old],originalLayout))mapError('Original destination row is unverified.');
+ if(!Array.isArray(b.j.warp_events))return [];
+ return b.j.warp_events.flatMap((v,i)=>{
+   if(!int(i,0,254)||name===targetName&&i===sourceIndex||!validWarp(v,bl))return [];
+   const returns=v.dest_map===a.j.id&&warpIndex(v.dest_warp_id)===sourceIndex;
+   return [{index:sourceIndex,sourceIdentity:JSON.stringify(row),beforeMap:row.dest_map,beforeWarp:row.dest_warp_id,targetName,targetId:b.j.id,targetLayout:b.j.layout,targetIndex:i,targetIdentity:JSON.stringify(v),x:v.x,y:v.y,returns}];
+ });
+}
 function canonicalConnections(j,w,h,documents,index){
  const rows=Array.isArray(j.connections)?j.connections:[],result=[];
  for(const [i,c] of rows.entries()){
@@ -307,8 +334,44 @@ function readCanonicalMap(files,name,index,checkOwners=true){
     for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout))owners.push(m);if(validBorder&&borderLayouts.some(x=>x.id===other.layout))borderOwners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
   }
   const header=Object.fromEntries(MAP_HEADER_FLAGS.filter(k=>typeof j[k]==='boolean').map(k=>[k,j[k]]));
-  const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096)events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),properties:eventProperties(list,e),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??list).slice(0,100)});});}
+  const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096)events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),properties:eventProperties(list,e),...(list==='warp_events'?{warp:{map:e.dest_map,index:e.dest_warp_id}}:{}),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??list).slice(0,100)});});}
   return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,border:validBorder?{path:bp,width:bw,height:bh,owners:borderOwners,tilesets:[l.primary_tileset??null,l.secondary_tileset??null],blocks:Array.from(readLayoutBlocks(files,{width:bw,height:bh,blockdata:bp}))}:null,header,events,connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
+}
+// Append a new ordinary NPC template at the end of the native object list.
+// mapjson assigns the local ID from the 1-based list index; never copy a
+// symbolic local_id or renumber an existing template.
+export function sourceMapObjectDuplicate(files,name,sourceIndex,x,y,index=sourceMapIndex(files)){
+ const m=readCanonicalMap(files,name,index),j=m.doc.parsed,rows=j.object_events;
+ const capFile=files.get('include/constants/global.h');
+ const cap=capFile instanceof Uint8Array?directDefine(strictDec.decode(capFile),'OBJECT_EVENT_TEMPLATES_COUNT'):null;
+ if(!int(cap,1,254)||!Array.isArray(rows)||rows.length>=cap||own(j,'shared_events_map')||j.object_events_no_include)mapError('Native object list ownership or template capacity is unverified.');
+ if(index.names.some(n=>n!==name&&[name,j.id].includes(mapDocument(files,n,index).j.shared_events_map)))mapError('Other maps share this object list; duplication requires external review.');
+ if(!int(sourceIndex,0,rows.length-1)||!int(x,0,m.width-1)||!int(y,0,m.height-1))mapError('Choose an existing object and in-bounds destination.');
+ if(rows.some(r=>!r||typeof r!=='object'||Array.isArray(r)||!int(r.x,0,m.width-1)||!int(r.y,0,m.height-1)))mapError('Object list has unverified positions.');
+ const ids=rows.flatMap(r=>own(r,'local_id')?[r.local_id]:[]);
+ if(ids.some(id=>!pathName(id))||new Set(ids).size!==ids.length)mapError('Original local ID declarations are ambiguous.');
+ const r=rows[sourceIndex],known=['type','local_id','graphics_id','x','y','elevation','movement_type','movement_range_x','movement_range_y','trainer_type','trainer_sight_or_berry_tree_id','script','flag'];
+ if(Object.keys(r).some(k=>!known.includes(k))||(r.type!==undefined&&r.type!=='object')||typeof r.graphics_id!=='string'||!/^OBJ_EVENT_GFX_[A-Z0-9_]+$/.test(r.graphics_id)||typeof r.movement_type!=='string'||!/^MOVEMENT_TYPE_[A-Z0-9_]+$/.test(r.movement_type)||r.trainer_type!=='TRAINER_TYPE_NONE'||!['0',0].includes(r.flag)||!['0',0].includes(r.trainer_sight_or_berry_tree_id)||!['elevation','movement_range_x','movement_range_y'].every(k=>int(r[k],0,15))||!pathName(r.script))mapError('Only reviewed ordinary NPCs with no trainer or hide flag can be duplicated.');
+ if(EVENT_LISTS.some(k=>Array.isArray(j[k])&&j[k].some(e=>e?.x===x&&e?.y===y)))mapError('Destination already contains an event.');
+ const block=m.blocks[y*m.width+x];if(blockCollision(block)!==0||blockElevation(block)!==r.elevation)mapError('Destination must be passable and match the object elevation.');
+ // Verify the source script root in the attached native .inc and its original
+ // inclusion. For this bounded slice only a literal message and end are safe
+ // to share; reject branches, flags, named movements, or other side effects.
+ const path=index.paths.maps+'/'+name+'/scripts.inc',root=fileText(files,path),master=fileText(files,'data/event_scripts.s');
+ if(master.split(/\r?\n/).filter(line=>line.trim()==='.include "'+path+'"').length!==1)mapError('The original same-map script include is unverified.');
+ const lines=root.split(/\r?\n/),starts=lines.flatMap((line,i)=>line.trim()===r.script+':'||line.trim()===r.script+'::'?[i]:[]);
+ if(starts.length!==1)mapError('Original script label is absent or ambiguous.');
+ const body=[];for(let i=starts[0]+1;i<lines.length;i++){let line=lines[i].trim();if(!line||line.startsWith('@'))continue;if(/^[A-Za-z0-9_]+::?$/.test(line))break;body.push(line);if(line==='end')break;if(body.length>2)break;}
+ if(body.length!==2||!/^msgbox\s+[A-Za-z_][A-Za-z0-9_]*,\s*MSGBOX_NPC$/.test(body[0])||body[1]!=='end')mapError('Only a same-map plain NPC message script can be shared; stateful scripts require external review.');
+ const {local_id,...rest}=r;
+ return {sourceIndex,sourceIdentity:JSON.stringify(r),localId:rows.length+1,x,y,capacity:cap,script:r.script,scriptBody:body.join('\n'),destinationBlock:block,objectRow:JSON.stringify({...rest,x,y})};
+}
+function appendObject(doc,row){
+ const span=doc.spans.get('["object_events"]');
+ if(!span||!Array.isArray(doc.parsed.object_events)||!doc.parsed.object_events.length)mapError('Original object list unavailable.');
+ const [a,b]=span;let position=b-1;while(position>a&&/\s/.test(doc.src[position-1]))position--;
+ const indent=doc.src.slice(a+1,b-1).match(/^(\r?\n[ \t]+)/)?.[1]??'';
+ return {span:[position,position],raw:','+indent+row};
 }
 export function sourceMapView(files,name){
   const m=readCanonicalMap(files,name,sourceMapIndex(files));const {doc,path,...view}=m;return view;
@@ -322,40 +385,52 @@ export function validateSourceMapEdits(s){
    const cells=new Set(),flags=new Set(),events=new Set();
    for(const c of e.cells){if(!c||!int(c.at,0,e.width*e.height-1)||cells.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid cell edit.');cells.add(c.at);}
    for(const f of e.flags){if(!f||!MAP_HEADER_FLAGS.includes(f.key)||flags.has(f.key)||typeof f.before!=='boolean'||typeof f.after!=='boolean'||f.before===f.after)mapError('Invalid header edit.');flags.add(f.key);}
-   for(const v of e.events){const key=v?.list+':'+v?.index;if(!v||!EVENT_LISTS.includes(v.list)||!int(v.index,0,255)||events.has(key)||typeof v.identity!=='string'||v.identity.length>4096||![v.beforeX,v.afterX].every(n=>int(n,0,e.width-1))||![v.beforeY,v.afterY].every(n=>int(n,0,e.height-1)))mapError('Invalid event position edit.');const fields=v.fields??[];if(!Array.isArray(fields)||fields.length>3||new Set(fields.map(f=>f?.key)).size!==fields.length||fields.some(f=>!f||!eventPropertyKeys(v.list).includes(f.key)||!int(f.before,0,15)||!int(f.after,0,15)||f.before===f.after)||v.beforeX===v.afterX&&v.beforeY===v.afterY&&!fields.length)mapError('Invalid event property edit.');events.add(key);}
+   for(const v of e.events){const key=v?.list+':'+v?.index;if(!v||!EVENT_LISTS.includes(v.list)||!int(v.index,0,255)||events.has(key)||typeof v.identity!=='string'||v.identity.length>4096||![v.beforeX,v.afterX].every(n=>int(n,0,e.width-1))||![v.beforeY,v.afterY].every(n=>int(n,0,e.height-1)))mapError('Invalid event position edit.');const fields=v.fields??[];if(!Array.isArray(fields)||fields.length>3||new Set(fields.map(f=>f?.key)).size!==fields.length||fields.some(f=>!f||!eventPropertyKeys(v.list).includes(f.key)||!validEventProperty(v.list,f.key,f.before)||!validEventProperty(v.list,f.key,f.after)||typeof f.before!==typeof f.after||f.before===f.after)||v.beforeX===v.afterX&&v.beforeY===v.afterY&&!fields.length)mapError('Invalid event property edit.');events.add(key);}
    const seams=new Set();for(const c of connections){if(!c||!int(c.index,0,255)||seams.has(c.index)||!pathName(c.targetName)||c.targetName===e.name||!pathName(c.targetId)||!pathName(c.targetLayout)||!int(c.targetIndex,0,255)||!own(OPPOSITE,c.direction)||typeof c.identity!=='string'||c.identity.length>4096||typeof c.mirrorIdentity!=='string'||c.mirrorIdentity.length>4096||!int(c.min,-511,0)||!int(c.max,0,511)||!int(c.before,c.min,c.max)||!int(c.after,c.min,c.max)||c.before===c.after)mapError('Invalid connection offset edit.');seams.add(c.index);}
    const n=e.newConnection;if(n!==undefined&&(!n||!pathName(n.targetName)||n.targetName===e.name||!pathName(n.targetId)||!pathName(n.targetLayout)||!own(OPPOSITE,n.direction)||!int(n.width,1,512)||!int(n.targetWidth,1,512)||!int(n.offset,1-n.targetWidth,n.width-1)))mapError('Invalid new connection.');
    const r=e.removedConnection;if(r!==undefined&&(!r||!int(r.index,0,255)||seams.has(r.index)||!pathName(r.targetName)||r.targetName===e.name||!pathName(r.targetId)||!pathName(r.targetLayout)||!int(r.targetIndex,0,255)||!own(OPPOSITE,r.direction)||typeof r.identity!=='string'||r.identity.length>4096||typeof r.mirrorIdentity!=='string'||r.mirrorIdentity.length>4096||!int(r.min,-511,0)||!int(r.max,0,511)||!int(r.offset,r.min,r.max)||e.newConnection))mapError('Invalid removed connection or conflicting structural changes.');
+   const d=e.objectDuplicate;if(d!==undefined&&(!d||!int(d.sourceIndex,0,253)||!int(d.localId,2,254)||!int(d.capacity,d.localId,254)||!int(d.x,0,e.width-1)||!int(d.y,0,e.height-1)||!int(d.destinationBlock,0,65535)||!pathName(d.script)||typeof d.sourceIdentity!=='string'||d.sourceIdentity.length>4096||typeof d.objectRow!=='string'||d.objectRow.length>4096||typeof d.scriptBody!=='string'||d.scriptBody.length>256||e.cells.length||e.events.length))mapError('Invalid object duplication or conflicting local changes.');
+   const warps=e.warpDestinations??[];if(!Array.isArray(warps)||warps.length>255||(count+=warps.length+warps.filter(w=>w?.reciprocal).length)>EDITS_MAX||new Set(warps.map(w=>w?.index)).size!==warps.length||warps.some(w=>!w||!int(w.index,0,254)||typeof w.sourceIdentity!=='string'||w.sourceIdentity.length>4096||!pathName(w.beforeMap)||!int(warpIndex(w.beforeWarp),0,254)||!pathName(w.targetName)||!pathName(w.targetId)||!pathName(w.targetLayout)||!int(w.targetIndex,0,254)||typeof w.targetIdentity!=='string'||w.targetIdentity.length>4096||!int(w.x,0,511)||!int(w.y,0,511)||typeof w.returns!=='boolean'||w.targetName===e.name&&w.targetIndex===w.index||(w.reciprocal!==undefined&&w.reciprocal!==true)||w.beforeMap===w.targetId&&warpIndex(w.beforeWarp)===w.targetIndex&&(!w.reciprocal||w.returns)))mapError('Invalid destination warp edit.');
    if(e.border!==undefined){
      const b=e.border;if(!b||!int(b.width,1,16)||!int(b.height,1,16)||!Array.isArray(b.owners)||!b.owners.includes(e.name)||b.owners.length>4096||b.owners.some(x=>!pathName(x))||new Set(b.owners).size!==b.owners.length||!Array.isArray(b.tilesets)||b.tilesets.length!==2||b.tilesets.some(x=>x!==null&&!pathName(x))||!Array.isArray(b.cells)||!b.cells.length||b.cells.length>b.width*b.height||(count+=b.cells.length)>EDITS_MAX)mapError('Invalid border binding.');
      layoutPath(b.path);const seen=new Set();for(const c of b.cells){if(!c||!int(c.at,0,b.width*b.height-1)||seen.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid border cell.');seen.add(c.at);}
    }
-   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length&&!e.border&&!e.newConnection&&!e.removedConnection)mapError('Empty saved map edit.');
+   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate)mapError('Empty saved map edit.');
  }
 }
-export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,connections=view.connections??[],newConnection,removeConnectionIndex,borderBlocks=view.border?.blocks,allowSharedBorder=false,allowShared=false}={}){
+export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,connections=view.connections??[],newConnection,removeConnectionIndex,warpDestinations=[],objectDuplicate,borderBlocks=view.border?.blocks,allowSharedBorder=false,allowShared=false}={}){
  const e={name:view.name,id:view.id,layout:view.layout,width:view.width,height:view.height,blockdata:view.blockdata,owners:[...view.owners],cells:[],flags:[],events:[]};
  if(!Array.isArray(blocks)||blocks.length!==view.blocks.length||blocks.some(n=>!int(n,0,65535)))mapError('Invalid cell grid.');
  blocks.forEach((after,at)=>{const before=view.blocks[at];if(after!==before)e.cells.push({at,before,after});});
  if(e.cells.length&&view.owners.length>1&&!allowShared)mapError('This layout is shared. Confirm all listed map owners before editing.');
  for(const [key,before] of Object.entries(view.header)){const after=header[key];if(after!==before)e.flags.push({key,before,after});}
  const lookup=new Map(events.map(v=>[v.list+':'+v.index,v]));if(lookup.size!==view.events.length)mapError('Cannot add or remove events in this editor.');
- for(const v of view.events){const next=lookup.get(v.list+':'+v.index);if(!next)mapError('Event selection changed.');const fields=[];for(const [key,before] of Object.entries(v.properties??{})){const after=next.properties?.[key]??before;if(!int(after,0,15))mapError('Invalid event property value.');if(after!==before)fields.push({key,before,after});}if(Object.keys(next.properties??{}).some(k=>!own(v.properties??{},k)))mapError('Cannot add event property.');if(next.x!==v.x||next.y!==v.y||fields.length)e.events.push({list:v.list,index:v.index,identity:v.identity,beforeX:v.x,beforeY:v.y,afterX:next.x,afterY:next.y,...(fields.length?{fields}:{})});}
+ for(const v of view.events){const next=lookup.get(v.list+':'+v.index);if(!next)mapError('Event selection changed.');const fields=[];for(const [key,before] of Object.entries(v.properties??{})){const after=next.properties?.[key]??before;if(!validEventProperty(v.list,key,after)||typeof after!==typeof before)mapError('Invalid event property value.');if(after!==before)fields.push({key,before,after});}if(Object.keys(next.properties??{}).some(k=>!own(v.properties??{},k)))mapError('Cannot add event property.');if(next.x!==v.x||next.y!==v.y||fields.length)e.events.push({list:v.list,index:v.index,identity:v.identity,beforeX:v.x,beforeY:v.y,afterX:next.x,afterY:next.y,...(fields.length?{fields}:{})});}
  const current=view.connections??[],nextConnections=new Map(connections.map(c=>[c.index,c]));
  if(connections.length!==current.length||nextConnections.size!==current.length)mapError('Cannot add or remove connections in this editor.');
  for(const c of current){const n=nextConnections.get(c.index);if(!n)mapError('Connection selection changed.');if(n.offset!==c.offset){const {offset,...binding}=c;(e.connections??=[]).push({...binding,before:offset,after:n.offset});}}
  if(newConnection!==undefined)e.newConnection=newConnection;
+ if(objectDuplicate!==undefined)e.objectDuplicate={...objectDuplicate};
+ if(warpDestinations.length)e.warpDestinations=warpDestinations.map(w=>({...w}));
  if(removeConnectionIndex!==undefined){const r=current.find(c=>c.index===removeConnectionIndex);if(!r)mapError('Select a verified reciprocal connection.');e.removedConnection={...r};}
  if(view.border){const {blocks:original,...binding}=view.border;
    if(!Array.isArray(borderBlocks)||borderBlocks.length!==original.length||borderBlocks.some(n=>!int(n,0,65535)))mapError('Invalid border grid.');
    const cells=original.flatMap((before,at)=>before===borderBlocks[at]?[]:[{at,before,after:borderBlocks[at]}]);
    if(cells.length){if(binding.owners.length>1&&!allowSharedBorder)mapError('Confirm all shared border owners before editing.');e.border={...binding,cells};}
  }
- if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection&&!e.removedConnection)return null;validateSourceMapEdits({mapEdits:[e]});return e;
+ if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate)return null;validateSourceMapEdits({mapEdits:[e]});return e;
 }
 export function applySourceMapEdits(files,settings){
  validateSourceMapEdits(settings);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
- const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map();
+ const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map(),objectAdds=new Map();
+ const warpWrites=new Map(),warpKey=(name,i)=>name+':'+i;
+ for(const e of settings.mapEdits)for(const w of e.warpDestinations??[]){
+   for(const key of [warpKey(e.name,w.index),...(w.reciprocal?[warpKey(w.targetName,w.targetIndex)]:[])]){
+     if(warpWrites.has(key))mapError('Two queued warp edits write the same endpoint; review one pair at a time.');
+     warpWrites.set(key,w);
+   }
+ }
+ const warpTokens=(w)=>[{path:['warp_events',w.index,'dest_map'],before:w.beforeMap,after:w.targetId},{path:['warp_events',w.index,'dest_warp_id'],before:w.beforeWarp,after:typeof w.beforeWarp==='string'?String(w.targetIndex):w.targetIndex}];
  const stageJSON=(path,doc,changes)=>{if(!changes.length)return;const row=jsonPlanned.get(path)??{doc,changes:[],keys:new Set()};for(const c of changes){const key=JSON.stringify(c.path);if(c.before===c.after)continue;if(row.keys.has(key))mapError('Conflicting mirrored connection or JSON edits; edit each seam from one map only.');row.keys.add(key);row.changes.push(c);}jsonPlanned.set(path,row);};
  for(const e of settings.mapEdits){
    const m=readCanonicalMap(files,e.name,index);if(e.id!==m.id||e.layout!==m.layout||e.width!==m.width||e.height!==m.height||e.blockdata!==m.blockdata||JSON.stringify(e.owners)!==JSON.stringify(m.owners))mapError('Layout or ownership changed; reattach and review.');
@@ -377,6 +452,20 @@ export function applySourceMapEdits(files,settings){
    }
    const changes=e.flags.map(f=>({path:[f.key],before:f.before,after:f.after}));
    for(const v of e.events){const event=m.events.find(x=>x.list===v.list&&x.index===v.index);if(!event||event.identity!==v.identity||event.x!==v.beforeX||event.y!==v.beforeY)mapError('Original event changed; reattach and review.');changes.push({path:[v.list,v.index,'x'],before:v.beforeX,after:v.afterX},{path:[v.list,v.index,'y'],before:v.beforeY,after:v.afterY});for(const f of v.fields??[]){if(event.properties[f.key]!==f.before)mapError('Original event property changed; reattach and review.');changes.push({path:[v.list,v.index,f.key],before:f.before,after:f.after});}}
+   for(const w of e.warpDestinations??[]){
+     const actual=sourceMapWarpTargets(files,e.name,w.index,w.targetName,index).find(v=>v.targetIndex===w.targetIndex);
+     if(!actual||Object.entries(actual).some(([k,v])=>w[k]!==v))mapError('Original or destination warp changed; reattach and review.');
+     const landing=settings.mapEdits.find(v=>v.name===w.targetName);
+     if(landing?.events.some(v=>v.list==='warp_events'&&v.index===w.targetIndex)||(warpWrites.has(warpKey(w.targetName,w.targetIndex))&&warpWrites.get(warpKey(w.targetName,w.targetIndex))!==w))mapError('Destination warp also has queued edits; export and review that map first.');
+     changes.push(...warpTokens(w));
+     if(w.reciprocal){
+       if(e.events.some(v=>v.list==='warp_events'&&v.index===w.index))mapError('Paired source landing also has queued edits; export and review that map first.');
+       const reverse=sourceMapWarpTargets(files,w.targetName,w.targetIndex,e.name,index).find(v=>v.targetIndex===w.index);
+       if(!reverse||reverse.sourceIdentity!==w.targetIdentity||reverse.targetIdentity!==w.sourceIdentity)mapError('Original return route changed; reattach and review.');
+       const target=mapDocument(files,w.targetName,index);
+       stageJSON(target.path,target.doc,warpTokens(reverse));
+     }
+   }
    for(const c of e.connections??[]){
      const actual=m.connections.find(v=>v.index===c.index);if(!actual)mapError('Original reciprocal connection changed; reattach and review.');
      const {offset,...binding}=actual;
@@ -402,12 +491,18 @@ export function applySourceMapEdits(files,settings){
      newSeams.set(m.path,{doc:m.doc,edit:removeConnection(m.doc,c.index)});
      newSeams.set(target.path,{doc:target.doc,edit:removeConnection(target.doc,c.targetIndex)});
    }
+   if(e.objectDuplicate){
+     if(settings.mapEdits.some(v=>v.blockdata===m.blockdata&&v.cells.length))mapError('The destination layout has queued cell changes; export and review that layout first.');
+     const d=e.objectDuplicate,actual=sourceMapObjectDuplicate(files,e.name,d.sourceIndex,d.x,d.y,index);
+     if(Object.entries(actual).some(([k,v])=>d[k]!==v))mapError('Original object, capacity, script or destination changed; reattach and review.');
+     objectAdds.set(m.path,{doc:m.doc,edit:appendObject(m.doc,actual.objectRow)});
+   }
    stageJSON(m.path,m.doc,changes);
-   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,...(e.border?{borderCells:e.border.cells.length,borderOwners:e.border.owners}:{}),flags:e.flags.length,events:e.events.length,...(e.connections?.length||e.newConnection||e.removedConnection?{connections:(e.connections?.length??0)+(e.newConnection?1:0)+(e.removedConnection?1:0),mirroredMaps:[...new Set([...(e.connections??[]).map(c=>c.targetName),...(e.newConnection?[e.newConnection.targetName]:[]),...(e.removedConnection?[e.removedConnection.targetName]:[])])]}:{})});
+   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,...(e.border?{borderCells:e.border.cells.length,borderOwners:e.border.owners}:{}),flags:e.flags.length,events:e.events.length+(e.warpDestinations?.length??0)+(e.objectDuplicate?1:0),...(e.objectDuplicate?{objectDuplicate:e.objectDuplicate.localId}:{}),...(e.warpDestinations?.length?{warpDestinations:e.warpDestinations.length,reciprocalWarps:e.warpDestinations.filter(w=>w.reciprocal).map(w=>({sourceIndex:w.index,targetName:w.targetName,targetIndex:w.targetIndex}))}:{}),...(e.connections?.length||e.newConnection||e.removedConnection?{connections:(e.connections?.length??0)+(e.newConnection?1:0)+(e.removedConnection?1:0),mirroredMaps:[...new Set([...(e.connections??[]).map(c=>c.targetName),...(e.newConnection?[e.newConnection.targetName]:[]),...(e.removedConnection?[e.removedConnection.targetName]:[])])]}:{})});
  }
  // Only publish after all rows pass; inputs are never mutated.
- for(const [path,row] of jsonPlanned)planned.set(path,editJSON(row.doc,row.changes,newSeams.has(path)?[newSeams.get(path).edit]:[]));
- for(const [path,row] of newSeams)if(!jsonPlanned.has(path))planned.set(path,editJSON(row.doc,[],[row.edit]));
+ const jsonPaths=new Set([...jsonPlanned.keys(),...newSeams.keys(),...objectAdds.keys()]);
+ for(const path of jsonPaths){const rows=[jsonPlanned.get(path),newSeams.get(path),objectAdds.get(path)].filter(Boolean);planned.set(path,editJSON(rows[0].doc,jsonPlanned.get(path)?.changes??[],rows.flatMap(r=>r.edit?[r.edit]:[])));}
  const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,changedMaps};
 }
 

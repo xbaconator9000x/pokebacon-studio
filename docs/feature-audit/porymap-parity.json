@@ -203,7 +203,9 @@
       ],
       "requirement": "Object locate/drag/create/delete/duplicate, graphics, movement, trainer/event flags",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded same-map ordinary NPC duplicate, unique appended native ID, existing included plain NPC message verified, original map JSON and script bytes retained, no shared/flagged/trainer/stateful/opaque donor; docs/feature-audit/PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Full parity unverified."
+      ]
     },
     {
       "id": "PM-EVT-02",
@@ -227,7 +229,9 @@
       ],
       "requirement": "Warp target map and index, reciprocal references, target preview",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Reviewed native warp destination map/index, landing coordinates, existing return-route review and explicit reciprocal pairing: docs/feature-audit/PORYMAP_NATIVE_WARP_DEV.md. Graphic target preview and in-game traversal remain unverified."
+      ]
     },
     {
       "id": "PM-EVT-04",
@@ -237,7 +241,9 @@
       ],
       "requirement": "Clone objects and target identity, engine-specific",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded same-map ordinary NPC duplicate, unique appended native ID, existing included plain NPC message verified, original map JSON and script bytes retained, no shared/flagged/trainer/stateful/opaque donor; docs/feature-audit/PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Full parity unverified."
+      ]
     },
     {
       "id": "PM-EVT-05",
@@ -248,7 +254,9 @@
       ],
       "requirement": "Coord triggers, vars/values and script labels",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded existing coordinate trigger comparison value editor; native 16-bit decimal values with exact storage type; unknown/symbolic/weather fields and script/variable preserved. docs/feature-audit/PORYMAP_NATIVE_COORD_DEV.md. Runtime traversal and full parity unverified."
+      ]
     },
     {
       "id": "PM-EVT-06",

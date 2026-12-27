@@ -149,3 +149,34 @@ if(process.argv.includes('--portable-ability')){
  assert.match(nativeBuildProblem({...settings,archiveId:REVIEWED_NATIVE_ARCHIVE},reopened),/external Emerald Expansion source build/);
  console.log('PASS portable ability stable key/JSON reopen, primary/secondary/hidden bindings, distinct recipes, dispatch and source drift guards');
 }
+
+if(process.argv.includes('--group-promotion')){
+ const {default:assert}=await import('node:assert/strict');
+ const {makeSpriteGroup}=await import('../../dist/sprite-workbench.js');
+ const {promoteSpriteGroup,updatePortableSpecies}=await import('../../dist/species-pack.js');
+ const mon=exported.species[0],g=makeSpriteGroup(mon.name);
+ g.views=structuredClone(mon.art);g.normal=colors.slice();g.shiny=shiny.slice();
+ g.creature.types=[13,13];g.creature.stats=Object.values(mon.stats);g.creature.abilities=[1,0,0];g.creature.learnset=[{level:1,move:33},{level:2,move:22}];g.creature.evolutions=[{method:'level',target:2,param:6}];
+ const fresh={assets:[],maps:[],spriteStudio:{version:1,groups:[g],palettes:[],drafts:{}}};
+ const {group,report}=promoteSpriteGroup(fresh,g.id,{key:mon.key,shinyConfirmed:true,abilityNames:{1:'Overgrow'},moveNames:{33:'Tackle',22:'Vine Whip'},evolutionKeys:{2:exported.species[1].key}});
+ assert.equal(group.id,g.id);assert.ok(report.missing.length);assert.throws(()=>compileEmeraldSpeciesCandidate(files,exportSpeciesPack(fresh.spriteStudio.groups)));
+ const {art,...metadata}=mon;updatePortableSpecies(fresh,g.id,metadata);
+ applySpeciesPack(fresh,{format:'pokebacon-species-pack',version:1,species:[exported.species[1]]});
+ const recovered=JSON.parse(JSON.stringify(fresh)),out=compileEmeraldSpeciesCandidate(files,exportSpeciesPack(recovered.spriteStudio.groups));
+ assert.deepEqual(out.species,compiled.species);for(const [p,b] of compiled.changes)assert.deepEqual(out.changes.get(p),b,p);
+ console.log('PASS group-first promotion + portable completion and cold reopen, exact native source compiler output byte-identical to direct import; incomplete rejected.');
+}
+
+if(process.argv.includes('--guided-workshop')){
+ const {default:assert}=await import('node:assert/strict');
+ const {workshopProgress}=await import('../../dist/pokemon-workshop.js');
+ const {updatePortableSpecies}=await import('../../dist/species-pack.js');
+ for(const g of project.spriteStudio.groups)updatePortableSpecies(project,g.id,{...g.portableSpecies,drops:[]});
+ for(const g of project.spriteStudio.groups)assert.equal(workshopProgress(project,g.id).done,6);
+ const guided=exportSpeciesPack(project.spriteStudio.groups),candidate=compileEmeraldSpeciesCandidate(files,guided);assert.deepEqual(candidate.changes,compiled.changes);
+ const changed=structuredClone(guided);changed.species[0].drops=[{item:'Potion',chance:100,quantity:1,on:'defeat'}];assert.throws(()=>compileEmeraldSpeciesCandidate(files,changed),/Custom item drops require/);
+ const alternate=structuredClone(guided);alternate.species[0].evolutions=[];alternate.species[1].kind='alternate';alternate.species[1].formCriteria={method:'heldItem',item:'Oran Berry'};
+ assert.throws(()=>compileEmeraldSpeciesCandidate(files,alternate,{heldFormItem:'ITEM_LEFTOVERS'}),/differs from the portable form criterion/);
+ const valid=compileEmeraldSpeciesCandidate(files,alternate,{heldFormItem:'ITEM_ORAN_BERRY'});assert.equal(valid.heldForm.item,'ITEM_ORAN_BERRY');
+ console.log('PASS workshop completion, identical native outputs, explicit item-drop refusal and matching held-item criterion');
+}

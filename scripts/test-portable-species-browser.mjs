@@ -50,5 +50,37 @@ try{
  // JSON import is independent of the ZIP path.
  const other={format:'pokebacon-species-pack',version:1,species:[{key:'my-region:third',name:'Third',kind:'new',art:{}}]};
  await importFile(Buffer.from(JSON.stringify(other)),'third.json');assert.match(await page.locator('#dialogBody').innerText(),/1 new/);await page.locator('#portableApply').click();assert.equal((await projectView()).groups.length,3);
+ // Start from the actual ordinary sprite group workflow, not a pre-authored package.
+ await page.locator('#creatureNew').click();await page.locator('#newSpriteName').fill('Fresh Sprite');await page.getByRole('button',{name:'Create group',exact:true}).click();
+ await page.locator('#spriteCanvas').waitFor();await page.locator('#spriteCanvas').click({position:{x:20,y:20}});
+ await page.locator('.sprite-mobile-title').click();await page.locator('#spriteCreature').click();await page.locator('#creatureName').waitFor();
+ await page.locator('#creatureStat0').fill('61');await page.locator('summary[aria-label="More Pokémon tools"]').click();
+ await page.locator('#creaturePromote').click();await page.locator('#promoteKey').fill('test:fresh-sprite');
+ await page.locator('#promoteShiny').check();await page.locator('#promoteReview').click();
+ assert.match(await page.locator('#dialogBody').innerText(),/missing fields or artwork/);
+ const legacy=(await projectView()).groups.at(-1);assert.equal(legacy.key,undefined);assert.ok(legacy.views.front.frames[0].some(Boolean));
+ await page.locator('#promoteApply').click();await page.locator('#portableSingleZIP').waitFor();const promoted=(await projectView()).groups.at(-1);
+ assert.equal(promoted.id,legacy.id);assert.deepEqual(promoted.views,legacy.views);assert.equal(promoted.key,'test:fresh-sprite');assert.equal(promoted.metadata.stats.hp,61);
+ await page.locator('#closeDialog').click();
+ await page.locator('#undoButton').click();assert.equal((await projectView()).groups.at(-1).key,undefined);assert.deepEqual((await projectView()).groups.at(-1).views,legacy.views);
+ await page.locator('#redoButton').click();assert.deepEqual((await projectView()).groups.at(-1),promoted);
+ await open();await page.locator('#portableSingleZIP').waitFor();
+ const promotionDownload=page.waitForEvent('download');await page.locator('#portableSingleZIP').click();const promotedFile=fs.readFileSync(await(await promotionDownload).path());
+ await page.locator('#portableEditBack').click();await page.evaluate(()=>__speciesQA.persist());const promotedProject=await projectView();
+ await page.reload({waitUntil:'commit',timeout:60000});await ready();await open();assert.deepEqual(await projectView(),promotedProject);
+ await importFile(promotedFile,'promoted.zip');assert.match(await page.locator('#dialogBody').innerText(),/1 identical/);await page.locator('#portableCancel').click();
+ console.log('PASS 412px ordinary sprite group → native portable registration, artwork and UUID unchanged, saved HP retained, ZIP identical reimport and cold reopen.');
+ // Guided authoring from the workshop: same portable group, actual canvas and typed form fields.
+ await page.locator('#creatureGuidedNew').click();await page.locator('#portableNewName').fill('Guide Pup');await page.locator('#portableNewKey').fill('test:guide-pup');await page.locator('#portableNewNext').click();await page.locator('#portableApply').click();await page.locator('[data-pw-art="front"]').click();await page.locator('#spriteCanvas').click({position:{x:24,y:24}});
+ await page.locator('.sprite-mobile-title').click();await page.locator('#spriteCreature').click();await page.locator('#portableGuided').click();await page.locator('[data-pw-confirm="front"]').check();await page.locator('[data-pw-step="identity"]').click();
+ const fill=async(k,v)=>page.locator('#pw-'+k).fill(String(v)),sel=async(k,v)=>page.locator('#pw-'+k).selectOption(v);
+ await sel('type1','bug');await sel('type2','steel');for(const [k,v]of Object.entries({hp:61,attack:48,defense:90,speed:35,specialAttack:65,specialDefense:72,primary:'Sturdy',secondary:'None',hidden:'None'}))await fill(k,v);
+ await page.locator('#pw-next').click();await page.locator('#pw-evo-reviewed').check();await page.locator('#pw-add-evolution').click();const evo=page.locator('#pw-evolutions article');await evo.locator('[data-field="target"]').fill('my-region:third');await evo.locator('[data-field="level"]').fill('18');await page.locator('#pw-next').click();
+ await page.locator('#pw-zero-ev').click();await fill('defense',2);await page.locator('#pw-held-reviewed').check();await page.locator('#pw-add-drop').click();const drop=page.locator('#pw-drops article');await drop.locator('[data-field="item"]').fill('Steel Dust');await drop.locator('[data-field="chance"]').fill('25');await drop.locator('[data-field="quantity"]').fill('2');await page.locator('#pw-next').click();
+ await fill('levelUp','1: Tackle\n7: Metal Claw');await fill('tm','Protect');await fill('egg','Growl');for(const k of ['hm','tutor'])await page.locator('#pw-reviewed-'+k).check();await page.locator('#pw-next').click();
+ for(const [k,v]of Object.entries({eggGroups:'Bug',genderRatio:50,eggCycles:20,category:'Test bug',entry:'A guide test bug.',heightDm:5,weightHg:72,catchRate:100,baseExperience:64,friendship:70,growthRate:'Medium Fast'}))await fill(k,v);
+ await page.locator('#pw-next').click();await page.locator('#pw-detail').waitFor();assert.match(await page.locator('#dialogBody').innerText(),/Custom item drops are portable data only/);await page.locator('#pw-detail').click();
+ const completed=(await projectView()).groups.at(-1);assert.equal(completed.key,'test:guide-pup');assert.deepEqual(completed.metadata.types,['bug','steel']);assert.equal(completed.metadata.stats.hp,61);assert.equal(completed.metadata.evYield.defense,2);assert.equal(completed.metadata.drops[0].quantity,2);assert.equal(completed.metadata.evolutions[0].level,18);assert.equal(completed.metadata.learnsets.tm[0],'Protect');assert.equal(completed.metadata.breeding.eggGroups[0],'Bug');assert.ok(completed.views.front.frames[0].some(Boolean));assert.ok(completed.shiny.includes('front'));
+ const guideDl=page.waitForEvent('download');await page.locator('#portableSingleZIP').click();const guideZip=fs.readFileSync(await(await guideDl).path());await page.locator('#portableEditBack').click();await importFile(guideZip,'guided.zip');assert.match(await page.locator('#dialogBody').innerText(),/1 identical/);await page.locator('#portableCancel').click();await page.evaluate(()=>__speciesQA.persist());const beforeCold=await projectView();await page.reload({waitUntil:'commit',timeout:60000});await ready();await open();assert.deepEqual(await projectView(),beforeCold);console.log('PASS guided Pokémon Workshop 412x915: real sprite canvas, shiny review, typing/stats, evolution, EV/drop rows, all learnsets, breeding/dex, review, portable ZIP and cold reopen.');
  assert.deepEqual(errors,[]);console.log('PASS 412px actual Pokémon workshop: external PNG ZIP review/import, preview, edit fields, ZIP export, native install unavailable, IndexedDB cold reopen, identical review and JSON import.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

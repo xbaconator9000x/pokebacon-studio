@@ -1,0 +1,5 @@
+# Existing coordinate trigger comparison
+
+Engine & source → Maps → Existing events → select an existing coordinate trigger. The field identifies its native variable and accepts unsigned 16-bit comparison values (0–65535). Apply event changes, then queue map changes. Existing variable and script labels and all other source tokens are preserved. Numeric and decimal-string representations are preserved; symbolic expressions and weather events have no editable comparison. Related script and trigger behavior requires review; this is not a new trigger/variable allocator or runtime execution guarantee.
+
+Regression coverage: source-map-porymap.test.js exercises exact token preservation, numeric and string types, weather/symbolic exclusion, bounds, stale identity, native ZIP reimport and undo/reopen. scripts/test-source-coordinate-mobile.mjs is the private actual 412×915 mobile acceptance with exact Emerald Expansion pin 79dd436920845ebc145577649de624f65298c209 and original mapjson compiler; no ROM, game art or private source bundled.

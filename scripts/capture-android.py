@@ -65,7 +65,7 @@ def main():
     adb('shell', 'am', 'start', '-W', '-n', package + '/' + activity);time.sleep(8)
     capture('00-launch');wait_for_editor();capture('01-map-editor');tap('Project menu');capture('02-projects')
     adb('shell', 'input', 'keyevent', '4');time.sleep(1);tap('Map editor, switch workspace');capture('03-workspaces')
-    tap('Pokémon & sprites');tap('Sprite workshop');capture('04-sprites');adb('shell', 'input', 'keyevent', '4');time.sleep(1);capture('05-back-to-map')
+    tap('Sprite Workshop');capture('04-sprites');adb('shell', 'input', 'keyevent', '4');time.sleep(1);capture('05-back-to-map')
 if __name__ == '__main__':
     try:main()
     except Exception:

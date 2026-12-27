@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.77.0** ([release notes](release-notes/v4.77.0.md))
+**Current release: 4.78.0** ([release notes](release-notes/v4.78.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,15 +47,15 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## In development (not yet released)
+## What's new in 4.78.0
 
-Since 4.77.0, I've been working on getting closer to full HexManiac Advance and Porymap support without replacing the existing Studio editors. The current [development draft](https://github.com/xbaconator9000x/pokebacon-studio/pull/222) includes:
+- **Pokémon Workshop:** create a portable species from scratch or register an existing sprite group, then work through artwork, typing, stats, evolution, forms, drops, learnsets and breeding.
+- **NPC Workshop:** reuse the Sprite Workshop and NPC Creator (including swapping heads and bodies). Build ordinary NPCs or trainers with conditional teams and place them on a map.
+- **Tile Workshop:** create tiles, props and tilesets, edit frames and palettes, preview animations and add the artwork to your map library.
+- **Check for updates:** open Projects and check for new releases. See your installed version, its release date, the latest release and its notes. Choose whether to install the official Android APK or open GitHub. No automatic downloads or installs.
+- **Native source map editing:** reviewed reciprocal warp editing, native coordinate-trigger comparisons and duplication of compatible ordinary NPC events.
 
-- Native reciprocal warp editing, with review of both ends of a connection.
-- Editing existing native coordinate-trigger comparison values.
-- Duplicating compatible ordinary NPC events into free map positions with unique native IDs.
-
-These changes have been tested in the editor and source export. They aren't in the downloadable 4.77.0 APK, and native gameplay testing for those changes still needs to happen.
+The new workshops reuse the existing editors; they don't replace them. Some native installation options are still limited to reviewed source projects, and custom trainer AI or unsupported assets remain drafts rather than pretending to be installed.
 
 ## Planned features
 

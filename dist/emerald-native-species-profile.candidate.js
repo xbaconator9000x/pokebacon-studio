@@ -161,6 +161,7 @@ export function compileEmeraldSpeciesCandidate(files,packInput,{heldFormItem,ori
    const base=rows.find(r=>r.key===alternate.parent&&r.kind==='new');
    require(base&&base!==alternate&&!base.parent,'A held-item form must reference its selected new base');
    require(Object.hasOwn(HELD_FORM_ITEMS,heldFormItem),'Choose a reviewed held-item trigger for the alternate form');
+   if(alternate.formCriteria)require(alternate.formCriteria.method==='heldItem'&&[HELD_FORM_ITEMS[heldFormItem],HELD_FORM_ITEMS[heldFormItem].replace(/ \(new item\)$/,'')].some(n=>n.toLowerCase()===alternate.formCriteria.item.toLowerCase()),'Selected held item differs from the portable form criterion');
    require(Array.isArray(base.evolutions)&&base.evolutions.length===0&&Array.isArray(alternate.evolutions)&&alternate.evolutions.length===0,'Initial held-item forms cannot also have level evolutions');
    require(base.growthRate===alternate.growthRate&&base.breeding?.genderRatio===alternate.breeding?.genderRatio&&eq(base.breeding?.eggGroups,alternate.breeding?.eggGroups)&&base.breeding?.eggCycles===alternate.breeding?.eggCycles,'Held-item forms must preserve growth and breeding identity');
    require(['primary','secondary','hidden'].every(k=>Boolean(base.abilities?.[k])===Boolean(alternate.abilities?.[k])),'Held-item forms must preserve available ability slots');
@@ -212,6 +213,8 @@ export function compileEmeraldSpeciesCandidate(files,packInput,{heldFormItem,ori
    require(r.breeding?.eggGroups?.length&&r.breeding.eggCycles!=null&&r.breeding.genderRatio!=null,'Missing breeding data');
    const base=r.parent||r.key;require(!r.breeding.hatchSpecies||r.breeding.hatchSpecies===base,'Hatch override unsupported');
    require(r.heldItems?.length===0,'Held-item odds are not yet supported');
+   require(!r.drops?.length,'Custom item drops require a native adapter');
+   require(!r.formCriteria||heldPair&&r.kind==='alternate','Unsupported portable form criterion');
    require([r.catchRate,r.baseExperience,r.friendship].every(Number.isInteger)&&r.catchRate>0,'Missing catch/experience/friendship');
    require(r.growthRate&&r.dex?.heightDm>0&&r.dex?.weightHg>0,'Missing growth / dex metadata');
    require(r.dex.nationalNumber==null||r.dex.nationalNumber===d.dex,'Native national number differs from requested number');

@@ -981,13 +981,16 @@
         "dist/story-flow-ui.js",
         "dist/script-engine.js",
         "dist/script-data.js",
-        "dist/story-readable.js"
+        "dist/story-readable.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js"
       ],
       "testEvidence": [
         "tests/story.test.js",
         "tests/story-reconcile.test.js",
         "tests/scene-outline.test.js",
-        "scripts/test-release-mobile-browser.mjs"
+        "scripts/test-release-mobile-browser.mjs",
+        "tests/source-map-porymap.test.js"
       ],
       "dependencies": [
         "REL"
@@ -1008,7 +1011,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " Bounded same-map ordinary source NPC append with unique native local ID and verified plain included message; see PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Native gameplay unverified."
     },
     {
       "id": "EVT02",
@@ -1285,7 +1289,9 @@
         "dist/story-readable.js",
         "dist/native-story-state.js",
         "dist/quest-reference-index.js",
-        "dist/authoring-ui.js"
+        "dist/authoring-ui.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js"
       ],
       "testEvidence": [
         "tests/story.test.js",
@@ -1293,7 +1299,8 @@
         "tests/scene-outline.test.js",
         "tests/native-story-state.test.js",
         "tests/quest-reference-index.test.js",
-        "tests/native-scene-movement.test.js"
+        "tests/native-scene-movement.test.js",
+        "tests/source-map-porymap.test.js"
       ],
       "dependencies": [
         "REL"
@@ -1315,7 +1322,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": "Project-local names, guided native branches and explicit source-verified, bounded ID reservations implemented. Collision scanner covers imported commands, authored flow changes, map conditions and existing names/claims. Manual source-range proof, custom native routines, quests and actual game save execution remain open; see STATE_RESERVATIONS_DEV.md. Original engine checkflag IDs and project-owned quest storage remain distinct. Visual original-ROM flag conditional and read-only native flag dependency explorer added, with source-specific map/scene navigation and editor preview state controls."
+      "implementationNotes": "Project-local names, guided native branches and explicit source-verified, bounded ID reservations implemented. Collision scanner covers imported commands, authored flow changes, map conditions and existing names/claims. Manual source-range proof, custom native routines, quests and actual game save execution remain open; see STATE_RESERVATIONS_DEV.md. Original engine checkflag IDs and project-owned quest storage remain distinct. Visual original-ROM flag conditional and read-only native flag dependency explorer added, with source-specific map/scene navigation and editor preview state controls. Bounded existing source coordinate trigger comparison editor preserves original variable/script/identity and 16-bit native numeric representation; see PORYMAP_NATIVE_COORD_DEV.md. Runtime unverified."
     },
     {
       "id": "EVT07",
@@ -1406,7 +1413,9 @@
         "dist/native-trainer-bridge.js",
         "dist/scene-compiler.js",
         "dist/native-trainer-encounter.js",
-        "dist/native-trainer-encounter-ui.js"
+        "dist/native-trainer-encounter-ui.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js"
       ],
       "testEvidence": [
         "tests/story.test.js",
@@ -1420,7 +1429,8 @@
         "tests/native-scene-flags.test.js",
         "tests/native-scene-trainer.test.js",
         "tests/native-trainer-encounter.test.js",
-        "tests/native-trainer-conditional.test.js"
+        "tests/native-trainer-conditional.test.js",
+        "tests/source-map-porymap.test.js"
       ],
       "dependencies": [
         "REL"
@@ -1442,7 +1452,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": "Production native-byte script export/reindex and existing-source shared text relocation fixtures are covered. Explicit source-root ownership prevents accidental double-authoring while allowing different original roots to be edited independently. Real Shattered runtime, cross-version map refresh and complete quest-save reimport equivalence remain open. Bounded synthetic integration now covers authored conditional page compilation, source NPC event-pointer update, editable project/quest state sidecar, original ROM snapshot recovery and actual native script reindexing. This is not game/emulator execution or proof of live save persistence. Original event entry identity and shared source script bytes are explicitly preserved across native→visual conversion, project save/reopen and synthetic GBA script-byte reindex. Real ROM engine behaviour remains unverified. Native source → authored two-arm conditional + movement byte export/reindex retains original shared script and event record identity in bounded synthetic ROM tests; not live GBA emulator execution. Original Gen III setflag/clearflag visual import/typed editor/byte-reindex added in PR #29; see NATIVE_FLAG_WRITES_DEV.md. No real engine gameplay evidence. 14 Nov: strictly bounded native trainerbattle variant 1 with same-address post-battle continuation and set/clear trainer defeated-state commands import into visual actions; original local parameter is preserved, clones rebind. See NATIVE_TRAINER_BRIDGE_DEV.md. Gameplay and native rematch acceptance pending. Original NPC 24-byte trainer sight/patrol fields now have guarded project editor, atomic event-record export and synthetic native reindex testing. See NATIVE_TRAINER_ENCOUNTER_DEV.md. Real gameplay unverified. Source checktrainerflag/goto_if 1 native diamond now exports as typed nested trainer defeated-state branch, preview toggle and separate trainer reference graph. See NATIVE_TRAINER_DEFEATED_BRANCH_DEV.md; gameplay not proven."
+      "implementationNotes": "Production native-byte script export/reindex and existing-source shared text relocation fixtures are covered. Explicit source-root ownership prevents accidental double-authoring while allowing different original roots to be edited independently. Real Shattered runtime, cross-version map refresh and complete quest-save reimport equivalence remain open. Bounded synthetic integration now covers authored conditional page compilation, source NPC event-pointer update, editable project/quest state sidecar, original ROM snapshot recovery and actual native script reindexing. This is not game/emulator execution or proof of live save persistence. Original event entry identity and shared source script bytes are explicitly preserved across native→visual conversion, project save/reopen and synthetic GBA script-byte reindex. Real ROM engine behaviour remains unverified. Native source → authored two-arm conditional + movement byte export/reindex retains original shared script and event record identity in bounded synthetic ROM tests; not live GBA emulator execution. Original Gen III setflag/clearflag visual import/typed editor/byte-reindex added in PR #29; see NATIVE_FLAG_WRITES_DEV.md. No real engine gameplay evidence. 14 Nov: strictly bounded native trainerbattle variant 1 with same-address post-battle continuation and set/clear trainer defeated-state commands import into visual actions; original local parameter is preserved, clones rebind. See NATIVE_TRAINER_BRIDGE_DEV.md. Gameplay and native rematch acceptance pending. Original NPC 24-byte trainer sight/patrol fields now have guarded project editor, atomic event-record export and synthetic native reindex testing. See NATIVE_TRAINER_ENCOUNTER_DEV.md. Real gameplay unverified. Source checktrainerflag/goto_if 1 native diamond now exports as typed nested trainer defeated-state branch, preview toggle and separate trainer reference graph. See NATIVE_TRAINER_DEFEATED_BRANCH_DEV.md; gameplay not proven. Bounded existing source coordinate trigger comparison editor preserves original variable/script/identity and 16-bit native numeric representation; see PORYMAP_NATIVE_COORD_DEV.md. Runtime unverified."
     },
     {
       "id": "SCN01",
@@ -2047,14 +2057,17 @@
         "dist/npc-picker.js",
         "dist/rom-npc-profile.js",
         "dist/event-model.js",
-        "dist/game-edits.js"
+        "dist/game-edits.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js"
       ],
       "testEvidence": [
         "tests/npc-mixer.test.js",
         "scripts/android-npc-smoke.sh",
         "tests/game-tools.test.js",
         "tests/rom-items.test.js",
-        "tests/field.test.js"
+        "tests/field.test.js",
+        "tests/source-map-porymap.test.js"
       ],
       "dependencies": [
         "EVT"
@@ -2075,7 +2088,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "EVT"
+      "backlogGroup": "EVT",
+      "implementationNotes": " Bounded same-map ordinary source NPC append with unique native local ID and verified plain included message; see PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Native gameplay unverified."
     },
     {
       "id": "NPC02",

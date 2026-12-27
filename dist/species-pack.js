@@ -3,6 +3,8 @@
 import{spriteId,DEFAULT_PALETTE,validateSpriteStudio,VIEW_SIZES}from'./sprite-workbench.js';
 import{crc32,makeZip}from'./zip.js';
 import{sourcePath}from'./source-archive.js';
+import{creatureDefaults,validateCreature}from'./creature-model.js';
+import{EXPANDED_TYPE_NAMES}from'./expanded-form-native.js';
 
 export const SPECIES_PACK_FORMAT='pokebacon-species-pack';
 export const PACK_LIMIT=24*1024*1024;
@@ -10,7 +12,7 @@ export const PACK_ROLES=['front','back','icon','overworld','follower'];
 const TYPES=['normal','fighting','flying','poison','ground','rock','bug','ghost','steel','fire','water','grass','electric','psychic','ice','dragon','dark','fairy'];
 const STAT_KEYS=['hp','attack','defense','speed','specialAttack','specialDefense'];
 const LEARN_KEYS=['levelUp','tm','hm','tutor','egg'];
-const META_KEYS=['key','name','kind','parent','types','stats','abilities','abilityDesigns','learnsets','evolutions','breeding','dex','catchRate','baseExperience','friendship','growthRate','evYield','heldItems','notes'];
+const META_KEYS=['key','name','kind','parent','types','stats','abilities','abilityDesigns','learnsets','evolutions','breeding','dex','catchRate','baseExperience','friendship','growthRate','evYield','heldItems','drops','formCriteria','notes'];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const obj=(v,label,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)))throw Error(label+' contains an invalid or unsupported field.');return v;};
 const str=(v,label,n=128)=>{if(typeof v!=='string'||!v.trim()||v.length>n||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v))throw Error('Invalid '+label+'.');return v;};
@@ -38,6 +40,9 @@ export function validateSpeciesMetadata(input){
  for(const [k,limit] of [['catchRate',255],['baseExperience',65535],['friendship',255]])opt(out,input,k,x=>integer(x,0,limit,k));
  opt(out,input,'growthRate',v=>ref(v,'growth rate'));opt(out,input,'evYield',v=>numericRecord(v,'EV yield',STAT_KEYS,0,3));
  opt(out,input,'heldItems',v=>list(v,'held items',8,r=>{obj(r,'held item',['item','chance']);return{item:ref(r.item,'held item name'),chance:integer(r.chance,0,100,'held item chance')};}));
+ opt(out,input,'drops',v=>list(v,'item drops',32,r=>{obj(r,'item drop',['item','chance','quantity','on']);if(!['defeat','capture','both'].includes(r.on))throw Error('Invalid item drop trigger.');return{item:ref(r.item,'item drop name'),chance:integer(r.chance,0,100,'item drop chance'),quantity:integer(r.quantity,1,999,'item drop quantity'),on:r.on};}));
+ opt(out,input,'formCriteria',v=>{obj(v,'form criteria',['method','item','condition']);if(!['heldItem','custom'].includes(v.method))throw Error('Unknown form criterion.');const f={method:v.method};opt(f,v,'item',x=>ref(x,'held form item'));opt(f,v,'condition',x=>str(x,'form condition',160));if(v.method==='heldItem'&&(!f.item||f.condition)||v.method==='custom'&&(!f.condition||f.item))throw Error('Supply exactly the item name or custom condition for the chosen trigger.');return f;});
+ if(out.formCriteria&&out.kind!=='alternate'&&out.kind!=='regional')throw Error('Form criteria belong to an alternate or regional form.');
  opt(out,input,'notes',v=>text(v,4096,'notes'));
  return out;
 }
@@ -137,6 +142,8 @@ export function speciesMissing(s,keys=new Set()){
  else if(s.abilities||s.abilityDesigns?.length)unsupported.push('Ability name mapping and custom battle rules');
  if(s.learnsets)unsupported.push('Move name mapping and level-up/TM/HM/tutor/egg tables');
  if(s.evolutions?.length)unsupported.push('Native evolution methods and target species');
+ if(s.drops?.length)unsupported.push('Custom item drop rules');
+ if(s.formCriteria)unsupported.push('Native form criterion mapping');
  if(s.breeding)unsupported.push('Native breeding and hatch tables');
  if(Object.keys(s.art).length)unsupported.push('Target sprite dimensions, animation and palette binding');
  return{missing,unresolved:uniq([...new Set(links.filter(k=>!keys.has(k)))],'species reference'),unsupported};
@@ -171,6 +178,49 @@ export function updatePortableSpecies(project,groupId,input){
  const next={...g,name:meta.name,portableSpecies:meta},candidate={...project,spriteStudio:{...s,groups:s.groups.map(x=>x.id===groupId?next:x)}};
  validatePortableSpeciesProject(candidate);validateSpriteStudio(candidate,new Set((project.assets||[]).map(a=>a.id)));Object.assign(g,next);
 }
+// Explicit independent-species conversion of an existing editable group.
+ // Keep its UUID and draft keys, so layers, references and artwork are not copied,
+ // resized or flattened. Native numeric IDs are deliberately not inferred.
+ export function reviewGroupPromotion(project,groupId,input){
+  const s=project.spriteStudio,g=s?.groups.find(g=>g.id===groupId);
+  if(!g||g.kind!=='pokemon'||g.portableSpecies!==undefined)throw Error('Choose an ordinary custom Pokémon sprite group.');
+  if(g.source||knownRefs(project).has(groupId))throw Error('This group has native source, form or gift bindings; keep that group and create an independent design separately.');
+  const c=validateCreature(creatureDefaults(structuredClone(g)));
+  if(c.category!=='new')throw Error('A native form or evolution design is not an independent new species. Keep its existing form workflow.');
+  if(c.parent&&!input.detachTemplate)throw Error('Confirm that the native parent/template is not the identity of the new independent species.');
+  const types=[...new Set(c.types.map(t=>EXPANDED_TYPE_NAMES[t]?.toLowerCase()))];
+  if(types.some(t=>!t||!TYPES.includes(t)))throw Error('Choose standard Pokémon types before registering the group.');
+  if(Object.keys(g.views).some(r=>!PACK_ROLES.includes(r)))throw Error('This group contains unsupported sprite views.');
+  const event=(project.spriteStudio?.abilities||[]).some(a=>a.groupId===groupId);
+  if(event)throw Error('Resolve existing native ability bindings first.');
+  key(input.key);
+  if(c.evolutions.some(r=>r.method==='trade'&&r.param!==0))throw Error('Resolve nonzero trade evolution parameters before independent registration.');
+  const name=g.name.trim(),designs=c.abilityDesigns.map(a=>{
+   if(a.native?.enabled)throw Error('Disable and resolve native ability bindings before registration.');
+   return{key:key(input.key.split(':')[0]+':ability-'+a.id.toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,65)),name:a.name,description:a.description||'',rules:structuredClone(a.rules)};
+  });
+  const abilities={};for(const [i,k] of ['primary','secondary','hidden'].entries()){
+   const n=c.abilities[i];if(n)abilities[k]=ref(input.abilityNames?.[n],k+' ability name');else if(i>0)abilities[k]=null;
+  }
+  const learnsets={levelUp:c.learnset.map(r=>({level:r.level,move:ref(input.moveNames?.[r.move],'move name')}))};
+  const evolutions=c.evolutions.map(r=>({method:r.method,target:key(input.evolutionKeys?.[r.target]),...(r.method==='level'?{level:r.param}:r.method==='item'?{item:ref(input.itemNames?.[r.param],'item name')}:{})}));
+  const meta=validateSpeciesMetadata({key:input.key,name,kind:'new',types,stats:Object.fromEntries(STAT_KEYS.map((k,i)=>[k,c.stats[i]])),abilities,abilityDesigns:designs,learnsets,evolutions,dex:{category:c.dexCategory||'',entry:c.description,heightDm:c.height,weightHg:c.weight},catchRate:c.catchRate,baseExperience:c.baseExp,friendship:c.friendship});
+  if(s.groups.some(x=>x.portableSpecies?.key===meta.key))throw Error('That stable species key is already in use.');
+  // Preserve the old editable native data as an exact project-local snapshot.
+  // The portable definition contains only semantic names and explicit unknowns.
+  const next={...g,name:meta.name,portableSpecies:meta,legacyCreature:structuredClone(g.creature??c),
+   portableArtRoles:Object.keys(g.views).filter(r=>g.views[r].frames.some(f=>f.some(Boolean))),
+   portableShinyRoles:Object.keys(g.views).filter(r=>input.shinyConfirmed===true&&g.views[r].frames.some(f=>f.some(Boolean)))};
+  delete next.creature;
+  const candidate={...project,spriteStudio:{...s,groups:s.groups.map(x=>x.id===groupId?next:x)}};
+  validateSpriteStudio(candidate,new Set((project.assets||[]).map(a=>a.id)));validatePortableSpeciesProject(candidate);
+  const mon=speciesFromGroup(next),report=speciesMissing(mon,new Set([...s.groups.map(x=>x.portableSpecies?.key).filter(Boolean),meta.key]));
+  return{next,report};
+ }
+ export function promoteSpriteGroup(project,groupId,input){
+  const {next,report}=reviewGroupPromotion(project,groupId,input),s=project.spriteStudio;
+  s.groups=s.groups.map(g=>g.id===groupId?next:g);return{group:next,report};
+ }
 export function portableSpeciesCopy(g){
  const copy=structuredClone(g);copy.id=spriteId();copy.name=(g.name+' copy').slice(0,80);
  if(copy.portableSpecies){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sourceMapSupported,sourceMapNames,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,validateSourceMapEdits} from '../dist/decomp-project.js';
+import {sourceMapSupported,sourceMapNames,sourceMapView,sourceMapObjectDuplicate,snapshotSourceMapEdit,applySourceMapEdits,validateSourceMapEdits} from '../dist/decomp-project.js';
 import {importSourceEntries,prepareSourceExport} from '../dist/source-project.js';
 import {newProject,validateProject,snapshot,restore} from '../dist/model.js';
 import {captureEdit,finishEdit,applyEdit} from '../dist/edit-history.js';
@@ -195,4 +195,95 @@ test('remove exactly one existing reciprocal pair; preserve neighboring native r
  const shifted=seam(f,'Neighbor',1);assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,shifted]}),/Conflicting JSON/);
  const bad=structuredClone(e);bad.removedConnection.targetIndex=1;assert.throws(()=>applySourceMapEdits(f,{mapEdits:[bad]}),/reciprocal connection changed/);
  const {settings}=await importSourceEntries(f,'Connection removal');const p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Neighbor').connections.length,0);
+});
+
+test('native warp destination review changes only reviewed tokens, preserves target return routes and stale guards',async()=>{
+ const {sourceMapWarpTargets}=await import('../dist/decomp-project.js'),f=connectedFixture();
+ f.set(map,b(t(f.get(map)).replace('"dest_map":"MAP_OTHER","dest_warp_id":2','"dest_map":"MAP_NEIGHBOR","dest_warp_id":"0"')));
+ f.set(other,b(t(f.get(other)).replace('"allow_running":false','"warp_events":[{"x":0,"y":0,"dest_map":"MAP_TOWN","dest_warp_id":"0"},{"x":2,"y":1,"dest_map":"MAP_TOWN","dest_warp_id":"1","custom":1e5}],"allow_running":false')));
+ const [a,z]=sourceMapWarpTargets(f,'Town',0,'Neighbor');assert.equal(a.returns,true);assert.equal(z.returns,false);assert.deepEqual([z.targetIndex,z.x,z.y],[1,2,1]);
+ const v=sourceMapView(f,'Town'),e=snapshotSourceMapEdit(v,{warpDestinations:[z]});
+ const out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(out.files.get(map)),t(f.get(map)).replace('"dest_warp_id":"0"','"dest_warp_id":"1"'));
+ for(const [p,x] of f)if(p!==map)assert.equal(out.files.get(p),x,p);
+ assert.equal(out.changedMaps[0].warpDestinations,1);
+ assert.throws(()=>applySourceMapEdits(out.files,{mapEdits:[e]}),/warp changed/);
+ const stale=new Map(f);stale.set(other,b(t(f.get(other)).replace('"custom":1e5','"custom":1e6')));assert.throws(()=>applySourceMapEdits(stale,{mapEdits:[e]}),/warp changed/);
+ const dynamic=new Map(f);dynamic.set(map,b(t(f.get(map)).replace('"dest_warp_id":"0"','"dest_warp_id":"WARP_ID_DYNAMIC"')));assert.throws(()=>sourceMapWarpTargets(dynamic,'Town',0,'Neighbor'),/fixed native warp/);
+ const empty=new Map(f);empty.set(other,b(t(f.get(other)).replace('"x":2','"x":3')));assert.equal(sourceMapWarpTargets(empty,'Town',0,'Neighbor').length,1);
+ const target=sourceMapView(f,'Neighbor'),editLanding=snapshotSourceMapEdit(target,{events:target.events.map(x=>x.list==='warp_events'&&x.index===1?{...x,x:1}:x)});
+ assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,editLanding]}),/Destination warp also/);
+ const {settings}=await importSourceEntries(f,'Warp routes'),p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
+ const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Town').events.find(v=>v.list==='warp_events').warp.index,'1');
+});
+
+test('reciprocal native warp pair rewrites only the reviewed endpoints, with repair-only and conflict guards',async()=>{
+ const {sourceMapWarpTargets}=await import('../dist/decomp-project.js'),f=connectedFixture();
+ f.set(map,b(t(f.get(map)).replace('"dest_map":"MAP_OTHER","dest_warp_id":2}','"dest_map":"MAP_NEIGHBOR","dest_warp_id":"0"},{"x":1,"y":1,"dest_map":"MAP_NEIGHBOR","dest_warp_id":"1"}')));
+ f.set(other,b(t(f.get(other)).replace('"allow_running":false','"warp_events":[{"x":0,"y":0,"dest_map":"MAP_TOWN","dest_warp_id":0},{"x":2,"y":1,"dest_map":"MAP_TOWN","dest_warp_id":1,"custom":1e5}],"allow_running":false')));
+ const pair=(files=f)=>{const w=sourceMapWarpTargets(files,'Town',0,'Neighbor').find(x=>x.targetIndex===1);return snapshotSourceMapEdit(sourceMapView(files,'Town'),{warpDestinations:[{...w,reciprocal:true}]});};
+ const e=pair(),out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(out.files.get(map)),t(f.get(map)).replace('"dest_warp_id":"0"','"dest_warp_id":"1"'));
+ assert.equal(t(out.files.get(other)),t(f.get(other)).replace('"dest_warp_id":1,"custom"','"dest_warp_id":0,"custom"'));
+ for(const [p,bytes] of f)if(p!==map&&p!==other)assert.equal(out.files.get(p),bytes,p);
+ assert.deepEqual(out.changedMaps[0].reciprocalWarps,[{sourceIndex:0,targetName:'Neighbor',targetIndex:1}]);
+ assert.equal(sourceMapWarpTargets(out.files,'Town',0,'Neighbor').find(x=>x.targetIndex===1).returns,true);
+ const repair=new Map(f);repair.set(map,out.files.get(map));assert.deepEqual([...applySourceMapEdits(repair,{mapEdits:[pair(repair)]}).files.get(map)], [...repair.get(map)]);assert.deepEqual([...applySourceMapEdits(repair,{mapEdits:[pair(repair)]}).files.get(other)],[...out.files.get(other)]);
+ const reverse=sourceMapWarpTargets(f,'Neighbor',1,'Town').find(x=>x.targetIndex===0);
+ const conflict=snapshotSourceMapEdit(sourceMapView(f,'Neighbor'),{warpDestinations:[reverse]});assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,conflict]}),/same endpoint/);
+ const third=sourceMapWarpTargets(f,'Town',1,'Neighbor').find(x=>x.targetIndex===0);
+ const otherPair=snapshotSourceMapEdit(sourceMapView(f,'Town'),{warpDestinations:[{...third,reciprocal:true}]});
+ assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,otherPair]}),/Invalid saved map binding/);
+ const dynamic=new Map(f);dynamic.set(other,b(t(f.get(other)).replace('"dest_warp_id":1,"custom"','"dest_warp_id":"WARP_ID_DYNAMIC","custom"')));
+ assert.throws(()=>applySourceMapEdits(dynamic,{mapEdits:[pair(dynamic)]}),/fixed native warp/);
+ const moved=snapshotSourceMapEdit(sourceMapView(f,'Town'),{events:sourceMapView(f,'Town').events.map(v=>v.list==='warp_events'&&v.index===0?{...v,x:1}:v),warpDestinations:e.warpDestinations});assert.throws(()=>applySourceMapEdits(f,{mapEdits:[moved]}),/Paired source landing/);
+ const {settings}=await importSourceEntries(f,'Reciprocal warp pair'),p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.deepEqual(sourceMapView(zipped,'Neighbor').events.find(v=>v.list==='warp_events'&&v.index===1).warp,{map:'MAP_TOWN',index:0});
+});
+
+test('native coordinate trigger comparison is 16-bit, preserves representation and unrelated bytes, and refuses symbolic/weather rows',async()=>{
+ const f=fixture();const trigger='{"type":"trigger","x":0,"y":0,"elevation":3,"var":"VAR_STATE","var_value":"1","script":"Event_X","opaque":1e4}';
+ const weather='{"type":"weather","x":1,"y":1,"elevation":0,"weather":"WEATHER_RAIN","var_value":"2"}';
+ const dynamic=trigger.replace('"var_value":"1"','"var_value":"MY_CONSTANT"');
+ const numeric=trigger.replace('"var_value":"1"','"var_value":1');
+ f.set(map,b(mapText.replace('"coord_events": []','"coord_events": ['+[trigger,weather,dynamic,numeric].join(',')+']')));
+ const v=sourceMapView(f,'Town'),rows=v.events.filter(x=>x.list==='coord_events');
+ assert.deepEqual(rows.map(x=>x.properties.var_value),['1',undefined,undefined,1]);
+ const changes=(s,n)=>v.events.map(e=>e.list==='coord_events'&&e.index===s?{...e,properties:{...e.properties,var_value:n}}:e);
+ assert.throws(()=>snapshotSourceMapEdit(v,{events:changes(0,'65536')}),/Invalid event property/);
+ assert.throws(()=>snapshotSourceMapEdit(v,{events:changes(0,2)}),/Invalid event property/);
+ assert.throws(()=>snapshotSourceMapEdit(v,{events:changes(1,'3')}),/Cannot add event property/);
+ const e=snapshotSourceMapEdit(v,{events:changes(0,'65535')});
+ const result=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(result.files.get(map)),t(f.get(map)).replace('"var_value":"1"','"var_value":"65535"'));
+ assert.deepEqual([...f].filter(([k,v])=>t(v)!==t(result.files.get(k))).map(([k])=>k),[map]);
+ const altered=new Map(f);altered.set(map,b(t(f.get(map)).replace('"var":"VAR_STATE"','"var":"VAR_OTHER"')));
+ assert.throws(()=>applySourceMapEdits(altered,{mapEdits:[e]}),/Original event changed/);
+ const {settings}=await importSourceEntries(f,'Coordinate trigger'),p=newProject();p.sourceEngine=settings;const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,before);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
+ const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));
+ assert.equal(sourceMapView(zipped,'Town').events.find(x=>x.list==='coord_events'&&x.index===0).properties.var_value,'65535');
+});
+
+test('native NPC duplicate appends a unique numeric ID and retains original JSON and script bytes',async()=>{
+ const f=fixture(),donor='{"local_id":"LOCALID_TOWN_NPC","graphics_id":"OBJ_EVENT_GFX_BOY","x":1,"y":0,"elevation":3,"movement_type":"MOVEMENT_TYPE_FACE_DOWN","movement_range_x":0,"movement_range_y":0,"trainer_type":"TRAINER_TYPE_NONE","trainer_sight_or_berry_tree_id":"0","script":"Event_X","flag":"0"}';
+ f.set(map,b(mapText.replace('{"x":1,"y":0,"script":"Event_X","flag":"FLAG_UNKNOWN","custom":3}',donor)));
+ f.set('include/constants/global.h',b('#define OBJECT_EVENT_TEMPLATES_COUNT 64\n'));
+ f.set('data/event_scripts.s',b('\t.include "data/maps/Town/scripts.inc"\n'));
+ f.set('data/maps/Town/scripts.inc',b('Event_X::\n\tmsgbox Text_X, MSGBOX_NPC\n\tend\n'));
+ const d=sourceMapObjectDuplicate(f,'Town',0,0,0);assert.equal(d.localId,2);
+ const e=snapshotSourceMapEdit(sourceMapView(f,'Town'),{objectDuplicate:d});
+ const result=applySourceMapEdits(f,{mapEdits:[e]});assert.equal(result.changedMaps[0].objectDuplicate,2);
+ const out=JSON.parse(t(result.files.get(map))),old=JSON.parse(t(f.get(map)));
+ assert.deepEqual(out.object_events[0],old.object_events[0]);assert.deepEqual(out.object_events[1],{...JSON.parse(d.objectRow),x:0,y:0});assert.equal(out.object_events[1].local_id,undefined);
+ assert.equal(t(result.files.get(map)),t(f.get(map)).replace(donor,donor+','+d.objectRow));
+ assert.deepEqual([...f].filter(([k,v])=>t(v)!==t(result.files.get(k))).map(([k])=>k),[map]);
+ assert.throws(()=>sourceMapObjectDuplicate(f,'Town',0,1,0),/already contains an event/);
+ const bad=new Map(f);bad.set('include/constants/global.h',b('#define OBJECT_EVENT_TEMPLATES_COUNT 1\n'));assert.throws(()=>sourceMapObjectDuplicate(bad,'Town',0,0,0),/capacity/);
+ const stale=new Map(f);stale.set('data/maps/Town/scripts.inc',b('Event_X::\n setflag FLAG_X\n end\n'));assert.throws(()=>applySourceMapEdits(stale,{mapEdits:[e]}),/plain NPC message/);
+ const forged=structuredClone(e);forged.objectDuplicate.objectRow='{"x":0,"y":0}';assert.throws(()=>applySourceMapEdits(f,{mapEdits:[forged]}),/changed/);
+ const wrong=new Map(f);wrong.set(map,b(t(f.get(map)).replace('"flag":"0"','"flag":"FLAG_HIDDEN"')));assert.throws(()=>sourceMapObjectDuplicate(wrong,'Town',0,0,0),/ordinary NPCs/);
+ const alias=new Map(f);alias.set('data/maps/map_groups.json',b(JSON.stringify({group_order:['gMapGroup_A'],gMapGroup_A:['Town','Alias']})));alias.set('data/maps/Alias/map.json',b('{"id":"MAP_ALIAS","layout":"LAYOUT_TOWN","shared_events_map":"Town"}'));assert.throws(()=>sourceMapObjectDuplicate(alias,'Town',0,0,0),/share this object list/);
+ const edited=sourceMapView(f,'Town');const newBlocks=edited.blocks.slice();newBlocks[0]^=0x400;assert.throws(()=>snapshotSourceMapEdit(edited,{objectDuplicate:d,blocks:newBlocks}),/conflicting local changes/);
+ const blocked=new Map(f);const cells=Uint8Array.from(f.get(bin));cells[1]|=4;blocked.set(bin,cells);assert.throws(()=>sourceMapObjectDuplicate(blocked,'Town',0,0,0),/passable/);
+ const {settings}=await importSourceEntries(f,'NPC duplicate'),p=newProject();p.sourceEngine=settings;const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,before);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
+ const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Town').events.filter(x=>x.list==='object_events').length,2);
 });

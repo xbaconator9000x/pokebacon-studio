@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newProject,validateProject} from '../dist/model.js';
+import {authoring,addVariable,newScene,sceneIssues,conditionMet} from '../dist/authoring-model.js';
+import {newNpcPlan,npcPlanIssues,npcPlanSteps} from '../dist/npc-workshop.js';
+import {installQuest,QUEST_SOURCE_SHA} from '../dist/quest-runtime.js';
+
+import {sceneSource} from '../dist/scene-compiler.js';
+import {compileScript} from '../dist/script-engine.js';
+import {planSave,savedProjectKeys,assembleSavedProject} from '../dist/project-store.js';
+test('NPC workshop uses ordinary actor or ordered conditional native trainer scenes',()=>{
+ const project=newProject('NPC Workshop'),map=project.maps[0],v=addVariable(project,'Starter choice',{bits:4}),hard=addVariable(project,'Difficulty',{bits:4});
+ const plan={...newNpcPlan(),kind:'trainer',fallback:23,variants:[{trainerId:24,condition:{kind:'variable',variableId:hard.id,operator:'eq',value:1}},{trainerId:25,condition:{kind:'variable',variableId:v.id,operator:'eq',value:2}}],aiNotes:'Design note only'};
+ assert.deepEqual(npcPlanIssues(project,plan),[]);
+ assert.equal(npcPlanSteps(project,newNpcPlan()),null);
+ const steps=npcPlanSteps(project,plan);
+ assert.equal(steps[0].then[0].trainerId,24);assert.equal(steps[0].else[0].then[0].trainerId,25);assert.equal(steps[0].else[0].else[0].trainerId,23);
+ assert.equal(conditionMet(steps[0].conditions[0],project,{variables:new Map([[hard.id,1]])}),true);
+ assert.equal(conditionMet(steps[0].conditions[0],project,{variables:new Map([[hard.id,0]])}),false);
+ const actor={id:'rival',name:'Rival',facing:'down',dialogue:'Hello',spriteGroupId:null,npcWorkshop:plan};authoring(project).actors.push(actor);
+ const n=newScene(project,2,2);n.title='Rival';n.runtime.steps=steps;n.rom={type:'npc',index:0,localId:1};map.markers.push(n);
+ validateProject(project);
+ const save=planSave(project),parts=new Map(save.parts.map(x=>[x.id,structuredClone(x.value)])),reopened=assembleSavedProject(save.header,savedProjectKeys(save.header).map(k=>parts.get(k)));
+ assert.deepEqual(reopened.authoring.actors[0].npcWorkshop,plan);assert.deepEqual(reopened.maps[0].markers[0].runtime.steps,steps);
+ const questRuntime=installQuest({allocate(){return 0x1000000;}},QUEST_SOURCE_SHA,project.questToken);
+ const code=sceneSource(n,{project,map,questRuntime,questFlags:project.questFlags,gameProfile:{engine:'frlg',trainerCount:200}});
+ for(const id of [23,24,25])assert.match(code,new RegExp('trainerbattle 1 '+id+' '));
+ assert.doesNotMatch(code,/Design note only/);
+ assert.ok(compileScript(code,0x6000,'frlg').bytes.length);
+ assert.throws(()=>npcPlanSteps(project,{...plan,fallback:0}),/Default team/);
+ assert.throws(()=>npcPlanSteps(project,{...plan,variants:[{trainerId:24,condition:{kind:'variable',variableId:'missing',operator:'eq',value:0}}]}),/counter|variable|reference|Choose/i);
+});
