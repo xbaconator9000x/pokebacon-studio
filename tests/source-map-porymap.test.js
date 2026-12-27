@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {sourceMapSupported,sourceMapNames,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,validateSourceMapEdits} from '../dist/decomp-project.js';
+import {sourceMapSupported,sourceMapNames,sourceMapView,sourceMapObjectDuplicate,snapshotSourceMapEdit,applySourceMapEdits,validateSourceMapEdits} from '../dist/decomp-project.js';
 import {importSourceEntries,prepareSourceExport} from '../dist/source-project.js';
 import {newProject,validateProject,snapshot,restore} from '../dist/model.js';
 import {captureEdit,finishEdit,applyEdit} from '../dist/edit-history.js';
@@ -261,4 +261,29 @@ test('native coordinate trigger comparison is 16-bit, preserves representation a
  const {settings}=await importSourceEntries(f,'Coordinate trigger'),p=newProject();p.sourceEngine=settings;const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,before);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
  const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));
  assert.equal(sourceMapView(zipped,'Town').events.find(x=>x.list==='coord_events'&&x.index===0).properties.var_value,'65535');
+});
+
+test('native NPC duplicate appends a unique numeric ID and retains original JSON and script bytes',async()=>{
+ const f=fixture(),donor='{"local_id":"LOCALID_TOWN_NPC","graphics_id":"OBJ_EVENT_GFX_BOY","x":1,"y":0,"elevation":3,"movement_type":"MOVEMENT_TYPE_FACE_DOWN","movement_range_x":0,"movement_range_y":0,"trainer_type":"TRAINER_TYPE_NONE","trainer_sight_or_berry_tree_id":"0","script":"Event_X","flag":"0"}';
+ f.set(map,b(mapText.replace('{"x":1,"y":0,"script":"Event_X","flag":"FLAG_UNKNOWN","custom":3}',donor)));
+ f.set('include/constants/global.h',b('#define OBJECT_EVENT_TEMPLATES_COUNT 64\n'));
+ f.set('data/event_scripts.s',b('\t.include "data/maps/Town/scripts.inc"\n'));
+ f.set('data/maps/Town/scripts.inc',b('Event_X::\n\tmsgbox Text_X, MSGBOX_NPC\n\tend\n'));
+ const d=sourceMapObjectDuplicate(f,'Town',0,0,0);assert.equal(d.localId,2);
+ const e=snapshotSourceMapEdit(sourceMapView(f,'Town'),{objectDuplicate:d});
+ const result=applySourceMapEdits(f,{mapEdits:[e]});assert.equal(result.changedMaps[0].objectDuplicate,2);
+ const out=JSON.parse(t(result.files.get(map))),old=JSON.parse(t(f.get(map)));
+ assert.deepEqual(out.object_events[0],old.object_events[0]);assert.deepEqual(out.object_events[1],{...JSON.parse(d.objectRow),x:0,y:0});assert.equal(out.object_events[1].local_id,undefined);
+ assert.equal(t(result.files.get(map)),t(f.get(map)).replace(donor,donor+','+d.objectRow));
+ assert.deepEqual([...f].filter(([k,v])=>t(v)!==t(result.files.get(k))).map(([k])=>k),[map]);
+ assert.throws(()=>sourceMapObjectDuplicate(f,'Town',0,1,0),/already contains an event/);
+ const bad=new Map(f);bad.set('include/constants/global.h',b('#define OBJECT_EVENT_TEMPLATES_COUNT 1\n'));assert.throws(()=>sourceMapObjectDuplicate(bad,'Town',0,0,0),/capacity/);
+ const stale=new Map(f);stale.set('data/maps/Town/scripts.inc',b('Event_X::\n setflag FLAG_X\n end\n'));assert.throws(()=>applySourceMapEdits(stale,{mapEdits:[e]}),/plain NPC message/);
+ const forged=structuredClone(e);forged.objectDuplicate.objectRow='{"x":0,"y":0}';assert.throws(()=>applySourceMapEdits(f,{mapEdits:[forged]}),/changed/);
+ const wrong=new Map(f);wrong.set(map,b(t(f.get(map)).replace('"flag":"0"','"flag":"FLAG_HIDDEN"')));assert.throws(()=>sourceMapObjectDuplicate(wrong,'Town',0,0,0),/ordinary NPCs/);
+ const alias=new Map(f);alias.set('data/maps/map_groups.json',b(JSON.stringify({group_order:['gMapGroup_A'],gMapGroup_A:['Town','Alias']})));alias.set('data/maps/Alias/map.json',b('{"id":"MAP_ALIAS","layout":"LAYOUT_TOWN","shared_events_map":"Town"}'));assert.throws(()=>sourceMapObjectDuplicate(alias,'Town',0,0,0),/share this object list/);
+ const edited=sourceMapView(f,'Town');const newBlocks=edited.blocks.slice();newBlocks[0]^=0x400;assert.throws(()=>snapshotSourceMapEdit(edited,{objectDuplicate:d,blocks:newBlocks}),/conflicting local changes/);
+ const blocked=new Map(f);const cells=Uint8Array.from(f.get(bin));cells[1]|=4;blocked.set(bin,cells);assert.throws(()=>sourceMapObjectDuplicate(blocked,'Town',0,0,0),/passable/);
+ const {settings}=await importSourceEntries(f,'NPC duplicate'),p=newProject();p.sourceEngine=settings;const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,before);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
+ const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Town').events.filter(x=>x.list==='object_events').length,2);
 });

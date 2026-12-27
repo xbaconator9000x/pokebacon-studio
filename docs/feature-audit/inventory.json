@@ -981,13 +981,16 @@
         "dist/story-flow-ui.js",
         "dist/script-engine.js",
         "dist/script-data.js",
-        "dist/story-readable.js"
+        "dist/story-readable.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js"
       ],
       "testEvidence": [
         "tests/story.test.js",
         "tests/story-reconcile.test.js",
         "tests/scene-outline.test.js",
-        "scripts/test-release-mobile-browser.mjs"
+        "scripts/test-release-mobile-browser.mjs",
+        "tests/source-map-porymap.test.js"
       ],
       "dependencies": [
         "REL"
@@ -1008,7 +1011,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " Bounded same-map ordinary source NPC append with unique native local ID and verified plain included message; see PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Native gameplay unverified."
     },
     {
       "id": "EVT02",
@@ -2053,14 +2057,17 @@
         "dist/npc-picker.js",
         "dist/rom-npc-profile.js",
         "dist/event-model.js",
-        "dist/game-edits.js"
+        "dist/game-edits.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js"
       ],
       "testEvidence": [
         "tests/npc-mixer.test.js",
         "scripts/android-npc-smoke.sh",
         "tests/game-tools.test.js",
         "tests/rom-items.test.js",
-        "tests/field.test.js"
+        "tests/field.test.js",
+        "tests/source-map-porymap.test.js"
       ],
       "dependencies": [
         "EVT"
@@ -2081,7 +2088,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "EVT"
+      "backlogGroup": "EVT",
+      "implementationNotes": " Bounded same-map ordinary source NPC append with unique native local ID and verified plain included message; see PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Native gameplay unverified."
     },
     {
       "id": "NPC02",

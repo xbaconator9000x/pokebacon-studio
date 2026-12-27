@@ -203,7 +203,9 @@
       ],
       "requirement": "Object locate/drag/create/delete/duplicate, graphics, movement, trainer/event flags",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded same-map ordinary NPC duplicate, unique appended native ID, existing included plain NPC message verified, original map JSON and script bytes retained, no shared/flagged/trainer/stateful/opaque donor; docs/feature-audit/PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Full parity unverified."
+      ]
     },
     {
       "id": "PM-EVT-02",
@@ -239,7 +241,9 @@
       ],
       "requirement": "Clone objects and target identity, engine-specific",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded same-map ordinary NPC duplicate, unique appended native ID, existing included plain NPC message verified, original map JSON and script bytes retained, no shared/flagged/trainer/stateful/opaque donor; docs/feature-audit/PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Full parity unverified."
+      ]
     },
     {
       "id": "PM-EVT-05",
