@@ -196,3 +196,23 @@ test('remove exactly one existing reciprocal pair; preserve neighboring native r
  const bad=structuredClone(e);bad.removedConnection.targetIndex=1;assert.throws(()=>applySourceMapEdits(f,{mapEdits:[bad]}),/reciprocal connection changed/);
  const {settings}=await importSourceEntries(f,'Connection removal');const p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Neighbor').connections.length,0);
 });
+
+test('native warp destination review changes only reviewed tokens, preserves target return routes and stale guards',async()=>{
+ const {sourceMapWarpTargets}=await import('../dist/decomp-project.js'),f=connectedFixture();
+ f.set(map,b(t(f.get(map)).replace('"dest_map":"MAP_OTHER","dest_warp_id":2','"dest_map":"MAP_NEIGHBOR","dest_warp_id":"0"')));
+ f.set(other,b(t(f.get(other)).replace('"allow_running":false','"warp_events":[{"x":0,"y":0,"dest_map":"MAP_TOWN","dest_warp_id":"0"},{"x":2,"y":1,"dest_map":"MAP_TOWN","dest_warp_id":"1","custom":1e5}],"allow_running":false')));
+ const [a,z]=sourceMapWarpTargets(f,'Town',0,'Neighbor');assert.equal(a.returns,true);assert.equal(z.returns,false);assert.deepEqual([z.targetIndex,z.x,z.y],[1,2,1]);
+ const v=sourceMapView(f,'Town'),e=snapshotSourceMapEdit(v,{warpDestinations:[z]});
+ const out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(out.files.get(map)),t(f.get(map)).replace('"dest_warp_id":"0"','"dest_warp_id":"1"'));
+ for(const [p,x] of f)if(p!==map)assert.equal(out.files.get(p),x,p);
+ assert.equal(out.changedMaps[0].warpDestinations,1);
+ assert.throws(()=>applySourceMapEdits(out.files,{mapEdits:[e]}),/warp changed/);
+ const stale=new Map(f);stale.set(other,b(t(f.get(other)).replace('"custom":1e5','"custom":1e6')));assert.throws(()=>applySourceMapEdits(stale,{mapEdits:[e]}),/warp changed/);
+ const dynamic=new Map(f);dynamic.set(map,b(t(f.get(map)).replace('"dest_warp_id":"0"','"dest_warp_id":"WARP_ID_DYNAMIC"')));assert.throws(()=>sourceMapWarpTargets(dynamic,'Town',0,'Neighbor'),/fixed native warp/);
+ const empty=new Map(f);empty.set(other,b(t(f.get(other)).replace('"x":2','"x":3')));assert.equal(sourceMapWarpTargets(empty,'Town',0,'Neighbor').length,1);
+ const target=sourceMapView(f,'Neighbor'),editLanding=snapshotSourceMapEdit(target,{events:target.events.map(x=>x.list==='warp_events'&&x.index===1?{...x,x:1}:x)});
+ assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,editLanding]}),/Destination warp also/);
+ const {settings}=await importSourceEntries(f,'Warp routes'),p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
+ const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Town').events.find(v=>v.list==='warp_events').warp.index,'1');
+});
