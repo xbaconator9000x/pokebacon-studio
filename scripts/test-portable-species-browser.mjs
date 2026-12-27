@@ -64,7 +64,7 @@ try{
  await page.locator('#closeDialog').click();
  await page.locator('#undoButton').click();assert.equal((await projectView()).groups.at(-1).key,undefined);assert.deepEqual((await projectView()).groups.at(-1).views,legacy.views);
  await page.locator('#redoButton').click();assert.deepEqual((await projectView()).groups.at(-1),promoted);
- await open();await page.locator('[data-creature]').last().click();await page.locator('#portableSingleZIP').waitFor();
+ await open();await page.locator('#portableSingleZIP').waitFor();
  const promotionDownload=page.waitForEvent('download');await page.locator('#portableSingleZIP').click();const promotedFile=fs.readFileSync(await(await promotionDownload).path());
  await page.locator('#portableEditBack').click();await page.evaluate(()=>__speciesQA.persist());const promotedProject=await projectView();
  await page.reload({waitUntil:'commit',timeout:60000});await ready();await open();assert.deepEqual(await projectView(),promotedProject);
