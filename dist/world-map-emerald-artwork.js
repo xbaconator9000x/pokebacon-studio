@@ -17,7 +17,7 @@ export function buildHoennArtworkPlan(project,reader,hash,pageId,options={}){
  if(p.backgroundAssetId)throw Error('Background images are design-only in native Hoenn.');for(const [key,rows]of [['terrain',p.terrain],['links',p.links],['markers',p.markers]])if(rows.length&&p.visible?.[key]===false)throw Error('Make the '+key+' layer visible before native preview.');
  const mode=options.routeModes||{};if(Object.keys(mode).some(k=>!p.links.some(l=>l.id===k))||Object.values(mode).some(v=>!Object.hasOwn(a.route,v)))throw Error('Invalid native route selection.');
  const opts={routeModes:Object.fromEntries(p.links.map(l=>[l.id,mode[l.id]||'land'])),allowDecorative:options.allowDecorative===true,replaceStaged:options.replaceStaged===true};
- const stock=n.pages[0],base=[...(project.regionMaps?.[hash]?.pages?.[0]||stock)];if(base.length!==1024||base.some(w=>!int(w,0,232)))throw Error('Invalid staged Hoenn artwork.');const cells=[...base],writes=new Map(),originalOwners=new Map(),allowedOld=new Set(),placements=[],occupied=new Map(),decorative=[];
+ const stock=n.pages[0],base=[...(project.regionMaps?.[hash]?.pages?.[0]||stock)];if(base.length!==1024||base.some(w=>!int(w,0,232+(project.regionMaps?.[hash]?.customTiles?.length||0))))throw Error('Invalid staged Hoenn artwork.');const cells=[...base],writes=new Map(),originalOwners=new Map(),allowedOld=new Set(),placements=[],occupied=new Map(),decorative=[];
  const catalog=p.markers.some(m=>m.nativeBinding)?nativeRegionCatalog(reader,hash):null,resolved=catalog?materializeWorldMapBindings(project,reader,hash).regionMaps?.[hash]?.locations||{}:{};
  // Stock settlement art is a known set of 16 native location records.
  // Towns can have a blue land/water background; cities use red single- or
