@@ -52,3 +52,6 @@
 #dialogBody .source-encounter-table .source-encounter-slot>.encounter-raw>summary{gap:4px;min-height:32px!important;color:var(--muted)}
 #dialogBody .source-encounter-table .source-encounter-slot>.field-row{grid-row:4}
 @media(max-width:700px){#sourceSheet.encounter-sheet #sourceActions{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:4px}#sourceSheet.encounter-sheet #sourceActions button{width:auto;min-width:0;min-height:44px;padding:5px!important;font-size:12px!important;white-space:normal;line-height:1.2}}
+.encounter-list .encounter-area-title{margin:5px 2px 1px;font-size:13px;color:var(--muted);font-weight:600}
+.encounter-list .encounter-variant{min-width:0}
+.encounter-list .encounter-variant ol{margin:6px 0;padding-inline-start:24px;line-height:1.5}

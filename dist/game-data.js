@@ -963,7 +963,8 @@ function applyGameDataEdits(source, p, edits, output) {
       if (parts.length !== 2 || !Number.isInteger(tod) || tod < 0 || tod >= (p.wildTod ? TOD_WILD.blocks : 1) || (!p.wildTod && todKey !== undefined))
         throw Error("Invalid encounter map key.");
       parts.forEach((n) => integer(n, 0, 127, "Encounter map"));
-      let index = rows.findIndex((b) => b[0] === parts[0] && b[1] === parts[1]);const originalIndex=index;
+      const matches=rows.map((b,i)=>b[0]===parts[0]&&b[1]===parts[1]?i:-1).filter(i=>i>=0);if(matches.length>1)throw Error('Encounter edits require unique map headers; multiple native records share this map key.');
+      let index=matches.length?matches[0]:-1;const originalIndex=index;
       if (index < 0) {
         index = rows.length;
         rows.push(new Uint8Array(stride));
