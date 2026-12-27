@@ -1,0 +1,31 @@
+import {sourceText} from './source-archive.js';
+import {readIndexedPNG} from './ui-game-assets.js';
+import {decodeSpritePalette,encodeSpritePalette,readNativeSprite} from './native-sprites.js';
+const indexes=new WeakMap(),icons=new WeakMap(),nativeIcons=new WeakMap();
+export function readableEncounterName(name){const s=String(name||'Unknown').replaceAll('_',' ');return /[A-Z]/.test(s)&&!/[a-z]/.test(s)?s.toLowerCase().replace(/(^|[ \-])\p{L}/gu,x=>x.toUpperCase()):s;}
+export function sourceEncounterRoute(id){return readableEncounterName(String(id).replace(/^MAP_/,'').replace(/([A-Za-z])([0-9])/g,'$1 $2'));}
+// The stock Emerald section reader can expose generic Map 24.xx names for
+// interiors. Only this reviewed exact ROM hash owns the following keys.
+// Labels never change the map key or create a native encounter record.
+export const STOCK_EMERALD_CAVE_NAMES_SHA='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';
+const stockCaves=Object.freeze({
+ '24.37':['Cave of Origin','Entrance'],'24.38':['Cave of Origin','1F'],
+ '24.39':['Cave of Origin','Unused Ruby/Sapphire room 1'],'24.40':['Cave of Origin','Unused Ruby/Sapphire room 2'],'24.41':['Cave of Origin','Unused Ruby/Sapphire room 3'],'24.42':['Cave of Origin','B1F'],
+ '24.77':['Sky Pillar','Entrance'],'24.78':['Sky Pillar','Outside'],'24.79':['Sky Pillar','1F'],'24.80':['Sky Pillar','2F'],'24.81':['Sky Pillar','3F'],'24.82':['Sky Pillar','4F'],'24.84':['Sky Pillar','5F'],'24.85':['Sky Pillar','Top'],
+ '24.106':['Altering Cave','Cave']
+});
+export function nativeEncounterMapInfo(hash,map){
+ const known=hash===STOCK_EMERALD_CAVE_NAMES_SHA?stockCaves[map.key]:null;
+ return {key:map.key,name:known?known[0]+(known[1]==='Cave'?'':' · '+known[1]):readableEncounterName(map.label),area:known?.[0]||null,subarea:known?.[1]||null,reviewed:!!known};
+}
+const searchKey=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+export function encounterMapMatches(row,query){
+ const q=String(query||'').trim();if(!q)return true;
+ const key=searchKey(q);if(!key)return false;
+ return [row.name,row.area,row.subarea,row.key,"Map "+row.key].some(v=>searchKey(v).includes(key));
+}
+function index(files){if(indexes.has(files))return indexes.get(files);const r=new Map();for(const [path,bytes] of files){if(!/^src\/data\/pokemon\/species_info\/gen_\d+_families\.h$/.test(path))continue;const pieces=sourceText(bytes).split(/\[SPECIES_([A-Z0-9_]+)\]\s*=\s*\{/g);for(let i=1;i<pieces.length;i+=2){const id='SPECIES_'+pieces[i],body=pieces[i+1].split(/^    \},/m)[0],name=/\.speciesName\s*=\s*_\("([^"\n]+)"\)/.exec(body)?.[1],dex=/\.natDexNum\s*=\s*NATIONAL_DEX_([A-Z0-9_]+)/.exec(body)?.[1],symbol=/\.iconSprite\s*=\s*(gMonIcon_[A-Za-z0-9_]+)/.exec(body)?.[1],palette=/\.iconPalIndex\s*=\s*(\d+)\s*,/.exec(body)?.[1];if(!name)continue;const v={name,dex,symbol,palette:palette===undefined?null:Number(palette)};if(r.has(id)&&JSON.stringify(r.get(id))!==JSON.stringify(v))r.set(id,null);else r.set(id,v);}}indexes.set(files,r);return r;}
+export function sourceEncounterSpecies(files,rows){const ix=index(files),out=rows.map(row=>{const v=ix.get(row.id),base=readableEncounterName(v?.name||row.name),raw=row.id.slice(8),suffix=v?.dex&&raw.startsWith(v.dex+'_')?readableEncounterName(raw.slice(v.dex.length+1)):'';return{...row,display:base+(suffix?' · '+suffix:'')};});const counts=new Map();for(const x of out)counts.set(x.display,(counts.get(x.display)||0)+1);return out.map(x=>counts.get(x.display)>1?{...x,display:x.display+' · '+readableEncounterName(x.id.slice(8))}:x);}
+export async function sourceEncounterAvatar(files,id){let memo=icons.get(files);if(!memo)icons.set(files,memo=new Map());if(memo.has(id))return memo.get(id);const promise=(async()=>{try{const v=index(files).get(id);if(!v?.symbol||v.palette===null||v.palette>5)return null;const data=sourceText(files.get('src/data/graphics/pokemon.h')),config=sourceText(files.get('include/config/pokemon.h')),style=/^#define P_GBA_STYLE_SPECIES_ICONS\s+(TRUE|FALSE)\b/m.exec(config)?.[1],pat=new RegExp('const u8 '+v.symbol+'\\[\\]\\s*=\\s*INCGFX_U8\\("([^"]+)",\\s*"\\.4bpp"\\)','g'),paths=[...new Set([...data.matchAll(pat)].map(m=>m[1]))];let path=paths.length===1?paths[0]:paths.length===2&&style?paths.find(p=>style==='TRUE'?p.endsWith('_gba.png'):!p.endsWith('_gba.png')):null;if(!path||!files.has(path))return null;const declarations=sourceText(files.get('src/graphics.c')),palBlock=/gMonIconPalettes\[\]\[16\]\s*=\s*\{([^}]+)\}/s.exec(declarations)?.[1];if(!palBlock)return null;const ppaths=[...palBlock.matchAll(/"([^"]+\.pal)"/g)].map(m=>m[1]);if(ppaths.length!==6||!files.has(ppaths[v.palette]))return null;const lines=sourceText(files.get(ppaths[v.palette])).trim().split(/\r?\n/);if(lines.length!==19||lines[0]!=='JASC-PAL'||lines[2]!=='16')return null;const palette=lines.slice(3).map(l=>'#'+l.trim().split(/\s+/).map(n=>Number(n).toString(16).padStart(2,'0')).join(''));const im=await readIndexedPNG(files.get(path));if(im.width!==32||![32,64].includes(im.height)||im.pixels.some(n=>n>=16))return null;return{width:32,height:32,pixels:im.pixels.slice(0,1024),palette:decodeSpritePalette(encodeSpritePalette(palette))};}catch{return null;}})();memo.set(id,promise);return promise;}
+export function nativeEncounterAvatar(context,id){let memo=nativeIcons.get(context);if(!memo)nativeIcons.set(context,memo=new Map());if(memo.has(id))return memo.get(id);try{const icon=readNativeSprite(context.reader.bytes,context.sprites,{kind:'icon',id});if(icon.width!==32||icon.height!==32)return null;const result={width:32,height:32,pixels:icon.frames[0],palette:icon.palettes[0]};memo.set(id,result);return result;}catch{memo.set(id,null);return null;}}
+export function paintEncounterAvatar(canvas,icon,name){if(!canvas)return;const ctx=canvas.getContext('2d');canvas.width=canvas.height=32;ctx.clearRect(0,0,32,32);canvas.title=name+(icon?' — game party icon':' — artwork unavailable');canvas.setAttribute('aria-label',canvas.title);canvas.dataset.art=icon?'native':'missing';if(!icon){ctx.font='bold 21px sans-serif';ctx.textAlign='center';ctx.fillStyle='#9299a9';ctx.fillText('?',16,24);return;}for(let y=0;y<32;y++)for(let x=0;x<32;x++){const n=icon.pixels[y*32+x];if(n&&icon.palette[n]){ctx.fillStyle=icon.palette[n];ctx.fillRect(x,y,1,1);}}}

@@ -5,7 +5,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Use a menu template and edit its colours](#menu-studio) (5 min)
 - [Create conditional held-item rules](#custom-held-rules) (7 min)
 - [Install the app and open your first ROM](#install) (5 min)
-- [Change the wild Pokémon on a route](#wild) (5 min)
+- [Change the wild Pokémon on a route](#wild) (7 min)
 - [Change which level a Pokémon learns a move](#moves) (5 min)
 - [Export movesets, items and moves without changing maps](#export-game-data) (3 min)
 - [Create or import a new Pokémon and install it from source](#portable-species) (8 min)
@@ -74,19 +74,22 @@ The Android app and the web editor are the same editor. The app works offline on
 ## Change the wild Pokémon on a route
 <a id="wild"></a>
 
-This is the one people ask about most. You pick a route, change what appears and what level, then export a new ROM.
+Pick a route, decide what appears and at what level, and change the relative encounter chances where the engine supports it.
 
-**Why it works this way.** Wild encounters are a table in the ROM, one row per map. Studio finds that table, edits the slots you change and leaves every other row alone. If the table needs more room it moves it and updates the pointers for you.
+**Why it works this way.** Encounter tables belong to a map or variant and a method. A slot’s percentage is its share of ordinary encounters, not how frequently the game starts an encounter. Studio preserves other tables and only writes supported changes.
 
-1. Open your ROM, then open the workspace hub and choose Game data.
-2. Go to the Wild Pokémon tab and pick the map from the list.
-3. Open the Grass table (or Water, Rocks or Fishing). Each slot has a species, a minimum level and a maximum level.
-4. Change the species and levels you want, then choose Save encounters. You should see "Encounter table saved."
-5. Export: Export, then Save playable ROM (.gba), then Compile & review, then Save .gba only.
-6. Load the new .gba in your emulator and walk through the grass on that route.
+1. Open your original ROM and choose Encounters from the workspace hub (or Game data → Wild Pokémon). On a linked map, Encounters for this map takes you straight there.
+2. Pick the map or variant, then Grass / cave, Surf / water, Rock Smash or Fishing. Enable the method if needed and set encounter frequency, species and minimum/maximum levels.
+3. On the exact stock US FireRed 1.0 and Emerald 1.0 ROMs, a uniquely identified existing table also has Chance % fields. Set whole percentages totalling 100 for the method. Fishing has separate totals of 100 for Old Rod (slots 1–2), Good Rod (3–5) and Super Rod (6–10). Use Reset native percentages to undo custom weights.
+4. To reuse a compiled-ROM table without its weights, expand Copy / paste encounter table, choose Copy current table to text, then Paste table into fields on the destination method. This keeps its existing percentages.
+5. To share a table including weights, expand Weighted encounter package (JSON), choose Copy table to JSON or Download JSON. At the destination, paste the JSON or Open package file. The checkbox Also replace destination percentages is off by default; tick it only when you want to copy the weights and the destination supports them. Choose Apply package to local fields, check the results, then Save encounters.
+6. Export → Save playable ROM (.gba) → Compile & review → Save .gba only. Open the new ROM in your emulator and test the route.
+7. For the exact reviewed Emerald Expansion source project, open Engine & source → Wild encounters (or the Encounters workspace and choose Source). Choose the map/variant and method, edit the available fields and choose Queue encounter table. Review & build exports the edited source ZIP and custom weight policy/runtime; build it with the compatible compiler and test the resulting ROM.
 
-- If you saw "Only the verified item table is editable for this layout", that was a bug. It is fixed in 4.74.2 and later. Update the app.
-- Slot chances are fixed by the game. You change which Pokémon fills a slot, not how often the slot appears.
+- Custom Chance % is unavailable for other compiled-ROM layouts, ambiguous or newly generated tables, and source layouts without the complete reviewed runtime. You can still edit supported species and levels with their native percentages. A 0% slot is excluded from ordinary selection where custom weights are installed; lead abilities and special encounters still follow engine rules.
+- Weighted packages are bound to the exact original ROM or reviewed source profile, compatible species identities and the matching method/rod groups. They do not replace the destination map or time variant, and are not a cross-ROM or ROM-to-source converter.
+- Source has its own Copy an existing matching encounter table under Table actions & advanced settings. It keeps destination weights unless you choose Also copy the donor percentages. The weighted package is also there. Ordinary Porymap encounter JSON does not carry custom percentages; keep the source export/custom weight policy for those.
+- If you saw "Only the verified item table is editable for this layout", that was a bug fixed in 4.74.2 and later. Update the app.
 
 ## Change which level a Pokémon learns a move
 <a id="moves"></a>
@@ -254,7 +257,7 @@ These options change verified native game code in an exported ROM. You do not ne
 
 **Why it works this way.** Studio checks each code layout before enabling a setting. Pick the option you want, save, compile a separate ROM and test it.
 
-1. Open your compatible ROM. Go to Game workshop, then More and Engine settings.
+1. Open a compatible ROM and choose Engine settings from Game workshop Overview (or More). Search or expand a setting by its name.
 2. National Pokédex from the start: choose On and save the setting. Start a new save in the exported ROM. This does not give you the Pokédex early or change unrelated story requirements.
 3. Safari Zone step limit: enter a number from 1 to 65,535 and save. It applies on a new Safari visit, not while already playing. The admission fee, ball count and entrance text are unchanged.
 4. Simplified fishing: on supported Hoenn ROMs choose On and save. Good Rod and Super Rod no longer require repeated successful hook rounds, but the bite and timing still matter.
@@ -285,7 +288,7 @@ Enable numeric IVs and EVs in the native Pokémon Summary of a supported GBA gam
 
 **Why it works this way.** Studio only exposes the engine setting on an independently reviewed ROM revision or compatible source project.
 
-1. For a verified compiled GBA ROM: open Game data → More → Engine settings. Set Numeric IV/EV summary (native) to On and save.
+1. For a verified compiled GBA ROM: open Game data → More → Engine settings. Search IV, expand Numeric IV/EV summary (native), set On and save.
 2. Compile a separate ROM and open it in your emulator. Select a Pokémon from the party or PC, open Summary, then Skills. Press A to cycle Stats, IVs and EVs; the heading and prompt show the current view.
 3. For a reviewed Emerald Expansion source project: Engine & source → Features → Interface → Numeric IV/EV summary. Enable the switch, use Review & build to export, then rebuild using its original toolchain.
 

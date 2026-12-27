@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.78.0** ([release notes](release-notes/v4.78.0.md))
+**Current release: 4.79.0** ([release notes](release-notes/v4.79.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -46,6 +46,15 @@ These are available in the current release. What you can actually write into a g
 - **Playtesting, source builds and export:** check errors, preview maps and events, build supported decompilation projects, and export a separate ROM. Keep editable project backups without altering your original ROM.
 
 There are more detailed examples and guides further down the page.
+
+## What's new in 4.79.0
+
+- A much more compact Encounter editor, with readable Pokémon names, sprite icons, searchable routes and direct access from maps.
+- Editable native encounter percentages for reviewed stock FireRed and Emerald, plus portable weighted encounter packages and reviewed source editing. Named Emerald caves distinguish floors, empty areas and the read-only Altering Cave variants.
+- Region-map artwork and markers, improved Workshop navigation, and searchable Engine Settings.
+- Reviewed source settings for Safari admission and balls, indoor/early running, and Mirage Island's extra daily chance and guarantee after defeating the Elite Four.
+
+See the [release notes](release-notes/v4.79.0.md) for confirmed scope and remaining native gameplay checks. Keep a backup of your projects.
 
 ## What's new in 4.78.0
 

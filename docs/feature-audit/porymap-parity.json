@@ -146,7 +146,9 @@
       ],
       "requirement": "Resize map/custom border preserving or explicitly moving events/connections",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion single-owner disconnected indoor right/down growth, preview/undo/ZIP/re-attach/native mapjson layouts; see PORYMAP_SOURCE_RESIZE_DEV.md. Shrink, relocation and connected-map resizing not verified."
+      ]
     },
     {
       "id": "PM-MAP-06",
@@ -277,7 +279,9 @@
       ],
       "requirement": "Signs/hidden items and native facing/flags/item/quantity",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Reviewed Emerald Expansion existing source sign facing and ordinary hidden-item payload/quantity/underfoot editor, preserved collection flag and script, changed-only optional defaults, project undo/reopen/source ZIP, exact upstream mapjson and packed ARM macro harness. No new event/flag allocation or runtime claim; docs/feature-audit/PORYMAP_BG_EVENTS_DEV.md."
+      ]
     },
     {
       "id": "PM-EVT-08",
@@ -356,7 +360,9 @@
       ],
       "requirement": "New map from scratch or shared layout/default group/header",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion independent indoor room from reviewed template, append group/layout, source files/script and optional fixed return, actual mobile ZIP/re-attach/edit/link and native mapjson generation; see PORYMAP_SOURCE_ROOM_CREATE_DEV.md. General map creation/shared layout not verified."
+      ]
     },
     {
       "id": "PM-NEW-02",
@@ -367,7 +373,9 @@
       ],
       "requirement": "Add layout binaries, map.json, map_groups/layouts tables and script includes together",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion independent indoor room from reviewed template, append group/layout, source files/script and optional fixed return, actual mobile ZIP/re-attach/edit/link and native mapjson generation; see PORYMAP_SOURCE_ROOM_CREATE_DEV.md. General map creation/shared layout not verified."
+      ]
     },
     {
       "id": "PM-NEW-03",
@@ -377,7 +385,9 @@
       ],
       "requirement": "Duplicate map vs independent duplicate layout and unsaved discard",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion independent indoor room from reviewed template, append group/layout, source files/script and optional fixed return, actual mobile ZIP/re-attach/edit/link and native mapjson generation; see PORYMAP_SOURCE_ROOM_CREATE_DEV.md. General map creation/shared layout not verified."
+      ]
     },
     {
       "id": "PM-TIL-01",
@@ -485,7 +495,10 @@
       ],
       "requirement": "Wild tables per map, field rates/species/levels with enable/disable copy/paste",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded exact Emerald Expansion existing source map/variant encounter rate, species and level slot table editor; matching-method copy, queued project history, source JSON/ZIP and exact native Python plus browser generated header. Weights, selectors and other tokens preserved; new methods, groups, slot management and runtime execution remain unverified. docs/feature-audit/PORYMAP_WILD_ENCOUNTERS_DEV.md.",
+        "R89 exact reviewed Emerald Expansion per-table/method/rod percentage overrides with 100% totals, zero exclusion, sparse native registry, default RNG delegation, source ZIP policy and mobile reattachment/reset; real ARM objects and 1,800 compiled mGBA picker draws. See docs/feature-audit/PORYMAP_SOURCE_WILD_WEIGHTS_DEV.md. No general runtime or other bases claimed."
+      ]
     },
     {
       "id": "PM-WLD-02",

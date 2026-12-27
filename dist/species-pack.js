@@ -19,6 +19,23 @@ const str=(v,label,n=128)=>{if(typeof v!=='string'||!v.trim()||v.length>n||/[\u0
 const text=(v,n,label)=>{if(typeof v!=='string'||v.length>n||v.includes('\0'))throw Error('Invalid '+label+'.');return v;};
 const integer=(v,a,b,label)=>{if(!int(v,a,b))throw Error('Invalid '+label+'.');return v;};
 const key=v=>{if(typeof v!=='string'||!(/^[a-z0-9][a-z0-9_-]{0,39}:[a-z0-9][a-z0-9_-]{0,79}$/).test(v))throw Error('Use a stable species key, e.g. gondara:platy.');return v;};
+// New authoring inputs only. Imported/package keys and existing references remain strict.
+export function normalizeNewSpeciesKey(value){
+ if(typeof value!=='string')throw Error('Enter a species key, e.g. gondara:platy.');
+ const parts=value.trim().toLowerCase().split(':');
+ if(parts.length!==2)throw Error('Use project:species, e.g. gondara:platy.');
+ const normalized=parts.map(p=>p.trim().replace(/\s+/g,'-')).join(':');
+ try{return key(normalized);}catch{throw Error('Use project:species with letters, numbers, hyphens or underscores, e.g. gondara:platy. Project max 40 characters, species max 80.');}
+}
+export function suggestNewSpeciesKey(projectName,speciesName){
+ const slug=(v,max,fallback)=>String(v??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^[^a-z0-9]+/,'').slice(0,max).replace(/[-_]+$/,'')||fallback;
+ return slug(projectName,40,'my-project')+':'+slug(speciesName,80,'pokemon');
+}
+export function reviewNewSpeciesKey(project,value){
+ const normalized=normalizeNewSpeciesKey(value);
+ if((project.spriteStudio?.groups||[]).some(g=>g.portableSpecies?.key===normalized))throw Error('Species key '+normalized+' is already in use. Open that Pokémon or choose another key; nothing has been replaced.');
+ return normalized;
+}
 const ref=(v,label)=>{const n=str(v,label,96);if(/^\d+$/.test(n))throw Error('Use a semantic '+label+', not a ROM number.');return n;};
 const opt=(out,input,k,fn)=>{if(Object.hasOwn(input,k)){out[k]=input[k]===null?null:fn(input[k]);}};
 const list=(v,label,max,fn)=>{if(!Array.isArray(v)||v.length>max)throw Error('Invalid '+label+'.');return v.map(fn);};
@@ -193,19 +210,18 @@ export function updatePortableSpecies(project,groupId,input){
   if(Object.keys(g.views).some(r=>!PACK_ROLES.includes(r)))throw Error('This group contains unsupported sprite views.');
   const event=(project.spriteStudio?.abilities||[]).some(a=>a.groupId===groupId);
   if(event)throw Error('Resolve existing native ability bindings first.');
-  key(input.key);
+  const newKey=reviewNewSpeciesKey(project,input.key);
   if(c.evolutions.some(r=>r.method==='trade'&&r.param!==0))throw Error('Resolve nonzero trade evolution parameters before independent registration.');
   const name=g.name.trim(),designs=c.abilityDesigns.map(a=>{
    if(a.native?.enabled)throw Error('Disable and resolve native ability bindings before registration.');
-   return{key:key(input.key.split(':')[0]+':ability-'+a.id.toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,65)),name:a.name,description:a.description||'',rules:structuredClone(a.rules)};
+   return{key:key(newKey.split(':')[0]+':ability-'+a.id.toLowerCase().replace(/[^a-z0-9_-]/g,'').slice(0,65)),name:a.name,description:a.description||'',rules:structuredClone(a.rules)};
   });
   const abilities={};for(const [i,k] of ['primary','secondary','hidden'].entries()){
    const n=c.abilities[i];if(n)abilities[k]=ref(input.abilityNames?.[n],k+' ability name');else if(i>0)abilities[k]=null;
   }
   const learnsets={levelUp:c.learnset.map(r=>({level:r.level,move:ref(input.moveNames?.[r.move],'move name')}))};
   const evolutions=c.evolutions.map(r=>({method:r.method,target:key(input.evolutionKeys?.[r.target]),...(r.method==='level'?{level:r.param}:r.method==='item'?{item:ref(input.itemNames?.[r.param],'item name')}:{})}));
-  const meta=validateSpeciesMetadata({key:input.key,name,kind:'new',types,stats:Object.fromEntries(STAT_KEYS.map((k,i)=>[k,c.stats[i]])),abilities,abilityDesigns:designs,learnsets,evolutions,dex:{category:c.dexCategory||'',entry:c.description,heightDm:c.height,weightHg:c.weight},catchRate:c.catchRate,baseExperience:c.baseExp,friendship:c.friendship});
-  if(s.groups.some(x=>x.portableSpecies?.key===meta.key))throw Error('That stable species key is already in use.');
+  const meta=validateSpeciesMetadata({key:newKey,name,kind:'new',types,stats:Object.fromEntries(STAT_KEYS.map((k,i)=>[k,c.stats[i]])),abilities,abilityDesigns:designs,learnsets,evolutions,dex:{category:c.dexCategory||'',entry:c.description,heightDm:c.height,weightHg:c.weight},catchRate:c.catchRate,baseExperience:c.baseExp,friendship:c.friendship});
   // Preserve the old editable native data as an exact project-local snapshot.
   // The portable definition contains only semantic names and explicit unknowns.
   const next={...g,name:meta.name,portableSpecies:meta,legacyCreature:structuredClone(g.creature??c),

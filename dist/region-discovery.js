@@ -5,7 +5,20 @@ const cache=new WeakMap();
 export function discoverEmeraldRegion(reader){
  if(cache.has(reader))return cache.get(reader);let result=null;
  if(reader.engine!=='rse'||!reader.bytes||typeof reader.ptr!=='function')return null;
- const r=reader,b=r.bytes,locations=Object.create(r);if(!r.nameTable)locations.findRegionNames?.();const entries=locations.nameTable;
+ const r=reader,b=r.bytes;
+ // Exact stock Emerald code anchors also identify a Studio-expanded atlas.
+ // Both async and direct VRAM literal owners must agree. All 8-bit pixel
+ // indices remain within the original 32-colour region palette.
+ if(b.length>0x122e94){
+ const hex=(at,len)=>Array.from(b.slice(at,at+len),n=>n.toString(16).padStart(2,'0')).join('');
+ if(hex(0x122e14-12,12)==='02490022009220e044a10302'&&hex(0x122e24-12,12)==='02480349c4f136f9f8e00000'&&hex(0x122e60-8,8)==='dce0000044a10302'&&hex(0x122e70-12,12)==='02480349c4f110f9d2e00000'){
+ const tiles=r.ptr(0x122e14),tilemap=r.ptr(0x122e60),palette=r.ptr(0x122e90);
+ if(tiles===r.ptr(0x122e24)&&tilemap===r.ptr(0x122e70)&&palette===0x59f73c&&tiles>=512&&tilemap>=512&&r.valid(0x5a147c,213*8)){
+ try{const gfx=decompressLZ(b,tiles,16384),raw=decompressLZ(b,tilemap,4096);if(gfx.length>=233*64&&gfx.length<=256*64&&gfx.length%64===0&&gfx.every(n=>n>=112&&n<144)&&raw.length===4096&&raw.every(n=>n<gfx.length/64)){result=Object.freeze({engine:'emerald',label:'Verified Emerald world map',tiles,tilemap,palette,entries:0x5a147c,count:213,expandedAtlas:true});cache.set(reader,result);return result;}}catch{}
+ }
+ }
+ }
+ const locations=Object.create(r);if(!r.nameTable)locations.findRegionNames?.();const entries=locations.nameTable;
  if(!Number.isInteger(entries))return null;
  let count=0;for(;count<256;count++){const at=entries+count*8;if(!r.valid(at,8))break;const p=r.ptr(at+4),dims=[...b.slice(at,at+4)];if(dims.some(n=>n>64))break;if(r.u32(at+4)===0)continue;if(p<512)break;let end=p;while(end<Math.min(b.length,p+80)&&b[end]!==255)end++;const text=decodeText(b,p,80);if(end===Math.min(b.length,p+80)||text&&text.length>48)break;}
  if(count<30)return null;

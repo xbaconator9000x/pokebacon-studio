@@ -557,3 +557,16 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #readyTileLibrary .asset-group-tabs{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important}
 #readyTileLibrary .asset-group-tabs button{flex:0 0 auto!important;width:auto!important}
 .source-build-panel{margin:8px 0}.source-build-panel progress{width:100%}.source-build-log{max-height:40vh;overflow:auto;white-space:pre-wrap;font-size:.8em;background:var(--surface-2,#1f2127);padding:8px;border-radius:8px}
+
+/* Engine settings: small grouped summaries, with the editable control only on demand. */
+#engineSettingGroups [data-engine-group][hidden],#gameContent [data-engine-setting][hidden],#gameContent #engineUnavailable[hidden]{display:none}
+#engineSettingGroups .hub-group{margin:14px 0 5px}
+#engineSettingGroups .engine-setting-card{margin:5px 0}
+#engineSettingGroups .engine-setting-card>summary{min-height:48px}
+.engine-setting-label{min-width:0;flex:1;overflow-wrap:anywhere}
+.engine-setting-value{min-width:0;max-width:46%;color:var(--muted);font-size:12px;font-weight:400;text-align:right;overflow-wrap:anywhere}
+.engine-setting-feedback{margin:8px 0 0}
+.engine-rule-row>button{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:10px 12px;min-height:48px}
+.engine-rule-row>button>span{min-width:0}
+.engine-rule-row small,.engine-unavailable-row small{display:block;margin-top:4px;color:var(--muted);overflow-wrap:anywhere}
+.engine-unavailable-row{padding:9px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
