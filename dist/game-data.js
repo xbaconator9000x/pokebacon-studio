@@ -1,4 +1,4 @@
-import{nativeEncounterWeightsSupported,validateNativeWeights,customNativeWeights,installNativeEncounterWeights}from'./native-encounter-weights.js';
+import{nativeEncounterWeightsSupported,nativeEncounterWeightTableAvailable,validateNativeWeights,customNativeWeights,installNativeEncounterWeights}from'./native-encounter-weights.js';
 import{digestBytes}from'./playtest-core.js';
 import{STOCK_FIRE_RED_SHA}from'./verified-frlg.js';
 import {ENGINE_SAVE_PROFILES,identifyEngineProfile} from './engine-profiles.js';
@@ -956,7 +956,7 @@ function applyGameDataEdits(source, p, edits, output) {
     report.push("Trainer " + id);
   }
   if (Object.keys(edits.encounters || {}).length) {
-    const weightedRows=[],weighted=Object.values(edits.encounters).some(patch=>Object.values(patch||{}).some(group=>group?.weights!==undefined));if(weighted&&!nativeEncounterWeightsSupported(source,p))throw Error('Custom encounter percentages require the exact reviewed Emerald US 1.0 source ROM.');
+    const weightedRows=[],weighted=Object.values(edits.encounters).some(patch=>Object.values(patch||{}).some(group=>group?.weights!==undefined));if(weighted&&!nativeEncounterWeightsSupported(source,p))throw Error('Custom encounter percentages require a reviewed exact stock source ROM (Emerald US 1.0 or FireRed US 1.0).');
     const stride = p.wildStride || 20, per = p.wildTod ? TOD_WILD.kinds : 4, rows = Array.from({ length: p.wildCount }, (_, i) => record(source, p.wild + i * stride, stride));
     for (const [key, patch] of Object.entries(edits.encounters)) {
       const [mapKey, todKey] = key.split("@"), tod = todKey === undefined ? 0 : Number(todKey), parts = mapKey.split(".").map(Number);
@@ -980,7 +980,7 @@ function applyGameDataEdits(source, p, edits, output) {
           rv.setUint32(4 + (tod * per + j) * 4, 0, true);
           continue;
         }
-        if(group.weights!==undefined){validateNativeWeights(kind.id,group.weights);if(originalIndex<0||!rv.getUint32(4+(tod*per+j)*4,true))throw Error('Custom percentages are available on existing native encounter tables only.');}
+        if(group.weights!==undefined){validateNativeWeights(kind.id,group.weights);if(originalIndex<0||!rv.getUint32(4+(tod*per+j)*4,true)||!nativeEncounterWeightTableAvailable(source,p,key,kind.id))throw Error('Custom percentages are available on existing native encounter tables with unique map headers only.');}
         if (!Array.isArray(group.slots) || group.slots.length !== kind.count)
           throw Error(kind.name + " requires " + kind.count + " slots.");
         const d2 = new Uint8Array(kind.count * 4), dv = new DataView(d2.buffer);
