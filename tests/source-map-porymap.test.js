@@ -216,3 +216,26 @@ test('native warp destination review changes only reviewed tokens, preserves tar
  const {settings}=await importSourceEntries(f,'Warp routes'),p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
  const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Town').events.find(v=>v.list==='warp_events').warp.index,'1');
 });
+
+test('reciprocal native warp pair rewrites only the reviewed endpoints, with repair-only and conflict guards',async()=>{
+ const {sourceMapWarpTargets}=await import('../dist/decomp-project.js'),f=connectedFixture();
+ f.set(map,b(t(f.get(map)).replace('"dest_map":"MAP_OTHER","dest_warp_id":2}','"dest_map":"MAP_NEIGHBOR","dest_warp_id":"0"},{"x":1,"y":1,"dest_map":"MAP_NEIGHBOR","dest_warp_id":"1"}')));
+ f.set(other,b(t(f.get(other)).replace('"allow_running":false','"warp_events":[{"x":0,"y":0,"dest_map":"MAP_TOWN","dest_warp_id":0},{"x":2,"y":1,"dest_map":"MAP_TOWN","dest_warp_id":1,"custom":1e5}],"allow_running":false')));
+ const pair=(files=f)=>{const w=sourceMapWarpTargets(files,'Town',0,'Neighbor').find(x=>x.targetIndex===1);return snapshotSourceMapEdit(sourceMapView(files,'Town'),{warpDestinations:[{...w,reciprocal:true}]});};
+ const e=pair(),out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(out.files.get(map)),t(f.get(map)).replace('"dest_warp_id":"0"','"dest_warp_id":"1"'));
+ assert.equal(t(out.files.get(other)),t(f.get(other)).replace('"dest_warp_id":1,"custom"','"dest_warp_id":0,"custom"'));
+ for(const [p,bytes] of f)if(p!==map&&p!==other)assert.equal(out.files.get(p),bytes,p);
+ assert.deepEqual(out.changedMaps[0].reciprocalWarps,[{sourceIndex:0,targetName:'Neighbor',targetIndex:1}]);
+ assert.equal(sourceMapWarpTargets(out.files,'Town',0,'Neighbor').find(x=>x.targetIndex===1).returns,true);
+ const repair=new Map(f);repair.set(map,out.files.get(map));assert.deepEqual([...applySourceMapEdits(repair,{mapEdits:[pair(repair)]}).files.get(map)], [...repair.get(map)]);assert.deepEqual([...applySourceMapEdits(repair,{mapEdits:[pair(repair)]}).files.get(other)],[...out.files.get(other)]);
+ const reverse=sourceMapWarpTargets(f,'Neighbor',1,'Town').find(x=>x.targetIndex===0);
+ const conflict=snapshotSourceMapEdit(sourceMapView(f,'Neighbor'),{warpDestinations:[reverse]});assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,conflict]}),/same endpoint/);
+ const third=sourceMapWarpTargets(f,'Town',1,'Neighbor').find(x=>x.targetIndex===0);
+ const otherPair=snapshotSourceMapEdit(sourceMapView(f,'Town'),{warpDestinations:[{...third,reciprocal:true}]});
+ assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,otherPair]}),/Invalid saved map binding/);
+ const dynamic=new Map(f);dynamic.set(other,b(t(f.get(other)).replace('"dest_warp_id":1,"custom"','"dest_warp_id":"WARP_ID_DYNAMIC","custom"')));
+ assert.throws(()=>applySourceMapEdits(dynamic,{mapEdits:[pair(dynamic)]}),/fixed native warp/);
+ const moved=snapshotSourceMapEdit(sourceMapView(f,'Town'),{events:sourceMapView(f,'Town').events.map(v=>v.list==='warp_events'&&v.index===0?{...v,x:1}:v),warpDestinations:e.warpDestinations});assert.throws(()=>applySourceMapEdits(f,{mapEdits:[moved]}),/Paired source landing/);
+ const {settings}=await importSourceEntries(f,'Reciprocal warp pair'),p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.deepEqual(sourceMapView(zipped,'Neighbor').events.find(v=>v.list==='warp_events'&&v.index===1).warp,{map:'MAP_TOWN',index:0});
+});

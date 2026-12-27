@@ -349,7 +349,7 @@ export function validateSourceMapEdits(s){
    const seams=new Set();for(const c of connections){if(!c||!int(c.index,0,255)||seams.has(c.index)||!pathName(c.targetName)||c.targetName===e.name||!pathName(c.targetId)||!pathName(c.targetLayout)||!int(c.targetIndex,0,255)||!own(OPPOSITE,c.direction)||typeof c.identity!=='string'||c.identity.length>4096||typeof c.mirrorIdentity!=='string'||c.mirrorIdentity.length>4096||!int(c.min,-511,0)||!int(c.max,0,511)||!int(c.before,c.min,c.max)||!int(c.after,c.min,c.max)||c.before===c.after)mapError('Invalid connection offset edit.');seams.add(c.index);}
    const n=e.newConnection;if(n!==undefined&&(!n||!pathName(n.targetName)||n.targetName===e.name||!pathName(n.targetId)||!pathName(n.targetLayout)||!own(OPPOSITE,n.direction)||!int(n.width,1,512)||!int(n.targetWidth,1,512)||!int(n.offset,1-n.targetWidth,n.width-1)))mapError('Invalid new connection.');
    const r=e.removedConnection;if(r!==undefined&&(!r||!int(r.index,0,255)||seams.has(r.index)||!pathName(r.targetName)||r.targetName===e.name||!pathName(r.targetId)||!pathName(r.targetLayout)||!int(r.targetIndex,0,255)||!own(OPPOSITE,r.direction)||typeof r.identity!=='string'||r.identity.length>4096||typeof r.mirrorIdentity!=='string'||r.mirrorIdentity.length>4096||!int(r.min,-511,0)||!int(r.max,0,511)||!int(r.offset,r.min,r.max)||e.newConnection))mapError('Invalid removed connection or conflicting structural changes.');
-   const warps=e.warpDestinations??[];if(!Array.isArray(warps)||warps.length>255||(count+=warps.length)>EDITS_MAX||new Set(warps.map(w=>w?.index)).size!==warps.length||warps.some(w=>!w||!int(w.index,0,254)||typeof w.sourceIdentity!=='string'||w.sourceIdentity.length>4096||!pathName(w.beforeMap)||!int(warpIndex(w.beforeWarp),0,254)||!pathName(w.targetName)||!pathName(w.targetId)||!pathName(w.targetLayout)||!int(w.targetIndex,0,254)||typeof w.targetIdentity!=='string'||w.targetIdentity.length>4096||!int(w.x,0,511)||!int(w.y,0,511)||typeof w.returns!=='boolean'||w.targetName===e.name&&w.targetIndex===w.index||w.beforeMap===w.targetId&&warpIndex(w.beforeWarp)===w.targetIndex))mapError('Invalid destination warp edit.');
+   const warps=e.warpDestinations??[];if(!Array.isArray(warps)||warps.length>255||(count+=warps.length+warps.filter(w=>w?.reciprocal).length)>EDITS_MAX||new Set(warps.map(w=>w?.index)).size!==warps.length||warps.some(w=>!w||!int(w.index,0,254)||typeof w.sourceIdentity!=='string'||w.sourceIdentity.length>4096||!pathName(w.beforeMap)||!int(warpIndex(w.beforeWarp),0,254)||!pathName(w.targetName)||!pathName(w.targetId)||!pathName(w.targetLayout)||!int(w.targetIndex,0,254)||typeof w.targetIdentity!=='string'||w.targetIdentity.length>4096||!int(w.x,0,511)||!int(w.y,0,511)||typeof w.returns!=='boolean'||w.targetName===e.name&&w.targetIndex===w.index||(w.reciprocal!==undefined&&w.reciprocal!==true)||w.beforeMap===w.targetId&&warpIndex(w.beforeWarp)===w.targetIndex&&(!w.reciprocal||w.returns)))mapError('Invalid destination warp edit.');
    if(e.border!==undefined){
      const b=e.border;if(!b||!int(b.width,1,16)||!int(b.height,1,16)||!Array.isArray(b.owners)||!b.owners.includes(e.name)||b.owners.length>4096||b.owners.some(x=>!pathName(x))||new Set(b.owners).size!==b.owners.length||!Array.isArray(b.tilesets)||b.tilesets.length!==2||b.tilesets.some(x=>x!==null&&!pathName(x))||!Array.isArray(b.cells)||!b.cells.length||b.cells.length>b.width*b.height||(count+=b.cells.length)>EDITS_MAX)mapError('Invalid border binding.');
      layoutPath(b.path);const seen=new Set();for(const c of b.cells){if(!c||!int(c.at,0,b.width*b.height-1)||seen.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid border cell.');seen.add(c.at);}
@@ -381,6 +381,14 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
 export function applySourceMapEdits(files,settings){
  validateSourceMapEdits(settings);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
  const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map();
+ const warpWrites=new Map(),warpKey=(name,i)=>name+':'+i;
+ for(const e of settings.mapEdits)for(const w of e.warpDestinations??[]){
+   for(const key of [warpKey(e.name,w.index),...(w.reciprocal?[warpKey(w.targetName,w.targetIndex)]:[])]){
+     if(warpWrites.has(key))mapError('Two queued warp edits write the same endpoint; review one pair at a time.');
+     warpWrites.set(key,w);
+   }
+ }
+ const warpTokens=(w)=>[{path:['warp_events',w.index,'dest_map'],before:w.beforeMap,after:w.targetId},{path:['warp_events',w.index,'dest_warp_id'],before:w.beforeWarp,after:typeof w.beforeWarp==='string'?String(w.targetIndex):w.targetIndex}];
  const stageJSON=(path,doc,changes)=>{if(!changes.length)return;const row=jsonPlanned.get(path)??{doc,changes:[],keys:new Set()};for(const c of changes){const key=JSON.stringify(c.path);if(c.before===c.after)continue;if(row.keys.has(key))mapError('Conflicting mirrored connection or JSON edits; edit each seam from one map only.');row.keys.add(key);row.changes.push(c);}jsonPlanned.set(path,row);};
  for(const e of settings.mapEdits){
    const m=readCanonicalMap(files,e.name,index);if(e.id!==m.id||e.layout!==m.layout||e.width!==m.width||e.height!==m.height||e.blockdata!==m.blockdata||JSON.stringify(e.owners)!==JSON.stringify(m.owners))mapError('Layout or ownership changed; reattach and review.');
@@ -406,8 +414,15 @@ export function applySourceMapEdits(files,settings){
      const actual=sourceMapWarpTargets(files,e.name,w.index,w.targetName,index).find(v=>v.targetIndex===w.targetIndex);
      if(!actual||Object.entries(actual).some(([k,v])=>w[k]!==v))mapError('Original or destination warp changed; reattach and review.');
      const landing=settings.mapEdits.find(v=>v.name===w.targetName);
-     if(landing?.events.some(v=>v.list==='warp_events'&&v.index===w.targetIndex)||landing?.warpDestinations?.some(v=>v.index===w.targetIndex))mapError('Destination warp also has queued edits; export and review that map first.');
-     changes.push({path:['warp_events',w.index,'dest_map'],before:w.beforeMap,after:w.targetId},{path:['warp_events',w.index,'dest_warp_id'],before:w.beforeWarp,after:typeof w.beforeWarp==='string'?String(w.targetIndex):w.targetIndex});
+     if(landing?.events.some(v=>v.list==='warp_events'&&v.index===w.targetIndex)||(warpWrites.has(warpKey(w.targetName,w.targetIndex))&&warpWrites.get(warpKey(w.targetName,w.targetIndex))!==w))mapError('Destination warp also has queued edits; export and review that map first.');
+     changes.push(...warpTokens(w));
+     if(w.reciprocal){
+       if(e.events.some(v=>v.list==='warp_events'&&v.index===w.index))mapError('Paired source landing also has queued edits; export and review that map first.');
+       const reverse=sourceMapWarpTargets(files,w.targetName,w.targetIndex,e.name,index).find(v=>v.targetIndex===w.index);
+       if(!reverse||reverse.sourceIdentity!==w.targetIdentity||reverse.targetIdentity!==w.sourceIdentity)mapError('Original return route changed; reattach and review.');
+       const target=mapDocument(files,w.targetName,index);
+       stageJSON(target.path,target.doc,warpTokens(reverse));
+     }
    }
    for(const c of e.connections??[]){
      const actual=m.connections.find(v=>v.index===c.index);if(!actual)mapError('Original reciprocal connection changed; reattach and review.');
@@ -435,7 +450,7 @@ export function applySourceMapEdits(files,settings){
      newSeams.set(target.path,{doc:target.doc,edit:removeConnection(target.doc,c.targetIndex)});
    }
    stageJSON(m.path,m.doc,changes);
-   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,...(e.border?{borderCells:e.border.cells.length,borderOwners:e.border.owners}:{}),flags:e.flags.length,events:e.events.length+(e.warpDestinations?.length??0),...(e.warpDestinations?.length?{warpDestinations:e.warpDestinations.length}:{}),...(e.connections?.length||e.newConnection||e.removedConnection?{connections:(e.connections?.length??0)+(e.newConnection?1:0)+(e.removedConnection?1:0),mirroredMaps:[...new Set([...(e.connections??[]).map(c=>c.targetName),...(e.newConnection?[e.newConnection.targetName]:[]),...(e.removedConnection?[e.removedConnection.targetName]:[])])]}:{})});
+   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,...(e.border?{borderCells:e.border.cells.length,borderOwners:e.border.owners}:{}),flags:e.flags.length,events:e.events.length+(e.warpDestinations?.length??0),...(e.warpDestinations?.length?{warpDestinations:e.warpDestinations.length,reciprocalWarps:e.warpDestinations.filter(w=>w.reciprocal).map(w=>({sourceIndex:w.index,targetName:w.targetName,targetIndex:w.targetIndex}))}:{}),...(e.connections?.length||e.newConnection||e.removedConnection?{connections:(e.connections?.length??0)+(e.newConnection?1:0)+(e.removedConnection?1:0),mirroredMaps:[...new Set([...(e.connections??[]).map(c=>c.targetName),...(e.newConnection?[e.newConnection.targetName]:[]),...(e.removedConnection?[e.removedConnection.targetName]:[])])]}:{})});
  }
  // Only publish after all rows pass; inputs are never mutated.
  for(const [path,row] of jsonPlanned)planned.set(path,editJSON(row.doc,row.changes,newSeams.has(path)?[newSeams.get(path).edit]:[]));

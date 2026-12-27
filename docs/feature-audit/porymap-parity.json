@@ -228,7 +228,7 @@
       "requirement": "Warp target map and index, reciprocal references, target preview",
       "status": "not_verified",
       "evidence": [
-        "Partial reviewed native warp destination map/index, landing coordinates and return-route inspection with deliberate one-way edits: docs/feature-audit/PORYMAP_NATIVE_WARP_DEV.md. Full reciprocal rewriting and in-game traversal not verified."
+        "Reviewed native warp destination map/index, landing coordinates, existing return-route review and explicit reciprocal pairing: docs/feature-audit/PORYMAP_NATIVE_WARP_DEV.md. Graphic target preview and in-game traversal remain unverified."
       ]
     },
     {
