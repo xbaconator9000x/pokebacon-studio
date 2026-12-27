@@ -239,3 +239,26 @@ test('reciprocal native warp pair rewrites only the reviewed endpoints, with rep
  const moved=snapshotSourceMapEdit(sourceMapView(f,'Town'),{events:sourceMapView(f,'Town').events.map(v=>v.list==='warp_events'&&v.index===0?{...v,x:1}:v),warpDestinations:e.warpDestinations});assert.throws(()=>applySourceMapEdits(f,{mapEdits:[moved]}),/Paired source landing/);
  const {settings}=await importSourceEntries(f,'Reciprocal warp pair'),p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.deepEqual(sourceMapView(zipped,'Neighbor').events.find(v=>v.list==='warp_events'&&v.index===1).warp,{map:'MAP_TOWN',index:0});
 });
+
+test('native coordinate trigger comparison is 16-bit, preserves representation and unrelated bytes, and refuses symbolic/weather rows',async()=>{
+ const f=fixture();const trigger='{"type":"trigger","x":0,"y":0,"elevation":3,"var":"VAR_STATE","var_value":"1","script":"Event_X","opaque":1e4}';
+ const weather='{"type":"weather","x":1,"y":1,"elevation":0,"weather":"WEATHER_RAIN","var_value":"2"}';
+ const dynamic=trigger.replace('"var_value":"1"','"var_value":"MY_CONSTANT"');
+ const numeric=trigger.replace('"var_value":"1"','"var_value":1');
+ f.set(map,b(mapText.replace('"coord_events": []','"coord_events": ['+[trigger,weather,dynamic,numeric].join(',')+']')));
+ const v=sourceMapView(f,'Town'),rows=v.events.filter(x=>x.list==='coord_events');
+ assert.deepEqual(rows.map(x=>x.properties.var_value),['1',undefined,undefined,1]);
+ const changes=(s,n)=>v.events.map(e=>e.list==='coord_events'&&e.index===s?{...e,properties:{...e.properties,var_value:n}}:e);
+ assert.throws(()=>snapshotSourceMapEdit(v,{events:changes(0,'65536')}),/Invalid event property/);
+ assert.throws(()=>snapshotSourceMapEdit(v,{events:changes(0,2)}),/Invalid event property/);
+ assert.throws(()=>snapshotSourceMapEdit(v,{events:changes(1,'3')}),/Cannot add event property/);
+ const e=snapshotSourceMapEdit(v,{events:changes(0,'65535')});
+ const result=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(result.files.get(map)),t(f.get(map)).replace('"var_value":"1"','"var_value":"65535"'));
+ assert.deepEqual([...f].filter(([k,v])=>t(v)!==t(result.files.get(k))).map(([k])=>k),[map]);
+ const altered=new Map(f);altered.set(map,b(t(f.get(map)).replace('"var":"VAR_STATE"','"var":"VAR_OTHER"')));
+ assert.throws(()=>applySourceMapEdits(altered,{mapEdits:[e]}),/Original event changed/);
+ const {settings}=await importSourceEntries(f,'Coordinate trigger'),p=newProject();p.sourceEngine=settings;const before=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,before);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);
+ const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));
+ assert.equal(sourceMapView(zipped,'Town').events.find(x=>x.list==='coord_events'&&x.index===0).properties.var_value,'65535');
+});

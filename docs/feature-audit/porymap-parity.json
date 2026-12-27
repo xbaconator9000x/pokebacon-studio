@@ -250,7 +250,9 @@
       ],
       "requirement": "Coord triggers, vars/values and script labels",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded existing coordinate trigger comparison value editor; native 16-bit decimal values with exact storage type; unknown/symbolic/weather fields and script/variable preserved. docs/feature-audit/PORYMAP_NATIVE_COORD_DEV.md. Runtime traversal and full parity unverified."
+      ]
     },
     {
       "id": "PM-EVT-06",
