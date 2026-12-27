@@ -3,6 +3,8 @@
 import {sourceText,sourceBytes} from './source-archive.js';
 import {crc32} from './zip.js';
 const SAFARI='src/safari_zone.c',FISHING='src/field_player_avatar.c',BIKE='src/bike.c';
+const MIRAGE='src/time_events.c',GAME_CLEAR='src/post_battle_event_funcs.c';
+const MIRAGE_RATE=MIRAGE+'::POKEBACON_MIRAGE_DAILY_BONUS',MIRAGE_CLEAR=MIRAGE+'::POKEBACON_MIRAGE_AFTER_GAME_CLEAR';
 const RUN_INDOORS=BIKE+'::POKEBACON_RUN_INDOORS',RUN_EARLY=FISHING+'::POKEBACON_RUN_WITHOUT_SHOES';
 const IV_EV_PATH='include/config/summary_screen.h',IV_EV_ID=IV_EV_PATH+'::POKEBACON_IV_EV_SUMMARY';
 const NATURE_GLOBAL_ID=IV_EV_PATH+'::P_SUMMARY_SCREEN_NATURE_COLORS';
@@ -12,6 +14,8 @@ const SAFARI_ID=SAFARI+'::POKEBACON_SAFARI_STEPS',FISHING_ID=FISHING+'::POKEBACO
 const SAFARI_BALLS_ID=SAFARI+'::POKEBACON_SAFARI_BALLS',SAFARI_FEE_ID=SAFARI+'::POKEBACON_SAFARI_FEE';
 const FR_SAFARI_SCRIPTS='data/maps/FuchsiaCity_SafariZone_Entrance/scripts.inc',FR_SAFARI_TEXT='data/maps/FuchsiaCity_SafariZone_Entrance/text.inc';
 const definitions={
+ [MIRAGE_RATE]:{id:MIRAGE_RATE,path:MIRAGE,name:'POKEBACON_MIRAGE_DAILY_BONUS',label:'Mirage Island extra daily chance (%)',category:'World & travel',type:'number',min:0,max:100,locked:false,description:'Reviewed stock Emerald source. 0 keeps normal party personality matching; 100 always appears. Extra chance uses the existing daily seed (no reroll on map entry), and original matching still works. Rebuild to apply.'},
+ [MIRAGE_CLEAR]:{id:MIRAGE_CLEAR,path:MIRAGE,name:'POKEBACON_MIRAGE_AFTER_GAME_CLEAR',label:'Mirage Island always after Elite Four',category:'World & travel',type:'boolean',locked:false,description:'Reviewed stock Emerald source. Guarantees appearance after the game-clear/Hall of Fame flag; before completion the regular and extra daily chances apply. Does not change progression flags. Rebuild to apply.'},
  [RUN_INDOORS]:{id:RUN_INDOORS,path:BIKE,name:'POKEBACON_RUN_INDOORS',label:'Run indoors (override map setting)',category:'World & travel',type:'boolean',locked:false,description:'Reviewed FireRed/Emerald movement source. Allows running on indoor maps even when the map disallows it. Keeps blocked tiles, other map restrictions and the Running Shoes requirement. Rebuild to apply.'},
  [RUN_EARLY]:{id:RUN_EARLY,path:FISHING,name:'POKEBACON_RUN_WITHOUT_SHOES',label:'Run before receiving Running Shoes',category:'World & travel',type:'boolean',locked:false,description:'Reviewed FireRed/Emerald movement source. Hold B to run without waiting for the story unlock. Existing story flags and map/tile restrictions stay unchanged. Rebuild to apply.'},
  [SAFARI_BALLS_ID]:{id:SAFARI_BALLS_ID,path:SAFARI,name:'POKEBACON_SAFARI_BALLS',label:'Safari Zone balls per visit',category:'World & travel',type:'number',min:1,max:99,locked:false,description:'Reviewed FireRed source. Sets starting Safari Balls and the entrance receipt together. Rebuild to apply.'},
@@ -39,6 +43,26 @@ function runAnchor(files,engine,id){
  if(!b.includes('#include "constants/map_types.h"')||b.split('bool32 IsRunningDisallowed(').length!==2||!matches(b,stockBike,newBike)||!matches(a,stockAvatar,newAvatar))return null;
  const original=id===RUN_INDOORS?bike:avatar, text=normal(original),old=id===RUN_INDOORS?stockBike:stockAvatar,next=id===RUN_INDOORS?newBike:newAvatar,value=unique(text,next),fmt=x=>original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
  return {original,value,originalPart:fmt(value?next:old),replacement:v=>fmt(v?next:old)};
+}
+// Use the existing persisted daily value, not Random() at each map entry.
+// The low half provides an additional daily chance independent of party checks.
+const MIRAGE_STOCK='bool8 IsMirageIslandPresent(void)\n{\n    u16 rnd = GetMirageRnd() >> 16;\n    int i;\n\n    for (i = 0; i < PARTY_SIZE; i++)\n        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES) && (GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY) & 0xFFFF) == rnd)\n            return TRUE;\n\n    return FALSE;\n}';
+const MIRAGE_GUARD='    if (FlagGet(FLAG_SYS_GAME_CLEAR))\n        return TRUE; // PokeBacon: Mirage Island after game clear\n';
+const mirageBonus=v=>'    if ((GetMirageRnd() & 0xFFFF) < ((u32)65536 * '+v+' / 100))\n        return TRUE; // PokeBacon: Mirage Island daily bonus\n';
+const mirageBody=(rate,clear)=>MIRAGE_STOCK.replace('    int i;\n\n','    int i;\n\n'+(clear?MIRAGE_GUARD:'')+(rate?mirageBonus(rate):''));
+function mirageAnchor(files,engine,id){
+ if(engine!=='pokeemerald'||!files.has(MIRAGE)||!files.has(GAME_CLEAR))return null;
+ const original=sourceText(files.get(MIRAGE)),text=normal(original),hof=normal(sourceText(files.get(GAME_CLEAR)));
+ if(!unique(text,'static u32 GetMirageRnd(void)\n{\n    u32 hi = VarGet(VAR_MIRAGE_RND_H);\n    u32 lo = VarGet(VAR_MIRAGE_RND_L);\n    return (hi << 16) | lo;\n}')||
+    !unique(text,'void UpdateMirageRnd(u16 days)\n{\n    s32 rnd = GetMirageRnd();\n    while (days)\n    {\n        rnd = ISO_RANDOMIZE2(rnd);\n        days--;\n    }\n    SetMirageRnd(rnd);\n}')||
+    !unique(text,'bool8 IsMirageIslandPresent(void)')||!unique(hof,'int GameClear(void)')||
+    !unique(hof,'        gHasHallOfFameRecords = FALSE;\n        FlagSet(FLAG_SYS_GAME_CLEAR);'))return null;
+ const start=text.indexOf('bool8 IsMirageIslandPresent(void)'),end=text.indexOf('\n}',start);
+ if(end<0)return null;
+ const body=text.slice(start,end+2),m=body.match(/\(\(u32\)65536 \* ([1-9][0-9]?|100) \/ 100\)/),rate=m?Number(m[1]):0,clear=body.includes(MIRAGE_GUARD);
+ if(body!==mirageBody(rate,clear)||!unique(text,body))return null;
+ const fmt=x=>original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original,value:id===MIRAGE_RATE?rate:clear,originalPart:fmt(body),replacement:v=>fmt(mirageBody(id===MIRAGE_RATE?v:rate,id===MIRAGE_CLEAR?v:clear))};
 }
 function safariAnchor(files,engine){
  const counter=engine==='pokefirered'?'gSafariZoneStepCounter':engine==='pokeemerald'?'sSafariZoneStepCounter':null;
@@ -389,7 +413,7 @@ function natureGlobalAnchor(files,engine){
  if(depth!==0||at<0)return null;
  return {original,value,apply:v=>{const out=lines.slice();out[at]=out[at].replace(/(P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+)(TRUE|FALSE)/,(_,prefix)=>prefix+(v?'TRUE':'FALSE'));return out.join('\n');}};
 }
-const anchor=(id,files,engine)=>id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+const anchor=(id,files,engine)=>id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
