@@ -98,3 +98,29 @@ test('explicit custom ability references survive project backup and ZIP without 
  bad.abilities.hidden={custom:authored.abilityDesigns[0].key,nativeId:320};
  assert.throws(()=>parseSpeciesPack(JSON.stringify(pack([bad]))),/invalid or unsupported field/);
 });
+
+test('ordinary group registers in place with exact artwork draft keys and semantic creature data',async()=>{
+ const {makeSpriteGroup}=await import('../dist/sprite-workbench.js');
+ const {reviewGroupPromotion,promoteSpriteGroup}=await import('../dist/species-pack.js');
+ const p=newProject('Group first'),g=makeSpriteGroup('Example'),other=makeSpriteGroup('Other');
+ g.creature.types=[12,4];g.creature.stats=[51,42,43,44,45,46];g.creature.abilities=[13,0,0];g.creature.learnset=[{level:5,move:33}];
+ g.views.front.frames[0][15]=2;g.views.front.normal=g.normal.slice();g.views.front.shiny=g.shiny.slice();
+ const key='custom:'+g.id+':front:0',draft={width:64,height:64,layers:[{name:'Base',pixels:g.views.front.frames[0].slice()},{name:'Detail',pixels:Array(4096).fill(0),visible:false}]};
+ p.spriteStudio={version:1,groups:[g,other],palettes:[],drafts:{[key]:draft}};
+ const original=structuredClone(p),input={key:'test:example',abilityNames:{13:'Torrent'},moveNames:{33:'Tackle'},shinyConfirmed:true};
+ const r=reviewGroupPromotion(p,g.id,input);assert.deepEqual(p,original);assert.ok(r.report.missing.includes('breeding'));assert.deepEqual(r.next.views,g.views);
+ const result=promoteSpriteGroup(p,g.id,input);assert.equal(result.group.id,g.id);assert.equal(p.spriteStudio.groups.length,2);assert.deepEqual(p.spriteStudio.groups[1],other);
+ assert.deepEqual(p.spriteStudio.drafts,original.spriteStudio.drafts);assert.deepEqual(result.group.legacyCreature,g.creature);assert.equal(result.group.creature,undefined);
+ const pack=exportSpeciesPack([result.group]);assert.deepEqual(pack.species[0].types,['water','poison']);assert.equal(pack.species[0].abilities.primary,'Torrent');assert.equal(pack.species[0].learnsets.levelUp[0].move,'Tackle');
+ assert.deepEqual(pack.species[0].art.front.frames,g.views.front.frames);assert.deepEqual(pack.species[0].art.front.shiny,g.views.front.shiny);
+ const reopened=validateProject(JSON.parse(JSON.stringify(p)),[]);assert.deepEqual(exportSpeciesPack([reopened.spriteStudio.groups[0]]),pack);assert.deepEqual(reopened.spriteStudio.drafts,p.spriteStudio.drafts);
+ assert.throws(()=>promoteSpriteGroup(p,other.id,input),/already in use/);
+});
+test('promotion fails without resolving numeric references or with existing native form/source bindings',async()=>{
+ const{makeSpriteGroup}=await import('../dist/sprite-workbench.js');const{promoteSpriteGroup}=await import('../dist/species-pack.js');
+ const p=newProject('Refusals'),g=makeSpriteGroup('Guard');p.spriteStudio={version:1,groups:[g],palettes:[],drafts:{}};g.creature.abilities=[13,0,0];
+ const prior=JSON.stringify(p);assert.throws(()=>promoteSpriteGroup(p,g.id,{key:'test:guard'}),/ability name/);assert.equal(JSON.stringify(p),prior);
+ g.creature.abilities=[0,0,0];g.creature.category='regional';assert.throws(()=>promoteSpriteGroup(p,g.id,{key:'test:guard'}),/native form/);
+ g.creature.category='new';g.source={hash:'0'.repeat(64)};assert.throws(()=>promoteSpriteGroup(p,g.id,{key:'test:guard'}),/native source/);delete g.source;
+ p.romEdits={a:{forms:[{groupId:g.id}]}};assert.throws(()=>promoteSpriteGroup(p,g.id,{key:'test:guard'}),/native source/);
+});

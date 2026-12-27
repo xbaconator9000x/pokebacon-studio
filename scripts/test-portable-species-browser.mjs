@@ -50,5 +50,25 @@ try{
  // JSON import is independent of the ZIP path.
  const other={format:'pokebacon-species-pack',version:1,species:[{key:'my-region:third',name:'Third',kind:'new',art:{}}]};
  await importFile(Buffer.from(JSON.stringify(other)),'third.json');assert.match(await page.locator('#dialogBody').innerText(),/1 new/);await page.locator('#portableApply').click();assert.equal((await projectView()).groups.length,3);
+ // Start from the actual ordinary sprite group workflow, not a pre-authored package.
+ await page.locator('#creatureNew').click();await page.locator('#newSpriteName').fill('Fresh Sprite');await page.getByRole('button',{name:'Create group',exact:true}).click();
+ await page.locator('#spriteCanvas').waitFor();await page.locator('#spriteCanvas').click({position:{x:20,y:20}});
+ await page.locator('.sprite-mobile-title').click();await page.locator('#spriteCreature').click();await page.locator('#creatureName').waitFor();
+ await page.locator('#creatureStat0').fill('61');await page.locator('summary[aria-label="More Pokémon tools"]').click();
+ await page.locator('#creaturePromote').click();await page.locator('#promoteKey').fill('test:fresh-sprite');
+ await page.locator('#promoteShiny').check();await page.locator('#promoteReview').click();
+ assert.match(await page.locator('#dialogBody').innerText(),/missing fields or artwork/);
+ const legacy=(await projectView()).groups.at(-1);assert.equal(legacy.key,undefined);assert.ok(legacy.views.front.frames[0].some(Boolean));
+ await page.locator('#promoteApply').click();await page.locator('#portableSingleZIP').waitFor();const promoted=(await projectView()).groups.at(-1);
+ assert.equal(promoted.id,legacy.id);assert.deepEqual(promoted.views,legacy.views);assert.equal(promoted.key,'test:fresh-sprite');assert.equal(promoted.metadata.stats.hp,61);
+ await page.locator('#closeDialog').click();
+ await page.locator('#undoButton').click();assert.equal((await projectView()).groups.at(-1).key,undefined);assert.deepEqual((await projectView()).groups.at(-1).views,legacy.views);
+ await page.locator('#redoButton').click();assert.deepEqual((await projectView()).groups.at(-1),promoted);
+ await open();await page.locator('[data-creature]').last().click();await page.locator('#portableSingleZIP').waitFor();
+ const promotionDownload=page.waitForEvent('download');await page.locator('#portableSingleZIP').click();const promotedFile=fs.readFileSync(await(await promotionDownload).path());
+ await page.locator('#portableEditBack').click();await page.evaluate(()=>__speciesQA.persist());const promotedProject=await projectView();
+ await page.reload({waitUntil:'commit',timeout:60000});await ready();await open();assert.deepEqual(await projectView(),promotedProject);
+ await importFile(promotedFile,'promoted.zip');assert.match(await page.locator('#dialogBody').innerText(),/1 identical/);await page.locator('#portableCancel').click();
+ console.log('PASS 412px ordinary sprite group → native portable registration, artwork and UUID unchanged, saved HP retained, ZIP identical reimport and cold reopen.');
  assert.deepEqual(errors,[]);console.log('PASS 412px actual Pokémon workshop: external PNG ZIP review/import, preview, edit fields, ZIP export, native install unavailable, IndexedDB cold reopen, identical review and JSON import.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
