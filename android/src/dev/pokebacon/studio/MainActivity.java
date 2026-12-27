@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private static final String TOOLS_PATH = "/pokebacon-studio/decomp-build/";
     private static final int PICK_FILE = 110, SAVE_FILE = 111;
     private WebView web;
+    private final UpdateChecker updateChecker=new UpdateChecker(this);
     private ValueCallback<Uri[]> fileCallback;
     private byte[] pendingBytes;
     private String pendingName;
@@ -198,6 +199,7 @@ public class MainActivity extends Activity {
         });
     }
     public class Bridge {
+        @JavascriptInterface public void checkForUpdates(){updateChecker.check();}
         @JavascriptInterface public void saveFile(String name,String encoded,String type){export(name,encoded,type,false);}
         @JavascriptInterface public void shareFile(String name,String encoded,String type){export(name,encoded,type,true);}
     }
@@ -270,5 +272,5 @@ public class MainActivity extends Activity {
     @Override protected void onPause(){healthRunning=false;ui.removeCallbacks(healthTick);if(web!=null){web.evaluateJavascript("window.mapStudioSuspend && window.mapStudioSuspend()",null);web.onPause();}super.onPause();}
     @Override protected void onResume(){super.onResume();healthRunning=true;ui.removeCallbacks(healthTick);ui.post(healthTick);if(web!=null){web.onResume();web.evaluateJavascript("window.mapStudioResume && window.mapStudioResume()",null);}}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(level>=TRIM_MEMORY_RUNNING_LOW&&web!=null)web.post(()->web.evaluateJavascript("window.mapStudioTrimMemory && window.mapStudioTrimMemory()",null));}
-    @Override protected void onDestroy(){healthRunning=false;ui.removeCallbacksAndMessages(null);if(fileCallback!=null)fileCallback.onReceiveValue(null);io.shutdown();web.removeJavascriptInterface("NativeBridge");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){updateChecker.cancel();healthRunning=false;ui.removeCallbacksAndMessages(null);if(fileCallback!=null)fileCallback.onReceiveValue(null);io.shutdown();web.removeJavascriptInterface("NativeBridge");web.destroy();super.onDestroy();}
 }

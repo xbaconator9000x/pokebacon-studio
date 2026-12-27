@@ -12,7 +12,7 @@ export const PACK_ROLES=['front','back','icon','overworld','follower'];
 const TYPES=['normal','fighting','flying','poison','ground','rock','bug','ghost','steel','fire','water','grass','electric','psychic','ice','dragon','dark','fairy'];
 const STAT_KEYS=['hp','attack','defense','speed','specialAttack','specialDefense'];
 const LEARN_KEYS=['levelUp','tm','hm','tutor','egg'];
-const META_KEYS=['key','name','kind','parent','types','stats','abilities','abilityDesigns','learnsets','evolutions','breeding','dex','catchRate','baseExperience','friendship','growthRate','evYield','heldItems','notes'];
+const META_KEYS=['key','name','kind','parent','types','stats','abilities','abilityDesigns','learnsets','evolutions','breeding','dex','catchRate','baseExperience','friendship','growthRate','evYield','heldItems','drops','formCriteria','notes'];
 const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
 const obj=(v,label,keys)=>{if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).some(k=>!keys.includes(k)))throw Error(label+' contains an invalid or unsupported field.');return v;};
 const str=(v,label,n=128)=>{if(typeof v!=='string'||!v.trim()||v.length>n||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v))throw Error('Invalid '+label+'.');return v;};
@@ -40,6 +40,9 @@ export function validateSpeciesMetadata(input){
  for(const [k,limit] of [['catchRate',255],['baseExperience',65535],['friendship',255]])opt(out,input,k,x=>integer(x,0,limit,k));
  opt(out,input,'growthRate',v=>ref(v,'growth rate'));opt(out,input,'evYield',v=>numericRecord(v,'EV yield',STAT_KEYS,0,3));
  opt(out,input,'heldItems',v=>list(v,'held items',8,r=>{obj(r,'held item',['item','chance']);return{item:ref(r.item,'held item name'),chance:integer(r.chance,0,100,'held item chance')};}));
+ opt(out,input,'drops',v=>list(v,'item drops',32,r=>{obj(r,'item drop',['item','chance','quantity','on']);if(!['defeat','capture','both'].includes(r.on))throw Error('Invalid item drop trigger.');return{item:ref(r.item,'item drop name'),chance:integer(r.chance,0,100,'item drop chance'),quantity:integer(r.quantity,1,999,'item drop quantity'),on:r.on};}));
+ opt(out,input,'formCriteria',v=>{obj(v,'form criteria',['method','item','condition']);if(!['heldItem','custom'].includes(v.method))throw Error('Unknown form criterion.');const f={method:v.method};opt(f,v,'item',x=>ref(x,'held form item'));opt(f,v,'condition',x=>str(x,'form condition',160));if(v.method==='heldItem'&&(!f.item||f.condition)||v.method==='custom'&&(!f.condition||f.item))throw Error('Supply exactly the item name or custom condition for the chosen trigger.');return f;});
+ if(out.formCriteria&&out.kind!=='alternate'&&out.kind!=='regional')throw Error('Form criteria belong to an alternate or regional form.');
  opt(out,input,'notes',v=>text(v,4096,'notes'));
  return out;
 }
@@ -139,6 +142,8 @@ export function speciesMissing(s,keys=new Set()){
  else if(s.abilities||s.abilityDesigns?.length)unsupported.push('Ability name mapping and custom battle rules');
  if(s.learnsets)unsupported.push('Move name mapping and level-up/TM/HM/tutor/egg tables');
  if(s.evolutions?.length)unsupported.push('Native evolution methods and target species');
+ if(s.drops?.length)unsupported.push('Custom item drop rules');
+ if(s.formCriteria)unsupported.push('Native form criterion mapping');
  if(s.breeding)unsupported.push('Native breeding and hatch tables');
  if(Object.keys(s.art).length)unsupported.push('Target sprite dimensions, animation and palette binding');
  return{missing,unresolved:uniq([...new Set(links.filter(k=>!keys.has(k)))],'species reference'),unsupported};

@@ -166,3 +166,17 @@ if(process.argv.includes('--group-promotion')){
  assert.deepEqual(out.species,compiled.species);for(const [p,b] of compiled.changes)assert.deepEqual(out.changes.get(p),b,p);
  console.log('PASS group-first promotion + portable completion and cold reopen, exact native source compiler output byte-identical to direct import; incomplete rejected.');
 }
+
+if(process.argv.includes('--guided-workshop')){
+ const {default:assert}=await import('node:assert/strict');
+ const {workshopProgress}=await import('../../dist/pokemon-workshop.js');
+ const {updatePortableSpecies}=await import('../../dist/species-pack.js');
+ for(const g of project.spriteStudio.groups)updatePortableSpecies(project,g.id,{...g.portableSpecies,drops:[]});
+ for(const g of project.spriteStudio.groups)assert.equal(workshopProgress(project,g.id).done,6);
+ const guided=exportSpeciesPack(project.spriteStudio.groups),candidate=compileEmeraldSpeciesCandidate(files,guided);assert.deepEqual(candidate.changes,compiled.changes);
+ const changed=structuredClone(guided);changed.species[0].drops=[{item:'Potion',chance:100,quantity:1,on:'defeat'}];assert.throws(()=>compileEmeraldSpeciesCandidate(files,changed),/Custom item drops require/);
+ const alternate=structuredClone(guided);alternate.species[0].evolutions=[];alternate.species[1].kind='alternate';alternate.species[1].formCriteria={method:'heldItem',item:'Oran Berry'};
+ assert.throws(()=>compileEmeraldSpeciesCandidate(files,alternate,{heldFormItem:'ITEM_LEFTOVERS'}),/differs from the portable form criterion/);
+ const valid=compileEmeraldSpeciesCandidate(files,alternate,{heldFormItem:'ITEM_ORAN_BERRY'});assert.equal(valid.heldForm.item,'ITEM_ORAN_BERRY');
+ console.log('PASS workshop completion, identical native outputs, explicit item-drop refusal and matching held-item criterion');
+}

@@ -27,3 +27,8 @@ test('ordinary sprite group promotion compiles identical reviewed native species
  const out=execFileSync(process.execPath,['tools/species-native/fixture.mjs',process.env.PB_NATIVE_SPECIES_SOURCE,'--dry-run','--group-promotion'],{encoding:'utf8'});
  assert.match(out,/PASS group-first promotion.*exact native source compiler output byte-identical to direct import/);
 });
+
+test('guided workshop uses exact source compiler and rejects unsupported drop/form intent',{skip:!process.env.PB_NATIVE_SPECIES_SOURCE},()=>{
+ const out=execFileSync(process.execPath,['tools/species-native/fixture.mjs',process.env.PB_NATIVE_SPECIES_SOURCE,'--dry-run','--guided-workshop'],{encoding:'utf8'});
+ assert.match(out,/PASS workshop completion, identical native outputs, explicit item-drop refusal and matching held-item criterion/);
+});
