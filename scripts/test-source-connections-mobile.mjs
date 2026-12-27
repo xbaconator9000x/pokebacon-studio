@@ -18,7 +18,7 @@ if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to the Playwright dependency 
 const {chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright');
 const files=new Map();
 for(const file of ['Makefile','src/main.c','include/global.h','include/global.fieldmap.h','include/fieldmap.h','data/maps/map_groups.json','data/layouts/layouts.json',...fs.readdirSync(path.join(source,'data/maps')).map(x=>'data/maps/'+x+'/map.json').filter(p=>fs.existsSync(path.join(source,p))),...fs.readdirSync(path.join(source,'data/layouts'),{recursive:true}).filter(p=>p.endsWith('.bin')).map(p=>'data/layouts/'+p)])files.set(file,fs.readFileSync(path.join(source,file)));
-const from='LittlerootTown',to='OldaleTown',left='data/maps/'+from+'/map.json',right='data/maps/'+to+'/map.json';
+const removal=process.argv.includes('--remove'),from=removal?'OldaleTown':'LittlerootTown',to=removal?'Route101':'OldaleTown',left='data/maps/'+from+'/map.json',right='data/maps/'+to+'/map.json';
 const root=path.resolve('dist');
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
@@ -48,36 +48,45 @@ try{
  });
  console.log("Source attached.");
  await page.locator('#sourceMapPick').selectOption(from);
+ if(removal){
+   const pick=page.locator('#sourceConnectionPick');
+   await pick.selectOption({label:'down · Route101'});
+   await page.locator('details:has(#sourceConnectionDelete) summary').click();
+   await page.locator('#sourceConnectionRemoveConfirm').check();
+   await page.locator('#sourceConnectionDelete').click();
+   assert.match(await page.locator('#sourceConnectionRemovalStatus').textContent(),/Pending removal: down · Route101/);
+ }else{
  await page.locator('details:has(#sourceNewSeamApply) summary').click();
  await page.locator('#sourceNewSeamTarget').selectOption(to);
  await page.locator('#sourceNewSeamDirection').selectOption('left');
  await page.locator('#sourceNewSeamOffset').fill('1');
  await page.locator('#sourceNewSeamApply').click();
  assert.match(await page.locator('#sourceNewSeamSummary').textContent(),/left · OldaleTown · offset 1/);
+ }
  await page.locator('#sourceMapQueue').click();
  console.log("Connection queued.");
- const queued=()=>page.evaluate(()=>__seamQA.project().sourceEngine.mapEdits?.[0]?.newConnection??null);
- assert.equal((await queued()).offset,1);
+ const queued=()=>page.evaluate(remove=>__seamQA.project().sourceEngine.mapEdits?.[0]?.[remove?'removedConnection':'newConnection']??null,removal);
+ assert.equal((await queued()).offset,removal?0:1);
  await page.evaluate(()=>__seamQA.undo());assert.equal(await queued(),null);
- await page.evaluate(()=>__seamQA.redo());assert.equal((await queued()).offset,1);
+ await page.evaluate(()=>__seamQA.redo());assert.equal((await queued()).offset,removal?0:1);
  await page.evaluate(()=>__seamQA.persist());
  await page.reload();try{await page.waitForFunction(()=>globalThis.__seamQA&&document.querySelector('#loading')?.hidden,{},{timeout:18000});}catch(e){console.log((await page.locator("body").innerText()).slice(0,1200));throw e;}
  assert.equal((await queued()).targetName,to);
  await page.evaluate(()=>__seamQA.source().open('maps'));
  await page.locator('#sourceMapPick').selectOption(to);
- assert.match(await page.locator('#sourceContent').textContent(),/New reciprocal connection from LittlerootTown/);
+ assert.match(await page.locator('#sourceContent').textContent(),removal?/Reciprocal removal from OldaleTown/:/New reciprocal connection from LittlerootTown/);
  await page.evaluate(()=>__seamQA.source().open('build'));
  console.log("Cold reopen complete.");
  const download=page.waitForEvent('download');await page.locator('#sourceExport').click();
  const zip=await download,result=await readSourceZip(new Uint8Array(fs.readFileSync(await zip.path())));
  const changed=[...files].filter(([p,v])=>!v.equals(result.get(p))).map(([p])=>p).sort();
  assert.deepEqual(changed,[left,right].sort());
- for(const [name,p,endpoint,direction,offset] of [[from,left,to,'left',1],[to,right,from,'right',-1]]){
-   const v=sourceMapView(result,name);assert.equal(v.connections.find(x=>x.targetName===endpoint&&x.direction===direction)?.offset,offset);
+ for(const [name,p,endpoint,direction,offset] of (removal?[[from,left,to,'down',0],[to,right,from,'up',0]]:[[from,left,to,'left',1],[to,right,from,'right',-1]])){
+   const v=sourceMapView(result,name),old=sourceMapView(files,name);assert.equal(v.connections.find(x=>x.targetName===endpoint&&x.direction===direction)?.offset,removal?undefined:offset);
    const dir=path.join(scratch,name);fs.mkdirSync(dir);const map=path.join(dir,'map.json');
    fs.writeFileSync(map,result.get(p));execFileSync(path.join(source,'tools/mapjson/mapjson'),['map','emerald',map,path.join(source,'data/layouts/layouts.json'),dir],{cwd:source});
    const asm=fs.readFileSync(path.join(dir,'connections.inc'),'utf8');
-   assert.ok(asm.includes('connection '+direction+', '+offset+', '+v.connections.find(x=>x.targetName===endpoint).targetId),asm);
+   if(removal){const retired=old.connections.find(x=>x.targetName===endpoint);assert.ok(!asm.includes('connection '+direction+', '+offset+', '+retired.targetId),asm);for(const c of old.connections.filter(x=>x.index!==retired.index))assert.ok(asm.includes('connection '+c.direction+', '+c.offset+', '+c.targetId),asm);assert.equal(v.connections.length,old.connections.length-1);}else assert.ok(asm.includes('connection '+direction+', '+offset+', '+v.connections.find(x=>x.targetName===endpoint).targetId),asm);
  }
- console.log('PASS actual 412×915 mobile authoring, undo/redo, cold reopen, ZIP: only two exact native map JSON files changed; mapjson generated both reciprocal native edges.');
+ console.log('PASS actual 412×915 mobile authoring, undo/redo, cold reopen, ZIP: only two exact native map JSON files changed; mapjson '+(removal?'removed both reciprocal native edges and retained other declarations.':'generated both reciprocal native edges.'));
 }finally{await browser?.close();server.close();fs.rmSync(scratch,{recursive:true,force:true});}

@@ -173,3 +173,26 @@ test('create a native reciprocal connection atomically, preserve other rows and 
  const next=newProject();restore(next,snapshot(p));
  const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Neighbor').connections[0].offset,-1);
 });
+
+test('remove exactly one existing reciprocal pair; preserve neighboring native rows and refuse ambiguity',async()=>{
+ const f=connectedFixture(),original=t(f.get(map)),neighbor=t(f.get(other));
+ const edit=()=>snapshotSourceMapEdit(sourceMapView(f,'Town'),{removeConnectionIndex:0});
+ assert.throws(()=>applySourceMapEdits(f,{mapEdits:[edit()]}),/unknown metadata/);
+ f.set(map,b(original.replace(',"custom":1e5','')));
+ f.set(other,b(neighbor.replace(',"keep":"a\\u0041"','')));
+ const one=edit(),single=applySourceMapEdits(f,{mapEdits:[one]});
+ const external=new Map(f);external.set(other,b(t(f.get(other)).replace('{','{"connections_no_include":true,')));assert.throws(()=>applySourceMapEdits(external,{mapEdits:[one]}),/externally managed/);
+ assert.equal(t(single.files.get(map)),t(f.get(map)).replace('{"map":"MAP_NEIGHBOR","offset":0,"direction":"up"}',''));
+ assert.equal(t(single.files.get(other)),t(f.get(other)).replace('{"direction":"down","map":"MAP_TOWN","offset":0}',''));
+ assert.equal(single.changedMaps[0].connections,1);
+ const before=t(f.get(map)).replace('"connections": [','"connections": [{"map":"MAP_UNKNOWN","direction":"dive","offset":0,"custom":1e4},').replace('"direction":"up"}]','"direction":"up"},{"map":"MAP_UNKNOWN","direction":"emerge","offset":0}]');
+ f.set(map,b(before));const e=snapshotSourceMapEdit(sourceMapView(f,'Town'),{removeConnectionIndex:1,header:{allow_running:false}});
+ const out=applySourceMapEdits(f,{mapEdits:[e]});
+ assert.equal(t(out.files.get(map)),before.replace('{"map":"MAP_NEIGHBOR","offset":0,"direction":"up"},','').replace('"allow_running": true','"allow_running": false'));
+ for(const [p,x] of f)if(p!==map&&p!==other)assert.equal(out.files.get(p),x);
+ assert.throws(()=>applySourceMapEdits(out.files,{mapEdits:[e]}),/reciprocal connection changed/);
+ const otherEdit=snapshotSourceMapEdit(sourceMapView(f,'Neighbor'),{removeConnectionIndex:0});assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,otherEdit]}),/one structural/);
+ const shifted=seam(f,'Neighbor',1);assert.throws(()=>applySourceMapEdits(f,{mapEdits:[e,shifted]}),/Conflicting JSON/);
+ const bad=structuredClone(e);bad.removedConnection.targetIndex=1;assert.throws(()=>applySourceMapEdits(f,{mapEdits:[bad]}),/reciprocal connection changed/);
+ const {settings}=await importSourceEntries(f,'Connection removal');const p=newProject();p.sourceEngine=settings;const snap=captureEdit(p);settings.mapEdits=[e];validateProject(p);const history=finishEdit(p,snap);applyEdit(p,history);assert.equal(p.sourceEngine.mapEdits,undefined);applyEdit(p,history,true);const next=newProject();restore(next,snapshot(p));const zipped=await readSourceZip(new Uint8Array(await makeZip([...prepareSourceExport(f,next.sourceEngine,next).files]).arrayBuffer()));assert.equal(sourceMapView(zipped,'Neighbor').connections.length,0);
+});

@@ -185,7 +185,7 @@ function layoutPath(p){safeRelative(p);if(!/\.bin$/i.test(p))mapError('Unsupport
 function fileText(files,p){const b=files.get(p);if(!(b instanceof Uint8Array))mapError('Missing '+p+'.');return strictDec.decode(b);}
 function strictJSON(files,p){
   const src=fileText(files,p);if(src.length>4*1024*1024)mapError('JSON too large.');
-  // Track just primitive token spans. Unlike JSON.stringify, replacing these
+  // Track native JSON token spans. Unlike JSON.stringify, replacing these
   // spans preserves unknown properties, whitespace, escaping and order.
   const spans=new Map(), values=new Map();let at=0;
   const ws=()=>{while(/[ \t\r\n]/.test(src[at]||''))at++;};
@@ -193,8 +193,8 @@ function strictJSON(files,p){
   const str=()=>{const a=at++;let c;while(at<src.length){c=src[at++];if(c==='\\'){at++;continue;}if(c==='"'){try{return JSON.parse(src.slice(a,at));}catch{err();}}}err();};
   function read(path,depth=0){
     if(depth>40)err();ws();const a=at,c=src[at],key=JSON.stringify(path);
-    if(c==='{'){at++;ws();const seen=new Set();if(src[at]==='}'){at++;return;}
-      while(true){ws();if(src[at]!=='"')err();const k=str();if(seen.has(k))err();seen.add(k);ws();if(src[at++]!==':')err();read([...path,k],depth+1);ws();if(src[at]==='}'){at++;return;}if(src[at++]!==',')err();}
+    if(c==='{'){at++;ws();const seen=new Set();if(src[at]==='}'){at++;spans.set(key,[a,at]);return;}
+      while(true){ws();if(src[at]!=='"')err();const k=str();if(seen.has(k))err();seen.add(k);ws();if(src[at++]!==':')err();read([...path,k],depth+1);ws();if(src[at]==='}'){at++;spans.set(key,[a,at]);return;}if(src[at++]!==',')err();}
     }
     if(c==='['){at++;ws();if(src[at]===']'){at++;spans.set(key,[a,at]);return;}let i=0;while(true){read([...path,i++],depth+1);ws();if(src[at]===']'){at++;spans.set(key,[a,at]);return;}if(src[at++]!==',')err();}}
     let v;if(c==='"')v=str();else{const m=/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/.exec(src.slice(at));if(!m)err();at+=m[0].length;v=JSON.parse(m[0]);}
@@ -260,6 +260,17 @@ function appendConnection(doc,entry){
  const indent=doc.src.slice(a+1,b-1).match(/^(\r?\n[ \t]+)/)?.[1]??'';
  return {span:[position,position],raw:','+indent+row};
 }
+// Only delete the exact reviewed pair; unknown per-row metadata may be
+// consumed by an out-of-tree engine, so refuse it rather than discard it.
+function removeConnection(doc,index){
+ if(doc.parsed.connections_no_include===true||doc.parsed.connections_no_include==='TRUE')mapError('Native connection table is externally managed; removal requires external review.');
+ const rows=doc.parsed.connections,span=doc.spans.get(JSON.stringify(['connections',index]));
+ const row=rows?.[index];if(!span||!row||Object.keys(row).sort().join(',')!=='direction,map,offset')mapError('Connection carries unknown metadata; removal requires external review.');
+ const [a,b]=span;
+ if(rows.length===1)return {span:[a,b],raw:''};
+ if(index<rows.length-1){const next=doc.spans.get(JSON.stringify(['connections',index+1]));if(!next)mapError('Unsupported neighboring connection.');return {span:[a,next[0]],raw:''};}
+ const prev=doc.spans.get(JSON.stringify(['connections',index-1]));if(!prev)mapError('Unsupported neighboring connection.');return {span:[prev[1],b],raw:''};
+}
 function canonicalConnections(j,w,h,documents,index){
  const rows=Array.isArray(j.connections)?j.connections:[],result=[];
  for(const [i,c] of rows.entries()){
@@ -314,14 +325,15 @@ export function validateSourceMapEdits(s){
    for(const v of e.events){const key=v?.list+':'+v?.index;if(!v||!EVENT_LISTS.includes(v.list)||!int(v.index,0,255)||events.has(key)||typeof v.identity!=='string'||v.identity.length>4096||![v.beforeX,v.afterX].every(n=>int(n,0,e.width-1))||![v.beforeY,v.afterY].every(n=>int(n,0,e.height-1)))mapError('Invalid event position edit.');const fields=v.fields??[];if(!Array.isArray(fields)||fields.length>3||new Set(fields.map(f=>f?.key)).size!==fields.length||fields.some(f=>!f||!eventPropertyKeys(v.list).includes(f.key)||!int(f.before,0,15)||!int(f.after,0,15)||f.before===f.after)||v.beforeX===v.afterX&&v.beforeY===v.afterY&&!fields.length)mapError('Invalid event property edit.');events.add(key);}
    const seams=new Set();for(const c of connections){if(!c||!int(c.index,0,255)||seams.has(c.index)||!pathName(c.targetName)||c.targetName===e.name||!pathName(c.targetId)||!pathName(c.targetLayout)||!int(c.targetIndex,0,255)||!own(OPPOSITE,c.direction)||typeof c.identity!=='string'||c.identity.length>4096||typeof c.mirrorIdentity!=='string'||c.mirrorIdentity.length>4096||!int(c.min,-511,0)||!int(c.max,0,511)||!int(c.before,c.min,c.max)||!int(c.after,c.min,c.max)||c.before===c.after)mapError('Invalid connection offset edit.');seams.add(c.index);}
    const n=e.newConnection;if(n!==undefined&&(!n||!pathName(n.targetName)||n.targetName===e.name||!pathName(n.targetId)||!pathName(n.targetLayout)||!own(OPPOSITE,n.direction)||!int(n.width,1,512)||!int(n.targetWidth,1,512)||!int(n.offset,1-n.targetWidth,n.width-1)))mapError('Invalid new connection.');
+   const r=e.removedConnection;if(r!==undefined&&(!r||!int(r.index,0,255)||seams.has(r.index)||!pathName(r.targetName)||r.targetName===e.name||!pathName(r.targetId)||!pathName(r.targetLayout)||!int(r.targetIndex,0,255)||!own(OPPOSITE,r.direction)||typeof r.identity!=='string'||r.identity.length>4096||typeof r.mirrorIdentity!=='string'||r.mirrorIdentity.length>4096||!int(r.min,-511,0)||!int(r.max,0,511)||!int(r.offset,r.min,r.max)||e.newConnection))mapError('Invalid removed connection or conflicting structural changes.');
    if(e.border!==undefined){
      const b=e.border;if(!b||!int(b.width,1,16)||!int(b.height,1,16)||!Array.isArray(b.owners)||!b.owners.includes(e.name)||b.owners.length>4096||b.owners.some(x=>!pathName(x))||new Set(b.owners).size!==b.owners.length||!Array.isArray(b.tilesets)||b.tilesets.length!==2||b.tilesets.some(x=>x!==null&&!pathName(x))||!Array.isArray(b.cells)||!b.cells.length||b.cells.length>b.width*b.height||(count+=b.cells.length)>EDITS_MAX)mapError('Invalid border binding.');
      layoutPath(b.path);const seen=new Set();for(const c of b.cells){if(!c||!int(c.at,0,b.width*b.height-1)||seen.has(c.at)||!int(c.before,0,65535)||!int(c.after,0,65535)||c.before===c.after)mapError('Invalid border cell.');seen.add(c.at);}
    }
-   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length&&!e.border&&!e.newConnection)mapError('Empty saved map edit.');
+   if(!e.cells.length&&!e.flags.length&&!e.events.length&&!connections.length&&!e.border&&!e.newConnection&&!e.removedConnection)mapError('Empty saved map edit.');
  }
 }
-export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,connections=view.connections??[],newConnection,borderBlocks=view.border?.blocks,allowSharedBorder=false,allowShared=false}={}){
+export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.header,events=view.events,connections=view.connections??[],newConnection,removeConnectionIndex,borderBlocks=view.border?.blocks,allowSharedBorder=false,allowShared=false}={}){
  const e={name:view.name,id:view.id,layout:view.layout,width:view.width,height:view.height,blockdata:view.blockdata,owners:[...view.owners],cells:[],flags:[],events:[]};
  if(!Array.isArray(blocks)||blocks.length!==view.blocks.length||blocks.some(n=>!int(n,0,65535)))mapError('Invalid cell grid.');
  blocks.forEach((after,at)=>{const before=view.blocks[at];if(after!==before)e.cells.push({at,before,after});});
@@ -333,12 +345,13 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
  if(connections.length!==current.length||nextConnections.size!==current.length)mapError('Cannot add or remove connections in this editor.');
  for(const c of current){const n=nextConnections.get(c.index);if(!n)mapError('Connection selection changed.');if(n.offset!==c.offset){const {offset,...binding}=c;(e.connections??=[]).push({...binding,before:offset,after:n.offset});}}
  if(newConnection!==undefined)e.newConnection=newConnection;
+ if(removeConnectionIndex!==undefined){const r=current.find(c=>c.index===removeConnectionIndex);if(!r)mapError('Select a verified reciprocal connection.');e.removedConnection={...r};}
  if(view.border){const {blocks:original,...binding}=view.border;
    if(!Array.isArray(borderBlocks)||borderBlocks.length!==original.length||borderBlocks.some(n=>!int(n,0,65535)))mapError('Invalid border grid.');
    const cells=original.flatMap((before,at)=>before===borderBlocks[at]?[]:[{at,before,after:borderBlocks[at]}]);
    if(cells.length){if(binding.owners.length>1&&!allowSharedBorder)mapError('Confirm all shared border owners before editing.');e.border={...binding,cells};}
  }
- if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection)return null;validateSourceMapEdits({mapEdits:[e]});return e;
+ if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection&&!e.removedConnection)return null;validateSourceMapEdits({mapEdits:[e]});return e;
 }
 export function applySourceMapEdits(files,settings){
  validateSourceMapEdits(settings);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
@@ -381,8 +394,16 @@ export function applySourceMapEdits(files,settings){
      newSeams.set(m.path,{doc:m.doc,edit:appendConnection(m.doc,{map:c.targetId,offset:c.offset,direction:c.direction})});
      newSeams.set(target.path,{doc:target.doc,edit:appendConnection(target.doc,{map:m.id,offset:-c.offset,direction:OPPOSITE[c.direction]})});
    }
+   if(e.removedConnection){
+     const r=e.removedConnection,c=m.connections.find(v=>v.index===r.index);
+     if(!c||Object.entries(c).some(([k,v])=>v!==r[k]))mapError('Original reciprocal connection changed; reattach and review.');
+     const target=mapDocument(files,c.targetName,index);
+     if(newSeams.has(m.path)||newSeams.has(target.path))mapError('Queue only one structural connection change per map in each export.');
+     newSeams.set(m.path,{doc:m.doc,edit:removeConnection(m.doc,c.index)});
+     newSeams.set(target.path,{doc:target.doc,edit:removeConnection(target.doc,c.targetIndex)});
+   }
    stageJSON(m.path,m.doc,changes);
-   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,...(e.border?{borderCells:e.border.cells.length,borderOwners:e.border.owners}:{}),flags:e.flags.length,events:e.events.length,...(e.connections?.length||e.newConnection?{connections:(e.connections?.length??0)+(e.newConnection?1:0),mirroredMaps:[...new Set([...(e.connections??[]).map(c=>c.targetName),...(e.newConnection?[e.newConnection.targetName]:[])])]}:{})});
+   changedMaps.push({name:e.name,layout:m.layout,affectedLayoutOwners:e.cells.length?m.owners:[],cells:e.cells.length,...(e.border?{borderCells:e.border.cells.length,borderOwners:e.border.owners}:{}),flags:e.flags.length,events:e.events.length,...(e.connections?.length||e.newConnection||e.removedConnection?{connections:(e.connections?.length??0)+(e.newConnection?1:0)+(e.removedConnection?1:0),mirroredMaps:[...new Set([...(e.connections??[]).map(c=>c.targetName),...(e.newConnection?[e.newConnection.targetName]:[]),...(e.removedConnection?[e.removedConnection.targetName]:[])])]}:{})});
  }
  // Only publish after all rows pass; inputs are never mutated.
  for(const [path,row] of jsonPlanned)planned.set(path,editJSON(row.doc,row.changes,newSeams.has(path)?[newSeams.get(path).edit]:[]));
