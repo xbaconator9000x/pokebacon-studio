@@ -69,3 +69,5 @@ CORE.push('./npc-mixer.js');
 CORE.push('./hma-engine-count.js','./hma-engine-manifest.js','./hma-hex-navigation.js','./hma-hex-ui.js','./hma-linked-expansion.js','./hma-linked-ui.js','./hma-pointer-navigation.js','./hma-table-workspace.js','./hma-thumb-workspace.js','./hma-raw-automation.js','./native-hex-workspace.js','./ips.js');
 
 CORE.push('./source-wild-encounters.js','./source-wild-encounters-ui.js');
+
+CORE.push('./source-bg-events.js','./source-bg-event-ui.js');

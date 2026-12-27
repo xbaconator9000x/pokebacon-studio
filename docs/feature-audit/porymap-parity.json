@@ -277,7 +277,9 @@
       ],
       "requirement": "Signs/hidden items and native facing/flags/item/quantity",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Reviewed Emerald Expansion existing source sign facing and ordinary hidden-item payload/quantity/underfoot editor, preserved collection flag and script, changed-only optional defaults, project undo/reopen/source ZIP, exact upstream mapjson and packed ARM macro harness. No new event/flag allocation or runtime claim; docs/feature-audit/PORYMAP_BG_EVENTS_DEV.md."
+      ]
     },
     {
       "id": "PM-EVT-08",

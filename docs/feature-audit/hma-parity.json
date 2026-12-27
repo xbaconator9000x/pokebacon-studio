@@ -869,6 +869,9 @@
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Tutorials",
         "https://github.com/haven1433/HexManiacAdvance/releases"
+      ],
+      "evidence": [
+        "Complementary exact reviewed source signs/hidden-item payload editor preserves collection flags and script labels; upstream mapjson and ARM packed event macro harness verified. Full native binary/runtime parity unverified. docs/feature-audit/PORYMAP_BG_EVENTS_DEV.md."
       ]
     },
     {
