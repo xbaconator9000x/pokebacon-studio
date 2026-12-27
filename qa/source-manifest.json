@@ -9,7 +9,7 @@
   "referenceAssetMismatches": 0,
   "preservedGitHubMusicCommit": "d59159591cb2e1c21ea13984fa821e9a9b070e59",
   "files": {
-    "dist/ability-maker.js": "8dee2231f89dc43dbbc18d2b19e8bc4993cc9984cac284ac3260cbcc7a032642",
+    "dist/ability-maker.js": "c930172bd4d11214cef1636dd9c838b9342c50926bc3bbc3b545334d63b3440d",
     "dist/ability-native.js": "a2da9b4779a09c46c8df6f2b159f1d8bf00f729e05fd08350c7cc72924ea4311",
     "dist/ability-runtime-data.js": "e86863ce25a8a40402b4aca33292dfbc70ce912efecbe5fc01c7a8d5cda0c02f",
     "dist/ability-runtime-profile.js": "8bd8af6bb3f294175480e5d10808018feeebd29b3c6a55b3c1720ab3638ad377",
@@ -1540,7 +1540,7 @@
     "dist/authoring-model.js": "a1c124439c81573883092011bb95db211aa73018c3c2e9dcc49a21fed1e9164c",
     "dist/authoring-native.js": "25b24a83ccc7d65a1d83819406b2227055fa215e35a9b3f86f79cdc7c2be0805",
     "dist/authoring-ui.js": "4660945d2577ee1e0d7418ef28992e1201c053f4658ee225c0123b3cf94b3e35",
-    "dist/authoring.css": "e42eac9196d0f0ac1eef2e4895296d5d336ac57a8ef892d2f6e0451c23ccc2fa",
+    "dist/authoring.css": "a346281dbab05386d244eb8c6261e85bff3ef6f6216e7df4963fa16dc5e118df",
     "dist/background-repair-upgrade.js": "2c3404aa19764805fb9e7673d756d430c2e79963ad1040e01721a7d239a7f7f1",
     "dist/bag-art-ui.js": "941f64d45716c770683f4ef5e7733ad527fb486707b0e532adfa5f4b0032f46d",
     "dist/bag-art.js": "149dd2736bc0443836ba5a39dec6dae0ad5948ab0a50f18e32c59c4465d70de4",

@@ -61,3 +61,21 @@
 .workflow-menu .more-drop-list{display:flex!important;flex-direction:column;gap:4px}
 .workflow-menu .more-drop-list>button{flex:none!important;width:100%!important;text-align:left;white-space:normal;min-height:34px}
 .workflow-menu .more-drop-list>small{width:100%;box-sizing:border-box}
+
+/* Ability Maker: everyday recipe actions and rules first, optional help/bindings second. */
+.ability-home-actions{display:flex;flex-direction:column;gap:7px;margin:12px 0 15px}
+.ability-home-actions>button{min-height:44px;width:100%}
+.ability-share-actions{display:flex;flex-wrap:wrap;gap:6px}
+.ability-share-actions>button{min-width:0;flex:1 1 130px;white-space:normal;min-height:40px}
+.ability-recipe-list{display:grid;gap:8px}
+.ability-recipe-row{min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.ability-recipe-row .workflow-row{border:0!important}
+.ability-row-more{margin:4px 10px 8px;border-top:1px solid var(--line);padding:5px 0 0}
+.ability-row-more>summary{font-size:12px;cursor:pointer;color:var(--muted);padding:8px 0;min-height:32px}
+.ability-row-more>button{width:100%;min-height:40px}
+.ability-rule-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 8px}
+.ability-rule-heading>span{min-width:0;flex:1}
+.ability-rule-heading b,.ability-rule-heading small{display:block}
+.ability-rule-heading small{font-size:11px;color:var(--muted)}
+.ability-rule-heading>button{min-height:44px;flex:none}
+#makerAbilityRules .event-step{min-width:0}
