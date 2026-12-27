@@ -8,7 +8,11 @@ const NATURE_GLOBAL_ID=IV_EV_PATH+'::P_SUMMARY_SCREEN_NATURE_COLORS';
 const NATURE_SOURCE_ID='src/pokemon_summary_screen.c::POKEBACON_NATURE_STATS_ONLY';
 const STOCK_SUMMARY='src/pokemon_summary_screen.c',STOCK_IV_EV_ID=STOCK_SUMMARY+'::POKEBACON_STOCK_IV_EV_SUMMARY';
 const SAFARI_ID=SAFARI+'::POKEBACON_SAFARI_STEPS',FISHING_ID=FISHING+'::POKEBACON_SIMPLE_FISHING';
+const SAFARI_BALLS_ID=SAFARI+'::POKEBACON_SAFARI_BALLS',SAFARI_FEE_ID=SAFARI+'::POKEBACON_SAFARI_FEE';
+const FR_SAFARI_SCRIPTS='data/maps/FuchsiaCity_SafariZone_Entrance/scripts.inc',FR_SAFARI_TEXT='data/maps/FuchsiaCity_SafariZone_Entrance/text.inc';
 const definitions={
+ [SAFARI_BALLS_ID]:{id:SAFARI_BALLS_ID,path:SAFARI,name:'POKEBACON_SAFARI_BALLS',label:'Safari Zone balls per visit',category:'World & travel',type:'number',min:1,max:99,locked:false,description:'Reviewed FireRed source. Sets starting Safari Balls and the entrance receipt together. Rebuild to apply.'},
+ [SAFARI_FEE_ID]:{id:SAFARI_FEE_ID,path:FR_SAFARI_SCRIPTS,name:'POKEBACON_SAFARI_FEE',label:'Safari Zone admission fee',category:'World & travel',type:'number',min:1,max:9999,locked:false,description:'Reviewed FireRed source. Sets both the admission affordability check and deduction, plus both price prompts. Rebuild to apply.'},
  [NATURE_GLOBAL_ID]:{id:NATURE_GLOBAL_ID,path:IV_EV_PATH,name:'P_SUMMARY_SCREEN_NATURE_COLORS',label:'Nature stat colours (Emerald Expansion source)',category:'Interface',type:'boolean',locked:false,description:'The imported engine’s built-in red/blue nature colours. Enabled by default in reviewed Emerald Expansion. Disable to remove all nature colours; enable the separate Stats-only restriction to keep IV/EV values neutral. Rebuild source.'},
  [NATURE_SOURCE_ID]:{id:NATURE_SOURCE_ID,path:STOCK_SUMMARY,name:'POKEBACON_NATURE_STATS_ONLY',label:'Restrict nature colours to Stats (native source)',category:'Interface',type:'boolean',locked:false,description:'Reviewed Emerald Expansion summary source. Enable to leave IV and EV numbers uncoloured; the original Nature Colors feature controls whether boosted/lowered actual Stats values are red/blue. Unchanged imported projects keep their original rendering. Rebuild to apply.'},
  [STOCK_IV_EV_ID]:{id:STOCK_IV_EV_ID,path:STOCK_SUMMARY,name:'POKEBACON_STOCK_IV_EV_SUMMARY',label:'Numeric IV/EV summary (stock source candidate)',category:'Interface',type:'boolean',locked:false,description:'Exact reviewed pret Emerald summary source only. Rebuild the source and press A on Skills to cycle Stats, IVs and EVs. No compiled ROM patch. Candidate, native gameplay testing pending.'},
@@ -23,8 +27,36 @@ function safariAnchor(files,engine){
  const original=sourceText(files.get(SAFARI)),text=normal(original),sig='void EnterSafariMode(void)\n{\n';
  if(!unique(text,sig)||!new RegExp('^EWRAM_DATA (?:static )?u16 '+counter+' = 0;$','m').test(text)||!text.includes(counter+'--;')||!text.includes('if ('+counter+' == 0)'))return null;
  const body=text.slice(text.indexOf(sig),text.indexOf('\n}',text.indexOf(sig))+2),re=new RegExp('^    '+counter+' = ([0-9]{1,5});$','m'),m=body.match(re);
- if(!m||!unique(text,m[0])||!body.includes('    IncrementGameStat(GAME_STAT_ENTERED_SAFARI_ZONE);\n    SetSafariZoneFlag();')||!body.includes('    gNumSafariBalls = 30;')||Number(m[1])<1||Number(m[1])>65535)return null;
+ if(!m||!unique(text,m[0])||!body.includes('    IncrementGameStat(GAME_STAT_ENTERED_SAFARI_ZONE);\n    SetSafariZoneFlag();')||!/^    gNumSafariBalls = (?:[1-9]|[1-9][0-9]);$/m.test(body)||Number(m[1])<1||Number(m[1])>65535)return null;
  return {original,originalPart:m[0],value:Number(m[1]),replacement:v=>'    '+counter+' = '+v+';'};
+}
+// Exact stock-style FireRed entry ownership, with consistent dialogue and
+// runtime values. Reject custom scripts/messages, mismatched prior edits and
+// out-of-range values. Existing scoped step changes are independent.
+function safariAdmissionAnchor(files,engine,kind){
+ if(engine!=='pokefirered'||![SAFARI,FR_SAFARI_SCRIPTS,FR_SAFARI_TEXT].every(p=>files.has(p)))return null;
+ const src=sourceText(files.get(SAFARI)),script=sourceText(files.get(FR_SAFARI_SCRIPTS)),words=sourceText(files.get(FR_SAFARI_TEXT)),prefix='FuchsiaCity_SafariZone_Entrance_';
+ const c=normal(src),sc=normal(script),tx=normal(words);
+ const entry=prefix+'EventScript_TryEnterSafariZone::\n';
+ if(!unique(sc,entry)||!unique(sc,'\tspecial EnterSafariMode\n')||!unique(sc,'\tmessage '+prefix+'Text_PlayerReceived30SafariBalls\n')||!unique(sc,'\tmsgbox '+prefix+'Text_ThatllBe500WeOnlyUseSpecialBalls\n')||
+    !unique(sc,'\tmsgbox '+prefix+'Text_PlaySafariGameFor500, MSGBOX_YESNO\n'))return null;
+ const sub=sc.slice(sc.indexOf(entry));const body=sub.slice(0,sub.indexOf('\n\n'));
+ if(!body.includes('\tspecial EnterSafariMode\n')||!body.includes('\tmessage '+prefix+'Text_PlayerReceived30SafariBalls\n'))return null;
+ const format=(original,changed)=>original.includes('\r\n')?changed.replaceAll('\n','\r\n'):changed;
+ const replace=(original,old,next)=>original.replace(format(original,old),format(original,next));
+ if(kind==='balls'){
+  const sig='void EnterSafariMode(void)\n{\n',tail='void ExitSafariMode(void)\n{\n';
+  if(!unique(c,sig)||!unique(c,tail)||!c.includes('EWRAM_DATA u8 gNumSafariBalls = 0;')||!c.includes(tail+'    ResetSafariZoneFlag();\n    gNumSafariBalls = 0;')||!c.includes('if (gNumSafariBalls != 0)'))return null;
+  const start=c.slice(c.indexOf(sig),c.indexOf('\n}',c.indexOf(sig))+2),m=start.match(/^    gNumSafariBalls = ([1-9][0-9]?);$/m);
+  const label=prefix+'Text_PlayerReceived30SafariBalls::\n',receipt=tx.match(/    \.string "\{PLAYER\} received ([1-9][0-9]?) SAFARI BALLS\\n"\n    \.string "from the attendant\.\$"/);
+  if(!m||!receipt||m[1]!==receipt[1]||!unique(c,m[0])||!unique(tx,label+receipt[0]))return null;
+  return {original:src,value:Number(m[1]),apply:v=>replace(src,m[0],m[0].replace(m[1],String(v))),extra:v=>[FR_SAFARI_TEXT,sourceBytes(replace(words,label+receipt[0],label+receipt[0].replace('received '+m[1]+' ','received '+v+' ')))]};
+ }
+ const check=body.match(/^\tcheckmoney ([1-9][0-9]{0,3})$/m),charge=body.match(/^\tremovemoney ([1-9][0-9]{0,3})$/m);
+ if(!check||!charge||check[1]!==charge[1]||!unique(sc,check[0]+'\n')||!unique(sc,charge[0]+'\n')||!body.includes(check[0]+'\n\tgoto_if_eq VAR_RESULT, FALSE, '+prefix+'EventScript_NotEnoughMoney\n'+charge[0]+'\n\tupdatemoneybox'))return null;
+ const value=check[1],offer=prefix+'Text_PlaySafariGameFor500::\n    .string "For just ¥'+value+', you can play the\\n"',price=prefix+'Text_ThatllBe500WeOnlyUseSpecialBalls::\n    .string "That\'ll be ¥'+value+', please!\\p"';
+ if(!unique(tx,offer)||!unique(tx,price))return null;
+ return {original:script,value:Number(value),apply:v=>replace(replace(script,check[0]+'\n','\tcheckmoney '+v+'\n'),charge[0]+'\n','\tremovemoney '+v+'\n'),extra:v=>[FR_SAFARI_TEXT,sourceBytes(replace(replace(words,offer,offer.replace('¥'+value,'¥'+v)),price,price.replace('¥'+value,'¥'+v)))]};
 }
 const FISH_SIG='static bool8 Fishing_CheckMoreDots(struct Task *task)\n{\n';
 const FISH_MARK='    return FALSE; // PokeBacon: one successful fishing hook\n';
@@ -338,11 +370,12 @@ function natureGlobalAnchor(files,engine){
  if(depth!==0||at<0)return null;
  return {original,value,apply:v=>{const out=lines.slice();out[at]=out[at].replace(/(P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+)(TRUE|FALSE)/,(_,prefix)=>prefix+(v?'TRUE':'FALSE'));return out.join('\n');}};
 }
-const anchor=(id,files,engine)=>id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+const anchor=(id,files,engine)=>id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
   if(id===SAFARI_ID&&rows.some(r=>r.name==='SAFARI_ZONE_MAX_STEPS'))return [];
+  if(id===SAFARI_BALLS_ID&&rows.some(r=>['SAFARI_ZONE_BALL_START','MAX_SAFARI_BALLS'].includes(r.name)))return [];
   const a=anchor(id,files,engine);return a?[{...definitions[id],value:a.value}]:[];
  });
 }
