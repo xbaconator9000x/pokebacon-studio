@@ -68,6 +68,6 @@ CORE.push('./npc-mixer.js');
 // Reconciled HMA project formats must be available on first offline use.
 CORE.push('./hma-engine-count.js','./hma-engine-manifest.js','./hma-hex-navigation.js','./hma-hex-ui.js','./hma-linked-expansion.js','./hma-linked-ui.js','./hma-pointer-navigation.js','./hma-table-workspace.js','./hma-thumb-workspace.js','./hma-raw-automation.js','./native-hex-workspace.js','./ips.js');
 
-CORE.push('./source-wild-encounters.js','./source-wild-encounters-ui.js','./source-wild-weights.js');
+CORE.push('./source-wild-encounters.js','./source-wild-encounters-ui.js','./source-wild-weights.js','./encounter-avatars.js','./encounter-ui.css');
 
 CORE.push('./source-bg-events.js','./source-bg-event-ui.js');

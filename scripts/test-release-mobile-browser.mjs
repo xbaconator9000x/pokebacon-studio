@@ -702,7 +702,7 @@ try{
   await page.setViewportSize({width,height});
   await page.evaluate(async()=>{document.querySelector('#closeDialog').click();await __releaseQA.openWorkspace('authoring');});
   for(const tab of ['overview','state','actors','dialogue','options','audit']){
-   if(!['overview','state','actors','dialogue'].includes(tab))await page.locator('.author-tabs summary').click();
+   if(tab!=='overview')await page.locator('.author-tabs summary').click();
    await page.locator('[data-author-tab="'+tab+'"]').click();
    const fit=await page.evaluate(()=>{const body=document.querySelector('#dialogBody'),sheet=document.querySelector('#authorSheet').getBoundingClientRect();return{overflow:body.scrollWidth-body.clientWidth,left:sheet.left,right:sheet.right,top:sheet.top,bottom:sheet.bottom,buttons:document.querySelectorAll('#authorSheet button').length,back:!document.querySelector('#dialogBack').hidden};});
    assert.ok(fit.overflow<=1&&fit.left>=-1&&fit.right<=width+1&&fit.top>=0&&fit.bottom<=height+1&&fit.buttons>0&&!fit.back,tab+' '+width+' '+JSON.stringify(fit));

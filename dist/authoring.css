@@ -26,3 +26,38 @@
 #sourceHeldRules fieldset{display:block;min-width:0;margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px}#sourceHeldRules label,#sourceHeldRules select,#sourceHeldRules input{display:block;min-width:0;width:100%;max-width:100%;box-sizing:border-box}#sourceHeldRules small{display:block;overflow-wrap:anywhere}#sourceHeldRules .held-rule-controls{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#sourceHeldRules .held-rule-controls button{flex:1 1 auto;min-height:40px;white-space:normal}#sourceHeldRules p,#sourceHeldRules li{overflow-wrap:anywhere}
 
 #sourceHeldRules{scroll-margin-top:140px}
+
+/* Compact workflow navigation: direct everyday actions, no pill grids. */
+.workflow-nav{display:flex!important;flex-wrap:nowrap!important;justify-content:space-between;align-items:center;overflow:visible!important}
+.workflow-nav .workflow-menu{margin-left:auto}
+.workflow-menu .more-drop-list small{display:block;padding:7px 9px 3px;color:var(--muted);font-size:11px;font-weight:650}
+.workflow-menu .more-drop-list{max-height:min(65dvh,420px);overflow-y:auto}
+.workflow-list{display:flex;flex-direction:column;gap:7px;min-width:0}
+.workflow-list h3{font-size:13px;color:var(--muted);margin:14px 0 2px}
+.workflow-row{display:flex!important;align-items:center;gap:12px;text-align:left!important;width:100%;min-height:58px!important;padding:11px 13px!important;white-space:normal!important;border-radius:10px!important;background:var(--surface);min-width:0}
+.workflow-row>span{flex:1;min-width:0}
+.workflow-row b,.workflow-row small{display:block;overflow-wrap:anywhere}
+.workflow-row b{font-size:14px}
+.workflow-row small{color:var(--muted);font-size:11px;line-height:1.35}
+.workflow-row.primary small{color:inherit;opacity:.8}
+.workflow-row i{font-style:normal;font-size:22px;flex:none}
+.workflow-advanced{margin:9px 0;padding:12px;border:1px solid var(--line);border-radius:10px}
+.workflow-advanced>summary{min-height:32px;cursor:pointer;font-weight:650;font-size:13px}
+.workflow-advanced .workflow-row{margin-top:8px}
+.workflow-step{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 6px;min-width:0}
+.workflow-step>span{min-width:0;flex:1}
+.workflow-step b,.workflow-step small{display:block;overflow-wrap:anywhere}
+.workflow-step small{font-size:11px;color:var(--muted);margin-bottom:3px}
+.workflow-step b{font-size:17px}
+.workflow-step .more-drop-list{right:0;left:auto;max-width:calc(100vw - 32px);width:252px}
+.workflow-progress{display:block;width:100%;height:6px;margin:0 0 14px;accent-color:var(--accent)}
+.workflow-footer{border-top:1px solid var(--line);padding-top:12px;margin:18px 0 8px}
+.workflow-next,.workflow-links{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.workflow-next>button{min-height:44px;flex:1}
+.workflow-links{margin-top:6px}
+.workflow-links>button{min-height:40px;background:transparent;flex:1}
+@media(max-height:540px) and (min-width:560px){.workflow-menu .more-drop-list{max-height:50dvh}.workflow-row{min-height:48px!important}}
+/* More is a true vertical tool list, with section labels spanning the menu. */
+.workflow-menu .more-drop-list{display:flex!important;flex-direction:column;gap:4px}
+.workflow-menu .more-drop-list>button{flex:none!important;width:100%!important;text-align:left;white-space:normal;min-height:34px}
+.workflow-menu .more-drop-list>small{width:100%;box-sizing:border-box}
