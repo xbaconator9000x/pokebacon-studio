@@ -1,3 +1,4 @@
+import{nativeEncounterWeightsSupported,validateNativeWeights,customNativeWeights,installNativeEncounterWeights}from'./native-encounter-weights.js';
 import{digestBytes}from'./playtest-core.js';
 import{STOCK_FIRE_RED_SHA}from'./verified-frlg.js';
 import {ENGINE_SAVE_PROFILES,identifyEngineProfile} from './engine-profiles.js';
@@ -955,13 +956,14 @@ function applyGameDataEdits(source, p, edits, output) {
     report.push("Trainer " + id);
   }
   if (Object.keys(edits.encounters || {}).length) {
+    const weightedRows=[],weighted=Object.values(edits.encounters).some(patch=>Object.values(patch||{}).some(group=>group?.weights!==undefined));if(weighted&&!nativeEncounterWeightsSupported(source,p))throw Error('Custom encounter percentages require the exact reviewed Emerald US 1.0 source ROM.');
     const stride = p.wildStride || 20, per = p.wildTod ? TOD_WILD.kinds : 4, rows = Array.from({ length: p.wildCount }, (_, i) => record(source, p.wild + i * stride, stride));
     for (const [key, patch] of Object.entries(edits.encounters)) {
       const [mapKey, todKey] = key.split("@"), tod = todKey === undefined ? 0 : Number(todKey), parts = mapKey.split(".").map(Number);
       if (parts.length !== 2 || !Number.isInteger(tod) || tod < 0 || tod >= (p.wildTod ? TOD_WILD.blocks : 1) || (!p.wildTod && todKey !== undefined))
         throw Error("Invalid encounter map key.");
       parts.forEach((n) => integer(n, 0, 127, "Encounter map"));
-      let index = rows.findIndex((b) => b[0] === parts[0] && b[1] === parts[1]);
+      let index = rows.findIndex((b) => b[0] === parts[0] && b[1] === parts[1]);const originalIndex=index;
       if (index < 0) {
         index = rows.length;
         rows.push(new Uint8Array(stride));
@@ -978,6 +980,7 @@ function applyGameDataEdits(source, p, edits, output) {
           rv.setUint32(4 + (tod * per + j) * 4, 0, true);
           continue;
         }
+        if(group.weights!==undefined){validateNativeWeights(kind.id,group.weights);if(originalIndex<0||!rv.getUint32(4+(tod*per+j)*4,true))throw Error('Custom percentages are available on existing native encounter tables only.');}
         if (!Array.isArray(group.slots) || group.slots.length !== kind.count)
           throw Error(kind.name + " requires " + kind.count + " slots.");
         const d2 = new Uint8Array(kind.count * 4), dv = new DataView(d2.buffer);
@@ -989,7 +992,8 @@ function applyGameDataEdits(source, p, edits, output) {
         const info = new Uint8Array(8), iv = new DataView(info.buffer);
         info[0] = integer(group.rate, 0, 100, "Encounter rate");
         iv.setUint32(4, BASE + output.allocate(d2, "Wild " + kind.id + " slots"), true);
-        rv.setUint32(4 + (tod * per + j) * 4, BASE + output.allocate(info, "Wild " + kind.id + " group"), true);
+        const infoPtr=BASE+output.allocate(info,"Wild "+kind.id+" group");rv.setUint32(4+(tod*per+j)*4,infoPtr,true);
+        if(customNativeWeights(kind.id,group.weights))weightedRows.push({kind:kind.id,info:infoPtr,weights:[...group.weights]});
       }
       report.push("Encounters " + key);
     }
@@ -1007,6 +1011,7 @@ function applyGameDataEdits(source, p, edits, output) {
       new DataView(a.buffer).setUint32(0, BASE + at, true);
       output.write(ref, a);
     }
+    if(weightedRows.length){const n=installNativeEncounterWeights(source,p,weightedRows,output);report.push('Custom native encounter percentages: '+n+' table(s)');}
   }
   return report;
 }
