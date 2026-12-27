@@ -416,18 +416,20 @@ Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encoun
 ## Wild Pokémon
 <a id="wild"></a>
 
-Choose which Pokémon appear where, and at what level.
+Choose which Pokémon appear where, at what level and, on reviewed engines, how often each slot is selected.
 
-1. Game data, then the Wild Pokémon tab.
-2. Pick the map.
-3. Open Grass (or Water, Rocks, Fishing).
-4. Set the species, minimum level and maximum level for each slot.
-5. Save encounters. You should see "Encounter table saved."
-6. Export and test.
+1. Open your original ROM. Choose Encounters from the workspace hub, Game data → Wild Pokémon, or Encounters for this map on a linked map. Pick a map, variant and method.
+2. Set encounter frequency, species, minimum level and maximum level. Encounter frequency is separate from the relative chance of each slot.
+3. Exact stock US FireRed 1.0 and Emerald 1.0 support Chance % for uniquely identified existing tables. Each method must total 100; fishing requires 100 each for Old Rod (slots 1–2), Good Rod (3–5) and Super Rod (6–10). Reset native percentages restores the source odds.
+4. Reuse a normal ROM table using Copy / paste encounter table. Copy current table to text and Paste table into fields keep the destination percentages unchanged.
+5. For a portable table, expand Weighted encounter package (JSON). Copy table to JSON or Download JSON, then paste JSON or Open package file in a matching destination table. Also replace destination percentages is off by default and only available where supported. Tick it to include weights, choose Apply package to local fields, review and Save encounters. Export a separate ROM and test.
+6. For reviewed Emerald Expansion source, open Engine & source → Wild encounters or Encounters → Source. Choose the map or variant and method. Edit available fields, Queue encounter table, then use Review & build to export the changed source ZIP. Build and test it using the compatible toolchain.
 
-> Slot chances are fixed by the game. You change what fills each slot.
+> Other compiled ROMs, ambiguous/new tables and source layouts without the complete reviewed runtime retain native slot percentages. A 0% custom slot is excluded from ordinary rolls; lead abilities and special encounters still follow engine rules.
 >
-> Studio moves a table if it needs more room and fixes the pointers.
+> Weighted packages require the exact original ROM or reviewed source profile, matching method/rod groups and compatible species identities. They do not move a map or time variant, and do not convert between ROMs and source.
+>
+> In source Table actions & advanced settings, Copy an existing matching encounter table keeps destination weights unless you tick Also copy the donor percentages. Weighted encounter package (JSON) is there too. Ordinary Porymap encounter JSON cannot carry custom percentages; the source ZIP carries the policy and runtime instead.
 
 ## Pokémon, moves and trainers
 <a id="pokemon-moves"></a>
