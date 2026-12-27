@@ -4027,7 +4027,8 @@
       "testEvidence": [
         "tests/game-tools.test.js",
         "tests/source-project.test.js",
-        "tests/source-safari-admission.test.js"
+        "tests/source-safari-admission.test.js",
+        "tests/source-running-options.test.js"
       ],
       "dependencies": [
         "REL"
@@ -4049,7 +4050,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": "Reviewed FireRed source Safari admission price and ball count keep native entry and receipt consistent; exact component ZIP and actual mobile app roundtrip, no native gameplay. See SAFARI_ADMISSION_SOURCE_DEV.md."
+      "implementationNotes": "Reviewed FireRed source Safari admission price and ball count keep native entry and receipt consistent; exact component ZIP and actual mobile app roundtrip, no native gameplay. See SAFARI_ADMISSION_SOURCE_DEV.md. FireRed/Emerald stock-style indoor running and pre-shoes movement controls are independently selectable with actual mobile/source ZIP verification; no native gameplay. See RUNNING_SOURCE_DEV.md."
     },
     {
       "id": "UI06",
