@@ -8,7 +8,8 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Change the wild Pokémon on a route](#wild) (5 min)
 - [Change which level a Pokémon learns a move](#moves) (5 min)
 - [Export movesets, items and moves without changing maps](#export-game-data) (3 min)
-- [Import Pokémon and evolution lines as JSON or ZIP](#portable-species) (5 min)
+- [Create or import a new Pokémon and install it from source](#portable-species) (8 min)
+- [Use a saved sprite group in a ROM](#sprite-group-install) (5 min)
 - [Import and export an event as JSON](#event-json) (4 min)
 - [Safely edit an NPC with lots of dialogue](#npc-dialogue) (5 min)
 - [Find game text without opening an event pin](#find-game-text) (4 min)
@@ -119,20 +120,40 @@ You don’t need all the export boxes ticked. Map artwork options aren’t requi
 - This exports other pending linked edits too. To export game data alone, use a project without pending map edits.
 - If you changed map artwork as well, check the review for palette or animation warnings before saving.
 
-## Import Pokémon and evolution lines as JSON or ZIP
+## Create or import a new Pokémon and install it from source
 <a id="portable-species"></a>
 
-Bring designed creatures and their sprites into a project without re-entering each field.
+Create a portable Pokémon from scratch or bring in a JSON/ZIP design, then add it as an independent native species where supported.
 
-**Why it works this way.** Portable data uses stable design keys and semantic references. A target compiler must validate and allocate native species separately.
+**Why it works this way.** Portable Pokémon have stable design keys and their own data and artwork. An ordinary sprite group or New Pokémon design is not automatically converted into a portable species. You still need to install the portable species with a compatible source compiler.
 
-1. Open Pokémon & forms → Import Pokémon JSON/ZIP and choose a portable package. Review additions, replacements, art and mechanics before accepting.
-2. Export the editable package again if you want to share it or return edits to the source design files.
-3. For exact pristine Emerald Expansion 1.17.2: open Engine & source, attach the matching source archive, choose Pokémon, select the intended species and confirm a fresh game. Review the allocated IDs and National Dex numbers.
-4. Export the reviewed source ZIP, or use Build ROM here if the pinned native compiler pack is installed. Test a fresh save and actual gameplay.
+1. Open Pokémon Workshop → Create Pokémon (guided) (or More → New portable Pokémon). Enter its name and a unique stable species key, such as myregion:creature. Choose Create Pokémon, review the draft and choose Import into project. If you already have a portable file, choose Import Pokémon JSON/ZIP instead, review the additions or replacements and import it.
+2. Open the portable design, fill the required stats, types, abilities, moves, evolutions and other fields, and choose Save Pokémon. Finish the required artwork in Sprite workshop. Resolve missing art, missing fields and unresolved species references.
+3. Save the project. To share or reuse the design, open More → Export Pokémon or line, then choose Export JSON or Export ZIP. This saves the design, not a ROM.
+4. Native installation currently requires the exact pristine Emerald Expansion 1.17.2 source archive. Open Engine & source → Import source ZIP (under More if a source is already open). Do not select a compiled .gba.
+5. Open Pokémon in Engine & source. Select up to two complete new species and tick the fresh-save confirmation. Choose Review selected Pokémon, check the allocated species IDs and National Dex numbers, then choose Queue native species.
+6. Use Export source ZIP in the build tab, or Build ROM here if the pinned compiler pack and your selected features are supported. Some custom abilities and held-item alternates require an external source build.
+7. Original encounter locations are preserved. Place the new species using matching source tools after export and rebuild as needed. Start a fresh save in the resulting ROM and test actual gameplay, including battle, Pokédex and save/Continue.
 
-- The initial reviewed native adapter refuses unsupported mechanics, art and target revisions. The exact reviewed browser app-originated ROM passed native diagnostic encounter, capture, evolution, National Dex, save and cold Continue. Physical Android deployment and other targets are not certified.
-- For a reviewed custom held-item alternate, select the new base and its alternate, choose a reviewed item in Import Pokémon, then review the shared Dex and reversible rule. Export source for an external build. No native expansion support is implied by a successful portable project import.
+- The native adapter refuses unsupported mechanics, artwork and target revisions. The exact reviewed browser app-originated ROM passed native diagnostic encounter, capture, evolution, National Dex, save and cold Continue. Physical Android deployment, arbitrary binary ROMs and other source targets are not certified.
+- For a reviewed custom held-item alternate, select the new base and its alternate in Engine & source → Pokémon, choose the reviewed held item and review the shared Dex and reversible rule. Export source for an external build. A successful project import does not imply native support.
+
+## Use a saved sprite group in a ROM
+<a id="sprite-group-install"></a>
+
+A saved sprite group is your artwork. Pick whether you want to replace an existing sprite, place an NPC or add a supported native form.
+
+**Why it works this way.** Creating a group is not the same as allocating a native species or character. Trainer portraits and walking sprites also have different purposes.
+
+1. For existing artwork, open a verified ROM, select the existing Pokémon, trainer portrait or overworld sprite in Sprite workshop, edit it and save the project. You are changing images for an existing ID.
+2. For a custom NPC, create a Character group with walking poses and choose Save group to project. In the target map, use Events → Add a character, choose the saved custom appearance, Use this NPC and save the event. Review the native placement checks.
+3. For a new form, open Pokémon Workshop from your custom Pokémon group or choose New Pokémon. Set the parent/template and complete its data and art. Save Pokémon.
+4. On the reviewed Heart & Soul 2.0.6 or Team Rocket Edition 3.04 binary only, choose Add native form to ROM export, review the spare native species slot and shared parent Pokédex entry, then Add to ROM export. Place a gift of this form if you want an obtainable test Pokémon. If no supported slot is available, stop here.
+5. For these supported binary edits, choose Export → Save playable ROM → Compile & review. Save a separate .gba and test the edited artwork, NPC or gift in-game. If you want an independent Pokémon with a new Pokédex entry, follow the portable species tutorial instead.
+
+- A native form uses a new species slot but shares its parent’s National Dex entry and seen/caught flags. Do not confuse it with the independent source species importer.
+- For a supported source artwork replacement, use Engine & source → Sprites, choose the source graphics file and matching group, view and normal or shiny variant, then Bind file. Export source and rebuild.
+- Custom groups can be kept or exported for reuse without changing a ROM. Unsupported revisions or layouts must stay drafts.
 
 ## Import and export an event as JSON
 <a id="event-json"></a>
@@ -192,7 +213,7 @@ From 4.74.8, you can switch between all nine walking poses on one canvas and a s
 3. Choose Sheet. The rows are down, up and side. Each shows standing, step 1 and step 2. Tap a pose to work on it directly.
 4. Choose Single frame for a closer view. Use the Overworld frame list to pick the pose and Ghost previous to see the preceding pose in that direction. The ghost does not export.
 5. To import a whole sheet, open File, then Import / resize picture. For 16 × 32 poses, use a 144 × 32 strip or a 48 × 96 grid with no gutters. Choose Standing poses first if the first three poses are standing down, up and sideways. Choose Grouped directions if each direction starts with its standing pose, followed by its steps. Check the preview before you choose Replace nine frames.
-6. Choose Save group to project. This saves the artwork; assigning it to an in-game NPC is a separate step.
+6. Choose Save group to project. This saves the artwork; assigning it to an in-game NPC is a separate step. For assignment and native export, follow Use a saved sprite group in a ROM.
 
 - Whole-sheet import is for custom groups. For an existing ROM sprite, use a custom copy for sheet import or replace its frames individually. Locked or layered frames are not overwritten by whole-sheet import.
 - Choose Keep the current overworld palette to match existing colours, or Extract a new palette for Overworld only to use the image colours in this view and normal or shiny variant only. All overworld poses in that variant still share one palette. This does not change a portrait or battle view.
@@ -343,7 +364,7 @@ Updating is a normal APK install over the top. Your projects stay where they are
 
 **Why it works this way.** Projects are stored on the device, not on a server, so there is nothing to sync. That also means a backup is your job.
 
-1. Download the new APK from the latest release and open it. Android installs it over the old one.
+1. Open Projects → Check for updates. Check the installed version and its release date, then review the latest release. Choose Official release to view GitHub or Download update on Android. Android asks for installation permission if needed, then confirms the update. You can also download the APK manually.
 2. Before you do anything risky, export your project from the project menu and keep the file somewhere else.
 3. If the web editor looks out of date, close and reopen it once so it picks up the new version.
 

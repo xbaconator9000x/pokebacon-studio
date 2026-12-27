@@ -25,7 +25,8 @@ final class UpdateChecker {
     static final String PACKAGE="dev.shattered.mapstudio.next";
     static final String CERT="1181de51b390457daaf04ea9c63108dc084da9597bef23bf2bc19090e1ae7add";
     static final String ROOT="https://github.com/xbaconator9000x/pokebacon-studio/releases";
-    static final String API="https://api.github.com/repos/xbaconator9000x/pokebacon-studio/releases/latest";
+    static final String API_ROOT="https://api.github.com/repos/xbaconator9000x/pokebacon-studio/releases";
+    static final String API=API_ROOT+"/latest";
     static final long MAX_APK=1024L*1024*1024;
     private final Activity activity;
     private boolean busy;
@@ -38,12 +39,17 @@ final class UpdateChecker {
     static int compare(String a,String b){int[] x=version(a),y=version(b);for(int i=0;i<3;i++)if(x[i]!=y[i])return Integer.compare(x[i],y[i]);return 0;}
     static String normalized(String tag){int[] p=version(tag);return p[0]+"."+p[1]+"."+p[2];}
     static final class Release {
-        String version,page,url,notes,digest; long size;
+        String version,page,url,notes,digest,publishedDate; long size;
     }
+    static String releaseDate(String value){
+        if(value==null||!value.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z"))return null;
+        try{return java.time.Instant.parse(value).toString().equals(value)?value.substring(0,10):null;}catch(Exception e){return null;}
+    }
+    static String dateLabel(String date){return date==null?"unavailable":date;}
     static Release readRelease(JSONObject j)throws Exception{
         if(!Boolean.FALSE.equals(j.opt("draft"))||!Boolean.FALSE.equals(j.opt("prerelease")))throw new IOException("Not a stable release");
         String tag=j.getString("tag_name");Release r=new Release();r.version=normalized(tag);
-        r.page=ROOT+"/tag/"+tag;
+        r.page=ROOT+"/tag/"+tag;r.publishedDate=releaseDate(j.optString("published_at",null));
         if(!r.page.equals(j.optString("html_url")))throw new IOException("Unexpected release page");
         r.notes=j.optString("body","");if(r.notes.length()>24000)r.notes=r.notes.substring(0,24000);
         String name="PokeBacon_Studio_v"+r.version+".apk",url=ROOT+"/download/"+tag+"/"+name;
@@ -76,6 +82,16 @@ final class UpdateChecker {
         }
         throw new IOException("Too many download redirects");
     }
+    private static Release fetchRelease(String url,AtomicBoolean cancelled)throws Exception {
+        HttpURLConnection c=request(url);
+        try{
+            c.setRequestProperty("Accept","application/vnd.github+json");
+            if(c.getResponseCode()!=200)throw new IOException("GitHub unavailable");
+            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))!=-1){if(cancelled.get()||bytes.size()+n>1024*1024)throw new IOException("Check cancelled or too large");bytes.write(chunk,0,n);}}
+            return readRelease(new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8)));
+        }finally{c.disconnect();}
+    }
     private PackageInfo installed()throws Exception{return activity.getPackageManager().getPackageInfo(PACKAGE,signatureFlags());}
     private static int signatureFlags(){return Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES;}
     private static long code(PackageInfo p){return Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;}
@@ -107,21 +123,19 @@ final class UpdateChecker {
             AtomicBoolean cancelled=new AtomicBoolean();cancellation=cancelled;
             ProgressDialog progress=ProgressDialog.show(activity,"Check for updates","Checking official GitHub releases…",true,true,d->cancelled.set(true));
             new Thread(()->{
-                Release release=null;String current=null,error=null;
-                HttpURLConnection c=null;
+                Release release=null;String current=null,error=null,installedDate=null;
                 try{
-                    current=installed().versionName;c=request(API);c.setRequestProperty("Accept","application/vnd.github+json");
-                    if(c.getResponseCode()!=200)throw new IOException("GitHub unavailable");
-                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                    try(InputStream in=c.getInputStream()){byte[] chunk=new byte[8192];int n;while((n=in.read(chunk))!=-1){if(cancelled.get()||bytes.size()+n>1024*1024)throw new IOException("Check cancelled or too large");bytes.write(chunk,0,n);}}
-                    release=readRelease(new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8)));compare(release.version,current);
+                    current=installed().versionName;release=fetchRelease(API,cancelled);
+                    if(compare(release.version,current)==0)installedDate=release.publishedDate;
+                    else if(!cancelled.get()){
+                        try{Release prior=fetchRelease(API_ROOT+"/tags/v"+normalized(current),cancelled);if(compare(prior.version,current)==0)installedDate=prior.publishedDate;}catch(Exception ignored){}
+                    }
                 }catch(Exception e){error="Could not check official GitHub releases. Check your connection and try again.";}
-                finally{if(c!=null)c.disconnect();}
-                final Release result=release;final String installedVersion=current,problem=error;
+                final Release result=release;final String installedVersion=current,problem=error,currentDate=installedDate;
                 activity.runOnUiThread(()->{busy=false;progress.dismiss();if(cancelled.get()||!active())return;
-                    if(problem!=null){message("Update check",problem,ROOT);return;}
-                    if(compare(result.version,installedVersion)<=0){message("Up to date","You are running version "+installedVersion+".",null);return;}
-                    String details="Installed: "+installedVersion+"\nAvailable: "+result.version+(result.url!=null?"\nDownload: "+String.format(Locale.ROOT,"%.1f MiB",result.size/1048576.0):"\nNo matching APK is available.")+"\n\n"+result.notes+"\n\nYour projects stay installed. Android will ask you before installing.";
+                    if(problem!=null){message("Update check",(installedVersion==null?"":"Installed: "+installedVersion+"\nRelease date: unavailable\n\n")+problem,ROOT);return;}
+                    if(compare(result.version,installedVersion)<=0){message("Up to date","You are running version "+installedVersion+".\nRelease date: "+dateLabel(currentDate),null);return;}
+                    String details="Installed: "+installedVersion+"\nRelease date: "+dateLabel(currentDate)+"\n\nAvailable: "+result.version+"\nLatest release date: "+dateLabel(result.publishedDate)+(result.url!=null?"\nDownload: "+String.format(Locale.ROOT,"%.1f MiB",result.size/1048576.0):"\nNo matching APK is available.")+"\n\n"+result.notes+"\n\nYour projects stay installed. Android will ask you before installing.";
                     AlertDialog.Builder b=new AlertDialog.Builder(activity).setTitle("Update available").setMessage(details).setNegativeButton("Not now",null).setNeutralButton("Official release",(d,w)->browser(result.page));
                     if(result.url!=null)b.setPositiveButton("Download update",(d,w)->chooseDownload(result));
                     b.show();
