@@ -466,7 +466,7 @@ try{
   q('#romSearch').value='';q('#romSearch').dispatchEvent(new Event('input'));q('#romClear').click();q('#dialog').close();
   await __releaseQA.openWorkspace('source');
  });
- await page.locator('.author-tabs summary').click();
+ await page.locator('#sourceToolsToggle').click();
  await page.locator('#sourceHexWorkspace').click();
  await page.locator('#hmaGoto').fill('0xA0');await page.locator('#hmaGo').click();
  assert.equal(await page.locator('#hmaEditAt').inputValue(),'0xA0');
@@ -713,27 +713,27 @@ try{
   const menu=await page.locator('.author-tabs .more-drop-list').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1,JSON.stringify(menu));
   await page.screenshot({path:path.join(screens,'game-maker-more-'+width+'.png')});
  }
- // Engine & source: same shape, one bottom sheet, secondary tools in More.
+ // Engine & source: slim active-tool header, separate searchable tools chooser and bottom sheet.
  for(const [width,height] of [[360,800],[412,915],[640,360]]){
   await page.setViewportSize({width,height});
   await page.evaluate(async()=>{document.querySelector('#closeDialog').click();await __releaseQA.openWorkspace('source');});
   const fit=await page.evaluate(()=>{const body=document.querySelector('#dialogBody'),sheet=document.querySelector('#sourceSheet').getBoundingClientRect();return{overflow:body.scrollWidth-body.clientWidth,left:sheet.left,right:sheet.right,top:sheet.top,bottom:sheet.bottom,buttons:document.querySelectorAll('#sourceSheet button').length};});
   assert.ok(fit.overflow<=1&&fit.left>=-1&&fit.right<=width+1&&fit.top>=0&&fit.bottom<=height+1&&fit.buttons===3,'source '+width+' '+JSON.stringify(fit));
   await page.screenshot({path:path.join(screens,'engine-source-'+width+'.png')});
-  await page.locator('.author-tabs summary').click();
-  const menu=await page.locator('.author-tabs .more-drop-list').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1,JSON.stringify(menu));
+  await page.locator('#sourceToolsToggle').click();
+  const menu=await page.locator('#sourceToolsChooser').boundingBox();assert.ok(menu.x>=0&&menu.x+menu.width<=width+1,JSON.stringify(menu));
   await page.screenshot({path:path.join(screens,'engine-source-more-'+width+'.png')});
  }
- // With source attached the tabs are chips and switching them never stacks Back history.
+ // With source attached the grouped chooser switches tools without stacking Back history.
  const {makeZip}=await import('../dist/zip.js'),enc=s=>new TextEncoder().encode(s);
  const sourceZip=Buffer.from(await new Blob([makeZip([['README.md',enc('Shiny CFRU-expansion')],['src/config.h',enc('#define ENABLE_FOLLOWER_POKEMON\n')],['scripts/make.py',enc('ROM_NAME="BPRE0.gba"')],['hooks',enc('original')],['BPRE.ld',enc('original')],['songs',enc('')],['include/constants/songs.h',enc('#define BGM_ROUTE 300')]])]).arrayBuffer());
  await page.evaluate(async()=>{document.querySelector('#closeDialog').click();await __releaseQA.openWorkspace('source');});
  await page.locator('#sourceZipInput').setInputFiles({name:'Source.zip',mimeType:'application/zip',buffer:sourceZip});
- await page.locator('[data-source-tab="features"]').waitFor({state:'visible'});
+ await page.locator('#sourceFeatureRows').waitFor({state:'visible'});
  for(const [width,height] of [[360,800],[640,360]]){
   await page.setViewportSize({width,height});
   for(const tab of ['sprites','music','build','features']){
-   await page.locator('[data-source-tab="'+tab+'"]').click();
+   await page.locator('#sourceToolsToggle').click();await page.locator('[data-source-tab="'+tab+'"]').click();
    const fit=await page.evaluate(()=>{const body=document.querySelector('#dialogBody'),sheet=document.querySelector('#sourceSheet').getBoundingClientRect();return{overflow:body.scrollWidth-body.clientWidth,top:sheet.top,bottom:sheet.bottom,buttons:document.querySelectorAll('#sourceActions button').length,back:!document.querySelector('#dialogBack').hidden};});
    assert.ok(fit.overflow<=1&&fit.top>=0&&fit.bottom<=height+1&&fit.buttons>0&&!fit.back,'source '+tab+' '+width+' '+JSON.stringify(fit));
    await page.screenshot({path:path.join(screens,'engine-source-'+tab+'-'+width+'.png')});
@@ -876,7 +876,7 @@ try{
  await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
  assert.equal(await page.locator('#sourceMapTile').inputValue(),'2');assert.equal(await page.locator('#sourceMapElevation').inputValue(),'5');assert.equal(await page.locator('[data-source-map-flag="allow_running"]').isChecked(),false);assert.equal(await page.locator('#sourceEventY').inputValue(),'1');assert.equal(await page.locator('#sourceEventProp_elevation').inputValue(),'4');assert.equal(await page.locator('#sourceEventProp_movement_range_x').inputValue(),'5');assert.equal(await page.locator('#sourceConnectionOffset').inputValue(),'-1');
  await page.locator('#sourceMapPick').selectOption('Neighbor');assert.equal(await page.locator('#sourceConnectionOffset').count(),0);assert.match(await page.locator('#sourceContent').innerText(),/Mirrored edit from Town · offset 1/);await page.locator('#sourceMapPick').selectOption('Town');
- await page.locator('[data-source-tab="build"]').click();await page.locator('#sourceExport').waitFor({state:'visible'});
+ await page.locator('#sourceReviewQuick').click();await page.locator('#sourceExport').waitFor({state:'visible'});
  const mapDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const mapZip=await mapDownload;
  const {readSourceZip}=await import('../dist/source-archive.js'),{sourceMapView}=await import('../dist/decomp-project.js');
  const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"elevation":4,"movement_range_x":5,"movement_range_y":2,"script":"Event_X"}]}\n');
@@ -892,7 +892,7 @@ try{
  assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].events[0].afterY),1);
  await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
- await page.locator('[data-source-tab="build"]').click();const rectangleDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();
+ await page.locator('#sourceReviewQuick').click();const rectangleDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();
  const rectangleFiles=await readSourceZip(new Uint8Array(fs.readFileSync(await (await rectangleDownload).path())));
  assert.deepEqual(sourceMapView(rectangleFiles,'Town').blocks,[0x3002,0x5402,0x3001,0x3402]);
  assert.equal(new TextDecoder().decode(rectangleFiles.get('data/maps/Town/map.json')),new TextDecoder().decode(exported.get('data/maps/Town/map.json')));
@@ -922,7 +922,7 @@ try{
  assert.deepEqual(await page.evaluate(()=>__releaseQA.project().sourceEngine.mapEdits[0].cells),[{at:0,before:0x3001,after:0x5402},{at:1,before:0x3402,after:0x9402},{at:2,before:0x3002,after:0x9002},{at:3,before:0x3001,after:0x9001}]);
  await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
- await page.locator('[data-source-tab="build"]').click();const fillDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();
+ await page.locator('#sourceReviewQuick').click();const fillDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();
  const filled=await readSourceZip(new Uint8Array(fs.readFileSync(await (await fillDownload).path())));assert.deepEqual(sourceMapView(filled,'Town').blocks,[0x5402,0x9402,0x9002,0x9001]);
  // Restore known pre-bucket fixture for subsequent Porymap workflows.
  await page.evaluate(()=>__releaseQA.change(()=>{__releaseQA.project().sourceEngine.mapEdits[0].cells=__releaseQA.project().sourceEngine.mapEdits[0].cells.filter(c=>c.at===0);}));
@@ -932,13 +932,13 @@ try{
  await page.evaluate(()=>__releaseQA.source().open('maps'));
  const poryCfg='# Porymap export\nbase_game_version=pokeemerald\nblock_metatile_id_mask=0x3ff\nprefabs_filepath=prefabs.json\n';
  const poryPrefab='[{"name":"One tile","width":1,"height":1,"primary_tileset":"gTileset_General","secondary_tileset":"gTileset_B","metatiles":[{"x":0,"y":0,"metatile_id":1,"collision":0,"elevation":3}],"extra":"preserve"}]\n';
- await page.locator('#sourcePorymapFile').setInputFiles({name:'porymap.project.cfg',mimeType:'text/plain',buffer:Buffer.from(poryCfg)});await page.locator('#sourcePorymapConfigSave').waitFor({state:'visible'});
+ await page.locator('#sourcePorymapFile').setInputFiles({name:'porymap.project.cfg',mimeType:'text/plain',buffer:Buffer.from(poryCfg)});await page.locator('#sourcePorymapConfigSave').waitFor({state:'attached'});await page.locator('#sourcePorymapFormats summary').click();await page.locator('#sourcePorymapConfigSave').waitFor({state:'visible'});
  await page.locator('#sourcePorymapFile').setInputFiles({name:'prefabs.json',mimeType:'application/json',buffer:Buffer.from(poryPrefab)});await page.locator('#sourceMapPrefab').waitFor({state:'visible'});
  await page.locator('#sourceMapGrid').click({position:{x:36,y:12}});await page.locator('#sourceMapPrefabStamp').click();await page.locator('#sourceMapQueue').click();
  const draft=await page.evaluate(()=>__releaseQA.project().sourceEngine);assert.equal(draft.porymapConfigText,poryCfg);assert.equal(draft.porymapPrefabsText,poryPrefab);assert.deepEqual(draft.mapEdits[0].cells,[{at:0,before:0x3001,after:0x5402},{at:1,before:0x3402,after:0x3001}]);
  await page.evaluate(()=>__releaseQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapPrefabStamp').waitFor({state:'visible'});
  const prefabDownload=page.waitForEvent('download');await page.locator('#sourcePorymapPrefabsSave').click();assert.equal(fs.readFileSync(await (await prefabDownload).path(),'utf8'),poryPrefab);
- await page.locator('[data-source-tab="build"]').click();const poryDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPory=await readSourceZip(new Uint8Array(fs.readFileSync(await (await poryDownload).path())));assert.equal(new TextDecoder().decode(exportedPory.get('porymap.project.cfg')),poryCfg);assert.deepEqual(sourceMapView(exportedPory,'Town').blocks.slice(0,2),[0x5402,0x3001]);
+ await page.locator('#sourceReviewQuick').click();const poryDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPory=await readSourceZip(new Uint8Array(fs.readFileSync(await (await poryDownload).path())));assert.equal(new TextDecoder().decode(exportedPory.get('porymap.project.cfg')),poryCfg);assert.deepEqual(sourceMapView(exportedPory,'Town').blocks.slice(0,2),[0x5402,0x3001]);
  console.log('PASS actual mobile Porymap project CFG and prefab JSON import, stamp, cold reopen, exact prefab download and source ZIP');
  await page.evaluate(()=>__releaseQA.source().open('maps'));await page.locator('#sourceMapGrid').waitFor({state:'visible'});
  await page.locator('#sourceMapGrid').click({position:{x:12,y:12}});
@@ -966,7 +966,7 @@ try{
  await page.locator('#sourcePaletteShared').check();await page.locator('#sourcePaletteQueue').click();const paletteDraft=await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetPaletteEdits[0]);assert.equal(paletteDraft.slot,1);assert.deepEqual(paletteDraft.colors[0],[16,17,18]);await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetPaletteEdits),undefined);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());
  await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('sourcePalettes'));await page.locator('#sourcePaletteSlot').waitFor({state:'visible'});await page.locator('#sourcePaletteSlot').selectOption('1');assert.equal(await page.locator('#sourcePaletteColor0').inputValue(),'#101112');
  const {parsePorymapPalette,sourceTilesetPalettes}=await import('../dist/decomp-project.js');const paletteDownload=page.waitForEvent('download');await page.locator('#sourcePaletteDownload').click();assert.deepEqual(parsePorymapPalette('palette.pal',new Uint8Array(fs.readFileSync(await (await paletteDownload).path()))).colors,paletteDraft.colors);
- await page.locator('[data-source-tab="build"]').click();const paletteZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPalette=await readSourceZip(new Uint8Array(fs.readFileSync(await (await paletteZip).path())));assert.deepEqual(sourceTilesetPalettes(exportedPalette,'Town').slots.find(s=>s.slot===1).colors,paletteDraft.colors);assert.equal(new TextDecoder().decode(exportedPalette.get('data/tilesets/primary/test/palettes/00.pal')),'JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},(_,i)=>i===0?'255 0 0':'0 0 0').join('\r\n')+'\r\n');
+ await page.locator('#sourceReviewQuick').click();const paletteZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedPalette=await readSourceZip(new Uint8Array(fs.readFileSync(await (await paletteZip).path())));assert.deepEqual(sourceTilesetPalettes(exportedPalette,'Town').slots.find(s=>s.slot===1).colors,paletteDraft.colors);assert.equal(new TextDecoder().decode(exportedPalette.get('data/tilesets/primary/test/palettes/00.pal')),'JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},(_,i)=>i===0?'255 0 0':'0 0 0').join('\r\n')+'\r\n');
  console.log('PASS actual mobile Porymap ACT bank import, source palette owner confirmation, undo/redo, cold reopen, exact JASC download and source ZIP');
 
  await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
@@ -977,7 +977,7 @@ try{
  await page.evaluate(()=>__releaseQA.undo());assert.equal(await page.evaluate(()=>__releaseQA.project().sourceEngine.tilesetBvdEdits),undefined);await page.evaluate(()=>__releaseQA.redo());await page.evaluate(()=>__releaseQA.persist());
  await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');assert.match(await page.locator('#sourceBvdSummary').innerText(),/1 changed metatile graphics records · 1 changed attribute records/);
  const downloadBvd=page.waitForEvent('download');await page.locator('#sourceBvdDownload').click();assert.deepEqual(new Uint8Array(fs.readFileSync(await (await downloadBvd).path())),bvd);
- await page.locator('[data-source-tab="build"]').click();const bvdZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedBvd=await readSourceZip(new Uint8Array(fs.readFileSync(await (await bvdZip).path())));assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='secondary').data,bvd);assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='primary').tiles,new Uint8Array(32));
+ await page.locator('#sourceReviewQuick').click();const bvdZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedBvd=await readSourceZip(new Uint8Array(fs.readFileSync(await (await bvdZip).path())));assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='secondary').data,bvd);assert.deepEqual(sourceTilesetMetatiles(exportedBvd,'Town').banks.find(b=>b.kind==='primary').tiles,new Uint8Array(32));
  console.log('PASS actual mobile Advance Map BVD bank import, exact source ownership, undo/redo, cold reopen, BVD download and source ZIP');
  // Individual native fields extend the same BVD bank and shared-owner transaction.
  await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
@@ -991,7 +991,7 @@ try{
  await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden);await leaveHome();
  await page.evaluate(()=>__releaseQA.source().open('sourceMetatiles'));await page.locator('#sourceBvdKind').waitFor({state:'visible'});await page.locator('#sourceBvdKind').selectOption('secondary');
  await page.locator('details:has(#sourceAttrApply) summary').click();await page.locator('#sourceAttrIndex').fill('1');await page.locator('#sourceAttrIndex').dispatchEvent('change');assert.match(await page.locator('#sourceAttrRaw').innerText(),/0x2002/);
- await page.locator('[data-source-tab="build"]').click();const attributeZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedAttributes=await readSourceZip(new Uint8Array(fs.readFileSync(await (await attributeZip).path())));
+ await page.locator('#sourceReviewQuick').click();const attributeZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const exportedAttributes=await readSourceZip(new Uint8Array(fs.readFileSync(await (await attributeZip).path())));
  assert.deepEqual(sourceTilesetMetatiles(exportedAttributes,'Town').banks.find(b=>b.kind==='secondary').data,Uint8Array.from(attributeDraft.after));
  console.log('PASS actual mobile individual native behavior/layer fields, existing BVD graphics retained, owner approval, undo/redo, cold reopen and source ZIP');
  // Static where-used includes the actual queued source map, not just the original bank.
@@ -1003,7 +1003,7 @@ try{
  assert.match(await page.locator('#sourceUsageSummary').innerText(),new RegExp((priorUsage.count+1)+' stored cells'));
  const usageDownload=page.waitForEvent('download');await page.locator('#sourceUsageDownload').click();const usage=JSON.parse(fs.readFileSync(await (await usageDownload).path(),'utf8'));
  assert.equal(usage.count,priorUsage.count+1);assert.equal(usage.globalId,2);assert.equal(usage.problems.length,0);
- await page.locator('[data-source-tab="build"]').click();const usageZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const usagesource=await readSourceZip(new Uint8Array(fs.readFileSync(await (await usageZip).path())));
+ await page.locator('#sourceReviewQuick').click();const usageZip=page.waitForEvent('download');await page.locator('#sourceExport').click();const usagesource=await readSourceZip(new Uint8Array(fs.readFileSync(await (await usageZip).path())));
  assert.deepEqual(sourceMetatileUsage(usagesource,'Town','secondary',0),usage);
  await page.evaluate(()=>__releaseQA.undo());
  console.log('PASS actual mobile statically bank-scoped native metatile where-used, queued map projection, JSON report and independent source ZIP readback');

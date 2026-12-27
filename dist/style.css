@@ -203,3 +203,19 @@ dialog{overflow:hidden;max-height:calc(100dvh - 24px)}dialog form{display:flex;f
 
 /* Local Menu Studio controls: readable swatches in portrait and landscape. */
 .menu-studio{width:100%;min-width:0;box-sizing:border-box}.menu-studio .menu-studio-preview{width:min(100%,480px);box-sizing:border-box;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:100%;margin:8px auto}.menu-studio-preview canvas{position:static;inset:auto}.menu-studio canvas{display:block;width:100%;max-width:480px;height:auto;aspect-ratio:3/2;margin:auto;touch-action:none;image-rendering:pixelated}.menu-studio .menu-studio-swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:6px;margin:8px 0}.menu-studio .menu-studio-swatches label{min-width:0;display:flex;align-items:center;justify-content:space-between;gap:2px;font-size:12px}.menu-studio .menu-studio-swatches input[type=color]{width:38px;min-width:0;min-height:32px;padding:2px}.menu-studio .field-row{display:flex;flex-wrap:wrap;gap:6px}.menu-studio .field-row label{flex:1 1 82px;min-width:0}.menu-studio .field-row input,.menu-studio select,.menu-studio textarea{max-width:100%;box-sizing:border-box}.menu-studio .chip-bar{flex-wrap:wrap}.menu-studio details{margin:10px 0;padding:6px 0}.menu-studio .hint-line{white-space:normal;overflow-wrap:anywhere}
+
+/* Sprite artwork chooser: current collection/role before contextual actions. */
+.sprite-cycle>select{flex:1 1 0;min-width:0;width:100%;margin:0}
+.sprite-context-label{font-size:13px;font-weight:650;color:var(--ink);margin:9px 0 4px}
+.sprite-context-actions{display:flex;flex-direction:column;gap:7px;margin:12px 0 4px;min-width:0}
+.sprite-context-primary{display:flex;gap:7px;min-width:0}
+.sprite-context-primary>button{flex:1;min-height:40px;min-width:0;white-space:normal}
+.sprite-context-actions>#spriteCreature{min-height:40px;white-space:normal;width:100%}
+.sprite-mobile-pane .sprite-context-more{border:1px solid var(--line);border-radius:10px;padding:0 9px}
+.sprite-context-more>summary{padding:11px 0;cursor:pointer;font-weight:650;font-size:13px;min-height:40px;box-sizing:border-box}
+.sprite-mobile-pane .sprite-context-more .sprite-heading-actions{display:flex;flex-direction:column;gap:5px;overflow:visible;padding-top:0}
+.sprite-context-more .sprite-heading-actions button{width:100%;min-height:40px;text-align:left;white-space:normal}
+.sprite-mobile-pane#sprite-mobile-browser .sprite-group-views{position:static;margin-top:5px}
+
+/* Long and duplicate names remain left-aligned with a real ellipsis. */
+.sprite-mobile-top>.sprite-mobile-title{display:block!important;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

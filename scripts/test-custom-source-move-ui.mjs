@@ -49,7 +49,7 @@ if(process.env.PB_OTHER_REVIEWED_MOVE_SOURCE){
 }
 const ui=sourceWorkshop(api);
 await ui.attach(files,'Expansion');
-$('[data-source-tab="newMove"]').click();
+$('#sourceToolsToggle').click();$('[data-source-tab="newMove"]').click();
 $('#customMovePower').value=0;
 $('#customMoveSave').click();
 assert.equal(errors.length,1);

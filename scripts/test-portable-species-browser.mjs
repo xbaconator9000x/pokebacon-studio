@@ -51,7 +51,7 @@ try{
  const other={format:'pokebacon-species-pack',version:1,species:[{key:'my-region:third',name:'Third',kind:'new',art:{}}]};
  await importFile(Buffer.from(JSON.stringify(other)),'third.json');assert.match(await page.locator('#dialogBody').innerText(),/1 new/);await page.locator('#portableApply').click();assert.equal((await projectView()).groups.length,3);
  // Start from the actual ordinary sprite group workflow, not a pre-authored package.
- await page.locator('#creatureNew').click();await page.locator('#newSpriteName').fill('Fresh Sprite');await page.getByRole('button',{name:'Create group',exact:true}).click();
+ await page.locator('#creatureSheet summary').click();await page.locator('#creatureNew').click();await page.locator('#newSpriteName').fill('Fresh Sprite');await page.getByRole('button',{name:'Create group',exact:true}).click();
  await page.locator('#spriteCanvas').waitFor();await page.locator('#spriteCanvas').click({position:{x:20,y:20}});
  await page.locator('.sprite-mobile-title').click();await page.locator('#spriteCreature').click();await page.locator('#creatureName').waitFor();
  await page.locator('#creatureStat0').fill('61');await page.locator('summary[aria-label="More Pokémon tools"]').click();

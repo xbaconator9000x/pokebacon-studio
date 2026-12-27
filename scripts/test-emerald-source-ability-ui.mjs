@@ -28,7 +28,7 @@ try{
  await ui.attach(files,'Expansion.zip');
  const tab=w.document.querySelector('[data-source-tab="abilities"]');
  assert(tab,'The pinned source exposes the verified Ability rules tab');
- tab.click();
+ $('#sourceToolsToggle').click();tab.click();
  $('#sourceFluffyRecipe').value='0';$('#sourceFluffyRecipe').onchange();
  assert.match($('#sourceAbilityPreview').textContent,/Water: 50% ranged \/ 25% contact/);
  $('#sourceBindFluffy').onclick();

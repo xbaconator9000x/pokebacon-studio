@@ -17,7 +17,7 @@ const api={project:()=>project,session:()=>null,esc:s=>String(s).replaceAll('&',
 const files=new Map(['Makefile','src/main.c','include/global.h','include/config/battle.h','data/layouts/layouts.json',SOURCE_MOVE_TABLE,...SOURCE_MOVE_EFFECT_RUNTIME.map(x=>x[0]),...CUSTOM_MOVE_GUARDS.map(x=>x[0])].map(p=>[p,new Uint8Array(fs.readFileSync(path.join(engine,p)))]));
 const ui=sourceWorkshop(api);
 await ui.attach(files,'Expansion');
-$('[data-source-tab="moves"]').click();
+$('#sourceToolsToggle').click();$('[data-source-tab="moves"]').click();
 $('#sourceMoveSearch').value='scratch';
 $('#sourceMoveSearch').dispatchEvent(new w.Event('input'));
 assert.equal($('#sourceMovePick').value,'MOVE_SCRATCH');
