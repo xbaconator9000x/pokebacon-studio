@@ -15,7 +15,12 @@ const STOCK_SUMMARY='src/pokemon_summary_screen.c',STOCK_IV_EV_ID=STOCK_SUMMARY+
 const SAFARI_ID=SAFARI+'::POKEBACON_SAFARI_STEPS',FISHING_ID=FISHING+'::POKEBACON_SIMPLE_FISHING';
 const SAFARI_BALLS_ID=SAFARI+'::POKEBACON_SAFARI_BALLS',SAFARI_FEE_ID=SAFARI+'::POKEBACON_SAFARI_FEE';
 const FR_SAFARI_SCRIPTS='data/maps/FuchsiaCity_SafariZone_Entrance/scripts.inc',FR_SAFARI_TEXT='data/maps/FuchsiaCity_SafariZone_Entrance/text.inc';
+const BATTLE_UTIL='src/battle_util.c',NEW_GAME='src/new_game.c';
+const OBEDIENCE_LEVELS=[10,30,50,70],OBEDIENCE_IDS=OBEDIENCE_LEVELS.map((_,i)=>BATTLE_UTIL+'::POKEBACON_OBEDIENCE_BADGE_'+(i*2));
+const START_MONEY=NEW_GAME+'::POKEBACON_STARTING_MONEY';
 const definitions={
+ ...Object.fromEntries(OBEDIENCE_IDS.map((id,i)=>[id,{id,path:BATTLE_UTIL,name:id.split('::')[1],label:'Traded Pokémon obedience level ('+(i===0?'before second Gym badge':'after Gym badge '+(i*2))+')',category:'Battle & progression',type:'number',min:1,max:100,locked:false,description:'Reviewed stock FireRed/Emerald source. Guaranteed obedience up to this level for traded Pokémon at this badge milestone; above it, native disobedience logic still applies. Set to 100 for unrestricted level. Original trainer, eighth badge, special encounter and battle type rules stay unchanged. Each milestone is independent; choose increasing levels for usual progression. Rebuild to apply.'}])),
+ [START_MONEY]:{id:START_MONEY,path:NEW_GAME,name:'POKEBACON_STARTING_MONEY',label:'Starting money for new games',category:'Starting options',type:'number',min:0,max:999999,locked:false,description:'Reviewed stock FireRed/Emerald source. Set the initial wallet amount for new saves only. Existing saves, trainer rewards and shops are untouched. Rebuild to apply.'},
  [BIKE_INDOORS]:{id:BIKE_INDOORS,path:OVERWORLD,name:'POKEBACON_BIKE_INDOORS',label:'Ride bicycles indoors (override map setting)',category:'World & travel',type:'boolean',locked:false,description:'Reviewed stock FireRed/Emerald source. Allows using and retaining a bicycle on indoor maps. Water, blocked tiles, rails, other map restrictions and bicycle ownership stay unchanged. Rebuild to apply.'},
  [FLY_EARLY]:{id:FLY_EARLY,path:PARTY_MENU,name:'POKEBACON_FLY_WITHOUT_BADGE',label:'Use Fly before its Gym badge',category:'World & travel',type:'boolean',locked:false,description:'Reviewed stock FireRed/Emerald source. Removes only Fly’s field-use badge check, not other HM checks. Still requires a Pokémon knowing Fly, an allowed departure map and the native destination rules. Does not award badges. Rebuild to apply.'},
  [MIRAGE_RATE]:{id:MIRAGE_RATE,path:MIRAGE,name:'POKEBACON_MIRAGE_DAILY_BONUS',label:'Mirage Island extra daily chance (%)',category:'World & travel',type:'number',min:0,max:100,locked:false,description:'Reviewed stock Emerald source. 0 keeps normal party personality matching; 100 always appears. Extra chance uses the existing daily seed (no reroll on map entry), and original matching still works. Rebuild to apply.'},
@@ -99,6 +104,42 @@ function travelAnchor(files,engine,id){
  if(!bodyFingerprint(stock,len,crc))return null;
  const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
  return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>fmt(v?stock.replace(old,next):stock)};
+}
+
+// Source counterpart to verified compiled global game rules. Only the four
+// badge milestone constants and new-save wallet literal are writable. Check
+// complete native functions after restoring edited literals to stock, so our
+// own prior changes are reversible but altered surrounding logic is refused.
+function progressionAnchor(files,engine,id){
+ if(!['pokefirered','pokeemerald'].includes(engine))return null;
+ const em=engine==='pokeemerald',money=id===START_MONEY;
+ const a=travelBody(files,money?NEW_GAME:BATTLE_UTIL,money?'void NewGameInitData(void)':'u8 IsMonDisobedient(void)');
+ if(!a)return null;
+ let stock,value,i=-1;
+ if(money){
+  const pattern=/^    SetMoney\(&gSaveBlock1Ptr->money, (0|[1-9][0-9]{0,5})\);$/gm;
+  const matches=[...a.body.matchAll(pattern)];
+  if(matches.length!==1)return null;
+  value=Number(matches[0][1]);stock=a.body.replace(pattern,'    SetMoney(&gSaveBlock1Ptr->money, 3000);');
+  // Recognize the existing Studio National Mode edit without overwriting it.
+  const national='    EnableNationalPokedex(); // PokeBacon: new games start in National Mode\n';
+  if(stock.endsWith(national+'}'))stock=stock.slice(0,-national.length-1)+'}';
+  if(!bodyFingerprint(stock,em?1647:1364,em?0xa5f715e6:0x2545413e))return null;
+ }else{
+  i=OBEDIENCE_IDS.indexOf(id);if(i<0)return null;
+  const helper=travelBody(files,BATTLE_UTIL,'static bool32 IsBattlerModernFatefulEncounter(u8 '+(em?'battler':'battlerId')+')');
+  if(!helper||!bodyFingerprint(helper.body,em?484:494,em?0x6fb1c681:0xc16103c4))return null;
+  const pattern=/^([ ]{8,12}obedienceLevel = )([1-9][0-9]?|100);$/gm;
+  const matches=[...a.body.matchAll(pattern)];
+  if(matches.length!==4)return null;
+  value=Number(matches[i][2]);let j=0;stock=a.body.replace(pattern,(_,prefix)=>prefix+OBEDIENCE_LEVELS[j++]+';');
+  if(!bodyFingerprint(stock,em?4745:4249,em?0xe502115a:0x687d31c4))return null;
+ }
+ const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>{
+  if(money)return fmt(a.body.replace(/(SetMoney\(&gSaveBlock1Ptr->money, )(0|[1-9][0-9]{0,5})(\);)/,(_,prefix,_old,suffix)=>prefix+v+suffix));
+  let j=0;return fmt(a.body.replace(/^([ ]{8,12}obedienceLevel = )([1-9][0-9]?|100);$/gm,(all,prefix)=>j++===i?prefix+v+';':all));
+ }};
 }
 
 // Use the existing persisted daily value, not Random() at each map entry.
@@ -470,7 +511,7 @@ function natureGlobalAnchor(files,engine){
  if(depth!==0||at<0)return null;
  return {original,value,apply:v=>{const out=lines.slice();out[at]=out[at].replace(/(P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+)(TRUE|FALSE)/,(_,prefix)=>prefix+(v?'TRUE':'FALSE'));return out.join('\n');}};
 }
-const anchor=(id,files,engine)=>id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+const anchor=(id,files,engine)=>id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
