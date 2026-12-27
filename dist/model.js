@@ -125,7 +125,7 @@ export function usedAssetIds(project) {
     for(const g of m.gates||[]){ids.add(g.closedAssetId);if(g.openAssetId)ids.add(g.openAssetId);}
     if (m.reference) ids.add(m.reference.assetId);
   }
-  for(const page of project.worldMapStudio?.pages||[])if(page.backgroundAssetId)ids.add(page.backgroundAssetId);
+  for(const page of project.worldMapStudio?.pages||[])for(const id of [page.backgroundAssetId,page.cursorAssetId,page.playerAssetId,...page.markers.map(m=>m.assetId)])if(id)ids.add(id);
   return ids;
 }
 export function snapshot(project) { return JSON.stringify({name: project.name, activeMapId: project.activeMapId, maps: project.maps, links: project.links,sourceEngine:project.sourceEngine||undefined,authoring:project.authoring||undefined,abilityStudio:project.abilityStudio||undefined,terrainSets:project.terrainSets||[],prefabs:project.prefabs||[],roomStyles:project.roomStyles||[],wallStyles:project.wallStyles||[],gateStyles:project.gateStyles||[],buildingTemplates:project.buildingTemplates||[],interiorTemplates:project.interiorTemplates||[],romEdits:project.romEdits||{},textEdits:project.textEdits||{},regionMaps:project.regionMaps||{},worldMapStudio:project.worldMapStudio||undefined,travelEdits:project.travelEdits||{},tilesetAnimations:project.tilesetAnimations||{},doorAnimations:project.doorAnimations||{},cryEdits:project.cryEdits||{},hmRules:project.hmRules||undefined,developer:project.developer||{enabled:false},questFlags:project.questFlags||[],questToken:project.questToken||0,spriteStudio:project.spriteStudio||{version:1,groups:[],palettes:[],drafts:{}}}); }
