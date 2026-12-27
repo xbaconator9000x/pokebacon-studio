@@ -23,6 +23,7 @@ including CRLF, independent edit ordering, invalid/mismatched source refusal,
 and exact reversal. Production source-project import/export/ZIP/reimport on
 these three exact source components inside a minimal source project envelope
 verified 45 balls, 1,200 admission and 730 steps. Only the three original
-components changed. Actual source build, native dialogue rendering and gameplay
-are unverified. No Emerald Expansion, other compiled ROM profile or physical
+components changed. Actual mobile app at 412×915 and landscape: search, edit all three settings,
+rotate, cold IndexedDB reopen, download source ZIP, and reimport passed.
+Actual source build, native dialogue rendering and gameplay are unverified. No Emerald Expansion, other compiled ROM profile or physical
 device support is inferred.
