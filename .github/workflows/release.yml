@@ -1,8 +1,12 @@
 name: Release
-# Manual only. Builds the Android APK from main, signs it with the original
+# One-shot automatic v4.77.0 release; other versions remain manual. Signs with the original
 # release key held in repository secrets, refuses to publish unless the signing
 # certificate matches the pinned original, then creates the GitHub release.
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'release-notes/v4.77.0.md'
   workflow_dispatch:
     inputs:
       version:
@@ -21,10 +25,11 @@ jobs:
     timeout-minutes: 30
     env:
       PINNED_CERT_SHA256: 1181de51b390457daaf04ea9c63108dc084da9597bef23bf2bc19090e1ae7add
-      VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -33,21 +38,52 @@ jobs:
           distribution: temurin
           java-version: 17
       - name: Check version and tag
+        id: release_version
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          PREVIOUS_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          case "$VERSION" in (*[!0-9.]*|'') echo "Version must be digits and dots only."; exit 1;; esac
-          test "$(node -p "require('./package.json').version")" = "$VERSION" || { echo "package.json version does not match $VERSION"; exit 1; }
-          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "Release v$VERSION already exists."; exit 1; fi
+          VERSION="$(node -p "require('./package.json').version")"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "package.json must use a numeric three-part release version."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            test -n "$PREVIOUS_SHA"
+            if [ "$VERSION" != 4.77.0 ] || ! git diff --diff-filter=A --name-only "$PREVIOUS_SHA" "$GITHUB_SHA" -- release-notes/v4.77.0.md | grep -Fxq release-notes/v4.77.0.md; then
+              echo "Not the new v4.77.0 release-note addition; nothing to release."
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            test -f "release-notes/v4.77.0.md"
+          else
+            test "$VERSION" = "$REQUESTED_VERSION" || { echo "package.json version does not match requested version."; exit 1; }
+          fi
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; no changes."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git show-ref --verify --quiet "refs/tags/v$VERSION"; then
+            test "$(git rev-list -n1 "v$VERSION")" = "$GITHUB_SHA" || { echo "Existing tag points to a different commit."; exit 1; }
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
       - name: Run checks
+        if: steps.release_version.outputs.publish == 'true'
         run: |
           node scripts/qa-source-gate.mjs
           node scripts/check-feature-audit.mjs
           npm test
       - name: Install Android build tools
+        if: steps.release_version.outputs.publish == 'true'
         run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Build unsigned APK
+        if: steps.release_version.outputs.publish == 'true'
         run: ANDROID_SDK_ROOT="$ANDROID_HOME" python3 android/build.py --unsigned
       - name: Sign and verify
+        if: steps.release_version.outputs.publish == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.POKEBACON_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.POKEBACON_KEYSTORE_PASSWORD }}
@@ -66,6 +102,7 @@ jobs:
           grep -q "certificate SHA-256 digest: $PINNED_CERT_SHA256" "$RUNNER_TEMP/verify.txt" || { echo "Signing certificate does not match the pinned original. Not publishing."; exit 1; }
           echo "APK=$OUT" >> "$GITHUB_ENV"
       - name: Create release
+        if: steps.release_version.outputs.publish == 'true'
         run: |
           set -euo pipefail
           NOTES="release-notes/v${VERSION}.md"
