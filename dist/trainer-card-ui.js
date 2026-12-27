@@ -108,14 +108,14 @@ export function trainerCardEditor(api) {
     }).join("");
     api.modal.replace(
       "Trainer Card",
-      `<div class="bag-art screen-editor"><div class="chip-bar"><button type="button" id="cardBadges">Edit badges</button></div>
-<div class="screen-stage"><div class="screen-frame"><canvas id="cardCanvas" width="${WIDTH}" height="${HEIGHT}" aria-label="Trainer Card window positions from your ROM"></canvas><canvas id="cardOverlay" width="960" height="640" data-tool="windows"></canvas></div></div>
-<div class="bag-tools"><button type="button" id="cardUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="cardRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="cardGrid" aria-pressed="${grid}" class="${grid ? "active" : ""}">8 px grid</button></div>
+      `<div class="bag-art screen-editor layout-font-editor">
+<div class="layout-preview-column"><div class="screen-stage"><div class="screen-frame"><canvas id="cardCanvas" width="${WIDTH}" height="${HEIGHT}" aria-label="Trainer Card window positions from your ROM"></canvas><canvas id="cardOverlay" width="960" height="640" data-tool="windows"></canvas></div></div>
+<div class="bag-tools"><button type="button" id="cardUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="cardRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="cardGrid" aria-pressed="${grid}" class="${grid ? "active" : ""}">8 px grid</button></div></div><div class="layout-controls-column"><div class="chip-bar"><button type="button" id="cardBadges">Edit badges</button></div>
 <div class="chip-bar"><select id="cardPart" aria-label="Window to drag">${PARTS.map(([id, label]) => `<option value="${id}" ${id === part ? "selected" : ""}>Drag: ${label}</option>`).join("")}</select></div>
 <div class="screen-windows">${fields}<p class="ui-note">Numbers are in 8-pixel tiles. The card text moves as one block and has very little room to move.</p></div>
 <div class="chip-bar"><button type="button" id="cardReset" ${trainerCardEditCount(saved()) ? "" : "disabled"}>Restore original</button></div>
 <button type="button" id="cardSaveROM" class="primary">Save ROM copy with my card</button>
-<p class="ui-note">The two positions come from your ROM. The card artwork, heading and player picture are stand-ins, and the words are placed as on the standard ${GAMES[card.game].name} card, in ${rom.text ? "your ROM’s" : "the standard"} text colours.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Check the result in Playtest.</p></div>`,
+<p class="ui-note">The two positions come from your ROM. The card artwork, heading and player picture are stand-ins, and the words are placed as on the standard ${GAMES[card.game].name} card, in ${rom.text ? "your ROM’s" : "the standard"} text colours.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."} Check the result in Playtest.</p></div></div>`,
       null,
       "Done",
     );

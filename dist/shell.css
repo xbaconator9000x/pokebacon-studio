@@ -570,3 +570,15 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .engine-rule-row>button>span{min-width:0}
 .engine-rule-row small,.engine-unavailable-row small{display:block;margin-top:4px;color:var(--muted);overflow-wrap:anywhere}
 .engine-unavailable-row{padding:9px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+
+/* Fit the three layout preview canvases on short landscape screens instead
+   of clipping the 240×160 picture inside a tall stage. Use the available
+   width for controls while the actual preview remains in view. */
+.layout-font-editor .layout-preview-column,.layout-font-editor .layout-controls-column{display:contents}
+@media(orientation:landscape) and (max-height:540px){
+ .layout-font-editor{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:12px;max-width:none;align-items:start}
+ .layout-font-editor .layout-preview-column,.layout-font-editor .layout-controls-column{display:block;min-width:0}
+ .layout-font-editor .layout-preview-column{position:sticky;top:0}
+ .layout-font-editor .screen-stage:not(.zoomed){width:min(100%,81dvh);max-height:none;margin-inline:auto}
+ .layout-font-editor .screen-stage:not(.zoomed) .screen-frame{width:100%}
+}

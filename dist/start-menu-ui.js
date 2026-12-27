@@ -2,7 +2,8 @@
  * Emerald, recolour its window frames. */
 import { digestBytes } from "./playtest-core.js";
 import { editsFor } from "./game-edits.js";
-import { findGameFonts, chooseFonts, glyphCode } from "./bag-screen.js";
+import { readRomAssets } from "./ui-rom-assets.js";
+import { glyphPixels } from "./ui-game-assets.js";
 import { STAND_IN_FONT, STAND_IN_FRAME } from "./ui-gba.js";
 import { findTextColours } from "./ui-text-colours.js";
 import {
@@ -24,44 +25,20 @@ export async function saveStartMenuROM(api, reader, name, edit) {
 // The game's own glyphs when the ROM stores them in a form we read, otherwise
 // the stand-in pixel font.
 export function glyphSource(bytes) {
-  const fonts = chooseFonts(findGameFonts(bytes));
-  if (fonts) {
-    const font = fonts.heading || fonts.body;
-    return {
-      own: true,
-      glyphs(text) {
-        const pixels = [];
-        let left = 0;
-        for (const c of text) {
-          const glyph = glyphCode(c), width = bytes[font.address + glyph];
-          for (let y = 0; y < 16; y++)
-            for (let x = 0; x < width; x++) {
-              const at = font.address + 0x200 + glyph * 64 + (y >> 3) * 32 + (x >> 3) * 16 + (y & 7) * 2;
-              const v = ((bytes[at] | (bytes[at + 1] << 8)) >>> (14 - 2 * (x & 7))) & 3;
-              if (v === 1 || v === 2) pixels.push([left + x, y, v === 1 ? 1 : 2]);
-            }
-          left += width;
-        }
-        return { width: left, pixels };
-      },
-    };
-  }
+  // Use the same normal-font recogniser as Interface Designer. FireRed's
+  // widths follow the glyphs; a width-before-only scan can mistake adjacent
+  // glyph data for a font and render sliced letters. Unknown fonts use a
+  // labelled stand-in rather than claiming native lettering.
+  const native = readRomAssets(bytes)?.font;
+  const font = native || STAND_IN_FONT;
+  const width = text => [...text].reduce((sum, char) => {
+    let code = font.charmap.get(char) ?? font.charmap.get("?") ?? 0;
+    if (code >= (font.sheet.height / 16) * 16 || code >= font.widths.length) code = 0;
+    return sum + Math.min(16, font.widths[code]);
+  }, 0);
   return {
-    own: false,
-    glyphs(text) {
-      const pixels = [], { sheet, widths, charmap } = STAND_IN_FONT;
-      let left = 0;
-      for (const c of text) {
-        const code = charmap.get(c) ?? charmap.get("?");
-        for (let y = 0; y < 16; y++)
-          for (let x = 0; x < widths[code]; x++) {
-            const v = sheet.pixels[(((code / 16) | 0) * 16 + y) * sheet.width + (code % 16) * 16 + x];
-            if (v) pixels.push([left + x, y, v]);
-          }
-        left += widths[code];
-      }
-      return { width: left, pixels };
-    },
+    own: !!native,
+    glyphs(text) { return { width: width(text), pixels: glyphPixels(font, text) }; },
   };
 }
 
@@ -173,9 +150,9 @@ export function startMenuEditor(api) {
     };
     api.modal.replace(
       "Start menu",
-      `<div class="bag-art screen-editor">
-<div class="screen-stage"><div class="screen-frame"><canvas id="startCanvas" width="${WIDTH}" height="${HEIGHT}" aria-label="Start menu from your ROM"></canvas><canvas id="startOverlay" width="960" height="640" data-tool="windows"></canvas></div></div>
-<div class="bag-tools"><button type="button" id="startUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="startRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="startGrid" aria-pressed="${grid}" class="${grid ? "active" : ""}">8 px grid</button></div>
+      `<div class="bag-art screen-editor layout-font-editor">
+<div class="layout-preview-column"><div class="screen-stage"><div class="screen-frame"><canvas id="startCanvas" width="${WIDTH}" height="${HEIGHT}" aria-label="Start menu from your ROM"></canvas><canvas id="startOverlay" width="960" height="640" data-tool="windows"></canvas></div></div>
+<div class="bag-tools"><button type="button" id="startUndo" aria-label="Undo" ${undo.length ? "" : "disabled"}>↶</button><button type="button" id="startRedo" aria-label="Redo" ${redo.length ? "" : "disabled"}>↷</button><button type="button" id="startGrid" aria-pressed="${grid}" class="${grid ? "active" : ""}">8 px grid</button></div></div><div class="layout-controls-column">
 <div class="screen-windows"><fieldset><legend>Menu window</legend>${field("left", "Across")}${field("top", "Down")}${field("width", "Wide")}</fieldset><p class="ui-note">Numbers are in 8-pixel tiles. Drag the menu to move it; its text and cursor move with it. It can be made narrower but not wider.${GAMES[menu.game].tall === 18 ? " The full Emerald menu fills the screen’s height, so it cannot move down." : ""}</p></div>
 ${
   colours
@@ -186,7 +163,7 @@ ${
 }
 <div class="chip-bar"><button type="button" id="startReset" ${startMenuEditCount(saved()) ? "" : "disabled"}>Restore original</button></div>
 <button type="button" id="startSaveROM" class="primary">Save ROM copy with my menu</button>
-<p class="ui-note">The position comes from your ROM’s own code. The map behind is a stand-in, and ${rom.text ? "the text colours are from your ROM" : "the text colours are the standard ones"}.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${menu.frames ? "" : " The window border is a stand-in."} Check the result in Playtest.</p></div>`,
+<p class="ui-note">The position comes from your ROM’s own code. The map behind is a stand-in, and ${rom.text ? "the text colours are from your ROM" : "the text colours are the standard ones"}.${rom.font.own ? "" : " The lettering is a stand-in because this ROM’s font could not be read."}${menu.frames ? "" : " The window border is a stand-in."} Check the result in Playtest.</p></div></div>`,
       null,
       "Done",
     );

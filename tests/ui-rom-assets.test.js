@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import {createHash} from "node:crypto";
 import { readRomAssets } from "../dist/ui-rom-assets.js";
+import { glyphSource } from "../dist/start-menu-ui.js";
 import { glyphPixels } from "../dist/ui-game-assets.js";
 import { findGameFonts } from "../dist/bag-screen.js";
 
@@ -47,6 +50,9 @@ for (const after of [false, true])
     assert.equal(font.charmap.get("("), 0x5c);
     assert.equal(font.charmap.get(" "), 0);
     assert.equal(font.lineHeight, 0);
+    const editor = glyphSource(rom({ game: after ? "BPRE" : "BPEE", after }));
+    assert.equal(editor.own, true);
+    assert.deepEqual(editor.glyphs("AB"), {width:12,pixels});
   });
 
 test("takes the shorter cut of the normal font when there is no taller one", () => {
@@ -80,9 +86,31 @@ test("anything unfamiliar is left as a stand-in", () => {
   assert.equal(readRomAssets(rom({ wide: 5, frames: 0 })), null);
   assert.equal(readRomAssets(rom({ top: 5, frames: 0 })), null);
   assert.equal(readRomAssets(rom({ wide: 5 })).font, null);
+  assert.equal(glyphSource(rom({game:"BPRE",wide:5})).own,false);
+  assert.ok(glyphSource(rom({game:"BPRE",wide:5})).glyphs("Trainer").pixels.length);
 });
 
 test("the Bag screen font search still looks after the width table by default", () => {
   assert.equal(findGameFonts(rom())[0].address, FONT);
   assert.equal(findGameFonts(rom({ after: true }), -0x8000)[0].address, FONT + 0x8000);
+});
+
+// Exact owner-supplied FireRed US 1.0: independently decode the reviewed
+// native normal glyph bank, not through the preview's chosen font helper.
+// The old width-before-only path fails this backwards-table witness.
+test("exact FireRed layout glyphs match its backward normal font bank", {skip:!process.env.PB_LAYOUT_FONT_ROM},()=>{
+ const b=new Uint8Array(fs.readFileSync(process.env.PB_LAYOUT_FONT_ROM));
+ assert.equal(createHash("sha256").update(b).digest("hex"),"3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac");
+ const source=glyphSource(b),view=new DataView(b.buffer);assert.equal(source.own,true);
+ const symbols={" ":0,"é":0x1b,":":0xf0,"₽":0xb7,".":0xad,"▶":0xef};
+ for(const word of ["TRAINER CARD","OPTION","POKéDEX","1:05","₽3000","▶BAG"]){
+  let width=0;const pixels=[];
+  for(const c of word){const code=c>="A"&&c<="Z"?0xbb+c.charCodeAt(0)-65:c>="0"&&c<="9"?0xa1+Number(c):symbols[c];assert.ok(Number.isInteger(code));
+   const w=b[0x1fb100+code];for(let y=0;y<16;y++)for(let x=0;x<w;x++){
+    const at=0x1f3100+code*64+(y>>3)*32+(x>>3)*16+(y&7)*2,v=(view.getUint16(at,true)>>(14-2*(x&7)))&3;
+    if(v===1||v===2)pixels.push([width+x,y,v]);
+   }width+=w;
+  }
+  assert.deepEqual(source.glyphs(word),{width,pixels},word);
+ }
 });
