@@ -254,7 +254,7 @@ These options change verified native game code in an exported ROM. You do not ne
 
 **Why it works this way.** Studio checks each code layout before enabling a setting. Pick the option you want, save, compile a separate ROM and test it.
 
-1. Open your compatible ROM. Go to Game workshop, then More and Engine settings.
+1. Open a compatible ROM and choose Engine settings from Game workshop Overview (or More). Search or expand a setting by its name.
 2. National Pokédex from the start: choose On and save the setting. Start a new save in the exported ROM. This does not give you the Pokédex early or change unrelated story requirements.
 3. Safari Zone step limit: enter a number from 1 to 65,535 and save. It applies on a new Safari visit, not while already playing. The admission fee, ball count and entrance text are unchanged.
 4. Simplified fishing: on supported Hoenn ROMs choose On and save. Good Rod and Super Rod no longer require repeated successful hook rounds, but the bite and timing still matter.
@@ -285,7 +285,7 @@ Enable numeric IVs and EVs in the native Pokémon Summary of a supported GBA gam
 
 **Why it works this way.** Studio only exposes the engine setting on an independently reviewed ROM revision or compatible source project.
 
-1. For a verified compiled GBA ROM: open Game data → More → Engine settings. Set Numeric IV/EV summary (native) to On and save.
+1. For a verified compiled GBA ROM: open Game data → More → Engine settings. Search IV, expand Numeric IV/EV summary (native), set On and save.
 2. Compile a separate ROM and open it in your emulator. Select a Pokémon from the party or PC, open Summary, then Skills. Press A to cycle Stats, IVs and EVs; the heading and prompt show the current view.
 3. For a reviewed Emerald Expansion source project: Engine & source → Features → Interface → Numeric IV/EV summary. Enable the switch, use Review & build to export, then rebuild using its original toolchain.
 

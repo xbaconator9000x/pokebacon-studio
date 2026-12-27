@@ -474,7 +474,7 @@ These advanced source controls are limited to reviewed Emerald Expansion layouts
 
 Verified original US layouts for National Mode and Safari steps: FireRed 1.0/1.1, LeafGreen 1.1, Emerald 1.0, Ruby 1.1 and Sapphire 1.2. Fishing is only available on the checked three Hoenn layouts. No arbitrary hacks or revisions are presumed compatible.
 
-1. Open Game workshop, then More → Engine settings. These options edit verified compiled game code, not source-only switches.
+1. Open Game workshop → Engine settings from Overview (or More). Search by a plain name such as Safari, shiny, badges or IV. Expand a verified setting to edit it; unavailable settings explain the compatible-ROM/source requirement.
 2. Switch National Pokédex from the start Off or On for a new game. The Pokédex is still handed out at the normal story event.
 3. Set Safari Zone step limit between 1 and 65,535 for new visits, and on supported Hoenn ROMs choose On for Good Rod or Super Rod fishing.
 4. On the five reviewed stock games, the native Summary controls can enable an A-button IV/EV viewer and optional red/blue nature-stat highlights. Neither changes Pokémon data. Save the individual setting, compile a separate ROM, and test. Reopen the exported ROM to inspect the value or restore the original settings.

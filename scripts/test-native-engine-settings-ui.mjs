@@ -26,12 +26,12 @@ try{
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>globalThis.__ready,{},{timeout:30000});
  await page.locator('#gameEngineSettings').click();
  const supported=await page.evaluate(()=>__nativeQA.source().filter(r=>['national-mode-new-game','safari-steps','simple-fishing'].includes(r.id)));assert.ok(supported.find(r=>r.id==='national-mode-new-game'));assert.ok(supported.find(r=>r.id==='safari-steps'));
- for(const row of supported){const field=page.locator('#const_'+row.id);if(row.min===0&&row.max===1)await field.selectOption('1');else await field.fill('73');await page.locator('[data-const-save="'+row.id+'"]').click();}
+ for(const row of supported){await page.locator('[data-engine-setting="'+row.id+'"] > summary').click();const field=page.locator('#const_'+row.id);if(row.min===0&&row.max===1)await field.selectOption('1');else await field.fill('73');await page.locator('[data-const-save="'+row.id+'"]').click();}
  if(process.env.PB_NATIVE_SCREENSHOT)await page.screenshot({path:process.env.PB_NATIVE_SCREENSHOT,fullPage:true});
  await page.evaluate(()=>__nativeQA.reopen());
  for(const row of supported)assert.equal(await page.locator('#const_'+row.id).inputValue(),row.min===0?'1':'73');
  const result=await page.evaluate(()=>__nativeQA.compile());assert.equal(result.integrity,true);
  for(const row of supported)assert.equal(result.settings.find(x=>x.id===row.id).value,row.min===0?1:73);
- await page.locator('[data-const-reset="safari-steps"]').click();assert.equal(await page.locator('#const_safari-steps').inputValue(),String(supported.find(x=>x.id==='safari-steps').value));
+ await page.locator('[data-engine-setting="safari-steps"] > summary').click();await page.locator('[data-const-reset="safari-steps"]').click();assert.equal(await page.locator('#const_safari-steps').inputValue(),String(supported.find(x=>x.id==='safari-steps').value));
  assert.deepEqual(await page.evaluate(()=>__nativeQA.errors),[]);assert.deepEqual(errors,[]);console.log('PASS mobile engine settings: overview navigation, toggle/numeric entry, project reopen, real ROM compile, native reimport and restore.');
 }finally{await browser.close();server.close();}
