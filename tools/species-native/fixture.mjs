@@ -53,3 +53,99 @@ if(process.argv.includes('--source-export')){
  if(process.env.PB_EXPORT_DIR){for(const [p,b] of out.files){const dest=path.join(process.env.PB_EXPORT_DIR,p);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b);}}
 }
 console.log(JSON.stringify({species:compiled.species,changed:compiled.changes.size,limitations:compiled.limitations}));
+if(process.argv.includes('--portable-ability')){
+ const {default:assert}=await import('node:assert/strict');
+ const {sourceText,sourceBytes}=await import('../../dist/source-archive.js');
+ const {prepareSourceExport,makeSourceSettings}=await import('../../dist/source-project.js');
+ const {nativeBuildProblem}=await import('../../dist/reviewed-native-build.js');
+ const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h','include/constants/pokemon.h','src/battle_util.c','src/battle_main.c','include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h'];
+ for(const p of paths)files.set(p,new Uint8Array(fs.readFileSync(path.join(root,p))));
+ const draft=structuredClone(exported);
+ const rule=(effect,parameter,target)=>({when:'move_used',condition:'sound_attack',effect,parameter,value:1,target});
+ const sound={key:'fixture:resonance',name:'Resonant',description:'Sound cuts through.',rules:[rule('change_move_type','primary_type','self'),rule('skip_accuracy','','self'),rule('bypass_soundproof','','enemy')]};
+ draft.species[0].abilityDesigns=[sound];draft.species[0].abilities.primary={custom:sound.key};
+ draft.species[1].abilityDesigns=[structuredClone(sound)];draft.species[1].abilities.secondary={custom:sound.key};draft.species[1].abilities.hidden={custom:sound.key};
+ const reopen={assets:[],maps:[],spriteStudio:{version:1,groups:[],palettes:[],drafts:{}}};
+ applySpeciesPack(reopen,JSON.parse(speciesPackJSON(draft)));
+ const reopened=JSON.parse(JSON.stringify(reopen)), roundtrip=exportSpeciesPack(reopened.spriteStudio.groups);
+ assert.deepEqual(roundtrip.species[0].abilities.primary,{custom:sound.key});
+ assert.deepEqual(roundtrip.species[1].abilityDesigns[0].rules,JSON.parse(speciesPackJSON(draft)).species[1].abilityDesigns[0].rules);
+ const settings=makeSourceSettings('pokeemerald','source-'+'a'.repeat(64),'Reviewed');
+ settings.nativeSpecies={keys:draft.species.map(r=>r.key),confirmedNewGame:true};
+ const out=prepareSourceExport(files,settings,{...reopened,sourceEngine:settings});
+ const read=(f,p)=>sourceText(f.get(p));
+ const symbol='ABILITY_POKEBACON_CUSTOM';
+ assert.deepEqual(out.report.nativeSpecies.customAbility,{key:sound.key,name:sound.name,symbol,bindings:[{species:'fixture:pbseed',slot:'primary'},{species:'fixture:pbloom',slot:'secondary'},{species:'fixture:pbloom',slot:'hidden'}]});
+ const sp=read(out.files,'src/data/pokemon/species_info.h');
+ assert.match(sp,/\.abilities = \{ ABILITY_POKEBACON_CUSTOM, ABILITY_NONE, ABILITY_CHLOROPHYLL \}/);
+ assert.match(sp,/\.abilities = \{ ABILITY_OVERGROW, ABILITY_POKEBACON_CUSTOM, ABILITY_POKEBACON_CUSTOM \}/);
+ for(const p of ['src/battle_main.c','src/battle_util.c','src/data/abilities.h','include/constants/abilities.h'])assert.match(read(out.files,p),new RegExp(symbol));
+ assert.match(read(out.files,'src/data/abilities.h'),/\.name = _\("Resonant"\)/);
+ assert.equal(read(out.files,'src/data/pokemon/species_info/gen_1_families.h'),read(files,'src/data/pokemon/species_info/gen_1_families.h'));
+ const changed=fn=>{const p=structuredClone(draft);fn(p);return p;};
+ const generate=p=>compileEmeraldSpeciesCandidate(files,p);
+ assert.throws(()=>generate(changed(p=>delete p.species[1].abilityDesigns)),/recipe not embedded/);
+ assert.throws(()=>generate(changed(p=>p.species[1].abilityDesigns[0].description='Different.')),/Conflicting portable ability recipe/);
+ const forge={key:'fixture:forge',name:'Forge Skin',description:'Softens contact.',rules:[
+  {when:'damage_calculation',condition:'contact',effect:'damage_multiplier',value:50,parameter:'incoming',target:'self'},
+  {when:'switch_in',condition:'always',effect:'weather',value:5,parameter:'bright_sunlight',target:'field'},
+  {...rule('skip_accuracy','','self'),condition:'non_sound_attack'},
+  {...rule('change_move_type','fire','self'),condition:'non_sound_attack'},
+ ]};
+ const multiDraft=changed(p=>{
+   p.species[0].abilityDesigns.push(forge);p.species[0].abilities.secondary={custom:forge.key};
+   p.species[1].abilityDesigns.push(structuredClone(forge));p.species[1].abilities.hidden={custom:forge.key};
+ });
+ const fresh=()=>({assets:[],maps:[],spriteStudio:{version:1,groups:[],palettes:[],drafts:{}}});
+ const both=fresh();applySpeciesPack(both,JSON.parse(speciesPackJSON(multiDraft)));
+ const starter={recipeId:'weather-host',species:'Squirtle',description:'Sets rain.'};
+ const starterRules=[{...forge.rules[1],parameter:'rain'}];
+ both.abilityStudio={abilities:[{id:starter.recipeId,name:'Rain Signal',rules:starterRules}]};
+ const restored=JSON.parse(JSON.stringify(both));
+ const run=(settings,b=restored)=>prepareSourceExport(files,settings,b);
+ const merged=run({...settings,customSourceAbility:starter});
+ assert.deepEqual(merged.report.nativeSpecies.customAbilities.map(({key,id,bindings})=>({key,id,bindings})),[
+  {key:'fixture:forge',id:321,bindings:[{species:'fixture:pbseed',slot:'secondary'},{species:'fixture:pbloom',slot:'hidden'}]},
+  {key:'fixture:resonance',id:322,bindings:[{species:'fixture:pbseed',slot:'primary'},{species:'fixture:pbloom',slot:'secondary'}]},
+ ]);
+ const mergedUtil=read(merged.files,'src/battle_util.c');
+ assert.match(mergedUtil,/case ABILITY_POKEBACON_CUSTOM:\n        case ABILITY_DRIZZLE:/);
+ assert.match(mergedUtil,/case ABILITY_POKEBACON_CUSTOM_2:\n        case ABILITY_DROUGHT:/);
+ assert.match(mergedUtil,/case ABILITY_POKEBACON_CUSTOM_2:\n    \{/);
+ assert.match(mergedUtil,/abilities\[battlerAtk\] == ABILITY_POKEBACON_CUSTOM_2 && !IsSoundMove/);
+ assert.match(mergedUtil,/abilities\[battlerAtk\] == ABILITY_POKEBACON_CUSTOM_3 && IsSoundMove/);
+ assert.match(mergedUtil,/ability = cv->abilities\[battlerAtk\];/);
+ assert.match(mergedUtil,/abilities\[ctx->battlerAtk\] == ABILITY_POKEBACON_CUSTOM_3 && IsSoundMove/);
+ assert.doesNotMatch(mergedUtil,/abilities\[ctx->battlerAtk\] == ABILITY_POKEBACON_CUSTOM_2/);
+ const mergedMain=read(merged.files,'src/battle_main.c');
+ assert.match(mergedMain,/ability == ABILITY_POKEBACON_CUSTOM_2 && !IsSoundMove[^\n]*\n +return TYPE_FIRE;/);
+ assert.match(mergedMain,/ability == ABILITY_POKEBACON_CUSTOM_3 && IsSoundMove[^\n]*\n +return types\[0\];/);
+ assert.match(read(merged.files,'src/data/pokemon/species_info/gen_1_families.h'),/ABILITY_POKEBACON_CUSTOM, ABILITY_NONE, ABILITY_RAIN_DISH/);
+ const checkRows=read(merged.files,'src/data/pokemon/species_info.h');
+ assert.match(checkRows,/abilities = \{ ABILITY_POKEBACON_CUSTOM_3, ABILITY_POKEBACON_CUSTOM_2, ABILITY_CHLOROPHYLL \}/);
+ assert.match(checkRows,/abilities = \{ ABILITY_OVERGROW, ABILITY_POKEBACON_CUSTOM_3, ABILITY_POKEBACON_CUSTOM_2 \}/);
+ const reversed=run({...settings,nativeSpecies:{...settings.nativeSpecies,keys:[...settings.nativeSpecies.keys].reverse()},customSourceAbility:starter});
+ for(const file of ['include/constants/abilities.h','src/data/abilities.h','src/battle_main.c','src/battle_util.c'])assert.deepEqual(merged.files.get(file),reversed.files.get(file));
+ const noStarter=run(settings);
+ assert.deepEqual(noStarter.report.nativeSpecies.customAbilities.map(a=>[a.key,a.id]),[['fixture:forge',320],['fixture:resonance',321]]);
+ const collision=new Map(files);collision.set('src/data/abilities.h',sourceBytes(read(files,'src/data/abilities.h')+'\n// prior symbol / drift'));
+ assert.throws(()=>compileEmeraldSpeciesCandidate(collision,multiDraft),/exact reviewed/);
+ assert.ok(!read(files,'src/battle_util.c').includes(symbol));
+ if(process.env.PB_MULTI_ABILITY_OUTPUT)for(const[p,b]of merged.files)if(b!==files.get(p)){
+   const dest=path.join(process.env.PB_MULTI_ABILITY_OUTPUT,p);
+   fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b);
+ }
+ console.log('PASS distinct portable recipes coexist with native starter ability; deterministic IDs and separate dispatch, including overlapping accuracy and move type hooks');
+ assert.throws(()=>generate(changed(p=>p.species.forEach(r=>r.abilityDesigns[0].rules[0].value=99))),/offensive|use|rule/i);
+ const drift=new Map(files);drift.set('src/battle_main.c',sourceBytes(read(files,'src/battle_main.c')+'\n// drift'));
+ assert.throws(()=>compileEmeraldSpeciesCandidate(drift,draft),/exact reviewed/);
+ const alternate=generate(changed(p=>p.species.forEach(r=>{r.abilityDesigns[0].name='Forge Skin';r.abilityDesigns[0].rules=[
+  {when:'damage_calculation',condition:'contact',effect:'damage_multiplier',value:50,parameter:'incoming',target:'self'},
+  {when:'switch_in',condition:'always',effect:'weather',value:5,parameter:'bright_sunlight',target:'field'}];})));
+ assert.match(read(alternate.changes,'src/battle_util.c'),/case ABILITY_POKEBACON_CUSTOM:/);
+ assert.match(read(alternate.changes,'src/data/abilities.h'),/"Forge Skin"/);
+ assert.equal(alternate.changes.has('src/battle_main.c'),false);
+ const {REVIEWED_NATIVE_ARCHIVE}=await import('../../dist/decomp-build/reviewed-native-tools.js');
+ assert.match(nativeBuildProblem({...settings,archiveId:REVIEWED_NATIVE_ARCHIVE},reopened),/external Emerald Expansion source build/);
+ console.log('PASS portable ability stable key/JSON reopen, primary/secondary/hidden bindings, distinct recipes, dispatch and source drift guards');
+}

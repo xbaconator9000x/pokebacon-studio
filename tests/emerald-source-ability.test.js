@@ -87,13 +87,13 @@ test('Emerald type and contact conditions compound while the direct ROM compiler
 test('The custom rainy recipe is one exact switch-in rule, optionally combined with incoming damage',async()=>{
  const {emeraldCustomAbilityPlan}=await import('../dist/emerald-source-ability.js');
  const rain={when:'switch_in',condition:'always',target:'field',effect:'weather',parameter:'rain',value:5};
- assert.deepEqual(emeraldCustomAbilityPlan([rain]),{rain:true,damage:[],factors:null});
+ assert.deepEqual(emeraldCustomAbilityPlan([rain]),{weather:'rain',damage:[],factors:null});
  const damage=rule('contact',50);
- assert.deepEqual(emeraldCustomAbilityPlan([damage,rain]),{rain:true,damage:[damage],factors:[[4096,2048],[4096,2048],[4096,2048]]});
- assert.throws(()=>emeraldCustomAbilityPlan([rain,rain]),/one unconditional switch-in rain/);
- for(const change of [{value:8},{target:'self'},{condition:'weather'},{parameter:'hail'},{effect:'stat_stage'}])
-  assert.throws(()=>emeraldCustomAbilityPlan([{...rain,...change}]),/one unconditional switch-in rain/);
- assert.throws(()=>emeraldCustomAbilityPlan([rain,{...rain,when:'turn_end',effect:'heal_percent'}]),/not supported/);
+ assert.deepEqual(emeraldCustomAbilityPlan([damage,rain]),{weather:'rain',damage:[damage],factors:[[4096,2048],[4096,2048],[4096,2048]]});
+ assert.throws(()=>emeraldCustomAbilityPlan([rain,rain]),/one unconditional switch-in weather/);
+ for(const change of [{value:8},{target:'self'},{condition:'weather'},{parameter:'strong_winds'},{effect:'stat_stage'}])
+  assert.throws(()=>emeraldCustomAbilityPlan([{...rain,...change}]),/one unconditional switch-in weather/);
+ assert.throws(()=>emeraldCustomAbilityPlan([rain,{...rain,when:'turn_end',effect:'heal_percent'}]),/one supported end-turn/);
  assert.throws(()=>emeraldAbilityFactors([rain]),/event effects are not supported/);
 });
 
@@ -122,4 +122,60 @@ test('Pinned Emerald rain-only custom ability hooks the stock dispatcher, never 
  changed.set(EMERALD_ABILITY_PATH,sourceBytes(old.replace('case ABILITY_DRIZZLE:', 'case ABILITY_DRIZZLE: /* drift */')));
  assert.throws(()=>applyEmeraldCustomAbility(changed,'pokeemerald',binding,rainy,files),/reviewed Emerald Expansion weather dispatcher/);
  assert.throws(()=>applyEmeraldCustomAbility(unsupported,'pokeemerald',binding,rainy,files),/reviewed Emerald Expansion weather dispatcher/);
+});
+
+test('Drought template is one exact new-ability weather rule, cannot mix with another weather', async()=>{
+ const {ABILITY_TEMPLATES}=await import('../dist/effect-recipes.js');
+ const {emeraldCustomAbilityPlan}=await import('../dist/emerald-source-ability.js');
+ const [sun]=ABILITY_TEMPLATES.drought.rules;
+ const rain=ABILITY_TEMPLATES.drizzle.rules[0];
+ assert.deepEqual(emeraldCustomAbilityPlan([sun]), {weather:'bright_sunlight',damage:[],factors:null});
+ const damage=rule('contact',50);
+ assert.deepEqual(emeraldCustomAbilityPlan([sun,damage]), {weather:'bright_sunlight',damage:[damage],factors:[[4096,2048],[4096,2048],[4096,2048]]});
+ for(const rules of [[rain,sun],[sun,rain],[sun,sun],[{...sun,value:8}],[{...sun,parameter:'strong_winds'}],[{...sun,parameter:'__proto__'}]])
+  assert.throws(()=>emeraldCustomAbilityPlan(rules),/one unconditional switch-in/);
+});
+test('Exact source export adds Drought dispatch without replacing its IDs or giving Orichalcum Pulse', {skip:!process.env.PB_ABILITY_EXPANSION},async()=>{
+ const {ABILITY_TEMPLATES}=await import('../dist/effect-recipes.js');
+ const {supportsEmeraldSwitchWeather}=await import('../dist/emerald-source-ability.js');
+ const root=process.env.PB_ABILITY_EXPANSION;
+ const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h','include/constants/pokemon.h',EMERALD_ABILITY_PATH,
+  'include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h'];
+ const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
+ const project={abilityStudio:{abilities:[{id:'solar',name:'Solar Wake',rules:ABILITY_TEMPLATES.drought.rules}]}};
+ const binding={recipeId:'solar',species:'Charmander',description:'Sets sun on switch-in.'};
+ const settings={version:1,engine:'pokeemerald',archiveId:'source-'+'a'.repeat(64),name:'Expansion',features:{},sprites:[],music:[],customSourceAbility:binding};
+ assert(supportsEmeraldSwitchWeather(files,'pokeemerald','bright_sunlight'));
+ const old=sourceText(files.get(EMERALD_ABILITY_PATH));
+ const build=prepareSourceExport(files,settings,project);
+ const now=sourceText(build.files.get(EMERALD_ABILITY_PATH));
+ assert.equal(now,old.replace('        case ABILITY_DROUGHT:', '        case ABILITY_POKEBACON_CUSTOM:\n        case ABILITY_DROUGHT:'));
+ assert.match(sourceText(build.files.get(paths[9])),/\.abilities = \{ ABILITY_POKEBACON_CUSTOM, ABILITY_NONE, ABILITY_SOLAR_POWER \}/);
+ assert.throws(()=>prepareSourceExport(files,{...settings,fluffyRecipe:'solar'},project),/event effects are not supported/);
+ const changed=new Map(files);
+ changed.set(EMERALD_ABILITY_PATH,sourceBytes(old.replace('case ABILITY_ORICHALCUM_PULSE:', 'case ABILITY_ORICHALCUM_PULSE: /* drift */')));
+ assert.equal(supportsEmeraldSwitchWeather(changed,'pokeemerald','bright_sunlight'),false);
+ assert.throws(()=>applyEmeraldCustomAbility(changed,'pokeemerald',binding,project,files),/reviewed Emerald Expansion weather dispatcher/);
+});
+
+test('Independently authored sandstorm, hail and snow compose with damage and retain stock Snow Warning logic', {skip:!process.env.PB_ABILITY_EXPANSION},async()=>{
+ const {applyEmeraldRegisteredAbilities,emeraldCustomAbilityPlan,supportsEmeraldSwitchWeather}=await import('../dist/emerald-source-ability.js');
+ const root=process.env.PB_ABILITY_EXPANSION;
+ const paths=['Makefile','src/main.c','data/layouts/layouts.json','include/global.h','include/config/battle.h','include/constants/pokemon.h',EMERALD_ABILITY_PATH,'include/constants/abilities.h','src/data/abilities.h','src/data/pokemon/species_info/gen_1_families.h','include/config/species_enabled.h'];
+ const files=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
+ const weathers=['sandstorm','hail','snow'];
+ const recipes=weathers.map((weather,i)=>({name:['Dust Wake','Ice Wake','Snow Wake'][i],description:'Changes the weather.',rules:[{when:'switch_in',condition:'always',target:'field',effect:'weather',value:5,parameter:weather},rule('contact',50)]}));
+ for(const [i,weather] of weathers.entries()){
+  assert.equal(emeraldCustomAbilityPlan(recipes[i].rules).weather,weather);
+  assert(supportsEmeraldSwitchWeather(files,'pokeemerald',weather));
+ }
+ const out=applyEmeraldRegisteredAbilities(files,'pokeemerald',recipes,files,'Charmander',{exact:true});
+ const old=sourceText(files.get(EMERALD_ABILITY_PATH)), now=sourceText(out.get(EMERALD_ABILITY_PATH));
+ assert.match(now,/case ABILITY_POKEBACON_CUSTOM:\n        case ABILITY_SAND_STREAM:/);
+ for(const weather of ['HAIL','SNOW'])assert.match(now,new RegExp('case ABILITY_POKEBACON_CUSTOM_[0-9]+:\\n            if \\(shouldAbilityTrigger && TryChangeWeatherWithAbility\\(battler, BATTLE_WEATHER_'+weather+', gLastUsedAbility\\)\\)'));
+ const stock=old.match(/case ABILITY_SNOW_WARNING:\n[^]*?            break;/)[0];
+ assert(now.includes(stock)); assert.equal(sourceText(files.get(EMERALD_ABILITY_PATH)),old);
+ const drift=new Map(files);drift.set(EMERALD_ABILITY_PATH,sourceBytes(old.replace('case ABILITY_SNOW_WARNING:', 'case ABILITY_SNOW_WARNING: /* drift */')));
+ assert.equal(supportsEmeraldSwitchWeather(drift,'pokeemerald','hail'),false);
+ assert.throws(()=>applyEmeraldRegisteredAbilities(drift,'pokeemerald',recipes,files,'Charmander',{exact:true}),/exact reviewed/);
 });

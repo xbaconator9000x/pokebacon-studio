@@ -32,7 +32,19 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/script-engine.js"
+        ],
+        "tests": [
+          "tests/hma-hex-reviewed-replace.test.js"
+        ],
+        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only."
+      }
     },
     {
       "id": "HMA-HEX-02",
@@ -48,7 +60,19 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/script-engine.js"
+        ],
+        "tests": [
+          "tests/hma-hex-reviewed-replace.test.js"
+        ],
+        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only."
+      }
     },
     {
       "id": "HMA-HEX-03",
@@ -142,9 +166,10 @@
           "dist/hma-hex-ui.js"
         ],
         "tests": [
-          "tests/hma-table-workspace.test.js"
+          "tests/hma-table-workspace.test.js",
+          "scripts/test-release-mobile-browser.mjs"
         ],
-        "limitations": "HMA TOML source imported losslessly; no full arbitrary metadata schema/writeback or rewriting unsupported anchors."
+        "limitations": "Original-source UTF-8 TOML import/export preserves unknown text; exact HMA reopening of a compiled pair with relocated metadata remains unverified."
       }
     },
     {
@@ -194,12 +219,16 @@
         "status": "partial_source_verified",
         "source": [
           "dist/hma-pointer-navigation.js",
-          "dist/rom-writer.js"
+          "dist/rom-writer.js",
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js"
         ],
         "tests": [
-          "tests/hma-pointer-repoint.test.js"
+          "tests/hma-pointer-repoint.test.js",
+          "tests/hma-text-relocation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
         ],
-        "limitations": "Verified same-count table copy-on-write and explicit pointer-site repoint; no automatic expansion or generalized bytecode owner analysis."
+        "limitations": "Verified same-count table copy-on-write and explicit pointer-site repoint; no automatic expansion or generalized bytecode owner analysis. Reviewed longer plain native GBA text relocation adds explicit direct-pointer confirmation and copy-on-write; computed ownership and stock gameplay remain unverified."
       }
     },
     {
@@ -1064,7 +1093,23 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/script-engine.js",
+          "dist/hma-pointer-navigation.js",
+          "dist/rom-writer.js"
+        ],
+        "tests": [
+          "tests/hma-hex-reviewed-replace.test.js",
+          "tests/hma-text-relocation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Exact current source logic and synthetic ROM byte fixtures passed in an isolated JavaScript runner (47 assertions across the batch); native stock ROM, actual mobile browser, automatic repointing and ROM-wide text indexing are not verified. Equal-size bounded replacement only. Reviewed longer plain native GBA text relocation adds explicit direct-pointer confirmation and copy-on-write; computed ownership and stock gameplay remain unverified."
+      }
     },
     {
       "id": "HMA-TXT-02",
@@ -1098,7 +1143,21 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-pointer-navigation.js",
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/rom-writer.js"
+        ],
+        "tests": [
+          "tests/hma-text-relocation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Guarded copy-on-write for longer plain native GBA text, with exact original-byte and explicit direct packed/aligned pointer review, cold-project state, allocation rollback and conflict guards. Dynamic/offset/interior pointers, compressed strings, advanced tokens and stock-native behavior remain unverified."
+      }
     },
     {
       "id": "HMA-TXT-04",
@@ -1379,7 +1438,20 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-thumb-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/native-hex-workspace.js"
+        ],
+        "tests": [
+          "tests/hma-thumb-workspace.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Bounded original single-halfword Thumb-1 subset; exact source/staged inspection and same-size explicitly reviewed byte assembly, not full Thumb/ARM, long BL, labels, relocation or engine-specific runtime ownership. Local Node and stock FireRed structural inspection passed; mobile synthetic flow and game execution are separate."
+      }
     },
     {
       "id": "HMA-SCR-08",
@@ -1428,7 +1500,20 @@
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/blob/master/README.md",
         "https://github.com/haven1433/HexManiacAdvance/wiki/Understanding-the-User-Interface"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-raw-automation.js",
+          "dist/native-hex-workspace.js",
+          "dist/hma-hex-ui.js"
+        ],
+        "tests": [
+          "tests/hma-raw-automation.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Reviewed explicit raw-put .hma subset only; game/revision and optional exact source checksum, strict refusal of implicit typed data/anchors, code, Python and file I/O. Actual Node tests passed; hosted mobile, upstream HMA reapply and native behavior remain separate."
+      }
     },
     {
       "id": "HMA-SCR-11",
@@ -1797,7 +1882,20 @@
       "acceptance": "Warn on oversized code before changing original bytes",
       "upstream": [
         "https://github.com/haven1433/HexManiacAdvance/releases"
-      ]
+      ],
+      "implementationEvidence": {
+        "status": "partial_source_verified",
+        "source": [
+          "dist/hma-thumb-workspace.js",
+          "dist/hma-hex-ui.js",
+          "dist/native-hex-workspace.js"
+        ],
+        "tests": [
+          "tests/hma-thumb-workspace.test.js",
+          "scripts/test-release-mobile-browser.mjs"
+        ],
+        "limitations": "Rejects smaller/larger code-region line count before staging and displays exact byte fit; does not perform general assembler/linker/free-space relocation or automatically know a native code region."
+      }
     },
     {
       "id": "HMA-L06-09",

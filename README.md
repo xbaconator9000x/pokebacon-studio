@@ -5,6 +5,10 @@ Development tracking: [capability audit and current roadmap](docs/feature-audit/
 · [acceptance evidence](docs/feature-audit/VERIFICATION.md).
 The audit distinguishes implemented, tested, integrated and released features.
 
+## What's new in 4.77.0
+
+HexManiac Advance and Porymap interoperability, native source map tools, custom ability recipes, and candidate PokéDaisy game-kit export have been added to the existing Studio workflows. See the [release notes](release-notes/v4.77.0.md) for features and supported scope.
+
 ## What's new in 4.76.0
 
 Pick a map tile, create an event and choose **Add a character → Create an NPC**. Choose a head and body, adjust the neck or colours, then tap **Use this NPC** and **Save event**. For an existing custom event, start with **Change character**.

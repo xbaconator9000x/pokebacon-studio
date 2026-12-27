@@ -82,3 +82,19 @@ test('native compile refuses an imported design with a source sprite binding and
  await assert.rejects(buildRom(p,null),/cannot hold native ROM bindings/);
  assert.throws(()=>prepareSourceExport(new Map(),settings,p),/cannot hold native ROM bindings/);
 });
+
+test('explicit custom ability references survive project backup and ZIP without an Ability Maker library',async()=>{
+ const p=newProject('Custom ability portable backup'), authored=structuredClone(data);
+ authored.abilities.hidden={custom:authored.abilityDesigns[0].key};
+ const expected=parseSpeciesPack(JSON.stringify(pack([authored]))).species[0];
+ const zip=exportSpeciesPackZip(pack([authored])), restored=await readSpeciesPackFile(file(zip),{decodePNG:decodeIndexedPNG});
+ assert.deepEqual(restored.species[0].abilities,expected.abilities);
+ assert.deepEqual(restored.species[0].abilityDesigns,expected.abilityDesigns);
+ applySpeciesPack(p,restored);
+ const reopened=validateProject(JSON.parse(JSON.stringify(p)));
+ assert.deepEqual(exportSpeciesPack(reopened.spriteStudio.groups).species[0].abilities,expected.abilities);
+ const bad=structuredClone(authored);bad.abilities.hidden={custom:'another:missing'};
+ assert.throws(()=>parseSpeciesPack(JSON.stringify(pack([bad]))),/recipe not embedded/);
+ bad.abilities.hidden={custom:authored.abilityDesigns[0].key,nativeId:320};
+ assert.throws(()=>parseSpeciesPack(JSON.stringify(pack([bad]))),/invalid or unsupported field/);
+});

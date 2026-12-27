@@ -14,7 +14,7 @@ function view(input){
  if(ArrayBuffer.isView(input))return new Uint8Array(input.buffer,input.byteOffset,input.byteLength);
  throw Error('SHA-256 requires an ArrayBuffer or typed byte array.');
 }
-async function digest(input,constants){
+function* digestSteps(input,constants){
  const src=view(input),length=src.byteLength,bitLength=length*8;
  if(!Number.isSafeInteger(bitLength))throw Error('SHA-256 input is too large.');
  const paddedLength=Math.ceil((length+9)/64)*64,padded=new Uint8Array(paddedLength);
@@ -47,9 +47,13 @@ async function digest(input,constants){
   const work=[a,b,c,d,e,f,g,h];
   for(let i=0;i<8;i++)hash[i]=(hash[i]+work[i])>>>0;
   // Yield during large GBA ROM hashes so older Android WebViews remain responsive.
-  if(offset&&offset%262144===0)await new Promise(resolve=>setTimeout(resolve,0));
+  if(offset&&offset%262144===0)yield;
  }
  return hash.map(n=>n.toString(16).padStart(8,'0')).join('');
 }
+async function digest(input,constants){const steps=digestSteps(input,constants);let step;while(!(step=steps.next()).done)await new Promise(resolve=>setTimeout(resolve,0));return step.value;}
+// Only small bounded metadata may use the synchronous variant. ROM hashing
+// continues to yield during the asynchronous fallback on older WebViews.
+export function sha256Small(input){const bytes=view(input);if(bytes.byteLength>2*1024*1024)throw Error('SHA-256 metadata is limited to 2 MiB.');const steps=digestSteps(bytes,K);let step;while(!(step=steps.next()).done){}return step.value;}
 export async function sha256(input){return digest(input,K);}
 export async function legacyPokebaconSha256(input){return digest(input,LEGACY_K);}
