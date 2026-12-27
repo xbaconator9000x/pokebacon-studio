@@ -5,6 +5,8 @@ import {crc32} from './zip.js';
 const SAFARI='src/safari_zone.c',FISHING='src/field_player_avatar.c',BIKE='src/bike.c';
 const MIRAGE='src/time_events.c',GAME_CLEAR='src/post_battle_event_funcs.c';
 const MIRAGE_RATE=MIRAGE+'::POKEBACON_MIRAGE_DAILY_BONUS',MIRAGE_CLEAR=MIRAGE+'::POKEBACON_MIRAGE_AFTER_GAME_CLEAR';
+const OVERWORLD='src/overworld.c',PARTY_MENU='src/party_menu.c',ITEM_USE='src/item_use.c';
+const BIKE_INDOORS=OVERWORLD+'::POKEBACON_BIKE_INDOORS',FLY_EARLY=PARTY_MENU+'::POKEBACON_FLY_WITHOUT_BADGE';
 const RUN_INDOORS=BIKE+'::POKEBACON_RUN_INDOORS',RUN_EARLY=FISHING+'::POKEBACON_RUN_WITHOUT_SHOES';
 const IV_EV_PATH='include/config/summary_screen.h',IV_EV_ID=IV_EV_PATH+'::POKEBACON_IV_EV_SUMMARY';
 const NATURE_GLOBAL_ID=IV_EV_PATH+'::P_SUMMARY_SCREEN_NATURE_COLORS';
@@ -14,6 +16,8 @@ const SAFARI_ID=SAFARI+'::POKEBACON_SAFARI_STEPS',FISHING_ID=FISHING+'::POKEBACO
 const SAFARI_BALLS_ID=SAFARI+'::POKEBACON_SAFARI_BALLS',SAFARI_FEE_ID=SAFARI+'::POKEBACON_SAFARI_FEE';
 const FR_SAFARI_SCRIPTS='data/maps/FuchsiaCity_SafariZone_Entrance/scripts.inc',FR_SAFARI_TEXT='data/maps/FuchsiaCity_SafariZone_Entrance/text.inc';
 const definitions={
+ [BIKE_INDOORS]:{id:BIKE_INDOORS,path:OVERWORLD,name:'POKEBACON_BIKE_INDOORS',label:'Ride bicycles indoors (override map setting)',category:'World & travel',type:'boolean',locked:false,description:'Reviewed stock FireRed/Emerald source. Allows using and retaining a bicycle on indoor maps. Water, blocked tiles, rails, other map restrictions and bicycle ownership stay unchanged. Rebuild to apply.'},
+ [FLY_EARLY]:{id:FLY_EARLY,path:PARTY_MENU,name:'POKEBACON_FLY_WITHOUT_BADGE',label:'Use Fly before its Gym badge',category:'World & travel',type:'boolean',locked:false,description:'Reviewed stock FireRed/Emerald source. Removes only Fly’s field-use badge check, not other HM checks. Still requires a Pokémon knowing Fly, an allowed departure map and the native destination rules. Does not award badges. Rebuild to apply.'},
  [MIRAGE_RATE]:{id:MIRAGE_RATE,path:MIRAGE,name:'POKEBACON_MIRAGE_DAILY_BONUS',label:'Mirage Island extra daily chance (%)',category:'World & travel',type:'number',min:0,max:100,locked:false,description:'Reviewed stock Emerald source. 0 keeps normal party personality matching; 100 always appears. Extra chance uses the existing daily seed (no reroll on map entry), and original matching still works. Rebuild to apply.'},
  [MIRAGE_CLEAR]:{id:MIRAGE_CLEAR,path:MIRAGE,name:'POKEBACON_MIRAGE_AFTER_GAME_CLEAR',label:'Mirage Island always after Elite Four',category:'World & travel',type:'boolean',locked:false,description:'Reviewed stock Emerald source. Guarantees appearance after the game-clear/Hall of Fame flag; before completion the regular and extra daily chances apply. Does not change progression flags. Rebuild to apply.'},
  [RUN_INDOORS]:{id:RUN_INDOORS,path:BIKE,name:'POKEBACON_RUN_INDOORS',label:'Run indoors (override map setting)',category:'World & travel',type:'boolean',locked:false,description:'Reviewed FireRed/Emerald movement source. Allows running on indoor maps even when the map disallows it. Keeps blocked tiles, other map restrictions and the Running Shoes requirement. Rebuild to apply.'},
@@ -44,6 +48,59 @@ function runAnchor(files,engine,id){
  const original=id===RUN_INDOORS?bike:avatar, text=normal(original),old=id===RUN_INDOORS?stockBike:stockAvatar,next=id===RUN_INDOORS?newBike:newAvatar,value=unique(text,next),fmt=x=>original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
  return {original,value,originalPart:fmt(value?next:old),replacement:v=>fmt(v?next:old)};
 }
+// Stock field travel. Verify the complete native function bodies (not just
+// similarly named expressions), including each travel predicate's actual
+// callers. Reverse our exact single edit before validation to permit undo;
+// unrelated functions, other feature settings and line endings survive.
+const TRAVEL_SIGNATURES={
+ fly:['static void CursorCB_FieldMove(u8 taskId)','static void CursorCb_FieldMove(u8 taskId)'],
+ flySetup:'static bool8 SetUpFieldMove_Fly(void)',
+ flyMap:'bool8 Overworld_MapTypeAllowsTeleportAndFly(u8 mapType)',
+ bike:'bool32 Overworld_IsBikingAllowed(void)',
+ warp:'static u8 GetAdjustedInitialTransitionFlags(struct InitialPlayerAvatarState *playerStruct, u16 metatileBehavior, u8 mapType)',
+ item:['void FieldUseFunc_Bike(u8 taskId)','void ItemUseOutOfBattle_Bike(u8 taskId)'],
+ tile:'bool8 IsBikingDisallowedByPlayer(void)'
+};
+const bodyFingerprint=(body,length,crc)=>sourceBytes(body).length===length&&crc32(sourceBytes(body))===crc;
+function travelBody(files,path,sig){
+ if(!files.has(path))return null;
+ const original=sourceText(files.get(path)),code=normal(original),start=sig+'\n{';
+ if(!unique(code,start))return null;
+ const at=code.indexOf(start),end=code.indexOf('\n}',at);
+ if(end<0)return null;
+ const body=code.slice(at,end+2);
+ return unique(code,body)?{original,body}:null;
+}
+function travelAnchor(files,engine,id){
+ if(!['pokefirered','pokeemerald'].includes(engine))return null;
+ const em=engine==='pokeemerald',i=em?1:0,S=TRAVEL_SIGNATURES;
+ const checked=(path,sig,len,crc)=>{const a=travelBody(files,path,sig);return !!a&&bodyFingerprint(a.body,len,crc);};
+ let a,old,next,len,crc;
+ if(id===BIKE_INDOORS){
+  if(!checked(OVERWORLD,S.warp,em?846:956,em?0x2af91e92:0x2b139778)
+   ||!checked(ITEM_USE,S.item[i],em?902:839,em?0xf2396dc5:0xa9153014)
+   ||!checked(BIKE,S.tile,em?382:394,em?0x6a77ead9:0xeb264c94))return null;
+  a=travelBody(files,OVERWORLD,S.bike);
+  old='    if (!gMapHeader.'+(em?'allowCycling':'bikingAllowed')+')';
+  next=old.slice(0,-1)+' && gMapHeader.mapType != MAP_TYPE_INDOOR)';
+  len=em?128:129;crc=em?0x4c17f31e:0x8363e89f;
+ }else{
+  if(!checked(PARTY_MENU,S.flySetup,168,0xbccb3e46)
+   ||!checked(OVERWORLD,S.flyMap,em?252:261,em?0x8f7b8680:0x2fdeee05))return null;
+  a=travelBody(files,PARTY_MENU,S.fly[i]);
+  old='        if (fieldMove <= FIELD_MOVE_WATERFALL && FlagGet(FLAG_BADGE01_GET + fieldMove) != TRUE)';
+  next=old.replace('fieldMove <= FIELD_MOVE_WATERFALL &&','fieldMove <= FIELD_MOVE_WATERFALL && fieldMove != FIELD_MOVE_FLY &&');
+  len=em?3206:3324;crc=em?0x66ca76fd:0xc0167082;
+ }
+ if(!a)return null;
+ const value=unique(a.body,next);
+ if(value===unique(a.body,old))return null;
+ const stock=value?a.body.replace(next,old):a.body;
+ if(!bodyFingerprint(stock,len,crc))return null;
+ const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>fmt(v?stock.replace(old,next):stock)};
+}
+
 // Use the existing persisted daily value, not Random() at each map entry.
 // The low half provides an additional daily chance independent of party checks.
 const MIRAGE_STOCK='bool8 IsMirageIslandPresent(void)\n{\n    u16 rnd = GetMirageRnd() >> 16;\n    int i;\n\n    for (i = 0; i < PARTY_SIZE; i++)\n        if (GetMonData(&gPlayerParty[i], MON_DATA_SPECIES) && (GetMonData(&gPlayerParty[i], MON_DATA_PERSONALITY) & 0xFFFF) == rnd)\n            return TRUE;\n\n    return FALSE;\n}';
@@ -413,7 +470,7 @@ function natureGlobalAnchor(files,engine){
  if(depth!==0||at<0)return null;
  return {original,value,apply:v=>{const out=lines.slice();out[at]=out[at].replace(/(P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+)(TRUE|FALSE)/,(_,prefix)=>prefix+(v?'TRUE':'FALSE'));return out.join('\n');}};
 }
-const anchor=(id,files,engine)=>id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+const anchor=(id,files,engine)=>id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
