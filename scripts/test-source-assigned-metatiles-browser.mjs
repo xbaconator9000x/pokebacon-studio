@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {readSourceZip} from '../dist/source-archive.js';import {sourceArtworkFixture} from './synthetic-source-metatile-banks.mjs';
 const files=new Map([...sourceArtworkFixture()].map(([p,b])=>[p,Buffer.from(b)])),runtime=process.env.MAP_STUDIO_QA_RUNTIME;const {chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright');
+// Reviewed synthetic native walking attribute envelope; no private game data.
+const enc=v=>Buffer.from(v),append=(p,v)=>files.set(p,Buffer.concat([files.get(p),enc(v)]));
+append('include/global.fieldmap.h','\n#define METATILE_ATTR_BEHAVIOR_MASK_FRLG 0x1ff\n#define METATILE_ATTR_LAYER_MASK_FRLG 0x60000000\n#define METATILE_ATTR_BEHAVIOR_MASK 0xff\n#define METATILE_ATTR_LAYER_MASK 0xf000\n');
+append('src/fieldmap.c','\nstatic const u32 attrs[] = { [METATILE_ATTRIBUTE_ENCOUNTER_TYPE] = 0x07000000 };\nu32 GetAttributeByMetatileIdAndMapLayout(u16 metatile,u8 attributeType,u8 layoutVersion){if (layoutVersion == LAYOUT_VERSION_FRLG) return GetAttributeByMetatileIdAndMapLayoutFrlg(metatile,attributeType);return 0;}\n');
+files.set('include/constants/metatile_behaviors_frlg.h',enc('#define MB_FRLG_NORMAL 0\n#define MB_FRLG_TALL_GRASS 2\n'));
+const sourceAttrs=files.get('data/tilesets/primary/synthetic/metatile_attributes.bin');sourceAttrs.writeUInt32LE(0x01000202,13*4);sourceAttrs.writeUInt32LE(0x01000002,15*4);
 const root=path.resolve('dist');
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
@@ -55,6 +61,14 @@ try{
  await palette.tap({position:{x:size.width*(2.5/8),y:size.width*(0.5/8)}});
  await page.locator('#sourceMapGrid').tap({position:{x:36,y:36}});
  assert.equal(await page.locator('#sourceMapTile').inputValue(),'2');
+ await page.locator('#sourcePaintRules').click();await page.locator('[data-source-walking-rule="grass"]').click();
+ await page.locator('#sourceMapGrid').tap({position:{x:36,y:36}});
+ assert.equal(await page.locator('#sourceMapTile').inputValue(),'15');assert.match(await page.locator('#sourceNativeRuleStatus').innerText(),/Encounter grass · MB_FRLG_TALL_GRASS/);
+ await page.locator('[data-source-walking-rule="block"]').click();await page.locator('#sourceMapGrid').tap({position:{x:36,y:36}});assert.equal(await page.locator('#sourceMapCollision').inputValue(),'1');
+ await page.locator('[data-source-walking-rule="walk"]').click();await page.locator('#sourceMapGrid').tap({position:{x:36,y:36}});assert.equal(await page.locator('#sourceMapCollision').inputValue(),'0');
+ await page.locator('#sourceWalkingOverlay').check();
+ await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS||scratch,'source-walking-rules-mobile.png')});
+ await page.locator('#sourceWalkingOverlay').uncheck();
  await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS||scratch,'source-visual-paint-mobile.png')});
  await page.locator('#sourceMapQueue').click();assert.equal((await cells()).length,4);
  await page.evaluate(()=>__warpQA.source().open('maps'));await page.locator('#sourceMapPick').selectOption('EmeraldTown');await page.locator('#sourceMapArtwork').click();await page.waitForFunction(()=>document.querySelector('#sourceMapArtworkStatus')?.textContent.startsWith('Source graphics'));
@@ -65,6 +79,6 @@ try{
  await page.evaluate(()=>__warpQA.source().open('build'));const download=page.waitForEvent('download');await page.locator('#sourceExport').click();
  const zip=await download,result=await readSourceZip(new Uint8Array(fs.readFileSync(await zip.path())));
  const p='data/layouts/EarlyTown/map.bin';assert.deepEqual([...files].filter(([p,b])=>!b.equals(result.get(p))).map(([p])=>p),[p]);
- assert.deepEqual([...result.get(p)],[13,0x30,130,0x32,13,0x30,2,0x30]);
+ assert.deepEqual([...result.get(p)],[13,0x30,130,0x32,13,0x30,15,0x30]);
  console.log('PASS 412x915 actual Source map picker: unused metatile 13 and secondary 642, mixed-layout 640/512 split, invalid ID excluded, undo/redo/cold reopen/source ZIP precise cell words, actual graphical eyedropper and palette paint persisted, mixed 640/512 graphics and palette 7/6 rendered in picker and map canvas.');
 }finally{await browser?.close();server.close();fs.rmSync(scratch,{recursive:true,force:true});}

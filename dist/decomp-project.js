@@ -445,6 +445,65 @@ export function paintSourceMapBrush(view,block,brush,cloneMetadata=false,artFing
  if(!int(block,0,65535)||!sourceMapBrushCompatible(view,brush,artFingerprint))mapError('Sample a metatile from this map or a matching assigned tileset bank.');
  return cloneMetadata?brush.block:(block&0xfc00)|blockMetatile(brush.block);
 }
+// Source walking rules reuse assigned native metatiles, never rewrite shared
+// attribute bytes. New variants require a separately reviewed allocator.
+export function sourceMapWalkingCatalogue(files,name){
+ const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),choices=mapMetatileChoices(files,view,index);
+ if(!choices.verified)mapError('Native walking attributes require verified assigned banks.');
+ const paths=index.paths,defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),mixed=int(directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD'),1,1023)&&directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD')!==directDefine(defs,'NUM_METATILES_IN_PRIMARY');
+ const layout=index.layouts.get(view.layout),records=new Map();
+ let banks;
+ if(!mixed){
+  const profile=bvdProfile(files,paths),native=sourceTilesetMetatiles(files,name);
+  banks=native.banks.map(b=>({...b,start:b.kind==='secondary'?choices.split:0,behaviorMask:profile.family==='FRLG'?0x1ff:0xff,encounterMask:profile.family==='FRLG'?0x07000000:0,layerMask:profile.family==='FRLG'?0x60000000:0xf000,grassName:'MB_TALL_GRASS'}));
+ }else{
+  const field=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),runtime=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  const frlg=layout.layout_version==='frlg';
+  if(!['frlg','emerald','hns'].includes(layout.layout_version)||!/if\s*\(layoutVersion\s*==\s*LAYOUT_VERSION_FRLG\)\s*return\s+GetAttributeByMetatileIdAndMapLayoutFrlg\(/.test(runtime))mapError('Mixed-layout attribute dispatch is not reviewed.');
+  const behaviorMask=directDefine(field,frlg?'METATILE_ATTR_BEHAVIOR_MASK_FRLG':'METATILE_ATTR_BEHAVIOR_MASK'),layerMask=directDefine(field,frlg?'METATILE_ATTR_LAYER_MASK_FRLG':'METATILE_ATTR_LAYER_MASK');
+  if(behaviorMask!==(frlg?0x1ff:0xff)||layerMask!==(frlg?0x60000000:0xf000)||frlg&&!/\[METATILE_ATTRIBUTE_ENCOUNTER_TYPE\]\s*=\s*0x07000000\b/i.test(runtime))mapError('Mixed-layout attribute masks are not reviewed.');
+  const h=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),src=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
+  let labels=frlg?[]:nativeBehaviorLabels(files,paths,'RSE ');
+  if(frlg){const f=fileText(files,'include/constants/metatile_behaviors_frlg.h').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');labels=[...f.matchAll(/^\s*#define\s+(MB_FRLG_[A-Z0-9_]+)\s+(0x[0-9a-f]+|\d+)\s*$/gmi)].map(m=>({name:m[1],value:Number(m[2])}));}
+  banks=[];
+  for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
+   const bank=h.get(label);if(!bank||bank.secondary!==!!i)continue;
+   const tiles=files.get(bvdPath(src,bank.tiles,16)),count=tiles?.length/16;let attributes=null;
+   for(const width of [16,32])try{const a=files.get(bvdPath(src,bank.attrs,width));if(a instanceof Uint8Array&&[2,4].includes(a.length/count)){if(attributes)mapError('Ambiguous source metatile attributes.');attributes=a;}}catch(e){if(e.message.includes('Ambiguous'))throw e;}
+   if(!attributes||attributes.length/count!==(frlg?4:2))continue; // compact FRLG aliases need separate reviewed translation
+   banks.push({kind:i?'secondary':'primary',start:i?choices.split:0,count,tiles,attributes,behaviorLabels:labels,behaviorMask,encounterMask:frlg?0x07000000:0,layerMask,grassName:frlg?'MB_FRLG_TALL_GRASS':'MB_TALL_GRASS'});
+  }
+ }
+ for(const b of banks){
+  const labels=new Map((b.behaviorLabels||[]).map(x=>[x.value,x.name])),width=b.attributes.length/b.count,knownGrass=labels.get(2)===b.grassName;
+  if(![2,4].includes(width)||!b.behaviorMask||!b.layerMask)continue;
+  const v=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength);
+  for(let i=0;i<b.count;i++){
+   const id=b.start+i;if(!choices.ids.includes(id))continue;const raw=width===4?v.getUint32(i*width,true):v.getUint16(i*width,true),behavior=raw&b.behaviorMask,encounter=b.encounterMask?(raw&b.encounterMask)>>>24:null;
+   records.set(id,{id,raw,behavior,label:labels.get(behavior)||null,grass:knownGrass&&behavior===2&&(encounter===null||encounter===1),encounter,layer:(raw&b.layerMask)>>>(width===4?29:12),variantMask:(b.behaviorMask|b.encounterMask)>>>0,kind:b.kind,art:Array.from(b.tiles.subarray(i*16,i*16+16)).join(',')});
+  }
+ }
+ if(!records.size)mapError('No reviewed native metatile walking attributes.');return records;
+}
+export function paintSourceWalkingRule(view,block,original,rule,records){
+ if(!int(block,0,65535)||!int(original,0,65535))mapError('Choose a valid source cell.');
+ if(rule==='walk')return block&~0xc00;
+ if(rule==='block')return (block&~0xc00)|0x400;
+ const current=records?.get(blockMetatile(block));
+ if(!current)mapError('Native tile behaviour is not verified for this metatile.');
+ if(rule==='original'){
+  const old=records.get(blockMetatile(original));
+  if(!old||old.art!==current.art)mapError('Imported rule belongs to different artwork. Restore that tile separately.');
+  return original;
+ }
+ if(rule!=='grass')mapError('Walking rule is not supported by this source profile.');
+ if(current.grass)return block&~0xc00;
+ // Strictly preserve all graphic tile words, layout/foreground attributes and
+ // unknown bits; only the behaviour and verified encounter type may differ.
+ const next=[...records.values()].find(r=>r.grass&&r.kind===current.kind&&r.art===current.art&&r.variantMask===current.variantMask&&((r.raw&~r.variantMask)>>>0)===((current.raw&~current.variantMask)>>>0));
+ if(!next||!allowedMapIds(view).includes(next.id))mapError('No reviewed encounter-grass variant with identical artwork. Choose native grass from the tile palette; shared tile attributes will not be changed.');
+ return (block&0xf000)|next.id;
+}
 export function sourceMapView(files,name){
   const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index);const {doc,path,...view}=m;const metatileChoices=mapMetatileChoices(files,m,index);return {...view,metatileChoices,...(metatileChoices.verified?{primarySplit:metatileChoices.split}:{})};
 }
