@@ -72,8 +72,8 @@ export function fillSourceMap(view, blocks, seed, replacement, {field='metatile'
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height!==view.blocks.length||
     blocks.length!==view.blocks.length||!Array.from(blocks).every(word)||!Number.isInteger(seed)||seed<0||seed>=blocks.length||
     !word(replacement)||mask===undefined||!['connected','all'].includes(region))throw Error('Invalid bounded source map fill.');
- const allowed=new Set(Array.from(view.blocks,blockMetatile));
- if((mask&0x3ff)&&!allowed.has(blockMetatile(replacement)))throw Error('Use only metatiles already present on this original layout.');
+ const allowed=new Set(allowedMapIds(view));
+ if((mask&0x3ff)&&!allowed.has(blockMetatile(replacement)))throw Error('Use only metatiles already present on this original layout or verified in the assigned source banks.');
  const original=blocks[seed]&mask,target=replacement&mask,next=Array.from(blocks);
  if(original===target)return {blocks:next,changed:0};
  let changed=0;
@@ -103,8 +103,8 @@ export function transformSourceRectangle(view,blocks,{x,y,width,height,operation
  // Non-square in-place rotation would leave holes; make that explicit
  // rather than inventing a fill, cropping, or overwriting adjacent cells.
  if(quarter&&width!==height)mapError('Quarter-turn rotation requires a square rectangle; use a half turn or a square.');
- const allowed=new Set(view.blocks.map(blockMetatile));
- if(operation==='move'&&(!word(fill)||!allowed.has(blockMetatile(fill))))mapError('Choose a valid fill cell already present on the original layout.');
+ const allowed=new Set(allowedMapIds(view));
+ if(operation==='move'&&(!word(fill)||!allowed.has(blockMetatile(fill))))mapError('Choose a valid fill cell already present on the original layout or verified in the assigned source banks.');
  const next=Array.from(blocks),snapshot=[];
  for(let sy=0;sy<height;sy++)for(let sx=0;sx<width;sx++){
   const v=blocks[(y+sy)*w+x+sx];if(!allowed.has(blockMetatile(v)))mapError('Rectangle contains an unsupported metatile.');snapshot.push(v);
@@ -381,8 +381,55 @@ function appendObject(doc,row){
  const indent=doc.src.slice(a+1,b-1).match(/^(\r?\n[ \t]+)/)?.[1]??'';
  return {span:[position,position],raw:','+indent+row};
 }
+
+ // Metatile selection only needs verified binary geometry, not decoded behavior
+ // semantics. A mixed-engine project can use FRLG artwork under an Emerald
+ // engine with a 640 split; trust the project's own direct defines.
+ function mapMetatileChoices(files,m,index){
+  const fallback=[...new Set(m.blocks.map(blockMetatile))].sort((a,b)=>a-b);
+  const borderFallback=[...new Set([...fallback,...(m.border?.blocks||[]).map(blockMetatile)])].sort((a,b)=>a-b);
+  try{
+   const paths=index.paths,defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+   const split=porymapSplit(files,paths),totalKey=paths.cfg.get('ident/define_metatiles_total')||'NUM_METATILES_TOTAL',total=directDefine(defs,totalKey);
+   if(!int(split,1,1023)||!int(total,split+1,1024)||directDefine(defs,'NUM_TILES_PER_METATILE')!==8||paths.cfg.has('global_constant/'+totalKey)&&configInt(paths.cfg.get('global_constant/'+totalKey))!==total)throw Error('Unverified source metatile capacity.');
+   const header=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),src=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
+   const count=(label,secondary,boundary)=>{
+    const bank=header.get(label);if(!bank||bank.secondary!==secondary)throw Error('Unverified assigned tileset.');
+    const path=bvdPath(src,bank.tiles,16),folder=palettePath(paths,secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
+    const bytes=files.get(path);if(!path.startsWith(folder+'/')||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length%16||bytes.length/16>(secondary?total-boundary:boundary))throw Error('Unverified metatile binary geometry.');
+    const attrs=[];for(const width of [16,32])try{const p=bvdPath(src,bank.attrs,width),a=files.get(p);if(p!==path&&p.startsWith(folder+'/')&&a instanceof Uint8Array&&[2,4].includes(a.length/(bytes.length/16)))attrs.push(p);}catch{}
+    if(attrs.length!==1)throw Error('Unverified associated native metatile attributes.');
+    return bytes.length/16;
+   };
+   const emeraldSplit=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD');
+   const runtime=files.get('src/fieldmap.c');
+   const mixed=int(emeraldSplit,1,total-1)&&emeraldSplit!==split;
+   if(mixed){
+    const body=runtime instanceof Uint8Array?strictDec.decode(runtime).replace(/\x2f\x2f[^\n]*|\x2f\x2a[\s\S]*?\x2a\x2f/g,''):'';
+    if(!/GetNumMetatilesInPrimary\s*\([^)]*\)\s*\{\s*switch\s*\([^)]*layoutVersion\s*\)\s*\{\s*case\s+LAYOUT_VERSION_FRLG\s*:\s*case\s+LAYOUT_VERSION_HNS\s*:\s*return\s+NUM_METATILES_IN_PRIMARY\s*;\s*default\s*:\s*return\s+NUM_METATILES_IN_PRIMARY_EMERALD\s*;/.test(body))throw Error('Unverified mixed-engine metatile split.');
+   }
+   const layoutRange=l=>{
+    const boundary=mixed?(l.layout_version==='emerald'?emeraldSplit:['frlg','hns'].includes(l.layout_version)?split:null):split;
+    if(!int(boundary,1,total-1))throw Error('Unverified mixed-engine layout version.');
+    const primary=count(l.primary_tileset,false,boundary),secondary=count(l.secondary_tileset,true,boundary);
+    return {boundary,primary,secondary,ids:[...Array.from({length:primary},(_,i)=>i),...Array.from({length:secondary},(_,i)=>boundary+i)]};
+   };
+   const local=layoutRange(index.layouts.get(m.layout));
+   let ids=local.ids;
+   // A physical layout can have more than one owner, with different banks.
+   // New edits must be representable in every layout that shares the binary.
+   for(const l of index.layouts.values())if(l.blockdata_filepath===m.blockdata){const other=layoutRange(l);if(other.boundary!==local.boundary)throw Error('Shared layouts disagree on the metatile bank split.');const valid=new Set(other.ids);ids=ids.filter(id=>valid.has(id));}
+   // Borders already require identical assigned tilesets; additionally reject
+   // cross-version shared borders rather than creating a newly ambiguous ID.
+   let borderIds=local.ids;
+   if(m.border)for(const l of index.layouts.values())if(l.border_filepath===m.border.path){const other=layoutRange(l);if(other.boundary!==local.boundary){borderIds=borderFallback;break;}}
+   return {ids,borderIds,verified:true,split:local.boundary};
+  }catch(e){return {ids:fallback,borderIds:borderFallback,verified:false,reason:e.message};}
+ }
+ const allowedMapIds=view=>view.metatileChoices?.ids??[...new Set(view.blocks.map(blockMetatile))];
+
 export function sourceMapView(files,name){
-  const m=readCanonicalMap(files,name,sourceMapIndex(files));const {doc,path,...view}=m;return view;
+  const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index);const {doc,path,...view}=m;const metatileChoices=mapMetatileChoices(files,m,index);return {...view,metatileChoices,...(metatileChoices.verified?{primarySplit:metatileChoices.split}:{})};
 }
 // The native map buffer includes a 15×14-tile padding region. Only the
 // reviewed Emerald Expansion runtime and compiler are supported for resizing.
@@ -505,8 +552,8 @@ export function applySourceMapEdits(files,settings){
    if(e.cells.length){
      if(seenBlocks.has(m.blockdata))mapError('Two queued edits write the same shared layout; combine them in a single map.');
      seenBlocks.add(m.blockdata);
-     const allowed=new Set(m.blocks.map(blockMetatile));const blocks=[...m.blocks];
-     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout.');blocks[c.at]=c.after;}
+     const allowed=new Set(mapMetatileChoices(files,m,index).ids);const blocks=[...m.blocks];
+     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout or verified in the assigned source banks.');blocks[c.at]=c.after;}
      planned.set(m.blockdata,writeLayoutBlocks(files,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));
    }
    if(e.border){
@@ -514,7 +561,7 @@ export function applySourceMapEdits(files,settings){
      const {blocks:original,...binding}=m.border,b=e.border;
      for(const [k,v] of Object.entries(binding))if(JSON.stringify(b[k])!==JSON.stringify(v))mapError('Border binding changed; reattach and review.');
      if(planned.has(b.path))mapError('Two queued edits write the same border.');
-     const blocks=[...original],allowed=new Set([...original,...m.blocks].map(blockMetatile));
+     const blocks=[...original],allowed=new Set(mapMetatileChoices(files,m,index).borderIds);
      for(const c of b.cells){if(blocks[c.at]!==c.before||!allowed.has(blockMetatile(c.after))||((c.before^c.after)&~1023))mapError('Original border changed, or unsupported metatile or flags.');blocks[c.at]=c.after;}
      planned.set(b.path,writeLayoutBlocks(files,{width:b.width,height:b.height,blockdata:b.path},blocks).get(b.path));
    }
@@ -614,10 +661,10 @@ export function capturePorymapPrefab(view,blocks,{name,x,y,width,height},existin
  if(typeof name!=='string'||!name.trim()||name.length>200||!pathName(view.primaryTileset)||!pathName(view.secondaryTileset)||
     !int(x,0,view.width-1)||!int(y,0,view.height-1)||!int(width,1,128)||!int(height,1,128)||width*height>4096||
     x+width>view.width||y+height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Choose an in-bounds prefab rectangle and name with verified tilesets.');
- const allowed=new Set(view.blocks.map(blockMetatile)),metatiles=[];
+ const allowed=new Set(allowedMapIds(view)),metatiles=[];
  for(let dy=0;dy<height;dy++)for(let dx=0;dx<width;dx++){
   const value=blocks[(y+dy)*view.width+x+dx];
-  if(!int(value,0,65535)||!allowed.has(blockMetatile(value)))mapError('Prefab contains a cell not verified on the original layout.');
+  if(!int(value,0,65535)||!allowed.has(blockMetatile(value)))mapError('Prefab contains a cell not verified on the original layout or in assigned source banks.');
   metatiles.push({x:dx,y:dy,metatile_id:blockMetatile(value),collision:blockCollision(value),elevation:blockElevation(value)});
  }
  const row={name:name.trim(),width,height,primary_tileset:view.primaryTileset,secondary_tileset:view.secondaryTileset,metatiles};
@@ -639,10 +686,10 @@ export function capturePorymapPrefab(view,blocks,{name,x,y,width,height},existin
 export function stampPorymapPrefab(view,blocks,prefab,x,y){
  if(!prefab||!int(prefab.width,1,128)||!int(prefab.height,1,128)||prefab.width*prefab.height>4096||!Array.isArray(prefab.cells)||!prefab.cells.length||prefab.cells.length>prefab.width*prefab.height||!int(x,0,view.width-1)||!int(y,0,view.height-1)||x+prefab.width>view.width||y+prefab.height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Prefab must fit completely inside the selected layout.');
  if(!view.primaryTileset||!view.secondaryTileset||(prefab.primaryTileset&&prefab.primaryTileset!==view.primaryTileset)||(prefab.secondaryTileset&&prefab.secondaryTileset!==view.secondaryTileset))mapError('Prefab tilesets do not match the selected layout.');
- const next=[...blocks],allowed=new Set(view.blocks.map(blockMetatile)),seen=new Set();
+ const next=[...blocks],allowed=new Set(allowedMapIds(view)),seen=new Set();
  for(const c of prefab.cells){
    if(!c||!int(c.x,0,prefab.width-1)||!int(c.y,0,prefab.height-1)||!int(c.id,0,1023)||!int(c.collision,0,3)||!int(c.elevation,0,15)||seen.has(c.y*prefab.width+c.x))mapError('Invalid prefab cell.');seen.add(c.y*prefab.width+c.x);
-   if(!allowed.has(c.id))mapError('Prefab uses a tile not yet verified on this original layout.');
+   if(!allowed.has(c.id))mapError('Prefab uses a tile not yet verified on this original layout or in assigned source banks.');
    if(!prefab.primaryTileset||!prefab.secondaryTileset){
      if(!int(view.primarySplit,1,1023))mapError('Cannot verify wildcard prefab tilesets without the original bank split.');
      if(c.id<view.primarySplit&&!prefab.primaryTileset||c.id>=view.primarySplit&&!prefab.secondaryTileset)mapError('Prefab omits the tileset identity of an occupied cell.');
@@ -991,7 +1038,7 @@ export function renderSourceMetatile(words,sheets,palettes,tileSplit){
 }
 export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={}){
  const {readIndexedPNG}=await import('./ui-game-assets.js'),idx=sourceMapIndex(files),view=readCanonicalMap(files,name,idx,false),paths=idx.paths;
- const profile=bvdProfile(files,paths),meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name,true);
+ const profile=bvdProfile(files,paths),choices=mapMetatileChoices(files,view,idx);if(choices.verified&&choices.split!==profile.split)mapError('Graphics preview is not verified for this mixed-engine layout; numeric editing remains available.');const meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name,true);
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
  const tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY'),tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
  if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
