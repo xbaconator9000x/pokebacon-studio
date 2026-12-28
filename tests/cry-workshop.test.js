@@ -30,3 +30,11 @@ test('reject unsupported inputs, oversized rate/length and strict preset formats
  const p={...CRY_DEFAULTS,pitch:-3,vibratoDepth:2.5,reverse:true};
  assert.deepEqual(decodeCryRecipe(encodeCryRecipe(p)),p);
 });
+test('optional independent tempo changes pitch while preserving duration and tempo while approximately retaining pitch',()=>{
+ const hz=200,tone={rate,pcm:Uint8Array.from({length:rate},(_,i)=>Math.round(80*Math.sin(2*Math.PI*hz*i/rate))&255)};
+ const crosses=r=>{let count=0;for(let i=1;i<r.pcm.length;i++)if((r.pcm[i-1]<<24>>24)<=0&&(r.pcm[i]<<24>>24)>0)count++;return count/r.seconds;};
+ const lifted=renderCry(tone,{independentTempo:true,pitch:12}),faster=renderCry(tone,{independentTempo:true,speed:160});
+ assert.equal(lifted.pcm.length,rate);assert.equal(faster.pcm.length,Math.round(rate/1.6));assert(Math.abs(crosses(lifted)-400)<35,crosses(lifted));assert(Math.abs(crosses(faster)-200)<25,crosses(faster));
+ assert.throws(()=>renderCry({rate,pcm:new Uint8Array(32)},{independentTempo:true,pitch:12}),/24 ms/);
+ assert.deepEqual(renderCry(tone,{independentTempo:true}).pcm,tone.pcm);
+});

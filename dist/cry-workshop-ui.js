@@ -28,10 +28,10 @@ export function mountCryEffects(host,{sample,onApply,save,onClose,name='Cry'}){
  .cry-fx-panel #cryFxWave{display:block;width:100%;height:80px;background:#1c1930;border-radius:.3rem}
  .cry-fx-panel details{border:1px solid var(--line,#6a6d83);border-radius:.4rem;padding:.55rem}.cry-fx-panel summary{cursor:pointer;min-height:32px;font-weight:bold}
  </style>
- <h3>Cry effects</h3><p class="hint-line">Edit the current cry without changing it until you apply. Speed and pitch are linked; raising either shortens the cry. Live preview loops the effect locally.</p>
+ <h3>Cry effects</h3><p class="hint-line">Edit the current cry without changing it until you apply. Classic mode links pitch and speed; raising either shortens the cry. Independent tempo uses short overlapping audio grains to keep duration tied to speed alone (may sound grainy on short or abrupt cries). Live preview loops the effect locally.</p>
  <canvas id="cryFxWave" width="640" height="100" aria-label="Processed cry waveform"></canvas><p id="cryFxStatus" aria-live="polite"></p><p id="cryFxError" role="alert"></p>
  <div class="cry-fx-buttons"><button type="button" id="cryFxPreview">Preview once</button><button type="button" id="cryFxLive" aria-pressed="false">Live loop: off</button><button type="button" id="cryFxStop">Stop</button></div>
- <p><strong>Vibrato pad</strong> · drag to change speed and depth</p>
+ <label><input type="checkbox" id="cryFxIndependent"> Independent tempo (preserve duration when changing pitch)</label><p><strong>Vibrato pad</strong> · drag to change speed and depth</p>
  <div id="cryFxPad" class="cry-fx-pad" role="img" aria-label="Vibrato control pad. Horizontal changes vibrato speed, vertical changes depth. Keyboard alternatives are the sliders below."><span>Slow ← rate → fast · deeper ↑</span><i></i></div>
  ${groups.map(([name,fields],i)=>'<details '+(!i?'open':'')+'><summary>'+name+'</summary><div class="cry-fx-fields">'+fields.map(slider).join('')+'</div></details>').join('')}
  <div class="cry-fx-buttons"><label><input type="checkbox" id="cryFxReverse"> Reverse</label><label><input type="checkbox" id="cryFxNormalize"> Normalize</label></div>
@@ -59,7 +59,7 @@ export function mountCryEffects(host,{sample,onApply,save,onClose,name='Cry'}){
  }
  function controls(){
   for(const [,fields] of groups)for(const [k] of fields){$('#cryFx-'+k).value=recipe[k];$('#cryFxValue-'+k).textContent=fmt(recipe[k]);}
-  $('#cryFxReverse').checked=recipe.reverse;$('#cryFxNormalize').checked=recipe.normalize;
+  $('#cryFxIndependent').checked=recipe.independentTempo;$('#cryFxReverse').checked=recipe.reverse;$('#cryFxNormalize').checked=recipe.normalize;
   const dot=pad.querySelector('i');dot.style.left=(recipe.vibratoRate-1)/19*100+'%';dot.style.top=(1-recipe.vibratoDepth/6)*100+'%';
   $('#cryFxUndo').disabled=!history.length;
  }
@@ -89,7 +89,7 @@ export function mountCryEffects(host,{sample,onApply,save,onClose,name='Cry'}){
  pad.onpointerdown=e=>{if(e.button!==0)return;startGesture();pad.setPointerCapture(e.pointerId);padChange(e);};
  pad.onpointermove=e=>{if(pad.hasPointerCapture(e.pointerId))padChange(e);};
  pad.onpointerup=endGesture;pad.onpointercancel=endGesture;pad.onlostpointercapture=endGesture;
- $('#cryFxReverse').onchange=e=>change({reverse:e.target.checked});$('#cryFxNormalize').onchange=e=>change({normalize:e.target.checked});
+ $('#cryFxIndependent').onchange=e=>change({independentTempo:e.target.checked});$('#cryFxReverse').onchange=e=>change({reverse:e.target.checked});$('#cryFxNormalize').onchange=e=>change({normalize:e.target.checked});
  $('#cryFxPreview').onclick=()=>{stop();if(flush())preview();};$('#cryFxStop').onclick=stop;
  $('#cryFxLive').onclick=()=>{if(live){stop();return;}if(!flush())return;live=true;$('#cryFxLive').textContent='Live loop: on';$('#cryFxLive').setAttribute('aria-pressed','true');preview(true);};
  $('#cryFxUndo').onclick=()=>{if(history.length){recipe=history.pop();render();}};
