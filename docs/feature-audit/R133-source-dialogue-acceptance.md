@@ -1,0 +1,15 @@
+# R133 draft: source dialogue
+
+The existing dialogue composer is now available in Engine & source > Tools > Source dialogue for the reviewed R7 early Pallet Town and Professor Oak's Lab scripts. It exposes 19 and 60 source text labels respectively. It is not a new native event compiler.
+
+Text edits are queued in the editable project. Every non-dialogue byte of each reviewed source script is pinned by canonical structure, and the exact source character map is checked. Text-only exports can be reopened. Labels, event instructions, motions, triggers and existing save state are not changed. Font characters, reserved string terminators, native placeholders and line/page/scroll controls are validated. Raw assembly input is refused. Restore original removes the selected queued edit. Source reports record the changed path and label.
+
+Verified with the exact private R7 source via an in-memory test of the real export module: adding a synthetic opening dialogue to the already selected Pikachu intro changes exactly src/oak_speech.c and data/pikayellow/maps/PalletTown_Frlg/scripts.inc, leaving the original map script and all other source files intact. Its normalized dialogue structure is unchanged and reinspection reads the changed text. Three source dialogue synthetic tests and JavaScript syntax checks passed. The actual new UI still needs a mobile acceptance test. No private source material is included in the tests or in this branch. No native game build is asserted.
+
+## Capture quest remains a separate reviewed adapter
+
+The existing Petalburg tutorial temporarily saves and loads the player's party, installs a tutorial-specific Pokémon, uses native battle and catch menus, and restores the party. Its tutorial capture path sets a caught outcome without depositing a caught Pokémon into the ordinary party; the tutorial bag backs up and restores the medicine, balls and cursor. The combined project uses the H&S engine, so the native catch controller currently selects Wally, with its own sprite and scripted actions. The FireRed Old Man controller also has a different hardcoded trainer sprite. A new separately scoped tutorial mode needs a configurable actor/back sprite, temporary party and enemy species, chosen native move and deterministic capture action, and restoration on return. It must not replace Wally or Old Man behavior. An approved Oak back sprite is required before its visual representation is final.
+
+The early Pallet trigger starts at the northern map edge through two coordinate events and has separate movement branches. Moving the grass down requires confirming the trigger coordinates and both paths. The lab's three ball object IDs are referenced by starter and rival script branches; a single visible ball requires a reviewed starter/rival event rewrite, not naive deletion. Exact dialogue text and voice recordings must be provided by the creator; this draft does not supply or reconstruct them.
+
+The combined custom native build remains fail-closed: the correct mapjson, native generator profiles and explicit build configuration require review.
