@@ -15,9 +15,8 @@ figure{min-width:0;margin:0;text-align:left}figure img{display:block;width:auto;
 @media(max-width:480px){.screenshot-pair{gap:8px}figcaption{font-size:.75rem}.lesson-page{padding:12px}.chapter-head{padding:12px}body{padding-inline:9px}.item small{white-space:normal}}
 
 ol.steps{list-style:none;padding:0;margin:10px 0;}ol.steps li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
-ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{flex:1;min-width:0;overflow-wrap:anywhere}ol.steps label::before{content:attr(data-number) ". ";color:var(--acc);font-weight:700}ol.steps li.on label{color:var(--mute);text-decoration:line-through}
+.step-number{flex:none;color:var(--acc);font-weight:750;min-width:2ch}.step-text{flex:1;min-width:0;overflow-wrap:anywhere}
 .tip{overflow-wrap:anywhere;background:#edf3e4;border-left:4px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0}
-.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ok);width:0}
 .nav{display:flex;gap:10px;margin-top:22px}.nav button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}.nav button:disabled{opacity:.4}
 #zoom{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:10px;z-index:9}#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%}
 @page{size:A4;margin:15mm 16mm 16mm}
@@ -59,7 +58,6 @@ ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{fl
 import {PARTS} from './manual.js';
 const app=document.getElementById('app');
 const ALL=PARTS.flatMap(p=>p.chapters.map(c=>({...c,part:p.title})));
-const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const link=s=>esc(s).replace(/https?:\/\/[^\s)]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const printRoot=document.getElementById('print-manual');
@@ -79,29 +77,25 @@ const loadPrintImages=()=>[...printRoot.querySelectorAll('img')].map(i=>{i.loadi
 addEventListener('beforeprint',loadPrintImages);
 const printFull=async()=>{await Promise.all(loadPrintImages().map(i=>i.decode().catch(()=>{})));window.print();};
 const steps=c=>[...(c.steps||[]),...(c.sections||[]).flatMap(s=>s.steps||[])];
-const prog=id=>store.get('pbs-man-'+id)||[];
 const text=c=>(c.title+' '+c.intro+' '+JSON.stringify(c.sections||'')+' '+(c.steps||[]).join(' ')+' '+(c.tips||[]).join(' ')).toLowerCase();
 let q='';
 function list(){
- let h=`<div class="top"><h1>Training manual</h1><button class="btn" id="pr">Print full manual / PDF</button><a class="btn" href="https://raw.githubusercontent.com/xbaconator9000x/pokebacon-studio/main/docs/manual/PokeBacon-Studio-Training-Manual.pdf" target="_blank" rel="noopener">Download PDF</a></div><p class="lead">Everything you need to make your own ROM hack in PokéBacon Studio, in order. Tick steps as you go. Your progress stays on this device.</p><input type="search" id="q" placeholder="Search the manual, e.g. wild, export, sprite" value="${esc(q)}" aria-label="Search the manual">`;
+ let h=`<div class="top"><h1>Training manual</h1><button class="btn" id="pr">Print full manual / PDF</button><a class="btn" href="https://raw.githubusercontent.com/xbaconator9000x/pokebacon-studio/main/docs/manual/PokeBacon-Studio-Training-Manual.pdf" target="_blank" rel="noopener">Download PDF</a></div><p class="lead">Everything you need to make your own ROM hack in PokéBacon Studio, in order.</p><input type="search" id="q" placeholder="Search the manual, e.g. wild, export, sprite" value="${esc(q)}" aria-label="Search the manual">`;
  for(const p of PARTS){const rows=p.chapters.filter(c=>!q||text(c).includes(q));if(!rows.length)continue;
-  h+=`<div class="part">${esc(p.title)}</div><ul class="list">${rows.map(c=>{const t=steps(c).length,d=prog(c.id).filter(Boolean).length;return `<li><a class="item" href="#${c.id}"><span>${esc(c.title)}</span><small class="${t&&d===t?'d':''}">${t?(d===t?'Done':d+'/'+t):''}</small></a></li>`}).join('')}</ul>`;}
+  h+=`<div class="part">${esc(p.title)}</div><ul class="list">${rows.map(c=>{const t=steps(c).length;return `<li><a class="item" href="#${c.id}"><span>${esc(c.title)}</span><small>${t?t+' steps':''}</small></a></li>`}).join('')}</ul>`;}
  app.innerHTML=h;
  const i=document.getElementById('q');i.oninput=()=>{q=i.value.trim().toLowerCase();const s=i.selectionStart;list();const n=document.getElementById('q');n.focus();n.setSelectionRange(s,s)};
  document.getElementById('pr').onclick=printFull;
 }
-function stepsHTML(arr,off,ticks){return `<ol class="steps">${arr.map((s,i)=>`<li class="${ticks[off+i]?'on':''}"><input type="checkbox" data-i="${off+i}" id="s${off+i}" ${ticks[off+i]?'checked':''}><label data-number="${off+i+1}" for="s${off+i}">${link(s)}</label></li>`).join('')}</ol>`}
+function stepsHTML(arr,off){return `<ol class="steps" start="${off+1}">${arr.map((s,i)=>`<li data-step="${off+i+1}"><span class="step-number" aria-hidden="true">${off+i+1}.</span><span class="step-text">${link(s)}</span></li>`).join('')}</ol>`}
 function show(id){
- const n=ALL.findIndex(c=>c.id===id);if(n<0)return list();const c=ALL[n],ticks=prog(id);let off=0;
+ const n=ALL.findIndex(c=>c.id===id);if(n<0)return list();const c=ALL[n];
  let h=`<button class="btn" id="b">← Contents</button><div class="chapter-head"><div class="manual-brand">PokéBacon Studio / ${esc(c.part)}</div><h2>${esc(c.title)}</h2><p>${link(c.intro)}</p>${c.why?`<div class="tip"><b>Why it works this way.</b> ${link(c.why)}</div>`:''}</div>`;
- const total=steps(c).length;if(total)h+='<div class="bar" aria-hidden="true"><i id="bar"></i></div>';
- const renderSteps=(arr,off)=>stepsHTML(arr,off,ticks);
+ const renderSteps=(arr,off)=>stepsHTML(arr,off);
  h+=c.layout?laidOut(c,renderSteps):legacy(c,renderSteps);
  for(const t of c.tips||[])h+=`<div class="tip">${esc(t)}</div>`;
  h+=`<div class="nav"><button id="pv" ${n?'':'disabled'}>Previous</button><button id="nx" ${n<ALL.length-1?'':'disabled'}>Next</button></div>`;
  app.innerHTML=h;
- const bar=()=>{const b=document.getElementById('bar');if(!b)return;const k=[...app.querySelectorAll('.steps input')].filter(x=>x.checked).length;b.style.width=(100*k/total)+'%'};bar();
- app.querySelectorAll('.steps input').forEach(x=>x.onchange=()=>{const a=prog(id);a[+x.dataset.i]=x.checked;store.set('pbs-man-'+id,a);x.closest('li').classList.toggle('on',x.checked);bar()});
  document.getElementById('b').onclick=()=>{location.hash=''};
  document.getElementById('pv').onclick=()=>{location.hash=ALL[n-1].id};document.getElementById('nx').onclick=()=>{location.hash=ALL[n+1].id};
  const z=document.getElementById('zoom');app.querySelectorAll('figure img').forEach(im=>im.onclick=()=>{z.querySelector('img').src=im.src;z.classList.add('on')});z.onclick=()=>z.classList.remove('on');
