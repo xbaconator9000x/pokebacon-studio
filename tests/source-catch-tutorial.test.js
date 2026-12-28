@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inflateSync} from 'node:zlib';
+import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial} from '../dist/source-catch-tutorial.js';
+const palette=Array.from({length:16},(_,i)=>'#'+(i*0x111111).toString(16).padStart(6,'0'));
+const frames=Array.from({length:4},(_,i)=>Array(4096).fill(i+1));
+const group={id:'test',name:'Test trainer',normal:palette,shiny:palette,views:{back:{width:64,height:64,frames}}};
+const project={spriteStudio:{groups:[group],drafts:{}}};
+const selection={version:1,groupId:'test',frameOrder:[1,2,3,0]},settings={sourceCatchTutorial:selection};
+test('native capture recipe permits one selected completed sprite group and unique explicit frame mapping',()=>{
+ assert.doesNotThrow(()=>validateSourceCatchTutorial(settings));
+ for(const frameOrder of [[0,0,1,2],[0,1,2,4],[0,1,2],[0,1,2,'3']])assert.throws(()=>validateSourceCatchTutorial({sourceCatchTutorial:{...selection,frameOrder}}),/Invalid/);
+ assert.throws(()=>validateSourceCatchTutorial({sourceCatchTutorial:{...selection,source:'arbitrary C'}}),/Invalid/);
+ assert.equal(tutorialSpriteGroups(project).length,1);
+ assert.equal(tutorialSpriteGroups({spriteStudio:{groups:[group],drafts:{'custom:test:back:0':{width:64,height:64,layers:[{pixels:frames[0]}]},'custom:test:portrait:0':{}}}}).length,1);
+ assert.equal(tutorialSpriteGroups({spriteStudio:{groups:[group],drafts:{'custom:test:back:0':{width:64,height:64,layers:[{pixels:frames[1]}]}}}}).length,0);
+ assert.equal(tutorialSpriteGroups({spriteStudio:{groups:[group],drafts:{'custom:test:back:0':{}}}}).length,0);
+ assert.throws(()=>tutorialSpriteSheet({spriteStudio:{groups:[{...group,views:{back:{width:64,height:64,frames:[...frames.slice(0,3),Array(4096).fill(0)]}}}],drafts:{}}},selection),/nonblank/);
+});
+test('native indexed PNG preserves palette and explicitly reorders all four complete frames',()=>{
+ const png=tutorialSpriteSheet(project,selection),dv=new DataView(png.buffer,png.byteOffset,png.byteLength);
+ assert.equal(dv.getUint32(16),64);assert.equal(dv.getUint32(20),256);assert.equal(png[25],3);
+ const chunks=[];for(let at=8;at<png.length;){const n=dv.getUint32(at),tag=Buffer.from(png.subarray(at+4,at+8)).toString();if(tag==='IDAT')chunks.push(png.subarray(at+8,at+8+n));at+=12+n;}
+ const rows=inflateSync(Buffer.concat(chunks));assert.equal(rows.length,65*256);
+ for(let y=0;y<256;y++){assert.equal(rows[y*65],0);assert(rows.subarray(y*65+1,y*65+65).every(v=>v===[2,3,4,1][Math.floor(y/64)]));}
+ assert.deepEqual(group.views.back.frames,frames);
+});
+test('capture authoring refuses unreviewed engine source and no selection is an exact no-op',()=>{
+ const files=new Map([['Makefile',new TextEncoder().encode('all:\n')]]);
+ assert.equal(sourceCatchTutorialProfile(files,'pokeemerald'),false);assert.equal(sourceCatchTutorialProfile(files,'pokefirered'),false);
+ assert.equal(applySourceCatchTutorial(files,files,'pokeemerald',{},project),files);
+ assert.throws(()=>applySourceCatchTutorial(files,files,'pokeemerald',settings,project),/exact reviewed/);
+});
