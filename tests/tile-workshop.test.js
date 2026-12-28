@@ -26,3 +26,12 @@ test('exact sheet split preserves black, alpha and dimensions across 4 full fram
  for(const frame of out.frames){assert.equal(frame[6*64+4],0);assert.notEqual(frame[6*64+5],0);assert.equal(out.palette[frame[6*64+5]],'#000000');assert.equal(out.palette[frame[6*64+6]],'#848484');}
  assert.throws(()=>splitIndexedSpriteSheet(rgba,w,h,48,64,DEFAULT_PALETTE),/exact frame/);
 });
+
+test('optional character back adds only on explicit request and preserves existing role data',async()=>{
+ const {makeSpriteGroup,ensureOptionalCharacterBack}=await import('../dist/sprite-workbench.js');
+ const g=makeSpriteGroup('Character',{human:true}),p={spriteStudio:{version:1,groups:[g],palettes:[],drafts:{}}};
+ g.views.portrait.frames[0][9]=6;const ow=g.views.overworld;
+ const back=ensureOptionalCharacterBack(p,g.id);assert.equal(back.frames.length,1);assert.equal(g.views.portrait.frames[0][9],6);assert.equal(g.views.overworld,ow);
+ back.frames[0][2]=4;assert.equal(ensureOptionalCharacterBack(p,g.id).frames[0][2],4);
+ const mon=makeSpriteGroup('Species'),d=p.spriteStudio.groups;d.push(mon);assert.throws(()=>ensureOptionalCharacterBack(p,mon.id),/custom character/);
+});

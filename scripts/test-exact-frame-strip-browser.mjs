@@ -59,7 +59,15 @@ try{
  await page.locator('#closeDialog').click();
  await page.evaluate(async()=>{const {authoring}=await import('/authoring-model.js');const q=__releaseQA;q.change(()=>{authoring(q.project()).actors.push({id:'npc-strip-qa',name:'Sheet trainer',facing:'down',dialogue:'Hello',spriteGroupId:null});});q.projectMenu();});
  await page.locator('#npcWorkshopMenu').click();await page.locator('[data-nw-open="npc-strip-qa"]').click();
- await page.locator('#nwKind').selectOption('trainer');await page.locator('[data-nw-art="back"]').click();await page.locator('#spriteCanvas').waitFor();
+ await page.locator('#nwKind').selectOption('trainer');
+ await page.locator('[data-nw-art="portrait"]').click();await page.locator('#spriteCanvas').waitFor();
+ await page.getByRole('button',{name:'Choose sprite: Sheet trainer'}).click();
+ const add=page.locator('[data-sprite-view="back"]');await add.waitFor();assert.match(await add.innerText(),/＋ Battle back/);
+ assert.equal(await page.evaluate(()=>Object.hasOwn(__releaseQA.project().spriteStudio.groups.find(g=>g.name==='Sheet trainer').views,'back')),false);
+ await page.screenshot({path:path.join(screens,'character-choose-artwork-add-back.png')});
+ await add.click();await page.locator('#spriteCanvas').waitFor();
+ assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.choice.side),'back');
+
  await importStrip(source.png);
  assert.deepEqual(await readGroup('Sheet trainer','back'),source.pixels);
  await page.getByRole('button',{name:'Frames',exact:true}).click();
@@ -70,5 +78,13 @@ try{
  await exportSheet(source.pixels);
  await warmSaveWorker();await page.reload();await page.waitForFunction(()=>globalThis.__releaseQA&&document.querySelector('#loading')?.hidden,{},{timeout:30000});if(await page.locator('#home').isVisible())await leaveHome();
  assert.deepEqual(await readGroup('Wide original frames','tile'),source.pixels);assert.deepEqual(await readGroup('Sheet trainer','back'),source.pixels);
- assert.deepEqual(errors,[]);console.log('PASS exact 256x64 synthetic PNG through Tile Workshop and NPC backsprite; all source alpha and GBA-normalised colours preserved in saved and PNG-exported 4x64x64 frames.');
+ await page.evaluate(()=>__releaseQA.projectMenu());await page.locator('#npcWorkshopMenu').click();await page.locator('[data-nw-open="npc-strip-qa"]').click();
+ await page.locator('[data-nw-art="portrait"]').click();await page.locator('#spriteCanvas').waitFor();
+ await page.getByRole('button',{name:'Choose sprite: Sheet trainer'}).click();
+ const existing=page.locator('[data-sprite-view="back"]');await existing.waitFor();assert.equal(await existing.innerText(),'Battle back');
+ await page.screenshot({path:path.join(screens,'character-choose-artwork-back.png')});
+ await existing.click();await page.locator('#spriteCanvas').waitFor();
+ assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.choice.side),'back');
+ assert.equal(await page.locator('#spriteFrame option').count(),4);
+ assert.deepEqual(errors,[]);console.log('PASS exact 256x64 synthetic PNG through Tile Workshop and NPC backsprite; direct mobile Choose artwork optional Battle back creation and reopening; all source alpha and GBA-normalised colours preserved in saved and PNG-exported 4x64x64 frames.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

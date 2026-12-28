@@ -57,3 +57,13 @@ export function checkHnSSet(group){
   const distinct=new Set();for(let i=0;i<rgba.length;i+=4)if(rgba[i+3]>=128)distinct.add(quantColour('#'+Array.from(rgba.slice(i,i+3),n=>n.toString(16).padStart(2,'0')).join('')));
   return {width:frameWidth,height:frameHeight,frames,palette:indexed.palette,colourCount:distinct.size};
  }
+
+ // Character menu exposes optional battle art without altering ordinary NPCs.
+ export function ensureOptionalCharacterBack(project,id){
+  const studio=project.spriteStudio,g=studio?.groups.find(g=>g.id===id);
+  if(!g||g.kind!=='character'||g.portableSpecies)throw Error('Choose a custom character group.');
+  if(g.views.back)return g.views.back;
+  const [w,h,n]=VIEW_SIZES.back,back={width:w,height:h,frames:Array.from({length:n},()=>Array(w*h).fill(0))};
+  const next={...g,views:{...g.views,back}},candidate={...project,spriteStudio:{...studio,groups:studio.groups.map(x=>x===g?next:x)}};
+  validateSpriteStudio(candidate,new Set((project.assets||[]).map(a=>a.id)));g.views=next.views;return back;
+ }
