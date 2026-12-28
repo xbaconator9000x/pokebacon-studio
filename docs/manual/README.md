@@ -33,6 +33,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Source projects and building on the phone](#source-build)
   - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
   - [Yellow Heart & Soul: change a Pokémon’s cry](#yellow-cry)
+  - [Yellow Heart & Soul: make Oak’s catching demonstration](#yellow-catch)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
 - **Part 6. When things go wrong, and one full walkthrough**
@@ -854,6 +855,77 @@ Now that Oak releases Pikachu in the introduction, I want it to use the cry from
 > I verified that Studio exported the intended WAV and kept the earlier intro edit, then reopened the project to check the replacement. The custom Yellow Heart & Soul compiler target isn’t supported in the app yet, so this isn’t an in-game audio test.
 >
 > If you choose Restore original cry, review that change before you export. The original source ZIP remains available separately.
+
+## Yellow Heart & Soul: make Oak’s catching demonstration
+<a id="yellow-catch"></a>
+
+Next I want to change the very first quest. Rather than Oak just stopping you from walking into the grass, I want him to actually catch a Pikachu. There are a few separate things I need to do to make that happen: extend the grass, move the event, adjust the walking paths and import Oak’s battle artwork.
+
+**Why it works this way.** A trigger and a tile are two different things. Moving the grass won’t automatically move the script that runs when you walk onto it. And if I move the trigger, the existing movement sequences will start a tile further away than before. I need to account for that rather than just shift the markers around.
+
+
+### Extend the grass and move the event
+
+1. Go to Engine & source → Source maps and choose PalletTown_Frlg (the early Kanto map). At X12,Y0 and X13,Y0, use metatile 13, collision 0 and elevation 3 to extend the tall grass. The metatile number is specific to this tileset. Check the visual preview if it is available. Apply each cell.
+2. In the event selector, choose OakTriggerLeft and OakTriggerRight. Change each Y coordinate from 1 to 0, leaving X, elevation, script label and scene condition as they were. Apply the event changes and Queue map changes.
+
+![The grass metatile](../../dist/manual-img/yellow-catch-01-grass.png)
+*Set the two cells to the matching tall grass, walkable and at elevation 3.*
+
+![Move the trigger with the grass](../../dist/manual-img/yellow-catch-02-trigger.png)
+*Change its Y coordinate from 1 to 0. Leave the script and scene condition alone.*
+
+
+### Adjust movement and dialogue
+
+3. Under Tools → Source movements, select Pallet Town (early Kanto). For Oak Enter Left and Oak Enter Right, insert one walk up before End and queue each sequence. For both Oak Walk To Lab sequences and both Player Walk To Lab sequences, insert one walk down before the first step and queue each. This puts the actors back on their original route to the lab.
+4. Use Tools → Source dialogue, select the early Pallet Town map and preview the existing warning and the dialogue after the capture. Edit the relevant text boxes and queue the dialogue. I kept the warning and changed the follow-up dialogue for this example; don’t change the event label.
+
+![Move Oak one more step north](../../dist/manual-img/yellow-catch-03-enter.png)
+*Add the extra walk up before the end of his approach.*
+
+![Compensate for the new starting position](../../dist/manual-img/yellow-catch-04-lead.png)
+*Insert walk down at the beginning of the route to the lab.*
+
+
+### Import the trainer’s battle artwork
+
+5. Open Tools → Catching demonstration. Choose Open Sprite Workshop, create a Character group and give it a name. Choose the group’s artwork and Add battle back. This is optional for an ordinary NPC, but a capture demonstration needs four completed battle frames.
+6. Use File → Import / resize picture and select a horizontal 256 × 64 PNG containing four 64 × 64 frames with a shared 16-colour GBA palette, including transparency. Choose Left to right, then next row and Import full-size frames. This preserves the artwork instead of scaling it to one frame.
+
+![Add optional battle artwork](../../dist/manual-img/yellow-catch-05-back-role.png)
+*In a character sprite group, choose Add battle back.*
+
+![Import the four original-size frames](../../dist/manual-img/yellow-catch-06-import.png)
+*Use the exact sheet import, not the resize option.*
+
+
+### Configure and export the capture
+
+7. Return to Engine & source → Catching demonstration. Select the completed trainer sprite group. My artwork is ordered idle, windup, swing, release so I set Windup to Frame 2, Swing to Frame 3, Release to Frame 4 and Idle to Frame 1. Choose Queue catching demonstration.
+8. Open Review & build and export a source ZIP. Review the changes and keep a backup. Studio verifies that the two grass tiles, trigger positions and actor movement prerequisites are present before exporting the reviewed capture recipe.
+
+![Choose the animation order](../../dist/manual-img/yellow-catch-07-frames.png)
+*This sheet is idle, windup, swing, release. Match the fields to the poses.*
+
+![Review the source changes](../../dist/manual-img/yellow-catch-08-review.png)
+*The capture changes engine code, the map event and the trainer artwork together.*
+
+
+### Playtest both approaches
+
+9. Rebuild the combined campaign using its reviewed native toolchain and test from a fresh new game. Walk into each of the two grass tiles separately. In my tests Oak appeared with the imported backsprite, used Bulbasaur’s Stun Spore and caught Pikachu with a Poké Ball. Both sequences led the player to the lab with the original party and inventory restored.
+
+![Native battle test](../../dist/manual-img/yellow-catch-09-native-battle.png)
+*Bulbasaur and Pikachu in the actual externally built game.*
+
+![Native arrival at Oak’s lab](../../dist/manual-img/yellow-catch-10-native-lab.png)
+*The player arrived safely. The original starter selection still needs updating.*
+
+
+> The Catching demonstration recipe is specific to the reviewed Yellow Heart & Soul source. It preserves the original Wally tutorial. Don’t use these tile numbers or event labels on an unrelated game.
+>
+> I built the exported source outside Studio using the native combined campaign target and tested actual gameplay with ordinary button input. This is not yet an on-device build. The lab still has its original three starter balls; changing the starter selection sequence is a separate task.
 
 ## Playtesting
 <a id="playtest"></a>

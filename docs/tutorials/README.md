@@ -23,6 +23,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
 - [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
+- [Build a scripted catching demonstration](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -359,6 +360,22 @@ For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the ga
 
 - The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
 - The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
+
+## Build a scripted catching demonstration
+<a id="yellow-catch"></a>
+
+For Yellow Heart & Soul, I want Oak to catch Pikachu before he takes the player to his lab.
+
+**Why it works this way.** Move the trigger and the actor movement sequences as well as the grass. Import the trainer’s artwork at its original frame size.
+
+1. In Source maps, extend the grass and move both Oak coordinate triggers one tile north. Queue the map changes.
+2. In Source movements and Source dialogue, adjust and queue the linked sequences and relevant dialogue.
+3. Create a Character sprite group, add a battle backsprite and import four exact 64 × 64 frames from a sheet with one shared 16-colour palette.
+4. Open Catching demonstration, assign the sprite group and map the four poses. Queue, review and export the source ZIP.
+5. Test each route using the reviewed native build. For the exact map coordinates, screenshots and steps, see https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-catch
+
+- This capture recipe is specific to the reviewed combined Yellow Heart & Soul source. Native external build and both grass-trigger journeys have been tested; the in-app custom compiler is not yet ready.
+- The lab’s original starter-ball arrangement is unchanged.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>
