@@ -24,7 +24,7 @@ export function mountCryEffects(host,{sample,onApply,save,onClose,name='Cry'}){
  .cry-fx-slider input{width:100%;min-width:0;min-height:30px}.cry-fx-slider output{font-variant-numeric:tabular-nums;font-weight:700}
  .cry-fx-pad{position:relative;width:100%;height:140px;min-width:0;background:linear-gradient(180deg,#334e74,#182c41);color:white;touch-action:none;overflow:hidden;border-radius:.5rem;border:1px solid #a1b5d2}
  .cry-fx-pad:before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 49.8%,#dae9ff38 50%,transparent 50.2%),linear-gradient(0deg,transparent 49.8%,#dae9ff38 50%,transparent 50.2%);pointer-events:none}
- .cry-fx-pad span{position:absolute;left:8px;bottom:6px;font-size:.8rem;pointer-events:none}.cry-fx-pad i{position:absolute;background:#baf7d0;border:2px solid #102f23;border-radius:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none}
+ .cry-fx-pad span{position:absolute;left:8px;bottom:6px;font-size:.8rem;pointer-events:none}.cry-fx-pad i{position:absolute;background:#baf7d0;border:2px solid #102f23;border-radius:50%;box-sizing:border-box;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none}
  .cry-fx-panel #cryFxWave{display:block;width:100%;height:80px;background:#1c1930;border-radius:.3rem}
  .cry-fx-panel .cry-fx-toggle{display:flex;align-items:center;gap:.5rem;min-height:44px;margin:0;line-height:1.25}.cry-fx-toggle input[type=checkbox]{width:18px;height:18px;min-height:18px;flex:none;margin:0}
  .cry-fx-panel details{border:1px solid var(--line,#6a6d83);border-radius:.4rem;padding:.55rem}.cry-fx-panel summary{cursor:pointer;min-height:32px;font-weight:bold}
@@ -61,7 +61,7 @@ export function mountCryEffects(host,{sample,onApply,save,onClose,name='Cry'}){
  function controls(){
   for(const [,fields] of groups)for(const [k] of fields){$('#cryFx-'+k).value=recipe[k];$('#cryFxValue-'+k).textContent=fmt(recipe[k]);}
   $('#cryFxIndependent').checked=recipe.independentTempo;$('#cryFxReverse').checked=recipe.reverse;$('#cryFxNormalize').checked=recipe.normalize;
-  const dot=pad.querySelector('i');dot.style.left=(recipe.vibratoRate-1)/19*100+'%';dot.style.top=(1-recipe.vibratoDepth/6)*100+'%';
+  const dot=pad.querySelector('i');const bounded=v=>'clamp(9px, '+v+'%, calc(100% - 9px))';dot.style.left=bounded((recipe.vibratoRate-1)/19*100);dot.style.top=bounded((1-recipe.vibratoDepth/6)*100);
   $('#cryFxUndo').disabled=!history.length;
  }
  function draw(){

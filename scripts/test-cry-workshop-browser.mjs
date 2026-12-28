@@ -22,7 +22,7 @@ try{
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
  const get=id=>page.locator('#'+id),set=async(id,value)=>get(id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));},value);
  await context.setOffline(true);await get('cryDeep').click();await get('cryFxWave').waitFor();
- assert.equal(await get('cryFxApply').isEnabled(),true);assert.equal(await get('cryFxStatus').innerText(),'0.381 s · 10512 Hz · 4,000 bytes');
+ assert.equal(await get('cryFxApply').isEnabled(),true);const markerFits=()=>get('cryFxPad').evaluate(p=>{const r=p.getBoundingClientRect(),d=p.querySelector('i').getBoundingClientRect();return d.left>=r.left&&d.right<=r.right&&d.top>=r.top&&d.bottom<=r.bottom;});assert(await markerFits());await set('cryFx-vibratoRate',20);await set('cryFx-vibratoDepth',6);await page.waitForTimeout(120);assert(await markerFits());await get('cryFxReset').click();assert(await markerFits());assert.equal(await get('cryFxStatus').innerText(),'0.381 s · 10512 Hz · 4,000 bytes');
  const original=await page.evaluate(()=>JSON.stringify(QA.p.cryEdits??{}));
  await set('cryFx-pitch',-3);await page.waitForFunction(()=>document.querySelector('#cryFxStatus').textContent.includes('4,757'));
  await get('cryFxUndo').click();assert.equal(await get('cryFx-pitch').inputValue(),'0');
