@@ -28,7 +28,7 @@ let browser;try{
  assert.equal(await page.evaluate(()=>__appearanceQA.history()),40);assert.match(await page.locator('#editCounter').innerText(),/40/);assert.match(await page.locator('#editCounter').getAttribute('aria-label'),/Not an export limit/);
  await page.evaluate(()=>__appearanceQA.undo());assert.equal(await page.evaluate(()=>__appearanceQA.history()),39);await page.evaluate(()=>__appearanceQA.redo());assert.equal(await page.evaluate(()=>__appearanceQA.history()),40);
  await page.evaluate(()=>__appearanceQA.persist());await page.locator('#exportButton').click();
- const dl=page.waitForEvent('download');await page.locator('#exportProject').click();const download=await dl,result=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
+ await page.locator('#exportProject').click();await page.locator('#readySave').waitFor({state:'visible'});const dl=page.waitForEvent('download');await page.locator('#readySave').click();const download=await dl,result=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
  assert.equal(result.name,'QA project 39');assert.ok(!Object.hasOwn(result,'appAppearance')&&!Object.hasOwn(result,'pbTheme'));assert.deepEqual(errors,[]);
  console.log('PASS actual mobile system/light/dark, live preference change, explicit persistence, orientation and project isolation; 40 undoable edits, undo/redo, JSON download.');
 }finally{await browser?.close();server.close();}
