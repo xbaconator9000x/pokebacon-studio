@@ -440,6 +440,32 @@ export function paintSourceMapBrush(view,block,brush,cloneMetadata=false,artFing
  if(!int(block,0,65535)||!sourceMapBrushCompatible(view,brush,artFingerprint))mapError('Sample a metatile from this map or a matching assigned tileset bank.');
  return cloneMetadata?brush.block:(block&0xfc00)|blockMetatile(brush.block);
 }
+// Tap two native cells to paint a straight line. Axis mode snaps the second
+// tap to the dominant direction; free mode uses a deterministic grid line.
+export function sourceMapLineCells(view,from,to,{axis=true}={}){
+ const w=view.width,h=view.height,n=w*h;
+ if(!int(w,1,512)||!int(h,1,512)||!int(from,0,n-1)||!int(to,0,n-1)||typeof axis!=='boolean')
+  mapError('Choose two in-bounds map cells for the line.');
+ let x=from%w,y=Math.floor(from/w),x1=to%w,y1=Math.floor(to/w);
+ if(axis){if(Math.abs(x1-x)>=Math.abs(y1-y))y1=y;else x1=x;}
+ const target=y1*w+x1,cells=[],dx=Math.abs(x1-x),dy=-Math.abs(y1-y),sx=x<x1?1:-1,sy=y<y1?1:-1;
+ let err=dx+dy;
+ while(true){cells.push(y*w+x);if(x===x1&&y===y1)break;const e=2*err;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}
+ return {cells,end:target};
+}
+export function paintSourceMapLine(view,blocks,from,to,brush,{axis=true,cloneMetadata=false,artFingerprint=null,events=[]}={}){
+ if(!Array.isArray(blocks)||blocks.length!==view.width*view.height||typeof cloneMetadata!=='boolean'||!Array.isArray(events))
+  mapError('Invalid source line or map cells.');
+ if(!sourceMapBrushCompatible(view,brush,artFingerprint))
+  mapError('Sample a metatile from this map or a matching assigned tileset bank.');
+ const line=sourceMapLineCells(view,from,to,{axis}),out=blocks.slice(),warps=new Set([...(view.events||[]),...events].filter(e=>e.list==='warp_events'&&int(e.x,0,view.width-1)&&int(e.y,0,view.height-1)).map(e=>e.y*view.width+e.x));
+ let changed=0;
+ for(const i of line.cells){const b=blocks[i];if(!int(b,0,65535))mapError('Invalid native source tile.');const after=cloneMetadata?brush.block:(b&0xfc00)|blockMetatile(brush.block);if(after===b)continue;
+  if(warps.has(i))mapError('Line crosses a declared warp at '+(i%view.width)+', '+Math.floor(i/view.width)+'. Inspect and edit that tile individually.');
+  out[i]=after;changed++;
+ }
+ return {...line,blocks:out,changed};
+}
 // Source walking rules reuse assigned native metatiles, never rewrite shared
 // attribute bytes. New variants require a separately reviewed allocator.
 export function sourceMapWalkingCatalogue(files,name){
