@@ -1,4 +1,4 @@
-import {dialogueComposerMarkup,mountDialogueComposer} from './native-dialogue-composer.js';
+import {dialogueComposerMarkup,mountDialogueComposer,readFieldDialogueMetrics} from './native-dialogue-composer.js';
 import {inspectSourceDialogue,queueSourceDialogueEdit,validateDialogueText} from './source-map-dialogue.js';
 
 const readable=label=>label.replace(/^.*?_Text_/,'').replace(/_/g,' ').replace(/([a-z0-9])([A-Z])/g,'$1 $2');
@@ -15,7 +15,7 @@ export function sourceDialogueUI(api,{files,settings,content,actions,button,stat
  <label>Dialogue<select id="sourceDialogueLabel"></select></label><p id="sourceDialogueIdentity" class="hint-line"></p>
  ${dialogueComposerMarkup}<small>Use the control buttons for line breaks, pages and game text. Queue changes before leaving.</small>`;
  const $=sel=>content.querySelector(sel),charmap=new TextDecoder().decode(files.get('charmap.txt'));
- composer=mountDialogueComposer($('#nativeDialogueComposer'),value=>validateDialogueText(value,charmap));
+ composer=mountDialogueComposer($('#nativeDialogueComposer'),value=>validateDialogueText(value,charmap),readFieldDialogueMetrics(files));
  function rows(){const list=$('#sourceDialogueLabel');list.innerHTML=profile.rows.map(r=>`<option value="${esc(r.label)}" ${r.label===row.label?'selected':''}>${esc(readable(r.label))}</option>`).join('');}
  function show(){state.dialoguePath=profile.path;state.dialogueLabel=row.label;loaded=active()?.text??row.text;composer.set(loaded);$('#sourceDialogueIdentity').textContent=row.label+(active()?' · queued':' · original');rows();}
  function changeSelection(fn,revert){try{assertLeave();fn();show();}catch(e){revert();api.error(e);}}

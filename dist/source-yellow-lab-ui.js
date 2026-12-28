@@ -1,4 +1,4 @@
-import {dialogueComposerMarkup,mountDialogueComposer} from './native-dialogue-composer.js';
+import {dialogueComposerMarkup,mountDialogueComposer,readFieldDialogueMetrics} from './native-dialogue-composer.js';
 import {inspectYellowLab,defaultYellowLabDialogue,YELLOW_LAB_DIALOGUE,validateYellowLabDialogue,validateYellowLabSettings,yellowLabExportBlocker} from './source-yellow-lab.js';
 import {validateDialogueText} from './source-map-dialogue.js';
 export function sourceYellowLabUI(api,{files,settings,content,actions,button,state,status}){
@@ -17,7 +17,8 @@ export function sourceYellowLabUI(api,{files,settings,content,actions,button,sta
  '<p id="sourceYellowLabDialogueStatus" class="hint-line"></p>'+dialogueComposerMarkup+
  '<p>Import a JSON object with the displayed scene keys, or edit each box with the native text controls. Received Pokémon text uses {STR_VAR_1} for its name.</p>'+
  '<button type="button" id="sourceYellowLabImport">Import dialogue JSON</button><input type="file" id="sourceYellowLabDialogueFile" accept=".json,application/json" hidden>';
- const $=sel=>content.querySelector(sel),composer=mountDialogueComposer($('#nativeDialogueComposer'),value=>validateDialogueText(value,charmap));
+ const metrics=readFieldDialogueMetrics(files);
+ const $=sel=>content.querySelector(sel),composer=mountDialogueComposer($('#nativeDialogueComposer'),value=>validateDialogueText(value,charmap),metrics,()=>key==='received'&&metrics?.pokemonLength?{'{STR_VAR_1}':metrics.nameWidth*metrics.pokemonLength}:{ });
  function readField(){const v=composer.read();validateDialogueText(v,charmap);working[key]=v;return v;}
  function show(){
   state.yellowLabDialogueKey=key;$('#sourceYellowLabDialogueKey').value=key;loaded=working[key];composer.set(loaded);
