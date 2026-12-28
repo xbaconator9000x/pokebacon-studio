@@ -4029,7 +4029,8 @@
         "tests/source-project.test.js",
         "tests/source-safari-admission.test.js",
         "tests/source-running-options.test.js",
-        "tests/source-progression-options.test.js"
+        "tests/source-progression-options.test.js",
+        "tests/source-walking-options.test.js"
       ],
       "dependencies": [
         "REL"
@@ -4051,7 +4052,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": "Reviewed FireRed source Safari admission price and ball count keep native entry and receipt consistent; exact component ZIP and actual mobile app roundtrip, no native gameplay. See SAFARI_ADMISSION_SOURCE_DEV.md. FireRed/Emerald stock-style indoor running and pre-shoes movement controls are independently selectable with actual mobile/source ZIP verification; no native gameplay. See RUNNING_SOURCE_DEV.md. Stock FireRed/Emerald source: traded Pokémon badge obedience milestones and initial wallet values, with byte-exact reversal and simultaneous National Mode export/reimport verified. Source component tests only; mobile browser and native gameplay pending. See SOURCE_PROGRESSION_OPTIONS.md."
+      "implementationNotes": "Reviewed FireRed source Safari admission price and ball count keep native entry and receipt consistent; exact component ZIP and actual mobile app roundtrip, no native gameplay. See SAFARI_ADMISSION_SOURCE_DEV.md. FireRed/Emerald stock-style indoor running and pre-shoes movement controls are independently selectable with actual mobile/source ZIP verification; no native gameplay. See RUNNING_SOURCE_DEV.md. Stock FireRed/Emerald source: traded Pokémon badge obedience milestones and initial wallet values, with byte-exact reversal and simultaneous National Mode export/reimport verified. Source component tests only; mobile browser and native gameplay pending. See SOURCE_PROGRESSION_OPTIONS.md. Stock FireRed/Emerald overworld poison tick interval (including disable without cure) and walking friendship interval: exact reviewed source ZIP/readback/reimport and host-compiled native counter functions with mocked effects. No mobile or native gameplay verification. See SOURCE_WALK_COUNTERS.md."
     },
     {
       "id": "UI06",

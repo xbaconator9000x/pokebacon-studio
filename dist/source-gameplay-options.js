@@ -16,9 +16,13 @@ const SAFARI_ID=SAFARI+'::POKEBACON_SAFARI_STEPS',FISHING_ID=FISHING+'::POKEBACO
 const SAFARI_BALLS_ID=SAFARI+'::POKEBACON_SAFARI_BALLS',SAFARI_FEE_ID=SAFARI+'::POKEBACON_SAFARI_FEE';
 const FR_SAFARI_SCRIPTS='data/maps/FuchsiaCity_SafariZone_Entrance/scripts.inc',FR_SAFARI_TEXT='data/maps/FuchsiaCity_SafariZone_Entrance/text.inc';
 const BATTLE_UTIL='src/battle_util.c',NEW_GAME='src/new_game.c';
+const WALK_COUNTERS='src/field_control_avatar.c',FIELD_POISON='src/field_poison.c';
+const POISON_INTERVAL=WALK_COUNTERS+'::POKEBACON_FIELD_POISON_INTERVAL',FRIENDSHIP_INTERVAL=WALK_COUNTERS+'::POKEBACON_WALK_FRIENDSHIP_INTERVAL';
 const OBEDIENCE_LEVELS=[10,30,50,70],OBEDIENCE_IDS=OBEDIENCE_LEVELS.map((_,i)=>BATTLE_UTIL+'::POKEBACON_OBEDIENCE_BADGE_'+(i*2));
 const START_MONEY=NEW_GAME+'::POKEBACON_STARTING_MONEY';
 const definitions={
+ [POISON_INTERVAL]:{id:POISON_INTERVAL,path:WALK_COUNTERS,name:'POKEBACON_FIELD_POISON_INTERVAL',label:'Overworld poison damage interval (steps)',category:'World & travel',type:'number',min:0,max:255,locked:false,description:'Reviewed FireRed/Emerald source. 0 disables walking poison damage and its screen flash/whiteout trigger without curing the status or changing battles. 1–255 sets eligible steps between native poison ticks. Existing map and movement exclusions remain. Rebuild to apply.'},
+ [FRIENDSHIP_INTERVAL]:{id:FRIENDSHIP_INTERVAL,path:WALK_COUNTERS,name:'POKEBACON_WALK_FRIENDSHIP_INTERVAL',label:'Walking friendship interval (steps)',category:'World & travel',type:'number',min:1,max:4096,locked:false,description:'Reviewed FireRed/Emerald source. Sets eligible steps between native party friendship checks; friendship gain, eligibility, held items and all other step-based events retain their native rules. Stock is 128. Rebuild to apply.'},
  ...Object.fromEntries(OBEDIENCE_IDS.map((id,i)=>[id,{id,path:BATTLE_UTIL,name:id.split('::')[1],label:'Traded Pokémon obedience level ('+(i===0?'before second Gym badge':'after Gym badge '+(i*2))+')',category:'Battle & progression',type:'number',min:1,max:100,locked:false,description:'Reviewed stock FireRed/Emerald source. Guaranteed obedience up to this level for traded Pokémon at this badge milestone; above it, native disobedience logic still applies. Set to 100 for unrestricted level. Original trainer, eighth badge, special encounter and battle type rules stay unchanged. Each milestone is independent; choose increasing levels for usual progression. Rebuild to apply.'}])),
  [START_MONEY]:{id:START_MONEY,path:NEW_GAME,name:'POKEBACON_STARTING_MONEY',label:'Starting money for new games',category:'Starting options',type:'number',min:0,max:999999,locked:false,description:'Reviewed stock FireRed/Emerald source. Set the initial wallet amount for new saves only. Existing saves, trainer rewards and shops are untouched. Rebuild to apply.'},
  [BIKE_INDOORS]:{id:BIKE_INDOORS,path:OVERWORLD,name:'POKEBACON_BIKE_INDOORS',label:'Ride bicycles indoors (override map setting)',category:'World & travel',type:'boolean',locked:false,description:'Reviewed stock FireRed/Emerald source. Allows using and retaining a bicycle on indoor maps. Water, blocked tiles, rails, other map restrictions and bicycle ownership stay unchanged. Rebuild to apply.'},
@@ -104,6 +108,32 @@ function travelAnchor(files,engine,id){
  if(!bodyFingerprint(stock,len,crc))return null;
  const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
  return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>fmt(v?stock.replace(old,next):stock)};
+}
+
+// Native step counters: retain the stock caller and actual poison handler;
+// only replace the interval or disable the poison-only map predicate.
+// Zero is represented by an explicit disabled predicate, never modulo zero.
+function walkCounterAnchor(files,engine,id){
+ if(!['pokefirered','pokeemerald'].includes(engine))return null;
+ const em=engine==='pokeemerald',poison=id===POISON_INTERVAL;
+ const check=(path,sig,len,crc)=>{const a=travelBody(files,path,sig);return !!a&&bodyFingerprint(a.body,len,crc);};
+ if(!check(WALK_COUNTERS,'static bool8 TryStartStepCountScript(u16 metatileBehavior)',em?2281:951,em?0x04e916ee:0xa3be001a))return null;
+ if(poison&&(!check(WALK_COUNTERS,'void ClearPoisonStepCounter(void)',77,0x06eecc32)||!check(FIELD_POISON,'s32 DoPoisonFieldEffect(void)',em?848:762,em?0x350d0c3b:0x2abb236a)))return null;
+ const a=travelBody(files,WALK_COUNTERS,poison?'static bool8 UpdatePoisonStepCounter(void)':'static void Update'+(em?'Friendship':'Happiness')+'StepCounter(void)');
+ if(!a)return null;
+ const stockValue=poison?(em?4:5):128,indent=poison?'        ':'    ';
+ const pattern=new RegExp('^'+indent+'\\(\\*ptr\\) %= ([1-9][0-9]{0,3});$','gm'),hits=[...a.body.matchAll(pattern)];
+ if(hits.length!==1)return null;
+ const raw=Number(hits[0][1]),map='    if (gMapHeader.mapType != MAP_TYPE_SECRET_BASE)';
+ const offLine='    if (FALSE && gMapHeader.mapType != MAP_TYPE_SECRET_BASE) // PokeBacon: walking poison disabled';
+ const off=poison&&unique(a.body,offLine);
+ if(raw>(poison?255:4096)||(off&&raw!==stockValue))return null;
+ const literal=v=>indent+'(*ptr) %= '+v+';';
+ let stock=a.body.replace(hits[0][0],literal(stockValue));
+ if(off)stock=stock.replace(offLine,map);
+ if(!bodyFingerprint(stock,poison?527:(em?369:367),poison?(em?0xa76de4b8:0xe7301ab0):(em?0x3a012fae:0x7f59ecb7)))return null;
+ const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original:a.original,value:off?0:raw,originalPart:fmt(a.body),replacement:v=>fmt(poison&&v===0?stock.replace(map,offLine):stock.replace(literal(stockValue),literal(v)))};
 }
 
 // Source counterpart to verified compiled global game rules. Only the four
@@ -511,10 +541,11 @@ function natureGlobalAnchor(files,engine){
  if(depth!==0||at<0)return null;
  return {original,value,apply:v=>{const out=lines.slice();out[at]=out[at].replace(/(P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+)(TRUE|FALSE)/,(_,prefix)=>prefix+(v?'TRUE':'FALSE'));return out.join('\n');}};
 }
-const anchor=(id,files,engine)=>id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+const anchor=(id,files,engine)=>id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
+  if(id===POISON_INTERVAL&&rows.some(r=>r.name==='NO_POISON_IN_OW'))return [];
   if(id===RUN_INDOORS&&rows.some(r=>r.name==='CAN_RUN_IN_BUILDINGS'))return [];
   if(id===SAFARI_ID&&rows.some(r=>r.name==='SAFARI_ZONE_MAX_STEPS'))return [];
   if(id===SAFARI_BALLS_ID&&rows.some(r=>['SAFARI_ZONE_BALL_START','MAX_SAFARI_BALLS'].includes(r.name)))return [];
