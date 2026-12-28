@@ -28,3 +28,19 @@ test('all sixteen dialogue stages are explicit and the received species name rem
  assert.equal(validateYellowLabDialogue(files,dialogue),dialogue);
  assert.throws(()=>validateYellowLabDialogue(files,{...dialogue,arrival:'Bad"$'}),/Use 1/);
 });
+
+test('native tutorial stages the actual caught Pokémon before battle teardown, and publishes only a caught outcome',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../dist/source-yellow-lab.js',import.meta.url),'utf8');
+ const stage=source.slice(source.indexOf("'void StageStudioCaughtPikachu(void)"),source.indexOf("'static void ClearStudioCaughtPikachu(void)"));
+ assert.match(stage,/IsStudioCatchTutorial\(\) && !sStudioCaughtPikachuStaged/);
+ assert.match(stage,/memcpy\(&sStudioCaughtPikachu, &gEnemyParty\[0\], sizeof\(sStudioCaughtPikachu\)\)/);
+ assert.doesNotMatch(stage,/VarSet|FlagSet|RecordStudioCaughtPikachu/);
+ assert.match(source,/struct Pokemon \*mon = &sStudioCaughtPikachu/);
+ assert.match(source,/!sStudioCaughtPikachuStaged \|\| GetMonData/);
+ assert.match(source,/gBattleOutcome == B_OUTCOME_CAUGHT && !RecordStudioCaughtPikachu\(\)/);
+ assert.match(source,/gSpecialVar_Result = gBattleOutcome/);
+ assert.match(source,/ClearStudioCaughtPikachuStage\(\);\\n','commit staged catch/);
+ assert.match(source,/ClearStudioCaughtPikachuStage\(\);\\n    ClearStudioCaughtPikachu\(\);/);
+ assert.match(source,/if \(IsStudioCatchTutorial\(\)\)\\n            StageStudioCaughtPikachu\(\);\\n        BtlController_EmitBallThrowAnim/);
+});
