@@ -24,3 +24,72 @@ test('mixed graphic and palette banks follow each actual layout version, not gam
  const incomplete=await sourceMapArtwork(files,'EarlyTown',[13,14],{allowUnavailable:true});assert(incomplete.has(13));assert(!incomplete.has(14));
  files.delete('src/fieldmap.c');await assert.rejects(()=>sourceMapArtwork(files,'EarlyTown',[13]),/not verified/);
 });
+
+test('converted FRLG and Emerald artwork select opposite runtime banks, not the base defaults',async()=>{
+ const {converterArtworkFixture}=await import('../scripts/synthetic-source-metatile-banks.mjs');
+ const files=converterArtworkFixture(),fr=sourceMapView(files,'EarlyTown'),em=sourceMapView(files,'EmeraldTown');
+ assert.equal(fr.metatileChoices.verified,true,fr.metatileChoices.reason);assert.equal(em.metatileChoices.verified,true,em.metatileChoices.reason);
+ assert.equal(fr.primarySplit,640);assert.equal(em.primarySplit,512);
+ assert(fr.metatileChoices.ids.includes(642));assert(!fr.metatileChoices.ids.includes(512));
+ assert(em.metatileChoices.ids.includes(514));assert(!em.metatileChoices.ids.includes(640));
+ const before=new Map([...files].map(([p,b])=>[p,new Uint8Array(b)]));
+ const frArt=await sourceMapArtwork(files,'EarlyTown',[1,13,642]),emArt=await sourceMapArtwork(files,'EmeraldTown',[1,14,514]);
+ const solid=(rgba,color)=>{assert.equal(rgba.length,16*16*4);for(let i=0;i<rgba.length;i+=4)assert.deepEqual([...rgba.slice(i,i+4)],color);};
+ solid(frArt.get(1),[255,0,0,255]);solid(frArt.get(13),[0,255,0,255]);solid(emArt.get(14),[0,0,255,255]);solid(frArt.get(642),[255,0,0,255]);solid(emArt.get(514),[255,0,0,255]);
+ for(const [p,b] of files)assert.deepEqual(new Uint8Array(b),before.get(p),'preview mutated '+p);
+ await assert.rejects(()=>sourceMapArtwork(files,'EarlyTown',[512]),/outside the verified/);
+ const incomplete=await sourceMapArtwork(files,'EarlyTown',[13,14],{allowUnavailable:true});assert(incomplete.has(13));assert(!incomplete.has(14));
+ const {sampleSourceMapBrush,paintSourceMapBrush,sourceMapWalkingCatalogue,sourceLayerCloneCandidate,sourceTilesetMetatiles,sourceTilesetPalettes}=await import('../dist/decomp-project.js');
+ const brush=sampleSourceMapBrush(fr,0x3000|642),newBlock=paintSourceMapBrush(fr,0xB401,brush);
+ assert.equal(newBlock,0xB400|642); // preserve collision and elevation by default
+ const change=snapshotSourceMapEdit(fr,{blocks:[newBlock,...fr.blocks.slice(1)]}),out=applySourceMapEdits(files,{mapEdits:[change]}).files;
+ assert.deepEqual([...out].filter(([p,b])=>!b.every((v,i)=>v===files.get(p)[i])).map(([p])=>p),[fr.blockdata]);
+ assert.deepEqual([...out.get(fr.blockdata)].slice(0,2),[130,0xB6]);
+ for(const call of [()=>sourceMapWalkingCatalogue(files,'EarlyTown'),()=>sourceLayerCloneCandidate(files,'EarlyTown',1,2),()=>sourceTilesetMetatiles(files,'EarlyTown'),()=>sourceTilesetPalettes(files,'EarlyTown')])assert.throws(call,/separate review/);
+ // Existing Emerald palette / metatile authoring must still work.
+ assert(sourceTilesetPalettes(files,'EmeraldTown').slots.length>=2);
+ assert.equal(sourceTilesetMetatiles(files,'EmeraldTown').banks.length,2);
+});
+
+test('converter graphics fail closed for unsupported selector, conflicting compiler metadata or native attribute width',async()=>{
+ const {converterArtworkFixture}=await import('../scripts/synthetic-source-metatile-banks.mjs'),enc=s=>new TextEncoder().encode(s);
+ const edit=(f,path,fn)=>f.set(path,enc(fn(new TextDecoder().decode(f.get(path)))));
+ const reject=async mutate=>{const f=converterArtworkFixture();mutate(f);assert.equal(sourceMapView(f,'EarlyTown').metatileChoices.verified,false);await assert.rejects(()=>sourceMapArtwork(f,'EarlyTown',[13],{allowUnavailable:true}));};
+ await reject(f=>edit(f,'src/fieldmap.c',s=>s.replace('mapLayout->isFrlg ? NUM_METATILES_IN_PRIMARY_FRLG : NUM_METATILES_IN_PRIMARY;','mapLayout->isFrlg ? NUM_METATILES_IN_PRIMARY : NUM_METATILES_IN_PRIMARY_FRLG;')));
+ await reject(f=>edit(f,'tools/mapjson/mapjson.cpp',s=>s.replace('byte TRUE','byte FALSE')));
+ await reject(f=>edit(f,'include/global.fieldmap.h',s=>s.replace('bool8 isFrlg','u32 isFrlg')));
+ await reject(f=>edit(f,'data/layouts/layouts.json',s=>s.replace('"layout_version":"frlg"','"layout_version":"hns"')));
+ await reject(f=>edit(f,'data/layouts/layouts.json',s=>s.replace('"layout_version":"frlg",','')));
+ await reject(f=>edit(f,'include/fieldmap.h',s=>s+'\n#define NUM_METATILES_IN_PRIMARY_EMERALD 512\n'));
+ await reject(f=>edit(f,'include/fieldmap.h',s=>s.replace('NUM_METATILES_IN_PRIMARY_FRLG 640','NUM_METATILES_IN_PRIMARY_FRLG 512')));
+ await reject(f=>{const k='data/tilesets/secondary/synthetic/metatile_attributes.bin';f.set(k,new Uint8Array(f.get(k).length/2));});
+ // Graphics/palette selection also independently refuses a broken selector;
+ // map block geometry alone may remain editable.
+ for(const kind of ['TILES','PALS']){
+  const f=converterArtworkFixture();edit(f,'src/fieldmap.c',s=>s.replace('mapLayout->isFrlg ? NUM_'+kind+'_IN_PRIMARY_FRLG : NUM_'+kind+'_IN_PRIMARY;','return 640;'));
+  assert.equal(sourceMapView(f,'EarlyTown').metatileChoices.verified,true);
+  await assert.rejects(()=>sourceMapArtwork(f,'EarlyTown',[13],{allowUnavailable:true}),/runtime split/);
+ }
+});
+
+// Optional provenance integration check. Only the four source-code metadata
+// files from the reviewed public engine pin are required, no ROM/artwork.
+test('pinned Upgrade engine metadata selects the generated FRLG artwork fixture',{skip:!process.env.PB_UPC_PINNED_ROOT},async()=>{
+ const fs=await import('node:fs/promises'),path=await import('node:path'),{createHash}=await import('node:crypto'),{converterArtworkFixture}=await import('../scripts/synthetic-source-metatile-banks.mjs');
+ const files=converterArtworkFixture(),pins={
+  'include/fieldmap.h':'a8ab957ac779c73187150932d276dc3015390992',
+  'include/global.fieldmap.h':'4fe25b2a24d6c35643165720661738bc20d43d16',
+  'src/fieldmap.c':'b3451193a2003c9d09268e8d203a10a4f702824b',
+  'tools/mapjson/mapjson.cpp':'d05467ab03f9bd10dba77e1d987de68ff8043281',
+ };
+ for(const [file,sha] of Object.entries(pins)){
+  const bytes=await fs.readFile(path.join(process.env.PB_UPC_PINNED_ROOT,file));
+  assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha);
+  files.set(file,new Uint8Array(bytes));
+ }
+ const fr=sourceMapView(files,'EarlyTown'),em=sourceMapView(files,'EmeraldTown');
+ assert.equal(fr.metatileChoices.verified,true,fr.metatileChoices.reason);assert.equal(fr.primarySplit,640);
+ assert.equal(em.metatileChoices.verified,true,em.metatileChoices.reason);assert.equal(em.primarySplit,512);
+ assert.deepEqual([...(await sourceMapArtwork(files,'EarlyTown',[13])).get(13).slice(0,4)],[0,255,0,255]);
+ assert.deepEqual([...(await sourceMapArtwork(files,'EmeraldTown',[14])).get(14).slice(0,4)],[0,0,255,255]);
+});

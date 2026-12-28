@@ -50,3 +50,32 @@ export function sourceArtworkFixture(){
  return files;
 }
 
+
+// Independently generated artwork with the exact inverse selector/compiler ABI
+// of the Upgrade Project's pinned Expansion c9a7ce3. Each layout gets separate
+// native 4-byte FRLG / 2-byte Emerald metatile attributes. Nothing from a ROM.
+export function converterArtworkFixture(){
+ const files=sourceArtworkFixture(),enc=s=>new TextEncoder().encode(s),get=p=>new TextDecoder().decode(files.get(p)),put=(p,s)=>files.set(p,typeof s==='string'?enc(s):s);
+ const defs='#define NUM_METATILES_IN_PRIMARY_FRLG 640\n#define NUM_TILES_IN_PRIMARY_FRLG 640\n#define NUM_PALS_IN_PRIMARY_FRLG 7\n#define NUM_METATILES_IN_PRIMARY 512\n#define NUM_TILES_IN_PRIMARY 512\n#define NUM_PALS_IN_PRIMARY 6\n#define NUM_METATILES_TOTAL 1024\n#define NUM_TILES_TOTAL 1024\n#define NUM_PALS_TOTAL 13\n#define NUM_TILES_PER_METATILE 8\n';
+ put('include/fieldmap.h',defs);
+ put('include/global.fieldmap.h',get('include/global.fieldmap.h')+'\nstruct MapLayout { s32 width; s32 height; bool8 isFrlg; u8 borderWidth; u8 borderHeight; u8 padding; };\n#define METATILE_ATTR_BEHAVIOR_MASK 0x00FF\n#define METATILE_ATTR_LAYER_MASK 0xF000\n');
+ put('src/fieldmap.c',[['Metatiles','METATILES'],['Tiles','TILES'],['Pals','PALS']].map(([label,key])=>'u32 GetNum'+label+'InPrimary(struct MapLayout const *mapLayout)\n{\n    return mapLayout->isFrlg ? NUM_'+key+'_IN_PRIMARY_FRLG : NUM_'+key+'_IN_PRIMARY;\n}\n').join(''));
+ put('tools/mapjson/mapjson.cpp',String.raw`string generate_layout_headers_text(Json layouts_data) {
+    string layout_version = json_to_string(layout, "layout_version", true);
+    if (layout_version == "frlg")
+        text << "\t.byte TRUE\n";
+    else
+        text << "\t.byte FALSE\n";
+}`);
+ put('src/data/tilesets/graphics.h',get('src/data/tilesets/graphics.h').replace(/INCBIN_U16\("([^"]+)\.gbapal"\)/g,'INCGFX_U16("$1.pal", ".gbapal")').replace(/INCBIN_U32\("([^"]+)\.4bpp\.(smol|fastSmol)"\)/g,'INCGFX_U32("$1.png", ".4bpp.$2")'));
+ const layoutPath='data/layouts/layouts.json',doc=JSON.parse(get(layoutPath));
+ doc.layouts[1].primary_tileset='gTileset_EmPrimary';doc.layouts[1].secondary_tileset='gTileset_EmSecondary';
+ put(layoutPath,JSON.stringify(doc));
+ for(const path of ['src/data/tilesets/headers.h','src/data/tilesets/metatiles.h','src/data/tilesets/graphics.h']){
+  const text=get(path);put(path,text+'\n'+text.replace(/_Primary/g,'_EmPrimary').replace(/_Secondary/g,'_EmSecondary').replace(/\/synthetic\//g,'/synthetic_emerald/'));
+ }
+ for(const [path,bytes] of [...files])if(path.includes('/synthetic/')){
+  const dest=path.replace('/synthetic/','/synthetic_emerald/');put(dest,path.endsWith('/metatile_attributes.bin')?new Uint8Array(bytes.length/2):new Uint8Array(bytes));
+ }
+ return files;
+}

@@ -37,6 +37,9 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: script Oak’s catching cutscene](#yellow-catch)
   - [Yellow Heart & Soul: the single-ball starter scene](#yellow-lab)
   - [Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town](#yellow-encounters)
+  - [Yellow Heart & Soul: fix layers and keep exits working](#yellow-layer-warp)
+  - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
+  - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
 - **Part 6. When things go wrong, and one full walkthrough**
@@ -1056,17 +1059,17 @@ I want Oak to stop the player, notice something moving in the grass, stand in fr
 ### Move the trigger and edit the dialogue
 
 1. Complete the visual grass and walking-rule lesson first. In Source maps, choose PalletTown_Frlg. Open the event selector and select the left Oak coordinate trigger. Change only Y from 1 to 0. Repeat for the right trigger. Keep X12 and X13 respectively, elevation 3, and the original condition and script. Apply event changes for each, then Queue map changes.
-2. Open Tools → Source dialogue and select Pallet Town (early Kanto). Choose Oak Dont Go Out for the original warning. Use New line for the second line of the same box, New page to start a separate box, and Scroll line to continue a full textbox. Check each page with Next. Keep the original dialogue label and queue any change. Select Oak Grass Unsafe Need Mon to edit the text that runs after the catch, and queue that separately.
+2. Open Tools → Source dialogue and select Pallet Town (early Kanto). Choose Oak Dont Go Out for the original warning. Use New line for the second line of the same box, New page to start a separate box, and Scroll line to continue a full textbox. Check each page with Next. Keep the original dialogue label and queue any change. Select Oak Grass Unsafe Need Mon and use Auto-fit lines. The unique wild-Pokémon warning page now appears before the rustle, and the close-call and remaining pages follow the catch. Queue it separately.
 
 ![Move the coordinate trigger](../../dist/manual-img/yellow-catch-02-trigger.png)
 *Move both northern Oak triggers one tile up.*
 
 _Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
-![Edit the dialogue](../../dist/manual-img/yellow-scene-dialogue.png)
-*Use the preview and line/page controls. Keep the existing event labels.*
+![Edit the dialogue](../../dist/manual-img/yellow-r150-ui-dialogue.png)
+*Use Auto-fit lines to take advantage of the native box width; keep the existing event labels.*
 
-_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+_Capture: Studio v4.79.3 · unreleased R150 draft_
 
 
 ### Prepare the original movement sequences
@@ -1087,7 +1090,7 @@ _Capture: Studio v4.79.3 · earlier development capture (exact revision not reco
 
 ### Read the cutscene and create the NPC artwork
 
-5. Open Tools → Catching demonstration and read the Cutscene sequence. It shows message / waitmessage / delay, player retreat, Oak approach, the rustle effect, exclamation and protective movement, then Pikachu’s jump, pause and run, followed by the battle and walk to the lab. This is the reviewed native recipe, not a general-purpose event language.
+5. Open Tools → Catching demonstration and read the Cutscene sequence. It shows message / waitmessage / delay, player retreat, Oak approach, the danger warning, rustle effect, exclamation, Pikachu’s jump and pause, Oak’s protective movement and Pikachu’s charge, followed by the battle and walk to the lab. This is the reviewed native recipe, not a general-purpose event language.
 6. Tap Open Sprite Workshop. Create a new group named Professor Oak, choose Character as the template, and tap Create group. Tap the artwork group name at the top and choose Add battle back.
 
 ![Read the sequence of events](../../dist/manual-img/yellow-scene-09-cutscene-sequence.png)
@@ -1120,22 +1123,22 @@ _Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
 ### Check the art and configure timing
 
 9. Inspect the artwork and use the group picker to look through all four frames. Tap Save group to project. The backsprite is now available to the catching demonstration.
-10. Return to Catching demonstration. In Timing and stand-back dialogue set Warning delay 85, Oak arrival 30, Rustle reaction 12, Pikachu delay 32 and After catch delay 30. These are frame counts, not seconds. Start with those values and adjust after a gameplay test.
+10. Return to Catching demonstration. In Timing and stand-back dialogue set Warning delay 85, Warning hold before rustle 120, Rustle reaction 12, Pikachu delay 32 and After catch delay 30. These are frame counts, not seconds. Start with those values and adjust after a gameplay test.
 
 ![Check the imported sprite](../../dist/manual-img/yellow-scene-12-oak-back-frames.png)
 *All four poses belong to the one character group.*
 
 _Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
 
-![Adjust the delays](../../dist/manual-img/yellow-scene-13-cutscene-timing.png)
+![Adjust the delays](../../dist/manual-img/yellow-r150-ui-timing.png)
 *These values are in frames (roughly 60 frames per second).*
 
-_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+_Capture: Studio v4.79.3 · unreleased R150 draft_
 
 
 ### Write the warning and preview the left approach
 
-11. Enter the new stand-back dialogue across two lines. The game should wait for the player to advance the dialogue before Pikachu jumps out.
+11. Enter the new stand-back dialogue across two lines. Pikachu has already jumped out and paused when Oak stands between it and Red. The game waits for the player to advance the message before Pikachu charges.
 12. Under Step-by-step position preview, choose the left trigger. Use Next step or drag the slider to see where the player (P), Oak (O) and Pikachu (K) move. Check that they stay out of blocked tiles and don’t overlap.
 
 ![Add the new dialogue](../../dist/manual-img/yellow-scene-14-stand-back-dialogue.png)
@@ -1175,41 +1178,41 @@ _Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
 
 _Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
 
-![Review the source changes](../../dist/manual-img/yellow-scene-21-final-review.png)
+![Review the source changes](../../dist/manual-img/yellow-r150-ui-review.png)
 *Export a source project ZIP before building.*
 
-_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+_Capture: Studio v4.79.3 · unreleased R150 draft_
 
 
 ### Play the native opening of the scene
 
 17. Start a fresh game in the rebuilt ROM. Walk north into one of the two grass tiles and check that Oak’s warning appears. Watch the actors move rather than skipping the whole scene with rapid button presses.
-18. Check the grass rustle and exclamation, Oak stepping between the player and the grass, and the stand-back dialogue. Proceed only after reading the message.
+18. Check Red retreats, Oak approaches him and starts his warning. A rustle interrupts the warning and Oak exclaims.
 
-![Native scene begins](../../dist/manual-img/yellow-scene-native-warning.png)
+![Native scene begins](../../dist/manual-img/yellow-r150-native-warning.png)
 *Both entrance trigger positions should lead to the same warning.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
-![Oak notices movement](../../dist/manual-img/yellow-scene-native-exclamation.png)
+![Oak notices movement](../../dist/manual-img/yellow-r150-native-rustle.png)
 *The native exclamation appears.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
 
 ### Watch the protective movement and Pikachu jump
 
-19. Watch Pikachu jump out, pause, and run towards Oak. The scripted battle should start when the Pokémon reaches him.
+19. Watch Pikachu jump out and pause. Oak steps between Red and Pikachu, gives his stand-back warning, and then Pikachu charges towards him. The battle starts when it reaches him.
 
-![Oak steps in front](../../dist/manual-img/yellow-scene-native-shield.png)
-*The dialogue runs while Oak stands between the player and the grass.*
+![Oak steps in front](../../dist/manual-img/yellow-r150-native-reveal.png)
+*Pikachu appears first, while Oak is still beside Red.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
-![Pikachu leaves the grass](../../dist/manual-img/yellow-scene-native-pikachu.png)
-*It jumps, pauses and then approaches Oak.*
+![Pikachu leaves the grass](../../dist/manual-img/yellow-r150-native-shield.png)
+*Oak steps in front of Red and gives the warning before Pikachu charges.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
 
 ### Verify the native catch
@@ -1217,32 +1220,32 @@ _Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow dev
 20. Check the battle shows the imported Oak backsprite, and Bulbasaur uses Sleep Powder. The native battle menu and status indicator should show that Pikachu is asleep.
 21. Let Oak catch Pikachu with a Poké Ball. Confirm the native catch result and check the return to the overworld. The subsequent lab sequence is a separate lesson. Repeat using a fresh game and the other grass tile before distributing your hack.
 
-![The scripted native battle](../../dist/manual-img/yellow-scene-native-sleep.png)
+![The scripted native battle](../../dist/manual-img/yellow-r150-native-sleep.png)
 *Pikachu is asleep after Bulbasaur uses Sleep Powder.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
-![The native catch result](../../dist/manual-img/yellow-scene-native-caught.png)
+![The native catch result](../../dist/manual-img/yellow-r150-native-caught.png)
 *The game reports a successful capture.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
 
 ### Watch the actual cutscene
 
 22. Watch the native recording below to see the complete timing and choreography. The recording uses the revised left approach and preserves the actual game frames.
 
-![Actual native cutscene playback](../../dist/manual-img/yellow-scene-native-cutscene.gif)
+![Actual native cutscene playback](../../dist/manual-img/yellow-r150-native-cutscene.gif)
 *One uninterrupted actual native recording from the left-hand grass trigger through lab arrival, accelerated for viewing.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
 
 > The Catching demonstration recipe is specific to the reviewed combined Yellow Heart & Soul source. It doesn’t overwrite the native Wally tutorial.
 >
 > The screenshots and GIF show the actual Studio tools and native catch. The lab handoff and save/reload were also verified separately in the next lesson. A successful Poké Ball animation alone does not prove that handoff works.
 >
-> The original lab wall and collision stay unchanged. A separate FRLG native layer decoder fix is required on this source to correct head clipping.
+> The underlying FRLG layer decoder was repaired separately. The revised R150 native scene uses Red, and the lab counter and bookcase layer changes preserve collision and paths. See the safe layer and warp lesson.
 
 ## Yellow Heart & Soul: the single-ball starter scene
 <a id="yellow-lab"></a>
@@ -1257,10 +1260,10 @@ Now that Oak has caught a Pikachu, I want the player to walk up to a single Pok�
 1. Open Engine & source → Tools → Lab arrival & starter. The editor recognises the centre ball in the reviewed lab; the other two will be hidden.
 2. Click each Dialogue dropdown entry and make your edits using New line, New page and Scroll line. The stages cover arrival, invitation, rival protest and reply, taking the ball, Oak’s gift, receipt, nickname and rival challenge. You can also import your own validated sixteen-entry dialogue JSON.
 
-![Open the starter scene](../../dist/manual-img/yellow-scene-19-lab-sequence.png)
+![Open the starter scene](../../dist/manual-img/yellow-r150-ui-lab-dialogue.png)
 *One visible centre ball, with separate dialogue stages.*
 
-_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+_Capture: Studio v4.79.3 · unreleased R150 draft_
 
 
 ### Queue and export the scene
@@ -1278,15 +1281,15 @@ _Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
 4. Open Review & build and export the source ZIP. Rebuild using the reviewed custom target. Test in a fresh game: the visible centre ball should be the only one on the table. Walk up and interact with it.
 5. Watch the rival intercept and take Eevee. Confirm that the player remains free to move towards Oak, and that the ball disappears from the table.
 
-![The single visible centre ball](../../dist/manual-img/yellow-scene-native-lab-ready.png)
+![The single visible centre ball](../../dist/manual-img/yellow-r150-native-lab.png)
 *The repaired ball appears on top of the lab counter.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
-![The rival takes Eevee](../../dist/manual-img/yellow-scene-native-eevee-interception.gif)
+![The rival takes Eevee](../../dist/manual-img/yellow-r150-native-interception.gif)
 *Actual native interaction at the centre ball, accelerated.*
 
-_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
 
 
 ### Save and cold Continue
@@ -1321,7 +1324,7 @@ _Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow dev
 
 > The centre ball has a scoped object-event elevation change so it appears above its correctly rendered counter. The table tiles, collision, original path and other object data are not changed.
 >
-> The native scene, visible centre ball, rival interception, completed normal save, cold Continue, same captured PID and trainer identity, and first Eevee battle have been verified. The player art and counter foreground around the rival are still being refined; the recording is not a final visual build.
+> The earlier draft verified a completed normal save, cold Continue, Pikachu identity and a first Eevee battle win. The R150 fresh-room recording verifies Red and the corrected rival foreground. The new native loss path exposed a separate engine window bug; verify both outcomes and ordinary lab exit before distributing.
 
 ## Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town
 <a id="yellow-encounters"></a>
@@ -1366,6 +1369,226 @@ _Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d84
 > The source editor supports this reviewed custom campaign table; other settings stay on their supported tools. The 1% is an exact nominal probability per eligible check rather than a 1% species slot. Existing no-encounter flags, post-battle immunity and the starter guard still apply.
 >
 > This source export was verified against the existing project: only src/data/wild_encounters.json and src/wild_encounter.c changed for the rare encounter edit, and the original water/fishing tables remained intact. Native gameplay acceptance is separate.
+
+## Yellow Heart & Soul: fix layers and keep exits working
+<a id="yellow-layer-warp"></a>
+
+Sometimes an NPC looks like part of their head is disappearing behind a table. I want to fix the tile drawing order, not move the NPC around the problem. I also want to be able to fix an exit without replacing all the tiles in other rooms that use the same artwork.
+
+**Why it works this way.** A tile has separate artwork, behaviour, collision and elevation. A foreground layer can draw in front of a character even when the floor is correctly walkable. A declared warp also needs a compatible tile behaviour. Studio can make a local copy of the native tile, change the appropriate property, and preserve the original tile everywhere else.
+
+
+### Choose the Kanto protagonist and inspect the layer
+
+1. In Engine & source → Features, select Kanto (Red / Leaf) under Player appearance. This changes the reviewed walking and battle appearance, rather than replacing the player with an NPC.
+2. Open Tools → Source maps and choose the early Pallet laboratory. Show source graphics. Select a tabletop or apron cell that is drawing over the character.
+
+![Red appearance](../../dist/manual-img/yellow-r150-ui-red.png)
+*Choose Kanto (Red / Leaf) in Features.*
+
+_Capture: Studio v4.79.3 · unreleased R150 draft_
+
+![Tile layering](../../dist/manual-img/yellow-r150-layer-controls.png)
+*Select a cell and choose Tile layering.*
+
+_Capture: Studio v4.79.3 · unreleased scoped native rule development draft R148–R149_
+
+
+### Copy and paint only the affected tiles
+
+3. Open Tile layering. Choose Behind characters (covered), then Copy tile and replace selected cell. The exact tile art stays the same.
+4. Use Eyedropper and Paint to reuse the corresponding repaired copy on matching cells within this room. Queue map changes. Do not paint every foreground tile across the game: some are meant to appear above people.
+
+![Copy and replace one cell](../../dist/manual-img/yellow-r150-layer-copy.png)
+*The original tile is kept for every other map.*
+
+_Capture: Studio v4.79.3 · unreleased scoped native rule development draft R148–R149_
+
+![Queue local copies](../../dist/manual-img/yellow-r150-layer-queue.png)
+*Check the selected lab cells and queue the map changes.*
+
+_Capture: Studio v4.79.3 · unreleased scoped native rule development draft R148–R149_
+
+
+### Test the visual correction
+
+5. Rebuild and enter the room normally. Walk in front of the table and bookcases. The player and the rival should be drawn in front, while solid furniture and elevation remain the same.
+
+![Actual native result](../../dist/manual-img/yellow-r150-native-rival-clear.png)
+*The rival is now visible in front of the counter.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
+
+
+### Set the exit rule and test normal travel
+
+6. If an existing exit won’t work despite the correct warp event, choose Rules → South exit / warp. Tap the three declared south-facing rug cells in the lab. Studio checks the warp and return destination; it won’t invent a warp on an arbitrary floor.
+7. Queue map changes and export. In a fresh room load, test walking out of the lab, then back in. If you cold-load an older save inside a room, the existing saved map view can still contain the old tile IDs.
+
+![South-facing exit rule](../../dist/manual-img/yellow-r150-warp-rule.png)
+*Choose Rules → South exit / warp for a declared exit.*
+
+_Capture: Studio v4.79.3 · unreleased scoped native rule development draft R148–R149_
+
+![Three local warp copies](../../dist/manual-img/yellow-r150-warp-queue.png)
+*The new tile copies keep the artwork, collision and destination.*
+
+_Capture: Studio v4.79.3 · unreleased scoped native rule development draft R148–R149_
+
+
+> The actual Studio layer export changed 15 lab cells, using eight new native metatiles. The exit edit only changes its three declared cells; the original art, elevation and collision are preserved. The fresh-room native visual result has been verified; the exit source export is verified, but full exit after both rival outcomes remains a playtest checkpoint.
+>
+> The wider source audit compares the actual tile and warp semantics to the donor project. A matching side apron or an intentional foreground object isn’t automatically a defect.
+
+## Yellow Heart & Soul: give the parcel and Pokégear to the player
+<a id="yellow-elm-parcel"></a>
+
+When the player walks into Viridian Mart, I want Elm to already be talking to the clerk. He sent Oak the wrong item and has had to travel all the way here to fix it. He’s running late, so he asks the player to take the correct parcel to Oak for him. I don’t want to break the existing delivery quest just to change who gives the player their parcel.
+
+**Why it works this way.** The parcel is still the existing Oak’s Parcel. The Pokégear is a native Heart & Soul feature rather than an item I’ve made from scratch. Elm’s contact is enabled using the same native registration flag as his original lab scene. The scene plays once and the existing Oak and shop progression remains in place.
+
+
+### Open the reviewed scene editor
+
+1. Attach the reviewed Yellow Heart & Soul source. Open Engine & source, then Tools. Search for parcel and tap Viridian parcel & Pokégear. This tool only appears for a supported source with the original Mart layout and native Pokégear available.
+2. Read through the scene plan. Elm begins at (4, 3), facing the clerk, while the player enters at (4, 7). The player walks up to (4, 4), then steps aside so Elm can walk out. You don’t need to place another clerk or change the existing door.
+
+![Find the parcel tool](../../dist/manual-img/yellow-elm-01-select-tool.png)
+*Search for parcel under the Engine & source tools.*
+
+_Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
+
+![Review the full scene](../../dist/manual-img/yellow-elm-02-scene-plan.png)
+*The original Mart layout and existing quest are preserved.*
+
+_Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
+
+
+### Edit the conversation and phone message
+
+3. Select a stage in the Scene dialogue dropdown. Click the dialogue text and type your changes. Use New line to start a new line in the same window, New page to start another window, or Scroll line if you want the current window to continue. Use Auto-fit lines, then Next to review the pages.
+4. Select Native contact registration popup to review Elm’s registration message. The original game’s Pokégear flags handle putting the contact into the actual phone. The popup isn’t just dialogue pretending to register a number.
+
+![Edit Elm’s introduction](../../dist/manual-img/yellow-elm-03-dialogue-editor.png)
+*Each stage has its own text box and real source-font sizing.*
+
+_Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
+
+![Review the registration message](../../dist/manual-img/yellow-elm-04-registration.png)
+*This uses the native Heart & Soul Pokégear registration.*
+
+_Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
+
+
+### Finish the dialogue and queue the scene
+
+5. Select Elm: says goodbye. I’ve asked him to invite the player to New Bark Town and to say hello to Oak for him. Make any edits and tap Auto-fit lines again. Too-wide text is rejected when you queue the scene.
+6. Tap Queue Elm parcel scene. The readout should say queued scene. If you haven’t queued your edits, Studio asks you to queue them or discard them before you change tools. Restore original parcel scene removes this queued edit without changing the other parts of your project.
+
+![Edit and Auto-fit the farewell](../../dist/manual-img/yellow-elm-05-farewell.png)
+*The dialogue preview shows the page break and line fit.*
+
+_Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
+
+![Queue the complete scene](../../dist/manual-img/yellow-elm-06-queued.png)
+*Your edits are saved as a reviewed source setting.*
+
+_Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
+
+
+### Review and export the native source
+
+7. Tap Review & build. The Mart map gains a single NPC and the original campaign Mart script gets the sequence. There should be two changed game source files for this edit alone. Export source project ZIP and keep your original source ZIP as a separate backup.
+8. Rebuild the reviewed PikaYellow target using the exported source and the external build helper. The current Studio on-device compiler cannot build this combined campaign. Don’t select a normal Emerald or Heart & Soul target instead.
+
+![Review the changed source files](../../dist/manual-img/yellow-elm-07-review.png)
+*Only the Mart map event and its existing campaign script change.*
+
+_Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
+
+
+### Test the actual delivery and save
+
+9. For a native playtest, start before the first Mart visit. Walk through the door normally. Check the ongoing conversation, Elm’s exclamation, the player approach, one Oak’s Parcel, the Pokégear and Elm’s native contact registration. Open the Pokégear to check the phone entry. Watch Elm walk out, then leave and return: he shouldn’t appear again.
+10. Take the parcel back to Oak and continue the original delivery quest. Make a normal Save and wait until the field returns, then close the emulator, reopen and Continue. Check the Pokégear remains available, and the Mart doesn’t give another parcel. If the Bag was full before the handoff, free up space and talk to Elm again. The delivery shouldn’t advance until the item is in the Bag.
+
+
+> The source export has been verified in a real mobile-sized Studio session. It changes only the Mart map event and campaign script; the original Pokégear bindings, item, clerk, other NPCs, layout and door are unchanged. The native map generator and ARM event-script assembly passed. A full in-game playthrough and save/Continue still need verifying in the combined ROM.
+
+## Yellow Heart & Soul: give Green or Red their own house
+<a id="yellow-neighbour"></a>
+
+I wanted the character you didn’t pick to still live in Pallet Town. If you’re playing as Red, Green gets her own house. If you’re playing as Green, it belongs to Red instead. We’re borrowing Blue’s one-storey home as the template, not replacing his house.
+
+**Why it works this way.** There isn’t much room left in the original Pallet Town. I don’t want to move Oak’s lab, the gardens, the other houses or the two routes. The reviewed source tool adds a little more town to the east, makes a separate indoor map, and connects the new door and exit. It uses the original game’s tiles and checks the player’s gender when loading the resident and reading the sign.
+
+
+### Choose a spot and house
+
+1. Attach the reviewed Yellow Heart & Soul source from the previous chapters. Open Engine & source → Tools → Neighbour house (under Maps & encounters).
+2. Choose New east-side lot (10 columns) and Blue’s house · single floor. This is a reviewed recipe for this game engine, not a general-purpose New map option.
+
+![Find Neighbour house](../../dist/manual-img/yellow-neighbour-01-tool.png)
+*Open the Maps & encounters tools and choose Neighbour house.*
+
+_Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 base)_
+
+![Choose the location and room](../../dist/manual-img/yellow-neighbour-02-template.png)
+*The east lot and Blue’s one-storey room are the reviewed templates for this source.*
+
+_Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 base)_
+
+
+### Check the map and room
+
+3. Tap Preview town and room. The third house is on the east side of Pallet Town. The original map coordinates, signs, doorways, north/south routes and flower garden haven’t been shifted. The solid tree boundary has been moved outward, so you aren’t accidentally creating a third route off the edge.
+
+![Check your new house](../../dist/manual-img/yellow-neighbour-03-map-preview.png)
+*The original houses, Oak’s lab, signs and routes stay in place. The white and coloured boxes mark the new doorway, sign, exit and resident.*
+
+_Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 base)_
+
+
+### Write both greetings and signs
+
+4. Choose Green greets a boy player in the dialogue dropdown. Change the text as you like. The Player name button inserts the player’s chosen name, New page starts the next message, and Auto-fit lines wraps it within the game’s textbox. Check it with Next.
+5. Choose Red greets a girl player and write his version. Then edit Green’s house sign and Red’s house sign. You only need one actual NPC event: the game chooses the right resident and sign for the player.
+
+![Edit Green’s greeting](../../dist/manual-img/yellow-neighbour-04-green-greeting.png)
+*Choose Green greets a boy player, add your text and tap Auto-fit lines.*
+
+_Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 base)_
+
+![Edit Red’s greeting](../../dist/manual-img/yellow-neighbour-05-red-greeting.png)
+*Choose Red greets a girl player and check his dialogue separately.*
+
+_Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 base)_
+
+
+### Queue and review the export
+
+6. Tap Queue neighbour house. This adds the room, sets up the existing doorway animation and reciprocal exit, and saves both versions of the conversation. It doesn’t award a starter, set a story flag or replace another NPC.
+7. Open Review & build. Check the changes and tap Export source project ZIP. Keep a copy of your editable PokéBacon project as well. The combined campaign requires BUILD=pikayellow CURATED_DEX=1 on the reviewed external native toolchain.
+
+![Queue the house](../../dist/manual-img/yellow-neighbour-06-queued.png)
+*The changes are now part of the editable project, not written into your original source.*
+
+_Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 base)_
+
+![Review the source](../../dist/manual-img/yellow-neighbour-07-review.png)
+*The source preview shows ten game files changing, including four new room files.*
+
+_Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 base)_
+
+
+### Verify the game itself
+
+8. Playtest both gender selections in a fresh game. Read the sign, walk through the door, talk to the resident, leave through the centre rug, then check that the existing houses, lab and both routes still work. Save normally and cold Continue inside the new room to verify the resident’s appearance is preserved.
+
+
+> Actual phone-size Studio editing and source export have been verified. The native map generator retained all existing map and layout IDs and emitted a separate room with reciprocal warps. Both in-game gender paths still need a fresh native playtest; an editor preview is not the gameplay proof.
+>
+> Only the centre exit rug tile has an active native south-warp behaviour. The other rug tiles are ordinary floor, so we don’t register exits that can’t actually trigger.
 
 ## Playtesting
 <a id="playtest"></a>

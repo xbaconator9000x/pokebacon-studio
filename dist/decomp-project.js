@@ -393,25 +393,20 @@ function appendObject(doc,row){
    const split=porymapSplit(files,paths),totalKey=paths.cfg.get('ident/define_metatiles_total')||'NUM_METATILES_TOTAL',total=directDefine(defs,totalKey);
    if(!int(split,1,1023)||!int(total,split+1,1024)||directDefine(defs,'NUM_TILES_PER_METATILE')!==8||paths.cfg.has('global_constant/'+totalKey)&&configInt(paths.cfg.get('global_constant/'+totalKey))!==total)throw Error('Unverified source metatile capacity.');
    const header=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),src=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
-   const count=(label,secondary,boundary)=>{
+   const variant=mixedBankVariant(defs);
+   const boundaryFor=variant?mixedBankBoundary(files,paths,defs,'Metatiles',total,variant):()=>split;
+   const count=(label,secondary,boundary,layout)=>{
     const bank=header.get(label);if(!bank||bank.secondary!==secondary)throw Error('Unverified assigned tileset.');
     const path=bvdPath(src,bank.tiles,16),folder=palettePath(paths,secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
     const bytes=files.get(path);if(!path.startsWith(folder+'/')||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length%16||bytes.length/16>(secondary?total-boundary:boundary))throw Error('Unverified metatile binary geometry.');
-    const attrs=[];for(const width of [16,32])try{const p=bvdPath(src,bank.attrs,width),a=files.get(p);if(p!==path&&p.startsWith(folder+'/')&&a instanceof Uint8Array&&[2,4].includes(a.length/(bytes.length/16)))attrs.push(p);}catch{}
-    if(attrs.length!==1)throw Error('Unverified associated native metatile attributes.');
+    const attrs=[];for(const width of [16,32])try{const p=bvdPath(src,bank.attrs,width),a=files.get(p);if(p!==path&&p.startsWith(folder+'/')&&a instanceof Uint8Array&&[2,4].includes(a.length/(bytes.length/16)))attrs.push({path:p,width:a.length/(bytes.length/16)});}catch{}
+    if(attrs.length!==1||variant==='upc-frlg'&&attrs[0].width!==(layout.layout_version==='frlg'?4:2))throw Error('Unverified associated native metatile attributes.');
     return bytes.length/16;
    };
-   const emeraldSplit=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD');
-   const runtime=files.get('src/fieldmap.c');
-   const mixed=int(emeraldSplit,1,total-1)&&emeraldSplit!==split;
-   if(mixed){
-    const body=runtime instanceof Uint8Array?strictDec.decode(runtime).replace(/\x2f\x2f[^\n]*|\x2f\x2a[\s\S]*?\x2a\x2f/g,''):'';
-    if(!/GetNumMetatilesInPrimary\s*\([^)]*\)\s*\{\s*switch\s*\([^)]*layoutVersion\s*\)\s*\{\s*case\s+LAYOUT_VERSION_FRLG\s*:\s*(?:return\s+NUM_METATILES_IN_PRIMARY\s*;\s*)?case\s+LAYOUT_VERSION_HNS\s*:\s*return\s+NUM_METATILES_IN_PRIMARY\s*;\s*default\s*:\s*return\s+NUM_METATILES_IN_PRIMARY_EMERALD\s*;/.test(body))throw Error('Unverified mixed-engine metatile split.');
-   }
    const layoutRange=l=>{
-    const boundary=mixed?(l.layout_version==='emerald'?emeraldSplit:['frlg','hns'].includes(l.layout_version)?split:null):split;
+    const boundary=boundaryFor(l);
     if(!int(boundary,1,total-1))throw Error('Unverified mixed-engine layout version.');
-    const primary=count(l.primary_tileset,false,boundary),secondary=count(l.secondary_tileset,true,boundary);
+    const primary=count(l.primary_tileset,false,boundary,l),secondary=count(l.secondary_tileset,true,boundary,l);
     return {boundary,primary,secondary,ids:[...Array.from({length:primary},(_,i)=>i),...Array.from({length:secondary},(_,i)=>boundary+i)]};
    };
    const local=layoutRange(index.layouts.get(m.layout));
@@ -452,6 +447,7 @@ export function sourceMapWalkingCatalogue(files,name){
  if(!choices.verified)mapError('Native walking attributes require verified assigned banks.');
  const paths=index.paths,defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),mixed=int(directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD'),1,1023)&&directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD')!==directDefine(defs,'NUM_METATILES_IN_PRIMARY');
  const layout=index.layouts.get(view.layout),records=new Map();
+ if(mixedBankVariant(defs)==='upc-frlg'&&layout.layout_version!=='emerald')mapError('Converted FRLG walking attributes need separate review; native artwork and block painting are available.');
  let banks;
  if(!mixed){
   const profile=bvdProfile(files,paths),native=sourceTilesetMetatiles(files,name);
@@ -849,7 +845,9 @@ function sourceArtworkGraphics(files,graphicPath,primaryLabel){
  return decls.length?graphics+'\n'+decls.join('\n'):graphics;
 }
 export function sourceTilesetPalettes(files,name,preview=false){
- const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),paths=index.paths,primary=definePaletteCount(files,paths,'define_pals_primary','NUM_PALS_IN_PRIMARY'),total=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL');
+ const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),paths=index.paths;
+ if(mixedBankVariant(fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''))==='upc-frlg'&&index.layouts.get(view.layout).layout_version!=='emerald')paletteError('Converted FRLG palette writing needs separate review; native artwork preview is available.');
+ const primary=definePaletteCount(files,paths,'define_pals_primary','NUM_PALS_IN_PRIMARY'),total=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL');
  if(primary>=total)paletteError('Palette bank split is not valid.');
  const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),gp=palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),header=fileText(files,hp),graphics=preview?sourceArtworkGraphics(files,gp,view.primaryTileset):fileText(files,gp),headers=tilesetHeaders(header),slots=[],problems=[];
  for(const bank of [{label:view.primaryTileset,secondary:false,min:0,max:primary},{label:view.secondaryTileset,secondary:true,min:primary,max:total}]){
@@ -996,7 +994,9 @@ function nativeBehaviorLabels(files,paths,family){
  }catch{return[];}
 }
 export function sourceTilesetMetatiles(files,name){
- const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),paths=index.paths,profile=bvdProfile(files,paths);
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),paths=index.paths;
+ if(mixedBankVariant(fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''))==='upc-frlg'&&index.layouts.get(m.layout).layout_version!=='emerald')bvdError('Converted FRLG metatile bank writing needs separate review; native artwork preview is available.');
+ const profile=bvdProfile(files,paths);
  const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),src=fileText(files,mp),banks=[],problems=[],behaviorLabels=nativeBehaviorLabels(files,paths,profile.family);
  for(const [kind,label] of [['primary',m.primaryTileset],['secondary',m.secondaryTileset]]){
   try{
@@ -1026,6 +1026,7 @@ function sourceLayerBank(files,name,id){
  const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index),choices=mapMetatileChoices(files,m,index),paths=index.paths;
  if(!choices.verified||!choices.ids.includes(id)||m.owners.length!==1||[...index.layouts.values()].filter(l=>l.blockdata_filepath===m.blockdata).length!==1)mapError('Choose a verified metatile on an independent source map.');
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),total=directDefine(defs,'NUM_METATILES_TOTAL'),base=directDefine(defs,'NUM_METATILES_IN_PRIMARY'),emerald=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD');
+ if(mixedBankVariant(defs)==='upc-frlg'&&index.layouts.get(m.layout).layout_version!=='emerald')mapError('Converted FRLG layer copies need separate review; native artwork and block painting are available.');
  const secondary=id>=choices.split,kind=secondary?'secondary':'primary',label=secondary?m.secondaryTileset:m.primaryTileset;
  const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),decl=fileText(files,mp),bank=h.get(label);
  if(!bank||bank.secondary!==secondary||total!==1024)mapError('Unverified source bank capacity.');
@@ -1197,16 +1198,39 @@ export function renderSourceMetatile(words,sheets,palettes,tileSplit){
  return rgba;
 }
 
-// Mixed H&S layouts use a runtime-selected bank split for metatile words,
-// individual 8x8 graphics and palette slots. Verify the concrete switch and
-// native source defines rather than infer a format from the game title.
-function mixedArtworkSplit(files,paths,view,defs,kind,total){
- const keys={Tiles:['define_tiles_primary','NUM_TILES_IN_PRIMARY'],Pals:['define_pals_primary','NUM_PALS_IN_PRIMARY']},[config,key]=keys[kind],sym=paths.cfg.get('ident/'+config)||key,normal=directDefine(defs,sym),emerald=directDefine(defs,key+'_EMERALD');
- if(sym!==key||!int(normal,1,total-1)||!int(emerald,1,total-1)||paths.cfg.has('global_constant/'+sym)&&configInt(paths.cfg.get('global_constant/'+sym))!==normal)mapError('Unsupported mixed '+kind.toLowerCase()+' capacity.');
- const body=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
- const name='GetNum'+kind+'InPrimary',switchBody=new RegExp(name+'\\s*\\([^)]*\\)\\s*\\{\\s*switch\\s*\\([^)]*layoutVersion\\s*\\)\\s*\\{\\s*case\\s+LAYOUT_VERSION_FRLG\\s*:\\s*(?:return\\s+'+key+'\\s*;\\s*)?case\\s+LAYOUT_VERSION_HNS\\s*:\\s*return\\s+'+key+'\\s*;\\s*default\\s*:\\s*return\\s+'+key+'_EMERALD\\s*;');
+// There are two incompatible native mixed-bank ABIs. Heart & Soul has a
+// 640/7 base and an _EMERALD override; the Upgrade Project's pinned Expansion
+// has a 512/6 base and a _FRLG override selected by MapLayout::isFrlg.
+// A suffix is only a signal to verify the exact runtime, never proof by itself.
+function mixedBankVariant(defs){
+ const hns=/^\s*#\s*define\s+NUM_(?:METATILES|TILES|PALS)_IN_PRIMARY_EMERALD\b/m.test(defs),upc=/^\s*#\s*define\s+NUM_(?:METATILES|TILES|PALS)_IN_PRIMARY_FRLG\b/m.test(defs);
+ if(hns&&upc)mapError('Conflicting mixed-engine bank selectors.');
+ return hns?'hns-emerald':upc?'upc-frlg':null;
+}
+function mixedBankBoundary(files,paths,defs,kind,total,variant){
+ const keys={Metatiles:['define_metatiles_primary','NUM_METATILES_IN_PRIMARY'],Tiles:['define_tiles_primary','NUM_TILES_IN_PRIMARY'],Pals:['define_pals_primary','NUM_PALS_IN_PRIMARY']},[config,key]=keys[kind],sym=paths.cfg.get('ident/'+config)||key,normal=directDefine(defs,sym),suffix=variant==='upc-frlg'?'_FRLG':'_EMERALD',other=directDefine(defs,key+suffix);
+ if(sym!==key||!int(normal,1,total-1)||!int(other,1,total-1)||normal===other||paths.cfg.has('global_constant/'+sym)&&configInt(paths.cfg.get('global_constant/'+sym))!==normal||paths.cfg.has('global_constant/'+key+suffix)&&configInt(paths.cfg.get('global_constant/'+key+suffix))!==other)mapError('Unsupported mixed '+kind.toLowerCase()+' capacity.');
+ const body=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),name='GetNum'+kind+'InPrimary';
+ if(variant==='upc-frlg'){
+  // Expansion c9a7ce3: mapjson's explicit layout_version writes the isFrlg
+  // byte. Require the same concrete selector and compiler mapping; no build-
+  // target, game-directory or filename inference for an absent layout version.
+  if(normal!==(kind==='Pals'?6:512)||other!==(kind==='Pals'?7:640)||total!==(kind==='Pals'?13:1024))mapError('Unsupported Upgrade Project mixed '+kind.toLowerCase()+' capacity.');
+  const selector=new RegExp('\\bu32\\s+'+name+'\\s*\\(\\s*struct\\s+MapLayout\\s+const\\s*\\*\\s*mapLayout\\s*\\)\\s*\\{\\s*return\\s+mapLayout->isFrlg\\s*\\?\\s*'+key+'_FRLG\\s*:\\s*'+key+'\\s*;\\s*\\}','g');
+  const signatures=new RegExp('\\b'+name+'\\s*\\([^)]*\\)\\s*\\{','g');
+  if([...body.matchAll(selector)].length!==1||[...body.matchAll(signatures)].length!==1)mapError('Unverified mixed-engine '+kind.toLowerCase()+' runtime split.');
+  const field=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),layouts=[...field.matchAll(/\bstruct\s+MapLayout\s*\{([^{}]*)\}/g)];
+  if(layouts.length!==1||!(/\bbool8\s+isFrlg\s*;/.test(layouts[0][1])))mapError('Unverified Upgrade Project layout selector field.');
+  const compiler=fileText(files,'tools/mapjson/mapjson.cpp');
+  if(!/\bstring\s+layout_version\s*=\s*json_to_string\(\s*layout\s*,\s*"layout_version"\s*,\s*true\s*\)\s*;/.test(compiler)||[...compiler.matchAll(/if\s*\(\s*layout_version\s*==\s*"frlg"\s*\)\s*text\s*<<\s*"\\t\.byte TRUE\\n"\s*;\s*else\s*text\s*<<\s*"\\t\.byte FALSE\\n"\s*;/g)].length!==1)mapError('Unverified Upgrade Project layout compiler mapping.');
+  return l=>l?.layout_version==='frlg'?other:l?.layout_version==='emerald'?normal:null;
+ }
+ const switchBody=new RegExp(name+'\\s*\\([^)]*\\)\\s*\\{\\s*switch\\s*\\([^)]*layoutVersion\\s*\\)\\s*\\{\\s*case\\s+LAYOUT_VERSION_FRLG\\s*:\\s*(?:return\\s+'+key+'\\s*;\\s*)?case\\s+LAYOUT_VERSION_HNS\\s*:\\s*return\\s+'+key+'\\s*;\\s*default\\s*:\\s*return\\s+'+key+'_EMERALD\\s*;');
  if(!switchBody.test(body))mapError('Unverified mixed-engine '+kind.toLowerCase()+' runtime split.');
- const l=sourceMapIndex(files).layouts.get(view.layout),boundary=l.layout_version==='emerald'?emerald:['frlg','hns'].includes(l.layout_version)?normal:null;
+ return l=>l?.layout_version==='emerald'?other:['frlg','hns'].includes(l?.layout_version)?normal:null;
+}
+function mixedArtworkSplit(files,paths,view,defs,kind,total,variant){
+ const l=sourceMapIndex(files).layouts.get(view.layout),boundary=mixedBankBoundary(files,paths,defs,kind,total,variant)(l);
  if(!int(boundary,1,total-1))mapError('Unsupported mixed-engine artwork layout version.');
  return boundary;
 }
@@ -1241,16 +1265,16 @@ function mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,tota
 export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={}){
  const {readIndexedPNG}=await import('./ui-game-assets.js'),idx=sourceMapIndex(files),view=readCanonicalMap(files,name,idx,false),paths=idx.paths;
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
- const choices=mapMetatileChoices(files,view,idx),base=directDefine(defs,'NUM_METATILES_IN_PRIMARY'),emerald=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD'),mixed=int(emerald,1,1023)&&emerald!==base;
+ const choices=mapMetatileChoices(files,view,idx),variant=mixedBankVariant(defs);
  const tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
  const header=fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h')),graphics=sourceArtworkGraphics(files,palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),view.primaryTileset);
  let profile,meta,pal,tileSplit;
- if(mixed){
+ if(variant){
   if(!choices.verified||tileTotal!==1024)mapError('Mixed-layout metatile or graphics assignment is not verified.');
   profile={split:choices.split,total:1024};
   meta={banks:mixedArtworkBanks(files,paths,view,choices)};
-  tileSplit=mixedArtworkSplit(files,paths,view,defs,'Tiles',tileTotal);
-  const paletteTotal=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL'),paletteSplit=mixedArtworkSplit(files,paths,view,defs,'Pals',paletteTotal);
+  tileSplit=mixedArtworkSplit(files,paths,view,defs,'Tiles',tileTotal,variant);
+  const paletteTotal=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL'),paletteSplit=mixedArtworkSplit(files,paths,view,defs,'Pals',paletteTotal,variant);
   pal=mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,paletteTotal);
  }else {
   profile=bvdProfile(files,paths);meta=sourceTilesetMetatiles(files,name);pal=sourceTilesetPalettes(files,name,true);
