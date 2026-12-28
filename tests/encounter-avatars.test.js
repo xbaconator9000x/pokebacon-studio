@@ -34,3 +34,5 @@ test('ambiguous branches, traversal paths, missing palettes and invalid palette 
  const missing=sourceIconFixture();missing.delete('graphics/pokemon/icon_palettes/pal4.pal');assert.equal(await sourceEncounterAvatar(missing,'SPECIES_TEST'),null);
  const malformed=sourceIconFixture();malformed.set('graphics/pokemon/icon_palettes/pal4.pal',enc('JASC-PAL\n0100\n16\n'+Array.from({length:16},()=> '999 0 0').join('\n')));assert.equal(await sourceEncounterAvatar(malformed,'SPECIES_TEST'),null);
 });
+
+test('whitespace in native INCBIN declarations is legal, including a single shared art bank',async()=>{const fixture=sourceIconFixture('TRUE','const u8 gMonIcon_Test[] = INCBIN_U8( "graphics/pokemon/test/icon.4bpp" );');const icon=await sourceEncounterAvatar(fixture,'SPECIES_TEST');assert.equal(icon.pixels[1],1);assert.equal(icon.palette[1],'#290000');});

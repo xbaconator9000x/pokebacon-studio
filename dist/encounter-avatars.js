@@ -39,8 +39,8 @@ function iconPaletteIndex(expr,config){
 }
 function iconSourcePath(data,config,symbol){
  const style=iconStyle(config);
- const fresh=new RegExp('const u8 '+symbol+'\\[\\]\\s*=\\s*INCGFX_U8\\("([^"]+)",\\s*"\\.4bpp"\\)','g');
- const native=new RegExp('const u8 '+symbol+'\\[\\]\\s*=\\s*INCBIN_U8\\("([^"]+\\.4bpp)"\\)\\s*;','g');
+ const fresh=new RegExp('const u8 '+symbol+'\\[\\]\\s*=\\s*INCGFX_U8\\(\\s*"([^"]+)"\\s*,\\s*"\\.4bpp"\\s*\\)','g');
+ const native=new RegExp('const u8 '+symbol+'\\[\\]\\s*=\\s*INCBIN_U8\\(\\s*"([^"]+\\.4bpp)"\\s*\\)\\s*;','g');
  const newer=[...new Set([...data.matchAll(fresh)].map(m=>m[1]))],older=[...data.matchAll(native)];
  if(newer.length&&older.length)return null;
  if(newer.length){
@@ -69,7 +69,7 @@ function iconSourcePalette(files,index){
  let paths=ppaths;
  if(paths.length&&/\bINCBIN_U16\s*\(/.test(palBlock))return null;
  if(!paths.length){
-  paths=entries.map(s=>/^INCBIN_U16\("([^"]+\.gbapal)"\)$/.exec(s)?.[1]);
+  paths=entries.map(s=>/^INCBIN_U16\(\s*"([^"]+\.gbapal)"\s*\)$/.exec(s)?.[1]);
   if(paths.some(p=>!safePokemonAsset(p,'.gbapal')))return null;
   paths=paths.map(p=>p.replace(/\.gbapal$/,'.pal'));
  }
