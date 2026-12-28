@@ -829,7 +829,7 @@ try{
 
  // Porymap-shaped source project uses the actual Engine & source workshop, save store,
  // queue and source export. Test-only map fixtures contain no ROM or game graphics.
- await page.evaluate(async()=>{document.querySelector('#closeDialog').click();
+ const mapFixtureZip=Buffer.from(await page.evaluate(async()=>{document.querySelector('#closeDialog').click();
   const enc=s=>new TextEncoder().encode(s),qa=__releaseQA,bin='data/layouts/Town/map.bin',map='data/maps/Town/map.json';
   const files=new Map([['Makefile',enc('ROM_NAME = pokeemerald\n')],['src/main.c',enc('void main(void) {}')],['include/global.h',enc('')],
    ['include/global.fieldmap.h',enc('#define MAPGRID_METATILE_ID_MASK 0x3ff\n#define MAPGRID_COLLISION_MASK 0xC00\n#define MAPGRID_ELEVATION_MASK 0xF000\n#define METATILE_ATTR_BEHAVIOR_MASK 0xFF\n#define METATILE_ATTR_LAYER_MASK 0xF000\n')],
@@ -852,9 +852,28 @@ try{
 
   new DataView(files.get(st).buffer).setUint16(0,0xf000,true);
   const {spritePNG}=await import('/source-assets.js');for(const path of ['data/tilesets/primary/test/tiles.png','data/tilesets/secondary/test/tiles.png'])files.set(path,spritePNG(new Uint8Array(64),8,8,['#ff0000',...Array(15).fill('#000000')]));
-  await qa.source().attach(files,'Source map QA');await qa.source().open('maps');
- });
+  const {makeZip}=await import('/zip.js');await qa.openWorkspace('source');
+  return Array.from(new Uint8Array(await makeZip([...files]).arrayBuffer()));
+ }));
+ // R112 intentionally refuses a different attachment without confirmation.
+ // Exercise the real input and browser confirmation, not a test-only override.
+ const originalSettings=await page.evaluate(()=>JSON.stringify(__releaseQA.project().sourceEngine));
+ const replaceMapSource=async accept=>{
+  const prompted=page.waitForEvent('dialog').then(async dialog=>{
+   assert.equal(dialog.type(),'confirm');assert.match(dialog.message(),/Replacing it resets queued source features, maps, encounters and source bindings/);
+   if(accept)await dialog.accept();else await dialog.dismiss();
+  });
+  await page.locator('#sourceZipInput').setInputFiles({name:'Source map QA.zip',mimeType:'application/zip',buffer:mapFixtureZip});
+  await prompted;
+  await page.waitForFunction(()=>!__releaseQA.source().state.busy);
+ };
+ await replaceMapSource(false);
+ assert.equal(await page.evaluate(()=>JSON.stringify(__releaseQA.project().sourceEngine)),originalSettings);
+ await replaceMapSource(true);
+ assert.notEqual(await page.evaluate(()=>JSON.stringify(__releaseQA.project().sourceEngine)),originalSettings);
+ await page.evaluate(()=>__releaseQA.source().open('maps'));
  await page.locator('#sourceMapGrid').waitFor({state:'visible'});
+ console.log('PASS actual mobile cancel and explicitly confirm source archive replacement');
  await page.locator('#sourceMapArtwork').click();await page.waitForFunction(()=>document.querySelector('#sourceMapArtworkStatus').textContent.startsWith('Source graphics'));
  assert.deepEqual(await page.locator('#sourceMapGrid').evaluate(el=>[...el.getContext('2d').getImageData(12,12,1,1).data]),[255,0,0,255]);
  assert.match(await page.locator('#sourceMapArtworkStatus').textContent(),/remain numeric/);
@@ -879,6 +898,11 @@ try{
  await page.locator('#sourceReviewQuick').click();await page.locator('#sourceExport').waitFor({state:'visible'});
  const mapDownload=page.waitForEvent('download');await page.locator('#sourceExport').click();const mapZip=await mapDownload;
  const {readSourceZip}=await import('../dist/source-archive.js'),{sourceMapView}=await import('../dist/decomp-project.js');
+ const originalDownload=page.waitForEvent('download');await page.locator('#sourceOriginalExport').click();
+ const originalFiles=await readSourceZip(new Uint8Array(fs.readFileSync(await (await originalDownload).path()))),fixtureFiles=await readSourceZip(mapFixtureZip);
+ assert.deepEqual([...originalFiles.keys()].sort(),[...fixtureFiles.keys()].sort());
+ for(const [name,bytes] of fixtureFiles)assert.deepEqual(originalFiles.get(name),bytes,'Original backup changed '+name);
+ assert.equal(sourceMapView(originalFiles,'Town').blocks[0],0x3001);
  const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"elevation":4,"movement_range_x":5,"movement_range_y":2,"script":"Event_X"}]}\n');
  assert.equal(read.connections[0].offset,-1);assert.equal(sourceMapView(exported,'Neighbor').connections[0].offset,1);assert.equal(new TextDecoder().decode(exported.get('data/maps/Neighbor/map.json')),'{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":1,"direction":"down","custom":1e5}]}\n');
  console.log('PASS actual mobile source map cell, header and event position, history, cold reopen and source ZIP readback');
