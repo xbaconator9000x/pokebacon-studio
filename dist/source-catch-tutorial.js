@@ -239,6 +239,14 @@ export function catchTutorialPrerequisites(files){
  for(const side of ['Left','Right'])validateStudioCatchChoreography(cells,map,side);
  return map;
 }
+export function sourceCatchSceneScript(source,cutsceneValue){
+  let x=source;const cutscene=studioCatchCutscene(cutsceneValue);
+  x=one(x,'\tmessage PalletTown_Text_OakDontGoOut\n\twaitmessage\n\tdelay 85\n','\tmessage PalletTown_Text_OakDontGoOut\n\twaitmessage\n\tdelay '+cutscene.warningHold+'\n','warning hold');
+  x=one(x,'\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterRight\n','\tapplymovement LOCALID_PLAYER, PalletTown_Movement_StudioRetreat\n\twaitmovement 0\n\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterRight\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterLeft\n','safe opposite-column approach');
+  x=one(x,'\tdelay 30\n\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n','\tdelay '+cutscene.arrivalBeat+'\n'+catchHook(cutscene)+'\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n','capture before post-encounter text');
+  x=one(x,'\tclosemessage\n\tdelay 30\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakLeadPlayerToLabLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakLeadPlayerToLabRight\n','\tclosemessage\n\tdelay '+cutscene.postCatchBeat+'\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioLeadLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioLeadRight\n','safe staged original lab approach');
+  return x+buildActorScripts(cutscene);
+}
 export function applySourceCatchTutorial(original,files,engine,s,project){
  validateSourceCatchTutorial(s);
  const r=s.sourceCatchTutorial;if(r===undefined)return files;
@@ -274,11 +282,7 @@ export function applySourceCatchTutorial(original,files,engine,s,project){
  patch(out,'data/pikayellow/reset_frlg.inc',x=>one(x,'\tsetflag FLAG_PY_FRLG_HIDE_OAK_IN_PALLET_TOWN','\tsetflag FLAG_PY_FRLG_HIDE_OAK_IN_PALLET_TOWN\n\tsetflag FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU','initially hide actor'));
  // Only the compiled early campaign script gets the insertion. Post-encounter
  // dialogue and movement edits are applied by the existing tools first.
- patch(out,SCRIPT,x=>{
-  x=one(x,'\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterRight\n','\tapplymovement LOCALID_PLAYER, PalletTown_Movement_StudioRetreat\n\twaitmovement 0\n\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterRight\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterLeft\n','safe opposite-column approach');
-  x=one(x,'\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n',catchHook+'\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n','capture before post-encounter text');
-  return one(x,'\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakLeadPlayerToLabLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakLeadPlayerToLabRight\n','\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioLeadLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioLeadRight\n','safe staged lab approach')+buildActorScripts();
- });
+ patch(out,SCRIPT,x=>sourceCatchSceneScript(x,r.cutscene));
  map.object_events.push({local_id:'LOCALID_PALLET_STUDIO_PIKACHU',type:'object',graphics_id:'OBJ_EVENT_GFX_PIKACHU_FRLG',x:13,y:0,elevation:3,movement_type:'MOVEMENT_TYPE_INVISIBLE',movement_range_x:0,movement_range_y:0,trainer_type:'TRAINER_TYPE_NONE',trainer_sight_or_berry_tree_id:'0',script:'0x0',flag:'FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU'});
  out.set(MAP,enc.encode(JSON.stringify(map,null,2)+'\n'));out.set(PNG,art);
  return out;

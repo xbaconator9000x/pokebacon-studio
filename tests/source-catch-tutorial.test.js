@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
-import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial,validateStudioCatchChoreography,studioCatchCutscene} from '../dist/source-catch-tutorial.js';
+import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial,validateStudioCatchChoreography,studioCatchCutscene,sourceCatchSceneScript} from '../dist/source-catch-tutorial.js';
 const palette=Array.from({length:16},(_,i)=>'#'+(i*0x111111).toString(16).padStart(6,'0'));
 const frames=Array.from({length:4},(_,i)=>Array(4096).fill(i+1));
 const group={id:'test',name:'Test trainer',normal:palette,shiny:palette,views:{back:{width:64,height:64,frames}}};
@@ -52,4 +52,22 @@ test('cutscene timing controls allow only reviewed bounds and literal dialogue',
  assert.throws(()=>studioCatchCutscene({standBack:'Bad"$'}),/plain-text/);
  assert.throws(()=>studioCatchCutscene({warningHold:181}),/0–180/);
  assert.throws(()=>studioCatchCutscene({source:'unsafe'}),/Invalid/);
+});
+
+test('reviewed scene compiler emits literal actions and applies timing controls',()=>{
+ const original=[
+  '\tmessage PalletTown_Text_OakDontGoOut','\twaitmessage','\tdelay 85',
+  '\taddobject LOCALID_PALLET_PROF_OAK','\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterLeft','\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterRight',
+  '\tdelay 30','\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon','\tclosemessage','\tdelay 30',
+  '\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakLeadPlayerToLabLeft','\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakLeadPlayerToLabRight','\topendoor 16, 13',''
+ ].join('\n');
+ const out=sourceCatchSceneScript(original,{warningHold:73,arrivalBeat:24,rustleBeat:8,standFrames:48,postCatchBeat:42,standBack:'Stand back!'});
+ assert.match(out,/\tmessage PalletTown_Text_OakDontGoOut\n\twaitmessage\n\tdelay 73/);
+ assert.match(out,/\tdelay 24\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioRustleLeft/);
+ assert.match(out,/\twaitfieldeffect FLDEFF_JUMP_TALL_GRASS\n\tdelay 8/);
+ assert.match(out,/\tjump_down\n\tdelay_16\n\tdelay_16\n\tdelay_16\n\twalk_fast_down/);
+ assert.match(out,/\tclosemessage\n\tdelay 42\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioLeadLeft/);
+ assert.match(out,/PalletTown_Text_StudioStandBack::\n\t.string "Stand back!\$"/);
+ assert(!out.includes('undefined'));assert(!out.includes('cutscene=>'));
+ assert.throws(()=>sourceCatchSceneScript('bad source',{}),/anchor unavailable/);
 });
