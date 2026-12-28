@@ -73,3 +73,5 @@ CORE.push('./hma-engine-count.js','./hma-engine-manifest.js','./hma-hex-navigati
 CORE.push('./source-wild-encounters.js','./source-wild-encounters-ui.js','./source-wild-weights.js','./encounter-avatars.js','./encounter-ui.css','./source-tool-navigation.js','./source-tools.css');
 
 CORE.push('./source-bg-events.js','./source-bg-event-ui.js');
+
+CORE.push('./source-cries.js','./source-cries-ui.js');
