@@ -8,14 +8,18 @@ const pins={
  pokefirered:{'evolution.h':'c9b0cf716d6e25cfa054e988115af60f61bd206e','pokemon.h':'21c678744f21693825a0c03bb73efa77a256af8b','species.h':'7446cc1380995ab62deff8359bad813aa2b936e9','items.h':'cfc42256c33bb6b807630deacadad8071a3eeee3','pokemon.c':'66a5c3d233e8b1b85fe5045aeb6667332cd61d4c','item_use.c':'954f4821d469a342865875f4e36cd1abec91409f','wild_encounter.c':'fa358c0280880b741161fb14807beea6779d3060','battle_util.c':'bb66a0144b6144a72e1d9b22321c541e22302f7e','new_game.c':'3768b3ccb98cdad514b858cbc59244f21bedb7b0','field_control_avatar.c':'b1b6465941133b927505be92d189a7c283e4722f','field_poison.c':'d44e32b63d4ee402752735917fb45cd34d09c2fe','field_player_avatar.c':'ef086dda3a6bf2d175861d6a7be1831790208ecb','daycare.c':'efa5a951e7ecca5ba6c22d17ca9dfe86a0284d07','daycare-constants.h':'65ae403a2773415166d6d36d49f6b894caf2cbed','global.h':'77155b09014aa854fcf87260e6ad2969e222da53'},
  pokeemerald:{'evolution.h':'c9b0cf716d6e25cfa054e988115af60f61bd206e','pokemon.h':'b8b27fc6d9dc3a797b2953fd220bddd67d51987b','species.h':'ec60c142ed72a80caa992991b4d456f500dc3a04','items.h':'aa241fa9ea63d573a2d1599bb67150e43d436b10','pokemon.c':'4b5c197140eb7b21f4fb3377d4cbe3d1a4c01eb0','item_use.c':'1884801d69f341abba8cff6f2699e503f0ccc8c8','wild_encounter.c':'e50855a573c09e3faec5c8f6d6bde6492789ce63','battle_util.c':'8949cdbe5b8936cd595d9048faeb67c587807f18','new_game.c':'80746561b03bc467f4554bfb988cdd3b889457d3','field_control_avatar.c':'ed96a8772598908442f9a0e7d84dbcd86df594ec','field_poison.c':'1b8ae9409415936ed3c8cd03f73e781f67188996','field_player_avatar.c':'5b22ff74c38fefbc3606945ac7f35f3bec303b3c','daycare.c':'ef4eaabb531c483187dd30f8b227c26d04d28f47','daycare-constants.h':'e412d2ab770706c1cb1b813dbe13243eef3b7189','global.h':'f6248506501a8018512dd572accf13df19342f9d'}
 };
+// Public upstream commit+path avoids unauthenticated Git Data API rate
+// limits. The independent existing blob SHA is still authoritative.
+const commits={pokefirered:'ce6406d8c2eaf46d543c8a2606de0c3cb1951982',pokeemerald:'d2e25d26edb99e4341377c8c42af1c41e452a635'};
+const headers={'evolution.h':'src/data/pokemon/evolution.h','pokemon.h':'include/constants/pokemon.h','species.h':'include/constants/species.h','items.h':'include/constants/items.h','daycare-constants.h':'include/constants/daycare.h','global.h':'include/global.h'};
 for(const [engine,entries] of Object.entries(pins)){
  const prog=path.join(root,engine==='pokefirered'?'fr':'em'),walk=path.join(root,engine);
  await mkdir(prog,{recursive:true});await mkdir(walk,{recursive:true});
  for(const [file,sha] of Object.entries(entries)){
-  const response=await fetch('https://api.github.com/repos/pret/'+engine+'/git/blobs/'+sha,{headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(30000)});
+  const source=headers[file]??('src/'+file);
+  const response=await fetch('https://raw.githubusercontent.com/pret/'+engine+'/'+commits[engine]+'/'+source,{signal:AbortSignal.timeout(30000)});
   assert.ok(response.ok,engine+'/'+file+' HTTP '+response.status);
-  const blob=await response.json();assert.equal(blob.encoding,'base64');
-  const bytes=Buffer.from(blob.content,'base64');
+  const bytes=Buffer.from(await response.arrayBuffer());
   assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha);
   await writeFile(path.join(file==='battle_util.c'||file==='new_game.c'?prog:walk,file),bytes,{flag:'wx'});
   console.log('Verified exact public component '+engine+'/'+file+' '+sha);
