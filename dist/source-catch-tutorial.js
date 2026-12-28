@@ -4,7 +4,7 @@ import {crc32} from './zip.js';
 import {sourceMovementBlocks} from './source-map-movements.js';
 import {inspectSourceDialogue} from './source-map-dialogue.js';
 import {spritePNG} from './source-assets.js';
-import {spriteViewPalette} from './sprite-workbench.js';
+import {spriteViewPalette,mergeLayers} from './sprite-workbench.js';
 const enc=new TextEncoder(),dec=new TextDecoder();
 const MAP='data/maps/PalletTown_Frlg/map.json',CELLS='data/layouts/PalletTown_Frlg/map.bin',SCRIPT='data/pikayellow/maps/PalletTown_Frlg/scripts.inc';
 const PNG='graphics/trainers/back_pics/studio_oak_tutorial.png';
@@ -58,10 +58,22 @@ export function validateSourceCatchTutorial(s){
  const r=s.sourceCatchTutorial;if(r===undefined)return;
  if(!r||!Object.keys(r).every(k=>['version','groupId','frameOrder'].includes(k))||r.version!==1||typeof r.groupId!=='string'||!r.groupId.length||r.groupId.length>160||!Array.isArray(r.frameOrder)||r.frameOrder.length!==4||new Set(r.frameOrder).size!==4||r.frameOrder.some(n=>!Number.isInteger(n)||n<0||n>3))throw Error('Invalid catch tutorial selection or frame order.');
 }
-export function tutorialSpriteGroups(project){return (project?.spriteStudio?.groups||[]).filter(g=>g.views?.back?.width===64&&g.views.back.height===64&&g.views.back.frames?.length===4&&!Object.keys(project.spriteStudio.drafts||{}).some(k=>k.startsWith('custom:'+g.id+':')));}
+const validBackFrame=f=>Array.isArray(f)&&f.length===4096&&f.every(n=>Number.isInteger(n)&&n>=0&&n<=15)&&f.some(n=>n!==0);
+function committedBackLayers(project,g){
+ const prefix='custom:'+g.id+':back:';
+ return Object.entries(project.spriteStudio.drafts||{}).filter(([key])=>key.startsWith(prefix)).every(([key,d])=>{
+  const index=key.slice(prefix.length);
+  if(!/^[0-3]$/.test(index)||!d||d.width!==64||d.height!==64||!Array.isArray(d.layers)||d.layers.length<1||d.layers.length>8)return false;
+  if(d.layers.some(l=>!l||!Array.isArray(l.pixels)||l.pixels.length!==4096||l.pixels.some(n=>!Number.isInteger(n)||n<0||n>15)))return false;
+  // Sprite Workshop keeps saved, editable layer metadata for every frame.
+  // Only stale/mismatching back-layer data is unsafe; unrelated views are not.
+  return same(mergeLayers(d.layers,4096),g.views.back.frames[Number(index)]);
+ });
+}
+export function tutorialSpriteGroups(project){return (project?.spriteStudio?.groups||[]).filter(g=>g.views?.back?.width===64&&g.views.back.height===64&&g.views.back.frames?.length===4&&g.views.back.frames.every(validBackFrame)&&committedBackLayers(project,g));}
 export function tutorialSpriteSheet(project,r){
  const g=tutorialSpriteGroups(project).find(g=>g.id===r.groupId);
- if(!g)throw Error('Choose a finished trainer back sprite group containing four 64 × 64 frames.');
+ if(!g)throw Error('Choose a finished trainer back sprite group containing four nonblank 64 × 64 frames; save any edited Back layers first.');
  const frames=r.frameOrder.map(i=>g.views.back.frames[i]);
  if(frames.some(f=>!Array.isArray(f)||f.length!==4096||f.some(n=>!Number.isInteger(n)||n<0||n>15)||!f.some(n=>n!==0)))throw Error('Four valid, nonblank 16-index back sprites are required.');
  return spritePNG(frames.flat(),64,256,spriteViewPalette(g,'back',false));

@@ -12,7 +12,9 @@ test('native capture recipe permits one selected completed sprite group and uniq
  for(const frameOrder of [[0,0,1,2],[0,1,2,4],[0,1,2],[0,1,2,'3']])assert.throws(()=>validateSourceCatchTutorial({sourceCatchTutorial:{...selection,frameOrder}}),/Invalid/);
  assert.throws(()=>validateSourceCatchTutorial({sourceCatchTutorial:{...selection,source:'arbitrary C'}}),/Invalid/);
  assert.equal(tutorialSpriteGroups(project).length,1);
- assert.equal(tutorialSpriteGroups({spriteStudio:{groups:[group],drafts:{'custom:test:back':{}}}}).length,0);
+ assert.equal(tutorialSpriteGroups({spriteStudio:{groups:[group],drafts:{'custom:test:back:0':{width:64,height:64,layers:[{pixels:frames[0]}]},'custom:test:portrait:0':{}}}}).length,1);
+ assert.equal(tutorialSpriteGroups({spriteStudio:{groups:[group],drafts:{'custom:test:back:0':{width:64,height:64,layers:[{pixels:frames[1]}]}}}}).length,0);
+ assert.equal(tutorialSpriteGroups({spriteStudio:{groups:[group],drafts:{'custom:test:back:0':{}}}}).length,0);
  assert.throws(()=>tutorialSpriteSheet({spriteStudio:{groups:[{...group,views:{back:{width:64,height:64,frames:[...frames.slice(0,3),Array(4096).fill(0)]}}}],drafts:{}}},selection),/nonblank/);
 });
 test('native indexed PNG preserves palette and explicitly reorders all four complete frames',()=>{

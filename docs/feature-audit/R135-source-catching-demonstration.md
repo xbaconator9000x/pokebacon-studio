@@ -50,3 +50,11 @@ the scene instead of proceeding. The laboratory starter scene is deliberately no
   The custom on-device compiler remains blocked by its reviewed target guard. This is
   not a runnable build; the approved trainer sprite, exact user-supplied sound effect,
   laboratory single-starter logic and native acceptance are separate work.
+
+## Saved-layer correction
+
+Sprite Workshop deliberately persists editable layer metadata alongside its merged
+frame. Accept a finished four-frame Back view if each stored Back draft merges
+byte-for-byte to the committed frame; reject stale or malformed layer data and
+blank frames. Other view drafts are unrelated. This permits ordinary saved NPC
+art without discarding layer history; synthetic matching/mismatching tests pass.
