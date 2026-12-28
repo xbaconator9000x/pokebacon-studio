@@ -74,6 +74,7 @@ jobs:
           node scripts/test-npc-workshop-browser.mjs
           node scripts/test-cry-workshop-browser.mjs
           node scripts/test-source-cries-mobile.mjs
+          node scripts/test-source-intro-display-mobile.mjs
           node scripts/test-exact-frame-strip-browser.mjs
           node scripts/test-source-assigned-metatiles-browser.mjs
           node scripts/test-engine-settings-browser.mjs
