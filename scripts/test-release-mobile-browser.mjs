@@ -901,7 +901,7 @@ try{
  const originalDownload=page.waitForEvent('download');await page.locator('#sourceOriginalExport').click();
  const originalFiles=await readSourceZip(new Uint8Array(fs.readFileSync(await (await originalDownload).path()))),fixtureFiles=await readSourceZip(mapFixtureZip);
  assert.deepEqual([...originalFiles.keys()].sort(),[...fixtureFiles.keys()].sort());
- for(const [name,bytes] of fixtureFiles)assert.deepEqual(originalFiles.get(name),bytes,'Original backup changed '+name);
+ for(const [name,bytes] of fixtureFiles)assert.deepEqual(Buffer.from(originalFiles.get(name)),Buffer.from(bytes),'Original backup changed '+name);
  assert.equal(sourceMapView(originalFiles,'Town').blocks[0],0x3001);
  const exported=await readSourceZip(new Uint8Array(fs.readFileSync(await mapZip.path())));const read=sourceMapView(exported,'Town');assert.equal(read.blocks[0],0x5402);assert.equal(read.border.blocks[0],0x3002);assert.equal(read.events[0].y,1);assert.equal(read.header.allow_running,false);assert.equal(new TextDecoder().decode(exported.get('data/maps/Town/map.json')),'{"id":"MAP_TOWN", "layout":"LAYOUT_TOWN","allow_running":false,"custom":1e5,"connections":[{"map":"MAP_NEIGHBOR","offset":-1,"direction":"up"}],"object_events":[{"x":0,"y":1,"elevation":4,"movement_range_x":5,"movement_range_y":2,"script":"Event_X"}]}\n');
  assert.equal(read.connections[0].offset,-1);assert.equal(sourceMapView(exported,'Neighbor').connections[0].offset,1);assert.equal(new TextDecoder().decode(exported.get('data/maps/Neighbor/map.json')),'{"id":"MAP_NEIGHBOR","layout":"LAYOUT_NEIGHBOR","connections":[{"map":"MAP_TOWN","offset":1,"direction":"down","custom":1e5}]}\n');
