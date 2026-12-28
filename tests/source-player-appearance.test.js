@@ -18,9 +18,12 @@ test('actual reviewed source: exact forward/reverse, export, cold project recove
  const paths=['Makefile','include/constants/pikayellow_campaign.h','src/main.c','include/config/battle.h','include/global.h','data/layouts/layouts.json',
  ...[...fs.readFileSync(new URL('../dist/source-player-appearance.js',import.meta.url),'utf8').matchAll(/['"]((?:src|include|graphics)\/[^'"]+)['"]/g)].map(x=>x[1])];
  const files=new Map(paths.map(path=>[path,fs.readFileSync(root+'/'+path)]));
- assert.equal(inspectPlayerAppearance(files,'pokeemerald').current,'native');
+ const originalProfile=inspectPlayerAppearance(files,'pokeemerald');
+ assert.equal(originalProfile.current,'native');
+ assert.ok(['preOak','postOak'].includes(originalProfile.variant));
  const result=applyPlayerAppearance(files,files,'pokeemerald',{playerAppearance:'kanto'});
  assert.equal(inspectPlayerAppearance(result,'pokeemerald').current,'kanto');
+ assert.equal(inspectPlayerAppearance(result,'pokeemerald').variant,originalProfile.variant);
  const changed=[...files].filter(([path,v])=>!v.equals(Buffer.from(result.get(path)))).map(([path])=>path).sort();
  assert.deepEqual(changed,['include/constants/event_objects.h','include/constants/trainers.h','src/pokemon.c','src/region_map.c','src/trainer_card.c','src/trainer_pokemon_sprites.c']);
  const returned=applyPlayerAppearance(result,result,'pokeemerald',{playerAppearance:'native'});
@@ -28,6 +31,20 @@ test('actual reviewed source: exact forward/reverse, export, cold project recove
  const drift=new Map(files);drift.set('src/pokemon.c',bytes('edited unrelated code'));
  assert.throws(()=>applyPlayerAppearance(files,drift,'pokeemerald',{playerAppearance:'kanto'}),/not supported/);
  assert.equal(inspectPlayerAppearance(result,'pokefirered'),null);
+ // Both exact trainer files must belong to the same reviewed pre-/post-Oak pair.
+ const peer=process.env.PB_YELLOW_SOURCE_PEER;
+ if(peer){
+  const t='include/constants/trainers.h',a='src/data/graphics/trainers.h';
+  const mixed=new Map(files);mixed.set(t,fs.readFileSync(peer+'/'+t));
+  assert.equal(inspectPlayerAppearance(mixed,'pokeemerald'),null);
+  const transformed=new Map(files);
+  for(const path of [t,a])transformed.set(path,fs.readFileSync(peer+'/'+path));
+  assert.ok(inspectPlayerAppearance(transformed,'pokeemerald'));
+  const combined=applyPlayerAppearance(files,transformed,'pokeemerald',{playerAppearance:'kanto'});
+  assert.equal(inspectPlayerAppearance(combined,'pokeemerald').current,'kanto');
+  assert.notEqual(inspectPlayerAppearance(combined,'pokeemerald').variant,originalProfile.variant);
+ }
+
  const imported=await importSourceEntries(files,'Reviewed campaign profile');
  const project=newProject();project.sourceEngine={...imported.settings,playerAppearance:'kanto'};
  validateProject(project);const snap=snapshot(project);delete project.sourceEngine;restore(project,snap);

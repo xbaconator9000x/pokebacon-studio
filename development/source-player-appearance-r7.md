@@ -5,7 +5,9 @@ build target; this does not change that target or game identity. In Source
 Project > Features, the reviewed combined campaign exposes **Player appearance
 · Kanto protagonist**. Select Kanto (Red / Leaf), then Review & build > Export
 source. The six modified source files are reviewed against exact original
-pins; reimport identifies the configured appearance. Other engines and
+pins, accepting the two exact pre-/post-Oak trainer file pairs; no mixed
+variants are accepted. Appearance is applied after the existing catch tutorial
+transform so the latter retains all original exact-source checks. Reimport identifies the configured appearance. Other engines and
 partially modified anchors fail closed.
 
 The walking/running bank is the original 19-frame native Red/Leaf player
@@ -27,5 +29,7 @@ Verification: on the supplied exact source components, the focused test
 exercised inspect, select, exact six-file changes, reverse to original
 bytes, fail closed on drift, source import, project snapshot/restore,
 prepareSourceExport, report and source reimport. The source-project and
-intro regression tests passed. Native gameplay/compiled build and
-actual mobile interaction have not yet been verified in this branch.
+intro regression tests passed. The actual 412×915 mobile UI attached the exact pre-Oak ZIP, displayed the
+selector, queued Kanto, and downloaded a source ZIP with the same six
+changed files and correct report. Native gameplay/compiled build has not
+yet been verified in this branch.

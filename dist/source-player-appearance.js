@@ -12,6 +12,9 @@ const pins={
  [E]:[44794,0x89325f90],[T]:[29970,0xb03921a2],[P]:[345284,0x5bb642d8],
  [C]:[64939,0x1b1748d7],[H]:[11932,0x23d57abe],[R]:[128121,0xd18ff468],
 };
+// Exact pre-catch tutorial version differs only by the additive Oak
+// enum and its three reviewed graphics declarations/table entry.
+const preOak={ [T]:[29937,0x5eb882f0], 'src/data/graphics/trainers.h':[77943,0x1e7ec3eb] };
 const assets={
  'src/data/object_events/object_event_graphics_info.h':[277148,0xca1dd033],
  'src/data/object_events/object_event_pic_tables.h':[212470,0x4a77d20a],
@@ -56,9 +59,13 @@ function rewrite(s,rs,reverse=false){
 export function inspectPlayerAppearance(files,engine){
  if(engine!=='pokeemerald'||!files.has('include/constants/pikayellow_campaign.h')||
  !/^\s*BUILD_NAME\s*:=\s*pikayellow\s*$/m.test(read(files,'Makefile'))||
- !Object.entries(assets).every(([path,p])=>matches(files.get(path),p)))return null;
+ !Object.entries(assets).every(([path,p])=>path==='src/data/graphics/trainers.h'||matches(files.get(path),p)))return null;
+ const art='src/data/graphics/trainers.h';
+ const variant=matches(files.get(art),assets[art])?'postOak':matches(files.get(art),preOak[art])?'preOak':null;
+ if(!variant)return null;
  let current=null;
- for(const [path,p] of Object.entries(pins)){
+ for(const [path,postPin] of Object.entries(pins)){
+  const p=path===T&&variant==='preOak'?preOak[T]:postPin;
   const raw=files.get(path);
   const original=matches(raw,p);
   const reversed=!original&&rewrite(read(files,path),rules[path],true);
@@ -74,7 +81,7 @@ export function inspectPlayerAppearance(files,engine){
   'graphics/object_events/pics/people/red/red_normal.png','graphics/object_events/pics/people/red/red_surf_run.png',
   'graphics/object_events/pics/people/leaf/green_normal.png','graphics/object_events/pics/people/leaf/green_surf_run.png'])
   if(!files.get(path)?.length)return null;
- return {current,profile:'pikayellow-r7',choices:['native','kanto']};
+ return {current,profile:'pikayellow-r7',variant,choices:['native','kanto']};
 }
 export function validatePlayerAppearance(s){
  if(s.playerAppearance!==undefined&&!['native','kanto'].includes(s.playerAppearance))throw Error('Invalid player appearance selection.');
