@@ -1,6 +1,4 @@
-import assert from 'node:assert/strict';
-import {writeWAV,readWAV} from '../dist/pcm-sample.js';
-import {inspectSourceCries,sourceCrySample,applySourceCryEdits} from '../dist/source-cries.js';
+import {writeWAV} from '../../dist/pcm-sample.js';
 export const P='sound/direct_sound_samples/cries/pikachu.wav',Q='sound/direct_sound_samples/cries/raichu.wav';
 const b=s=>new TextEncoder().encode(s);
 export function fixture(){return new Map([
