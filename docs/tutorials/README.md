@@ -23,7 +23,8 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
 - [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
-- [Build a scripted catching demonstration](#yellow-catch) (15 min)
+- [Extend grass on a source map](#yellow-grass) (5 min)
+- [Build a scripted catching demonstration (first prototype)](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -361,10 +362,24 @@ For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the ga
 - The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
 - The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
 
-## Build a scripted catching demonstration
+## Extend grass on a source map
+<a id="yellow-grass"></a>
+
+I want to extend the tall grass down one tile without changing collision or elevation.
+
+**Why it works this way.** Copy the matching tile from the adjacent route first. Tile IDs are specific to each tileset.
+
+1. Under Engine & source → Tools, open Source maps. Choose the adjacent route and inspect the grass tile.
+2. Choose the destination map and select the first cell. Set the matching metatile, keeping the correct collision and elevation. Apply cell.
+3. Repeat for the next cell, check the visual map, and Queue map changes.
+4. Review & build, verify the expected map.bin and export a source ZIP. The detailed example is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
+
+- This only changes the map tiles; moving an event trigger is a separate edit.
+
+## Build a scripted catching demonstration (first prototype)
 <a id="yellow-catch"></a>
 
-For Yellow Heart & Soul, I want Oak to catch Pikachu before he takes the player to his lab.
+This covers the first prototype. The revised scene uses Sleep Powder and more detailed choreography, which is being tested separately.
 
 **Why it works this way.** Move the trigger and the actor movement sequences as well as the grass. Import the trainer’s artwork at its original frame size.
 

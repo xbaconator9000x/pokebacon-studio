@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
-import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial} from '../dist/source-catch-tutorial.js';
+import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial,validateStudioCatchChoreography,studioCatchCutscene,sourceCatchSceneScript} from '../dist/source-catch-tutorial.js';
 const palette=Array.from({length:16},(_,i)=>'#'+(i*0x111111).toString(16).padStart(6,'0'));
 const frames=Array.from({length:4},(_,i)=>Array(4096).fill(i+1));
 const group={id:'test',name:'Test trainer',normal:palette,shiny:palette,views:{back:{width:64,height:64,frames}}};
@@ -30,4 +30,44 @@ test('capture authoring refuses unreviewed engine source and no selection is an 
  assert.equal(sourceCatchTutorialProfile(files,'pokeemerald'),false);assert.equal(sourceCatchTutorialProfile(files,'pokefirered'),false);
  assert.equal(applySourceCatchTutorial(files,files,'pokeemerald',{},project),files);
  assert.throws(()=>applySourceCatchTutorial(files,files,'pokeemerald',settings,project),/exact reviewed/);
+});
+
+test('both capture paths preserve actor separation, explicit rustle and reveal positions, and reviewed lab destination',()=>{
+ const bytes=new Uint8Array(960),cells=new DataView(bytes.buffer);for(let i=0;i<480;i++)cells.setUint16(i*2,0x3001,true);
+ const map={object_events:[{local_id:'LOCALID_PALLET_PROF_OAK',x:10,y:8}]};
+ for(const [side,px,rx] of [['Left',12,13],['Right',13,12]]){
+  const trace=validateStudioCatchChoreography(cells,map,side);
+  assert.deepEqual(trace.find(p=>p.phase==='rustle'),{phase:'rustle',player:[px,3],oak:[rx,1],pikachu:[rx,0],actions:[]});
+  const last=trace.filter(p=>p.phase==='reveal').at(-1);assert.deepEqual(last,{phase:'reveal',player:[px,3],oak:[px,2],pikachu:[rx,2],actions:[side==='Left'?'face_left':'face_right']});
+  for(const p of trace){const active=[p.player,p.oak,p.pikachu].filter(Boolean).map(v=>v.join(','));assert.equal(active.length,new Set(active).size);}
+  assert.deepEqual(trace.at(-1).player,[15,14]);assert.deepEqual(trace.at(-1).oak,[16,14]);assert.equal(trace.at(-1).pikachu,null);
+ }
+ cells.setUint16((2*24+12)*2,0x3401,true);assert.throws(()=>validateStudioCatchChoreography(cells,map,'Left'),/obstructed/);
+});
+
+test('cutscene timing controls allow only reviewed bounds and literal dialogue',()=>{
+ const d=studioCatchCutscene();assert.equal(d.standFrames,32);assert.equal(d.standBack,"Stand back, it's\nnot safe!");
+ assert.equal(studioCatchCutscene({standFrames:48,standBack:'Stand back!'}).standFrames,48);
+ assert.throws(()=>studioCatchCutscene({standFrames:17}),/16–96/);
+ assert.throws(()=>studioCatchCutscene({standBack:'Bad"$'}),/plain-text/);
+ assert.throws(()=>studioCatchCutscene({warningHold:181}),/0–180/);
+ assert.throws(()=>studioCatchCutscene({source:'unsafe'}),/Invalid/);
+});
+
+test('reviewed scene compiler emits literal actions and applies timing controls',()=>{
+ const original=[
+  '\tmessage PalletTown_Text_OakDontGoOut','\twaitmessage','\tdelay 85',
+  '\taddobject LOCALID_PALLET_PROF_OAK','\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterLeft','\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterRight',
+  '\tdelay 30','\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon','\tclosemessage','\tdelay 30',
+  '\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakLeadPlayerToLabLeft','\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakLeadPlayerToLabRight','\topendoor 16, 13',''
+ ].join('\n');
+ const out=sourceCatchSceneScript(original,{warningHold:73,arrivalBeat:24,rustleBeat:8,standFrames:48,postCatchBeat:42,standBack:'Stand back!'});
+ assert.match(out,/\tmessage PalletTown_Text_OakDontGoOut\n\twaitmessage\n\tdelay 73/);
+ assert.match(out,/\tdelay 24\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioRustleLeft/);
+ assert.match(out,/\twaitfieldeffect FLDEFF_JUMP_TALL_GRASS\n\tdelay 8/);
+ assert.match(out,/\tjump_down\n\tdelay_16\n\tdelay_16\n\tdelay_16\n\twalk_fast_down/);
+ assert.match(out,/\tclosemessage\n\tdelay 42\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioLeadLeft/);
+ assert.match(out,/PalletTown_Text_StudioStandBack::\n\t.string "Stand back!\$"/);
+ assert(!out.includes('undefined'));assert(!out.includes('cutscene=>'));
+ assert.throws(()=>sourceCatchSceneScript('bad source',{}),/anchor unavailable/);
 });
