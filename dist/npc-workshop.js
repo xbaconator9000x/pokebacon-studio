@@ -47,6 +47,15 @@ export function ensureNpcArtRole(project,actor,role,nativeTemplate=null){
  validateArtCandidate(project,group);studioData(project).groups.push(group);actor.spriteGroupId=group.id;return group;
 }
 
+export function appendNpcBackFrame(project,actor,duplicateFrom=null){
+ const group=npcArtGroup(project,actor),view=group?.views.back;
+ if(!characterArt(group)||!view)throw Error('Add a character backsprite before creating frames.');
+ if(view.frames.length>=64)throw Error('A sprite view can hold up to 64 frames.');
+ if(duplicateFrom!==null&&(!Number.isInteger(duplicateFrom)||duplicateFrom<0||duplicateFrom>=view.frames.length))throw Error('Choose an existing frame to duplicate.');
+ const next={...group,views:{...group.views,back:{...view,frames:[...view.frames,duplicateFrom===null?Array(view.width*view.height).fill(0):[...view.frames[duplicateFrom]]]}}};
+ validateArtCandidate(project,next,group);group.views=next.views;return view.frames.length;
+}
+
 // One reusable actor definition, not a second sprite or trainer database.
 // The ordered rules are copied to native-capable scene actions when a character is placed.
 export function newNpcPlan(){return{kind:'npc',fallback:0,variants:[],intro:'Let us battle!',defeat:'You won!',aiNotes:''};}
@@ -86,12 +95,12 @@ export function npcWorkshop(api){
   const placed=api.project().maps.flatMap(m=>m.markers.filter(n=>n.npc?.actorId===id).map(n=>({m,n})));
   const available=()=>!!(npcArtGroup(api.project(),actor)?.views.overworld||actor.native);
   const status=()=>available()?'Appearance linked':'Choose an overworld appearance first';
-  api.modal('NPC Workshop · '+actor.name,`<p><b>1. Identity & artwork</b> · <span id="nwAppearanceStatus">${status()}</span></p><div class="studio-actions"><button id="nwAppearance" type="button">Edit character & sprites</button><button id="nwMix" type="button">NPC Creator · swap heads & bodies</button></div><h3>Sprite set</h3><p class="hint-line">Each page opens in Sprite Workshop. Trainer front and backsprite are optional artwork and export with the sprite group; they are not automatically applied to the ROM. To change a native battle portrait, use the native team editor below. The overworld page uses a static frame or nine native standing/walking frames.</p><div id="nwArt"></div>
+  api.modal('NPC Workshop · '+actor.name,`<p><b>1. Identity & artwork</b> · <span id="nwAppearanceStatus">${status()}</span></p><div class="studio-actions"><button id="nwAppearance" type="button">Edit character & sprites</button><button id="nwMix" type="button">NPC Creator · swap heads & bodies</button></div><h3>Sprite set</h3><p class="hint-line">Each page opens in Sprite Workshop. Trainer front and backsprite are optional artwork and export with the sprite group; they are not automatically applied to the ROM. To change a native battle portrait, use the native team editor below. For supported native overworld placement, use one static frame or nine standing/walking frames.</p><div id="nwArt"></div>
   <p><b>2. Role</b></p><label>Character type<select id="nwKind"><option value="npc">Ordinary NPC</option><option value="trainer">Trainer</option></select></label><div id="nwTrainer" hidden><p>Teams refer to existing native trainer slots. Editing a slot also affects every original trainer using it. New native slots and arbitrary AI behaviour are not allocated here.</p>
   <label>Default trainer ID<input id="nwFallback" type="number" min="1" max="65535" value="${esc(String(p.fallback||''))}"></label><button id="nwEditTeam" type="button">Edit native default team, items & portrait</button><label>Battle intro<textarea id="nwIntro">${esc(p.intro)}</textarea></label><label>Defeat dialogue<textarea id="nwDefeat">${esc(p.defeat)}</textarea></label>
   <h3>Conditional teams (first match wins)</h3><p>Use an existing project variable/option or flag to select a separate native team. A custom difficulty or starter choice must first be recorded as project state. Original ROM starter flags are not inferred.</p><div id="nwVariants"></div><button id="nwAdd" type="button">＋ Add conditional team</button>
   <label>AI / behaviour notes (design draft only)<textarea id="nwAI">${esc(p.aiNotes||'')}</textarea></label><p class="hint-line">AI notes are saved but do not change battle AI. Native team editor supports actual team, held items, moves, level, IV quality, trainer items and double battles; unsupported mechanics remain unchanged.</p></div>
-  <p><b>3. Validate & place</b></p><p id="nwIssues"></p><div class="studio-actions"><button id="nwPlace" type="button">Save role & place on current map</button><button id="nwBack" type="button">Back to characters</button></div><h3>Export</h3><p>Use the existing Engine & source tools for source projects, or the existing ROM export for compiled native edits. Support depends on your source profile; unplaced design drafts are not executable.</p><div class="studio-actions"><button id="nwSource" type="button">Engine & source · ZIP / build</button><button id="nwExport" type="button">Compiled ROM export</button></div><h3>Placed instances</h3>${placed.map(({m,n})=>`<button type="button" data-nw-scene="${esc(n.id)}">${esc(m.name)} · ${n.x}, ${n.y} · edit actual scene</button>`).join('')||'<p>No placed instances.</p>'}<p class="hint-line">Role changes apply to new placements only; existing scenes are edited separately to preserve custom work.</p>`,()=>{save();},'Save role');
+  <p><b>3. Validate & place</b></p><p id="nwIssues"></p><div class="studio-actions"><button id="nwPlace" type="button">Save role & place on current map</button><button id="nwBack" type="button">Back to characters</button></div><h3>Export</h3><p>Use the existing Engine & source tools for source projects, or the existing ROM export for compiled native edits. Support depends on your source profile; unplaced design drafts are not executable.</p><div class="studio-actions"><button id="nwSource" type="button">Engine & source · ZIP / build</button><button id="nwExport" type="button">Compiled ROM export</button></div><h3>Placed instances</h3>${placed.map(({m,n})=>`<button type="button" data-nw-scene="${esc(n.id)}">${esc(m.name)} · ${n.x}, ${n.y} · edit actual scene</button>`).join('')||'<p>No placed instances.</p>'}<p class="hint-line">Appearance and role changes affect new placements. Existing scenes keep their own art and behaviour; open a placed scene to change its appearance deliberately.</p>`,()=>{save();},'Save role');
   $('#nwKind').value=p.kind;
   function collect(){
    p.kind=$('#nwKind').value;p.fallback=+$('#nwFallback').value;p.intro=$('#nwIntro').value;p.defeat=$('#nwDefeat').value;p.aiNotes=$('#nwAI').value;
@@ -105,7 +114,16 @@ export function npcWorkshop(api){
   function renderArt(){
    const group=npcArtGroup(api.project(),actor);
    $('#nwAppearanceStatus').textContent=status();
-   $('#nwArt').innerHTML=npcArtRoles(group,$('#nwKind').value).map(row=>`<article class="studio-record"><span><b>${esc(row.label)}</b><small>${row.optional?'Optional · ':''}${row.exists?row.frames+' frame'+(row.frames===1?'':'s'):row.role==='overworld'&&actor.native?'Native appearance · copy to edit independently':'Not added'}</small></span><button type="button" data-nw-art="${esc(row.role)}">${row.exists?'Edit':row.role==='overworld'&&actor.native?'Copy & edit':'Add & edit'}</button></article>`).join('');
+   $('#nwArt').innerHTML=npcArtRoles(group,$('#nwKind').value).map(row=>`<article class="studio-record"><span><b>${esc(row.label)}</b><small>${row.optional?'Optional · ':''}${row.exists?row.frames+' frame'+(row.frames===1?'':'s'):row.role==='overworld'&&actor.native?'Native appearance · copy to edit independently':'Not added'}</small></span><button type="button" data-nw-art="${esc(row.role)}">${row.exists?'Edit':row.role==='overworld'&&actor.native?'Copy & edit':'Add & edit'}</button></article>${row.role==='back'&&row.exists&&characterArt(group)?`<div class="studio-actions"><button type="button" data-nw-back-add ${row.frames>=64?'disabled':''}>＋ Blank back frame</button><label>Copy from<select id="nwBackFrame" aria-label="Back frame to duplicate">${Array.from({length:row.frames},(_,i)=>'<option value="'+i+'"'+(i===row.frames-1?' selected':'')+'>Frame '+(i+1)+'</option>').join('')}</select></label><button type="button" data-nw-back-duplicate ${row.frames>=64?'disabled':''}>Duplicate frame</button></div>`:''}`).join('');
+   const append=async duplicate=>{
+    try{
+     const from=duplicate?Number($('#nwBackFrame').value):null;
+     save();let frame;api.change(()=>{frame=appendNpcBackFrame(api.project(),actor,from);});api.refresh();renderArt();
+     await api.sprites().open({kind:'custom',id:actor.spriteGroupId,side:'back',shiny:false},{frame,keepParent:true});
+    }catch(e){api.error(e);}
+   };
+   if($('[data-nw-back-add]'))$('[data-nw-back-add]').onclick=()=>append(false);
+   if($('[data-nw-back-duplicate]'))$('[data-nw-back-duplicate]').onclick=()=>append(true);
    $('#nwArt').querySelectorAll('[data-nw-art]').forEach(button=>button.onclick=async()=>{
     const role=button.dataset.nwArt;
     try{
@@ -116,7 +134,7 @@ export function npcWorkshop(api){
       const template=native&&session?.id===native.sourceId?npcTemplates(session.reader).find(t=>t.graphics===native.graphics):null;
       api.change(()=>{g=ensureNpcArtRole(api.project(),actor,role,template);});api.refresh();renderArt();
      }
-     await api.sprites().open({kind:'custom',id:g.id,side:role,shiny:false});
+     await api.sprites().open({kind:'custom',id:g.id,side:role,shiny:false},{keepParent:true});
     }catch(e){api.error(e);}
    });
   }

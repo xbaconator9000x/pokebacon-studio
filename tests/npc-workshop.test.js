@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {newProject,validateProject} from '../dist/model.js';
 import {authoring,addVariable,newScene,sceneIssues,conditionMet} from '../dist/authoring-model.js';
 import {makeSpriteGroup,studioData} from '../dist/sprite-workbench.js';
-import {npcArtRoles,ensureNpcArtRole,newNpcPlan,npcPlanIssues,npcPlanSteps} from '../dist/npc-workshop.js';
+import {npcArtRoles,ensureNpcArtRole,appendNpcBackFrame,newNpcPlan,npcPlanIssues,npcPlanSteps} from '../dist/npc-workshop.js';
 import {installQuest,QUEST_SOURCE_SHA} from '../dist/quest-runtime.js';
 
 import {sceneSource} from '../dist/scene-compiler.js';
@@ -66,4 +66,20 @@ test('NPC artwork copies native data, preserves original, and permits existing i
  const linked={name:'Pokémon actor',spriteGroupId:pokemon.id};
  assert.throws(()=>ensureNpcArtRole(project,linked,'portrait'),/character sprite group/);
  assert.equal(pokemon.views.portrait,undefined);
+});
+
+test('NPC back frames can append blank or copy indexed art without aliasing and obey the view limit',()=>{
+ const project=newProject('Back animation'),actor={name:'Trainer'};
+ assert.throws(()=>appendNpcBackFrame(project,actor),/Add a character backsprite/);
+ const group=ensureNpcArtRole(project,actor,'back');
+ group.views.back.frames[0][63]=3;
+ assert.equal(appendNpcBackFrame(project,actor,0),1);
+ assert.equal(appendNpcBackFrame(project,actor),2);
+ assert.equal(group.views.back.frames[1][63],3);
+ assert.equal(group.views.back.frames[2][63],0);
+ group.views.back.frames[1][63]=8;
+ assert.equal(group.views.back.frames[0][63],3);
+ assert.throws(()=>appendNpcBackFrame(project,actor,8),/existing frame/);
+ group.views.back.frames=Array.from({length:64},()=>Array(64*64).fill(0));
+ assert.throws(()=>appendNpcBackFrame(project,actor),/64 frames/);
 });

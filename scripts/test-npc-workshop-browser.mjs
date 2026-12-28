@@ -35,17 +35,18 @@ page.on('response',r=>{if(r.request().resourceType()==='script'&&!/javascript|js
 const warmSaveWorker=()=>page.evaluate(async()=>{__releaseQA.change(()=>{});await __releaseQA.persist();});
 const leaveHome=async()=>{await page.locator('#home').waitFor({state:'visible'});await page.locator('#closeDialog').click();await page.waitForFunction(()=>!document.querySelector('#dialog').open);};
 
-async function paint(role,index){
- await page.locator('[data-nw-art="'+role+'"]').click();
+async function paint(role,index,{open=true,alreadySelected=false,expected=role==='overworld'?9:1}={}){
+ if(open)await page.locator('[data-nw-art="'+role+'"]').click();
  await page.locator('#spriteCanvas').waitFor();
  assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.choice.side),role);
- assert.equal(await page.locator('#spriteFrame option').count(),role==='overworld'?9:1);
- if(index)await page.locator('#spriteFrame').selectOption(String(index));
+ assert.equal(await page.locator('#spriteFrame option').count(),expected);
+ if(alreadySelected)assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.frame),index);
+ else if(index)await page.locator('#spriteFrame').selectOption(String(index));
  await page.locator('[data-sprite-tool="pencil"]').click();
  const c=page.locator('#spriteCanvas');
  await c.scrollIntoViewIfNeeded();
  const b=await c.boundingBox();
- await page.evaluate(()=>{__releaseQA.sprites().state.colour=4;});
+ await page.evaluate(()=>{__releaseQA.sprites().state.color=4;});
  await page.touchscreen.tap(b.x+Math.min(24,b.width/2),b.y+Math.min(24,b.height/2));
  await page.waitForFunction(([role,index])=>__releaseQA.project().spriteStudio.groups[0].views[role].frames[index].some(Boolean),[role,index]);
  await page.locator('#dialogBack').click();
@@ -62,6 +63,14 @@ try{
  assert.deepEqual(await page.evaluate(()=>Object.keys(__releaseQA.project().spriteStudio.groups[0].views)),['overworld']);
  await paint('portrait',0);
  await paint('back',0);
+ await page.locator('[data-nw-back-add]').click();
+ await paint('back',1,{open:false,alreadySelected:true,expected:2});
+ await page.locator('#nwBackFrame').selectOption('0');
+ await page.locator('[data-nw-back-duplicate]').click();
+ await page.locator('#spriteCanvas').waitFor();
+ assert.equal(await page.evaluate(()=>__releaseQA.sprites().state.frame),2);
+ assert(await page.evaluate(()=>{const f=__releaseQA.project().spriteStudio.groups[0].views.back.frames;return f.length===3&&f[2].every((x,i)=>f[0][i]===x);}));
+ await page.locator('#dialogBack').click();
  await page.screenshot({path:path.join(screens,'npc-workshop-sprite-set-mobile.png')});
  await warmSaveWorker();
  await page.reload();
@@ -72,7 +81,7 @@ try{
  await page.locator('[data-nw-open="npc-qa"]').click();
  assert.equal(await page.locator('#nwKind').inputValue(),'npc');
  assert.equal(await page.locator('[data-nw-art=back]').innerText(),'Edit');
- assert.deepEqual(await page.evaluate(()=>{const p=__releaseQA.project(),v=p.spriteStudio.groups.find(g=>g.id===p.authoring.actors[0].spriteGroupId).views;return [v.overworld.frames[5],v.portrait.frames[0],v.back.frames[0]].map(f=>f.some(Boolean));}),[true,true,true]);
+ assert.deepEqual(await page.evaluate(()=>{const p=__releaseQA.project(),v=p.spriteStudio.groups.find(g=>g.id===p.authoring.actors[0].spriteGroupId).views;return [v.overworld.frames[5],v.portrait.frames[0],...v.back.frames].map(f=>f.some(Boolean));}),[true,true,true,true,true]);
  assert.deepEqual(errors,[]);
- console.log('PASS 412×915 NPC Workshop: opens separate portable roles, edits standing/walking sheet, trainer front and optional backsprite, then recovers all three after reload.');
+ console.log('PASS 412×915 NPC Workshop: opens separate portable roles, edits standing/walking sheet, trainer front and optional backsprite, appends and duplicates editable back frames, then recovers them after reload.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}
