@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newProject,validateProject} from '../dist/model.js';
 import {authoring,addVariable,newScene,sceneIssues,conditionMet} from '../dist/authoring-model.js';
-import {newNpcPlan,npcPlanIssues,npcPlanSteps} from '../dist/npc-workshop.js';
+import {makeSpriteGroup,studioData} from '../dist/sprite-workbench.js';
+import {npcArtRoles,ensureNpcArtRole,appendNpcBackFrame,newNpcPlan,npcPlanIssues,npcPlanSteps} from '../dist/npc-workshop.js';
 import {installQuest,QUEST_SOURCE_SHA} from '../dist/quest-runtime.js';
 
 import {sceneSource} from '../dist/scene-compiler.js';
@@ -29,4 +30,56 @@ test('NPC workshop uses ordinary actor or ordered conditional native trainer sce
  assert.ok(compileScript(code,0x6000,'frlg').bytes.length);
  assert.throws(()=>npcPlanSteps(project,{...plan,fallback:0}),/Default team/);
  assert.throws(()=>npcPlanSteps(project,{...plan,variants:[{trainerId:24,condition:{kind:'variable',variableId:'missing',operator:'eq',value:0}}]}),/counter|variable|reference|Choose/i);
+});
+test('NPC art creates only chosen optional views and survives editable project save',()=>{
+ const project=newProject('Art tiles'),actor={id:'rival-art',name:'Rival',facing:'down',dialogue:'Hello',spriteGroupId:null,npcWorkshop:newNpcPlan()};
+ authoring(project).actors.push(actor);
+ const art=ensureNpcArtRole(project,actor,'overworld');
+ assert.deepEqual(Object.keys(art.views),['overworld']);
+ assert.equal(art.views.overworld.frames.length,9);
+ assert.equal(npcArtRoles(art,'npc').filter(r=>!r.optional).length,1);
+ art.views.overworld.frames[5][2]=2;
+ ensureNpcArtRole(project,actor,'portrait');
+ ensureNpcArtRole(project,actor,'back');
+ art.views.back.frames[0][22]=5;
+ ensureNpcArtRole(project,actor,'back');
+ validateProject(project);
+ const save=planSave(project),parts=new Map(save.parts.map(x=>[x.id,x.value]));
+ const result=assembleSavedProject(save.header,savedProjectKeys(save.header).map(k=>parts.get(k)));
+ assert.equal(result.authoring.actors[0].spriteGroupId,art.id);
+ assert.equal(result.spriteStudio.groups[0].views.overworld.frames[5][2],2);
+ assert.equal(result.spriteStudio.groups[0].views.back.frames[0][22],5);
+});
+test('NPC artwork copies native data, preserves original, and permits existing imported pages',()=>{
+ const project=newProject('Native art'),actor={name:'Native NPC',native:{graphics:4,sourceId:'fixture'}};
+ assert.throws(()=>ensureNpcArtRole(project,actor,'back'),/matching source ROM/);
+ assert.equal(project.spriteStudio?.groups.length||0,0);
+ const template={width:16,height:32,colours:Array(16).fill('#222222'),frames:[Array(512).fill(2)]};
+ const art=ensureNpcArtRole(project,actor,'back',template);
+ art.views.overworld.frames[0][0]=3;
+ assert.equal(template.frames[0][0],2);
+ assert.equal(actor.native.graphics,4);
+ art.views.front=art.views.back; delete art.views.portrait;
+ art.views.extra=art.views.back;
+ assert.deepEqual(npcArtRoles(art,'trainer').map(r=>r.role),['overworld','front','back','extra']);
+ const pokemon=makeSpriteGroup('Pokémon donor');studioData(project).groups.push(pokemon);
+ const linked={name:'Pokémon actor',spriteGroupId:pokemon.id};
+ assert.throws(()=>ensureNpcArtRole(project,linked,'portrait'),/character sprite group/);
+ assert.equal(pokemon.views.portrait,undefined);
+});
+
+test('NPC back frames can append blank or copy indexed art without aliasing and obey the view limit',()=>{
+ const project=newProject('Back animation'),actor={name:'Trainer'};
+ assert.throws(()=>appendNpcBackFrame(project,actor),/Add a character backsprite/);
+ const group=ensureNpcArtRole(project,actor,'back');
+ group.views.back.frames[0][63]=3;
+ assert.equal(appendNpcBackFrame(project,actor,0),1);
+ assert.equal(appendNpcBackFrame(project,actor),2);
+ assert.equal(group.views.back.frames[1][63],3);
+ assert.equal(group.views.back.frames[2][63],0);
+ group.views.back.frames[1][63]=8;
+ assert.equal(group.views.back.frames[0][63],3);
+ assert.throws(()=>appendNpcBackFrame(project,actor,8),/existing frame/);
+ group.views.back.frames=Array.from({length:64},()=>Array(64*64).fill(0));
+ assert.throws(()=>appendNpcBackFrame(project,actor),/64 frames/);
 });
