@@ -33,7 +33,8 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Source projects and building on the phone](#source-build)
   - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
   - [Yellow Heart & Soul: change a Pokémon’s cry](#yellow-cry)
-  - [Yellow Heart & Soul: make Oak’s catching demonstration](#yellow-catch)
+  - [Yellow Heart & Soul: extend the tall grass by one tile](#yellow-grass)
+  - [Yellow Heart & Soul: catching demonstration (first prototype)](#yellow-catch)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
 - **Part 6. When things go wrong, and one full walkthrough**
@@ -856,10 +857,72 @@ Now that Oak releases Pikachu in the introduction, I want it to use the cry from
 >
 > If you choose Restore original cry, review that change before you export. The original source ZIP remains available separately.
 
-## Yellow Heart & Soul: make Oak’s catching demonstration
+## Yellow Heart & Soul: extend the tall grass by one tile
+<a id="yellow-grass"></a>
+
+I want Oak to stop the player as soon as they step into the tall grass. The first thing I need to do is extend the grass into Pallet Town by one row. I’ll set up the event separately.
+
+**Why it works this way.** A tile’s appearance, collision and elevation are separate settings. I’m going to copy the values from the existing grass on the adjacent route rather than guess at the metatile number.
+
+
+### Find the original grass
+
+1. With your source attached, open Engine & source → Tools. Search for map and choose Source maps.
+2. Select Route1_Frlg and turn on Show source graphics. X and Y start at zero at the top left of the map. Tap the grass at X12,Y39 or enter those coordinates. Take note of the metatile ID (13, Primary), collision (0), elevation (3).
+
+![Source tools](../../dist/manual-img/yellow-grass-01-source-maps-tool.png)
+*Open Source maps.*
+
+![Check a matching grass tile](../../dist/manual-img/yellow-grass-02-route1-grass-reference.png)
+*Route1_Frlg, X12,Y39: metatile 13, collision 0, elevation 3.*
+
+
+### Check the cells I want to change
+
+3. Select PalletTown_Frlg. Turn on Show source graphics and look at the two cells at the top of the path.
+4. Tap or enter X12,Y0. The original tile is 678 in the secondary tileset. X13,Y0 is 679. Both have collision 0 and elevation 3. I only want to change the art here.
+
+![Before the change](../../dist/manual-img/yellow-grass-03-pallet-original-visual.png)
+*The top of the path in Pallet Town has bare ground.*
+
+![Inspect the first cell](../../dist/manual-img/yellow-grass-04-pallet-original-cell.png)
+*X12,Y0 uses secondary metatile 678.*
+
+
+### Extend the grass by one row
+
+5. At X12,Y0, select metatile 13 from the dropdown. Leave collision 0 and elevation 3, then tap Apply cell.
+6. Change X to 13 and Y to 0. Choose the same metatile, check collision and elevation again, and tap Apply cell.
+
+![Set the first cell](../../dist/manual-img/yellow-grass-05-pallet-left-values.png)
+*Choose the primary grass tile, ID 13. Keep collision 0 and elevation 3.*
+
+![Set the second cell](../../dist/manual-img/yellow-grass-06-pallet-right-values.png)
+*Repeat at X13,Y0.*
+
+
+### Review and export
+
+7. Scroll back up to look at the map. There should be two grass tiles at the top of the path. The blue outline is the selected cell; any red tint in this editor indicates collision, not the game palette. Tap Queue map changes.
+8. Open Review & build. Check that only data/layouts/PalletTown_Frlg/map.bin is modified. Export source project ZIP and keep a backup. The coordinate triggers still need to be moved separately.
+
+![Check both tiles visually](../../dist/manual-img/yellow-grass-07-pallet-extended-visual.png)
+*The two grass tiles now extend into Pallet Town.*
+
+![Review the source export](../../dist/manual-img/yellow-grass-08-review-grass-export.png)
+*Only Pallet Town’s map.bin should change for this edit.*
+
+
+> These metatile IDs are specific to this source and its assigned tilesets. Find the matching grass in your own project first.
+>
+> Collision 0 is walkable. Elevation 3 matches the adjacent route and the existing path. Don’t change these just to paint the grass.
+>
+> I verified this source export: exactly two map words changed and the other 478 cells and all other source files were unchanged. The scripted event is covered separately.
+
+## Yellow Heart & Soul: catching demonstration (first prototype)
 <a id="yellow-catch"></a>
 
-Next I want to change the very first quest. Rather than Oak just stopping you from walking into the grass, I want him to actually catch a Pikachu. There are a few separate things I need to do to make that happen: extend the grass, move the event, adjust the walking paths and import Oak’s battle artwork.
+This is the first prototype, not the final cutscene. I’m revising the choreography and replacing Stun Spore with Sleep Powder. Next I want to change the very first quest. Rather than Oak just stopping you from walking into the grass, I want him to actually catch a Pikachu. There are a few separate things I need to do to make that happen: extend the grass, move the event, adjust the walking paths and import Oak’s battle artwork.
 
 **Why it works this way.** A trigger and a tile are two different things. Moving the grass won’t automatically move the script that runs when you walk onto it. And if I move the trigger, the existing movement sequences will start a tile further away than before. I need to account for that rather than just shift the markers around.
 
@@ -923,6 +986,8 @@ Next I want to change the very first quest. Rather than Oak just stopping you fr
 *The player arrived safely. The original starter selection still needs updating.*
 
 
+> For a more detailed walkthrough of the grass edit, see the preceding chapter. The revised cutscene will have its own step-by-step walkthrough.
+>
 > The Catching demonstration recipe is specific to the reviewed Yellow Heart & Soul source. It preserves the original Wally tutorial. Don’t use these tile numbers or event labels on an unrelated game.
 >
 > I built the exported source outside Studio using the native combined campaign target and tested actual gameplay with ordinary button input. This is not yet an on-device build. The lab still has its original three starter balls; changing the starter selection sequence is a separate task.
