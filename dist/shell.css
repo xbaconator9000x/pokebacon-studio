@@ -340,7 +340,7 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #dialog[data-page] .shell-bar .brand-mark{flex:0 0 28px;width:28px;min-width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:var(--r-s);display:grid;place-items:center}
 #dialog[data-page] .shell-bar .brand-mark svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
 #dialog[data-page] .shell-workspace{flex:0 1 auto;min-width:0;max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 12px;border-radius:var(--r-pill);background:var(--surface);font-weight:600}
-#dialog[data-page] #shellCounter{margin-left:auto;min-width:22px;height:20px;line-height:20px;padding:0 7px;font-size:var(--fs-xs);background:var(--accent-soft);color:var(--accent)}
+#dialog[data-page] #shellCounter{flex:0 0 auto;white-space:nowrap;margin-left:auto;min-width:22px;height:20px;line-height:20px;padding:0 7px;font-size:var(--fs-xs);background:var(--accent-soft);color:var(--accent)}
 #dialog[data-page] #shellCounter[hidden]+.shell-save{margin-left:auto}
 .shell-save{flex:0 0 auto;width:8px;height:8px;margin:0 2px;border-radius:50%;background:var(--accent)}
 .shell-save[data-state=saving]{background:var(--warn)}.shell-save[data-state=error]{background:var(--danger)}

@@ -21,6 +21,15 @@ let browser;try{browser=await chromium.launch({executablePath:process.env.MAP_ST
  await page.locator('#creatureROM').scrollIntoViewIfNeeded();await visible(menu,'workshop portrait scrolled');
  await page.setViewportSize({width:915,height:412});await page.waitForTimeout(220);await snap('viewport-more-workshop-landscape.png');await visible(menu,'workshop landscape');
  await page.setViewportSize({width:360,height:740});await page.waitForTimeout(220);await snap('viewport-more-workshop-narrow.png');await visible(menu,'workshop 360px');
+ // Reproduce the owner's left-wrapped trigger, rather than only the
+ // default browser font's right-aligned trigger. The actual workshop
+ // controls wrap onto separate lines at large system text sizes; force
+ // this layout in the QA fixture to cover all supported WebViews.
+ await summary.click();await page.emulateMedia({colorScheme:'dark'});await page.setViewportSize({width:412,height:915});
+ const wrap=await page.addStyleTag({content:'#creatureSheet>button{flex:1 1 100%!important;font-size:18px!important}'});
+ const sb=await bounds('#creatureSheet .more-drop>summary');assert.ok(sb.left<sb.vw/3,'More trigger actually wraps to left '+JSON.stringify(sb));
+ await summary.click();await page.waitForTimeout(180);await visible(menu,'actual workshop left-wrapped dark');await snap('viewport-more-workshop-left-wrapped-dark.png');
+ const counter=await page.locator('#shellCounter').evaluate(el=>({height:el.clientHeight,scrollHeight:el.scrollHeight}));assert.ok(counter.scrollHeight<=counter.height+1,'undo counter must stay on one line');
  await page.locator('#creatureNew').click();await page.locator('#newSpriteName').fill('New test sprite');await page.getByRole('button',{name:'Create group',exact:true}).click();await page.locator('#spriteCanvas').waitFor();
  assert.deepEqual(errors,[]);console.log('PASS actual Pokémon Workshop More list stays in viewport, rotation, scroll and native action click.');
 }finally{await browser?.close();server.close();}
