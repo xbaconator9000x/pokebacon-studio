@@ -1323,9 +1323,19 @@ _Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow dev
 _Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
 
 
+### Verify defeat returns to the field
+
+8. Test what happens when the player loses, as well as when they win. They should resume the event, retain the starter and be able to leave the lab. Make an ordinary Save outside and cold Continue.
+
+![Native exit after defeat](../../dist/manual-img/yellow-r153-native-rival-loss-exit.png)
+*The player was defeated in the real rival battle, returned to the lab and walked outside normally.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+
 > The centre ball has a scoped object-event elevation change so it appears above its correctly rendered counter. The table tiles, collision, original path and other object data are not changed.
 >
-> The earlier draft verified a completed normal save, cold Continue, Pikachu identity and a first Eevee battle win. The R150 fresh-room recording verifies Red and the corrected rival foreground. The new native loss path exposed a separate engine window bug; verify both outcomes and ordinary lab exit before distributing.
+> Both the earlier and R153 integrated draft verified first Eevee battle wins, and the ordinary Save/cold Continue and captured Pikachu identity were verified. The R150 fresh-room recording verifies Red and the corrected rival foreground. The new native loss path exposed a separate engine window bug and a wild-tutorial escape rule applying to the trainer battle. Both were fixed; true defeat returned the player to the field and an ordinary lab exit and Save succeeded in the R153 native test.
 
 ## Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town
 <a id="yellow-encounters"></a>
@@ -1367,9 +1377,19 @@ _Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d84
 _Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d8471515)_
 
 
+### Verify an actual rare encounter
+
+5. Return to Pallet with your starter and take normal walking steps across the two grass tiles. At 1%, this is intentionally rare. My actual native playtest took 470 alternating controller steps before a level 8 Pikachu appeared; one run is not a statistical test of the probability.
+
+![Actual wild Pikachu in Pallet Town](../../dist/manual-img/yellow-r153-native-rare-pikachu.png)
+*A level 8 wild Pikachu appeared on the intended grass after the player received their starter.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+
 > The source editor supports this reviewed custom campaign table; other settings stay on their supported tools. The 1% is an exact nominal probability per eligible check rather than a 1% species slot. The combined campaign previously excluded the FireRed encounter tables at compile time. This source export now also enables the reviewed native early-Kanto tables; the separate Heart & Soul tables remain intact. Existing no-encounter flags, post-battle immunity and the starter guard still apply.
 >
-> This source export was verified against the existing project: only src/data/wild_encounters.json and src/wild_encounter.c changed for the rare encounter edit, and the original water/fishing tables remained intact. Native gameplay acceptance is separate.
+> The source export changed the encounter data, scoped runtime rule and reviewed generator. Original water/fishing data remained intact. In the combined native test, the FireRed encounter catalogue was present and an actual level 8 wild Pikachu appeared at the intended position.
 
 ## Yellow Heart & Soul: fix layers and keep exits working
 <a id="yellow-layer-warp"></a>
@@ -1562,13 +1582,38 @@ _Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
 _Capture: Studio v4.79.3 · unreleased Viridian parcel draft (R150 base)_
 
 
-### Test the actual delivery and save
+### Test the actual Mart encounter and phone
 
 9. For a native playtest, start before the first Mart visit. Walk through the door normally. Check the ongoing conversation, Elm’s exclamation, the player approach, one Oak’s Parcel, the Pokégear and Elm’s native contact registration. Open the Pokégear to check the phone entry. Watch Elm walk out, then leave and return: he shouldn’t appear again.
+
+![Actual Viridian Mart encounter](../../dist/manual-img/yellow-r153-native-elm.gif)
+*Uninterrupted native entry, conversation, parcel, Pokégear, contact and Elm leaving.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+![Actual cold Pokégear phone entry](../../dist/manual-img/yellow-r153-native-elm-call.png)
+*Professor Elm in New Bark Town remains registered after an ordinary Save and cold Continue.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+
+### Deliver the parcel and cold Continue
+
 10. Take the parcel back to Oak and continue the original delivery quest. Make a normal Save and wait until the field returns, then close the emulator, reopen and Continue. Check the Pokégear remains available, and the Mart doesn’t give another parcel. If the Bag was full before the handoff, free up space and talk to Elm again. The delivery shouldn’t advance until the item is in the Bag.
+11. After the parcel scene and Pokédex handoff, verify the original progression. Save normally once more, close the emulator and cold Continue. Check that the parcel is gone, Pokédex is available and Elm’s contact remains registered.
+
+![Normal delivery to Oak](../../dist/manual-img/yellow-r153-native-oak-parcel.png)
+*The existing parcel handoff and Pokédex progression run normally.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+![Native Continue after delivery](../../dist/manual-img/yellow-r153-native-oak-cold.png)
+*The player returns to Oak’s lab after saving and reloading.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
 
 
-> The source export has been verified in a real mobile-sized Studio session. It changes only the Mart map event and campaign script; the original Pokégear bindings, item, clerk, other NPCs, layout and door are unchanged. The native map generator and ARM event-script assembly passed. A full in-game playthrough and save/Continue still need verifying in the combined ROM.
+> The source export has been verified in a real mobile-sized Studio session. It changes only the Mart map event and campaign script; the original Pokégear bindings, item, clerk, other NPCs, layout and door are unchanged. The native map generator and ARM event-script assembly passed. The full combined native playthrough has now passed: normal entry and conversation, one parcel, actual Pokégear registration, ordinary Save and cold Continue with Professor Elm in New Bark Town, return to Oak, parcel consumed, Pokédex unlocked, second ordinary Save and cold Continue. The same Pikachu was retained. A full-Bag retry is still a separate edge-case playtest.
 
 ## Yellow Heart & Soul: give Green or Red their own house
 <a id="yellow-neighbour"></a>
@@ -1640,8 +1685,18 @@ _Capture: Studio v4.79.3 · unreleased neighbour-house development draft (R150 b
 
 8. Playtest both gender selections in a fresh game. Read the sign, walk through the door, talk to the resident, leave through the centre rug, then check that the existing houses, lab and both routes still work. Save normally and cold Continue inside the new room to verify the resident’s appearance is preserved.
 
+![Red visits Green](../../dist/manual-img/yellow-r153-native-red-visits-green.gif)
+*Actual native sign, door, Green greeting and return to Pallet.*
 
-> Actual phone-size Studio editing and source export have been verified. The native map generator retained all existing map and layout IDs and emitted a separate room with reciprocal warps. Both in-game gender paths still need a fresh native playtest; an editor preview is not the gameplay proof.
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+![Green visits Red](../../dist/manual-img/yellow-r153-native-green-visits-red.gif)
+*Actual native sign, door, Red greeting and return to Pallet.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+
+> Actual phone-size Studio editing and source export have been verified. The native map generator retained all existing map and layout IDs and emitted a separate room with reciprocal warps. Both native gender paths have now been played using normal controller input. The signs, residents, player-specific greetings, starter dialogue and normal exits are confirmed. An ordinary Save inside Green’s house and cold Continue also preserved the resident, greeting, player party and bag, and allowed the original exit. The female save prompt was reached; her separate cold reload remains untested.
 >
 > Only the centre exit rug tile has an active native south-warp behaviour. The other rug tiles are ordinary floor, so we don’t register exits that can’t actually trigger.
 
