@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {sourceLayerCloneCandidate,sourceSouthExitCloneCandidate,applySourceLayerClones,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,validateSourceLayerClones,paintSourceMapBrush,sampleSourceMapBrush} from '../dist/decomp-project.js';
+import {sourceLayerCloneCandidate,sourceSouthExitCloneCandidate,sourceNonAnimatedDoorwayCloneCandidate,applySourceLayerClones,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,validateSourceLayerClones,paintSourceMapBrush,sampleSourceMapBrush} from '../dist/decomp-project.js';
 import {sourceMetatileFixture} from '../scripts/synthetic-source-metatile-banks.mjs';
 import {newProject,validateProject,snapshot,restore} from '../dist/model.js';import {captureEdit,finishEdit,applyEdit} from '../dist/edit-history.js';
 const tp='data/tilesets/secondary/synthetic/metatiles.bin',ap='data/tilesets/secondary/synthetic/metatile_attributes.bin',bp='data/layouts/EarlyTown/map.bin';
@@ -38,4 +38,49 @@ test('south exit refuses nonwarp, direction mismatch, wrong elevation, absent re
 });
 test('south exit rejects simultaneous movement of the declared warp event',()=>{
  const f=warpFixture(),name='EarlyTown',c=sourceSouthExitCloneCandidate(f,name,2),s={sourceLayerClones:[c.edit]},out=applySourceLayerClones(f,s),view=sourceMapView(out,name),blocks=view.blocks.slice();blocks[2]=(blocks[2]&0xfc00)|c.id;const events=view.events.map(e=>({...e,properties:{...e.properties}}));events.find(e=>e.list==='warp_events').x=1;s.mapEdits=[snapshotSourceMapEdit(view,{blocks,events})];assert.throws(()=>applySourceMapEdits(f,s),/queued move or destination edit/);
+});
+function doorwayFixture(){
+ const f=warpFixture(),q='data/layouts/EmeraldTown/map.bin',l='data/layouts/layouts.json',p='data/maps/EarlyTown/map.json',t='data/maps/EmeraldTown/map.json';
+ f.set(l,enc(str(f.get(l)).replace('"layout_version":"hns"','"layout_version":"frlg"')));
+ f.set('include/constants/metatile_behaviors.h',enc('#define MB_NORMAL 0x00\n#define MB_NON_ANIMATED_DOOR 0x60\n'));
+ f.set(ap,Uint8Array.of(0x1d,0x20,0x65,0,0,0x10));
+ f.set(bp,Uint8Array.of(128,0x36,130,0x32,130,0x32,1,0x30));
+ f.set(q,Uint8Array.of(129,0x32,129,0x32,3,0x30,1,0x30));
+ const a=JSON.parse(str(f.get(p))),b=JSON.parse(str(f.get(t)));
+ a.warp_events.push({x:1,y:0,elevation:0,dest_map:'MAP_EmeraldTown',dest_warp_id:'1'});
+ b.warp_events.push({x:1,y:0,elevation:3,dest_map:'MAP_EarlyTown',dest_warp_id:'1'});
+ f.set(p,enc(JSON.stringify(a)));f.set(t,enc(JSON.stringify(b)));return f;
+}
+function queueDoorways(f){
+ const a=sourceNonAnimatedDoorwayCloneCandidate(f,'EarlyTown',2),settings={sourceLayerClones:[a.edit],sourceDoorwayRuleEdits:[a.rule]},out=applySourceLayerClones(f,settings);
+ const b=sourceNonAnimatedDoorwayCloneCandidate(out,'EarlyTown',1);assert.equal(b.edit,null);assert.equal(a.id,b.id);settings.sourceDoorwayRuleEdits.push(b.rule);
+ const view=sourceMapView(out,'EarlyTown'),blocks=view.blocks.slice();
+ for(const r of settings.sourceDoorwayRuleEdits)blocks[r.at]=(r.block&0xfc00)|r.newId;
+ settings.mapEdits=[snapshotSourceMapEdit(view,{blocks})];return {settings,out,view,blocks,a,b};
+}
+test('non-animated doorway creates one exact art variant and binds each of two explicit warp endpoints even when ID is reused',()=>{
+ const f=doorwayFixture(),{settings,out,a,b}=queueDoorways(f);
+ assert.equal(a.id,643);assert.equal(b.id,643);assert.notEqual(a.rule.warpIdentity,b.rule.warpIdentity);
+ assert.deepEqual(out.get(ap).slice(6),Uint8Array.of(0x60,0x10));assert.deepEqual(out.get(tp).slice(48),f.get(tp).slice(32,48));
+ const final=applySourceMapEdits(f,settings).files;assert.deepEqual(final.get(bp),Uint8Array.of(128,0x36,131,0x32,131,0x32,1,0x30));
+ assert.deepEqual(final.get('data/maps/EarlyTown/map.json'),f.get('data/maps/EarlyTown/map.json'));
+ const p=newProject();p.sourceEngine={version:1,engine:'pokeemerald',archiveId:'source-'+'0'.repeat(64),name:'Synthetic',features:{},sprites:[],music:[],...settings};validateProject(p);const next=newProject();restore(next,snapshot(p));assert.deepEqual(next.sourceEngine.sourceDoorwayRuleEdits,settings.sourceDoorwayRuleEdits);assert.deepEqual(applySourceMapEdits(f,next.sourceEngine).files.get(bp),final.get(bp));
+});
+test('doorway rule refuses non-normal source, wrong return index, invalid native destination, gated script and ambiguous approach',()=>{
+ const f=doorwayFixture(),name='EarlyTown',src='data/maps/EarlyTown/map.json',dst='data/maps/EmeraldTown/map.json';
+ const json=(path,fn)=>{const map=new Map(f),j=JSON.parse(str(f.get(path)));fn(j);map.set(path,enc(JSON.stringify(j)));return map;};
+ const attr=new Map(f);attr.set(ap,Uint8Array.of(0x1d,0x20,0x65,0,2,0x10));assert.throws(()=>sourceNonAnimatedDoorwayCloneCandidate(attr,name,2),/ordinary floor/);
+ assert.throws(()=>sourceNonAnimatedDoorwayCloneCandidate(json(dst,j=>j.warp_events[0].dest_warp_id='1'),name,2),/return warp/);
+ assert.throws(()=>sourceNonAnimatedDoorwayCloneCandidate(json(src,j=>j.warp_events[0].elevation=4),name,2),/matching elevation/);
+ assert.throws(()=>sourceNonAnimatedDoorwayCloneCandidate(json(src,j=>j.coord_events.push({x:0,y:1})),name,2),/coordinate script/);
+ const blocked=new Map(f);blocked.set(ap,Uint8Array.of(0x1d,0x20,0,0,0,0x10));assert.throws(()=>sourceNonAnimatedDoorwayCloneCandidate(blocked,name,2),/return cell/);
+ const script=new Map(f);script.set('data/maps/EarlyTown/scripts.inc',enc('  setmetatile 0,1,0,0\n'));assert.throws(()=>sourceNonAnimatedDoorwayCloneCandidate(script,name,2),/scripted warp/);
+ const open=new Map(f);open.set(bp,Uint8Array.of(128,0x32,130,0x32,130,0x32,1,0x30));assert.throws(()=>sourceNonAnimatedDoorwayCloneCandidate(open,name,2),/exactly one open approach/);
+});
+test('doorway shared clone cannot be painted without its own per-cell binding; stale endpoints and edits of return or approach fail',()=>{
+ const f=doorwayFixture(),{settings,view,blocks,out}=queueDoorways(f);
+ let s=structuredClone(settings);s.sourceDoorwayRuleEdits.pop();assert.throws(()=>applySourceMapEdits(f,s),/each declared warp/);
+ s=structuredClone(settings);s.sourceDoorwayRuleEdits[1].warpIdentity=(s.sourceDoorwayRuleEdits[1].warpIdentity^1)>>>0;assert.throws(()=>applySourceMapEdits(f,s),/identity changed/);
+ s=structuredClone(settings);const changed=blocks.slice();changed[3]|=0x400;s.mapEdits=[snapshotSourceMapEdit(view,{blocks:changed})];assert.throws(()=>applySourceMapEdits(f,s),/approach or return cell/);
+ s=structuredClone(settings);const target=sourceMapView(out,'EmeraldTown'),cells=target.blocks.slice();cells[0]|=0x400;s.mapEdits.push(snapshotSourceMapEdit(target,{blocks:cells}));assert.throws(()=>applySourceMapEdits(f,s),/approach or return cell/);
 });
