@@ -860,64 +860,58 @@ Now that Oak releases Pikachu in the introduction, I want it to use the cry from
 ## Yellow Heart & Soul: extend the tall grass by one tile
 <a id="yellow-grass"></a>
 
-I want Oak to stop the player as soon as they step into the tall grass. The first thing I need to do is extend the grass into Pallet Town by one row. I’ll set up the event separately.
+I want Oak to stop the player when they actually step into tall grass. I need to extend the grass into Pallet Town by one row. I also need to move the edge of the path down by a row, otherwise the path will end abruptly when I paint over the original edge.
 
-**Why it works this way.** A tile’s appearance, collision and elevation are separate settings. I’m going to copy the values from the existing grass on the adjacent route rather than guess at the metatile number.
-
-
-### Find the original grass
-
-1. With your source attached, open Engine & source → Tools. Search for map and choose Source maps.
-2. Select Route1_Frlg and turn on Show source graphics. X and Y start at zero at the top left of the map. Tap the grass at X12,Y39 or enter those coordinates. Take note of the metatile ID (13, Primary), collision (0), elevation (3).
-
-![Source tools](../../dist/manual-img/yellow-grass-01-source-maps-tool.png)
-*Open Source maps.*
-
-![Check a matching grass tile](../../dist/manual-img/yellow-grass-02-route1-grass-reference.png)
-*Route1_Frlg, X12,Y39: metatile 13, collision 0, elevation 3.*
+**Why it works this way.** We don’t need to manually enter metatile IDs to paint a map. The source map painter has an eyedropper and a graphical tile palette: I can copy the existing art and paint it wherever it needs to go. I’m leaving the collision and elevation alone because the existing path and grass should both be walkable.
 
 
-### Check the cells I want to change
+### Open the visual map painter
 
-3. Select PalletTown_Frlg. Turn on Show source graphics and look at the two cells at the top of the path.
-4. Tap or enter X12,Y0. The original tile is 678 in the secondary tileset. X13,Y0 is 679. Both have collision 0 and elevation 3. I only want to change the art here.
+1. Open Engine & source → Tools → Source maps. Select PalletTown_Frlg and tap Show source graphics. You can choose a tile directly from the graphical palette or sample one from the map.
+2. Tap Eyedropper, then the left-hand tile at the very top of the path. Notice that Studio automatically switches to Paint.
 
-![Before the change](../../dist/manual-img/yellow-grass-03-pallet-original-visual.png)
-*The top of the path in Pallet Town has bare ground.*
+![The visual painting tools](../../dist/manual-img/yellow-grass-visual-01-paint-tools.png)
+*Choose Show source graphics to reveal the eyedropper, palette and paint tools.*
 
-![Inspect the first cell](../../dist/manual-img/yellow-grass-04-pallet-original-cell.png)
-*X12,Y0 uses secondary metatile 678.*
-
-
-### Extend the grass by one row
-
-5. At X12,Y0, select metatile 13 from the dropdown. Leave collision 0 and elevation 3, then tap Apply cell.
-6. Change X to 13 and Y to 0. Choose the same metatile, check collision and elevation again, and tap Apply cell.
-
-![Set the first cell](../../dist/manual-img/yellow-grass-05-pallet-left-values.png)
-*Choose the primary grass tile, ID 13. Keep collision 0 and elevation 3.*
-
-![Set the second cell](../../dist/manual-img/yellow-grass-06-pallet-right-values.png)
-*Repeat at X13,Y0.*
+![Sample the original path edge](../../dist/manual-img/yellow-grass-visual-02-sample-left-edge.png)
+*Tap Eyedropper and then the left path tile. Studio switches to Paint with that tile selected.*
 
 
-### Review and export
+### Move the path edge before painting
 
-7. Scroll back up to look at the map. There should be two grass tiles at the top of the path. The blue outline is the selected cell; any red tint in this editor indicates collision, not the game palette. Tap Queue map changes.
-8. Open Review & build. Check that only data/layouts/PalletTown_Frlg/map.bin is modified. Export source project ZIP and keep a backup. The coordinate triggers still need to be moved separately.
+3. Tap the tile directly beneath it. Leave Copy sampled collision and elevation too unticked. This keeps the existing walkable tile settings.
+4. Tap Eyedropper again and sample the right-hand edge tile. Paint it directly below itself as well. Tap Queue map changes before changing maps.
 
-![Check both tiles visually](../../dist/manual-img/yellow-grass-07-pallet-extended-visual.png)
-*The two grass tiles now extend into Pallet Town.*
+![Move the left path transition down](../../dist/manual-img/yellow-grass-visual-03-paint-left-edge.png)
+*Tap the tile directly below the sampled edge.*
 
-![Review the source export](../../dist/manual-img/yellow-grass-08-review-grass-export.png)
-*Only Pallet Town’s map.bin should change for this edit.*
+![Move the right path transition down](../../dist/manual-img/yellow-grass-visual-04-paint-right-edge.png)
+*Repeat for the right-hand tile. Queue the map before switching to the route.*
 
 
-> These metatile IDs are specific to this source and its assigned tilesets. Find the matching grass in your own project first.
+### Sample and paint the grass
+
+5. Choose Route1_Frlg from the source map dropdown and tap Show source graphics. Tap Eyedropper and sample an existing tall grass tile.
+6. Return to PalletTown_Frlg, tap Show source graphics and choose Paint. Studio retains the brush from Route 1 because the matching primary tileset is compatible. Paint the original top two path-edge tiles with the grass.
+
+![Sample the grass from Route 1](../../dist/manual-img/yellow-grass-visual-05-sample-grass.png)
+*Choose Eyedropper and tap its existing tall grass.*
+
+![The path now meets the grass](../../dist/manual-img/yellow-grass-visual-06-finished-grass-path.png)
+*Back in Pallet Town, paint the top two tiles. The original path edge is still there, one row below.*
+
+
+### Check and export the map
+
+7. Check the result on the map: two grass tiles at the top of the path, and the original path transition immediately below. Tap Queue map changes. Open Review & build and Export source project ZIP.
+
+![Review the source export](../../dist/manual-img/yellow-grass-visual-07-review-grass-export.png)
+*This edit changes only Pallet Town’s map.bin.*
+
+
+> You can choose Used on this map or All assigned metatiles in the graphical palette. If the destination uses a different tileset, Studio will only retain a compatible brush.
 >
-> Collision 0 is walkable. Elevation 3 matches the adjacent route and the existing path. Don’t change these just to paint the grass.
->
-> I verified this source export: exactly two map words changed and the other 478 cells and all other source files were unchanged. The scripted event is covered separately.
+> This has changed four map cells and preserved every other cell, collision and elevation value. I verified the source export. The coordinate triggers and cutscene are covered separately.
 
 ## Yellow Heart & Soul: catching demonstration (first prototype)
 <a id="yellow-catch"></a>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
-import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial,validateStudioCatchChoreography,studioCatchCutscene,sourceCatchSceneScript} from '../dist/source-catch-tutorial.js';
+import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial,validateStudioCatchChoreography,studioCatchCutscene,sourceCatchSceneScript,reviewedGrassTransition} from '../dist/source-catch-tutorial.js';
 const palette=Array.from({length:16},(_,i)=>'#'+(i*0x111111).toString(16).padStart(6,'0'));
 const frames=Array.from({length:4},(_,i)=>Array(4096).fill(i+1));
 const group={id:'test',name:'Test trainer',normal:palette,shiny:palette,views:{back:{width:64,height:64,frames}}};
@@ -71,3 +71,5 @@ test('reviewed scene compiler emits literal actions and applies timing controls'
  assert(!out.includes('undefined'));assert(!out.includes('cutscene=>'));
  assert.throws(()=>sourceCatchSceneScript('bad source',{}),/anchor unavailable/);
 });
+
+test('capture terrain requires the moved two-cell path edge as well as the new northern grass',()=>{const cells=new DataView(new ArrayBuffer(960));cells.setUint16(24,0x300d,true);cells.setUint16(26,0x300d,true);cells.setUint16(72,0x32ae,true);cells.setUint16(74,0x32af,true);assert.equal(reviewedGrassTransition(cells),false);cells.setUint16(72,0x32a6,true);cells.setUint16(74,0x32a7,true);assert.equal(reviewedGrassTransition(cells),true);cells.setUint16(72,0x36a6,true);assert.equal(reviewedGrassTransition(cells),false);});

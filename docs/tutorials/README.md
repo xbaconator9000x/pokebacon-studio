@@ -23,7 +23,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
 - [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
-- [Extend grass on a source map](#yellow-grass) (5 min)
+- [Extend grass with the visual source map painter](#yellow-grass) (5 min)
 - [Build a scripted catching demonstration (first prototype)](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
@@ -362,19 +362,19 @@ For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the ga
 - The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
 - The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
 
-## Extend grass on a source map
+## Extend grass with the visual source map painter
 <a id="yellow-grass"></a>
 
-I want to extend the tall grass down one tile without changing collision or elevation.
+I want to move the end of the path down a tile and extend tall grass into the space it used to occupy.
 
-**Why it works this way.** Copy the matching tile from the adjacent route first. Tile IDs are specific to each tileset.
+**Why it works this way.** Use the eyedropper and graphical palette instead of entering metatile numbers, and keep the existing collision and elevation.
 
-1. Under Engine & source → Tools, open Source maps. Choose the adjacent route and inspect the grass tile.
-2. Choose the destination map and select the first cell. Set the matching metatile, keeping the correct collision and elevation. Apply cell.
-3. Repeat for the next cell, check the visual map, and Queue map changes.
-4. Review & build, verify the expected map.bin and export a source ZIP. The detailed example is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
+1. Open Engine & source → Tools → Source maps, select PalletTown_Frlg and tap Show source graphics. Sample each path edge tile in turn using Eyedropper, then paint it one row below. Queue the map changes.
+2. Select Route1_Frlg, show source graphics and sample tall grass with the eyedropper.
+3. Return to PalletTown_Frlg, show source graphics and choose Paint. Paint both top cells. The path transition is now one row below. Leave Copy sampled collision and elevation too off.
+4. Queue the map, open Review & build, verify the expected map.bin and export the source ZIP. The illustrated lesson is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
 
-- This only changes the map tiles; moving an event trigger is a separate edit.
+- This only changes the map tiles; moving the event trigger is a separate edit.
 
 ## Build a scripted catching demonstration (first prototype)
 <a id="yellow-catch"></a>

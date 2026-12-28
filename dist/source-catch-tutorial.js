@@ -39,6 +39,9 @@ function reviewedTerrain(files){
    const at=(12+i)*2,value=cells.getUint16(at,true);
    if(value!==original&&value!==0x300d)return false;
    cells.setUint16(at,original,true);
+   const below=(24+12+i)*2,oldBelow=0x32ae+i,nextBelow=cells.getUint16(below,true);
+   if(nextBelow!==oldBelow&&nextBelow!==original)return false;
+   cells.setUint16(below,oldBelow,true);
   }
   for(const [i,side]of ['Left','Right'].entries()){
    const rows=map.coord_events.filter(e=>e.script==='PalletTown_EventScript_OakTrigger'+side);
@@ -48,6 +51,9 @@ function reviewedTerrain(files){
   const normalized=enc.encode(JSON.stringify(map,null,2)+'\n');
   return normalized.length===PINS[MAP][0]&&crc32(normalized)===PINS[MAP][1]&&crc32(b)===PINS[CELLS][1];
  }catch{return false;}
+}
+export function reviewedGrassTransition(cells){
+ return cells instanceof DataView&&cells.byteLength===960&&[12,13].every((x,i)=>cells.getUint16(x*2,true)===0x300d&&cells.getUint16((24+x)*2,true)===0x32a6+i);
 }
 export function sourceCatchTutorialProfile(files,engine){
  if(!files||engine!=='pokeemerald'||files.has(PNG))return false;
@@ -221,11 +227,11 @@ const approach={
  PlayerWalkToLabRight:['walk_down','walk_down','walk_down','walk_left','walk_to_lab'],
 };
 export function catchTutorialPrerequisites(files){
- if(!reviewedTerrain(files))throw Error('The early map differs beyond the two reviewed grass cells and coordinate triggers.');
+ if(!reviewedTerrain(files))throw Error('The early map differs beyond the four reviewed grass/path cells and coordinate triggers.');
  const map=JSON.parse(read(files,MAP)),b=files.get(CELLS);
  if(!b||b.length!==960||map.layout!=='LAYOUT_PALLET_TOWN'||map.id!=='MAP_PALLET_TOWN')throw Error('Unexpected Pallet Town map or layout.');
  const cells=new DataView(b.buffer,b.byteOffset,b.byteLength);
- if([12,13].some(x=>cells.getUint16(x*2,true)!==0x300d))throw Error('Paint the two northern grass cells at x12 and x13, y0, with tall grass (metatile 13), collision clear, elevation 3.');
+ if(!reviewedGrassTransition(cells))throw Error('Paint the two northern grass cells and move their original path-edge tiles one row south. Keep collision clear and elevation 3 (four cells total).');
  for(const [i,side]of ['Left','Right'].entries()){
   const rows=map.coord_events.filter(e=>e.script==='PalletTown_EventScript_OakTrigger'+side);
   if(rows.length!==1||rows[0].x!==12+i||rows[0].y!==0||rows[0].elevation!==3||rows[0].var!=='VAR_PY_FRLG_MAP_SCENE_PALLET_TOWN_OAK'||String(rows[0].var_value)!=='0')throw Error('Move both original Oak grass triggers north to y0 without changing their conditions.');
