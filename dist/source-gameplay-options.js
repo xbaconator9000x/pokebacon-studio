@@ -41,7 +41,14 @@ const REPEL_ALL=WILD+'::POKEBACON_REPEL_ALL_LEVELS';
 const BATTLE_COMMANDS='src/battle_script_commands.c',MONEY='src/money.c';
 const PRIZE_MONEY=BATTLE_COMMANDS+'::POKEBACON_TRAINER_PRIZE_PERCENT';
 const FR_WHITEOUT=OVERWORLD+'::POKEBACON_FR_WHITEOUT_PERCENT',EM_WHITEOUT=OVERWORLD+'::POKEBACON_EM_WHITEOUT_WALLET_PERCENT';
+const POKEMON_CONSTANTS='include/constants/pokemon.h',POKEMON_SOURCE='src/pokemon.c',POKEMON_MAIN_HEADER='include/pokemon.h';
+const SHINY_ODDS=POKEMON_CONSTANTS+'::SHINY_ODDS';
+const EXP_OPTIONS=['WILD_EXP_PERCENT','TRAINER_EXP_PERCENT'].map(n=>BATTLE_COMMANDS+'::POKEBACON_'+n);
+const CONTROLLER='src/battle_controllers.c',CONTROLLER_PLAYER='src/battle_controller_player.c',CONTROLLER_HEADER='include/battle_controllers.h';
 const definitions={
+ [SHINY_ODDS]:{id:SHINY_ODDS,path:POKEMON_CONSTANTS,name:'SHINY_ODDS',category:'Pokémon & growth',type:'number',min:0,max:32768,locked:false,label:'Shiny chance (out of 65,536)',description:'Reviewed stock FireRed/Emerald source. Native chance is this number divided by 65,536: 8 = 1 in 8,192, 16 = 1 in 4,096, 64 = 1 in 1,024. 0 disables shininess; maximum 32,768 keeps native non-shiny generation practical. This changes how ALL existing Pokémon are classified, including old saves. Use a fresh test save. Pokémon explicitly created non-shiny still use the native reroll.'},
+ ...Object.fromEntries(EXP_OPTIONS.map((id,i)=>[id,{id,path:BATTLE_COMMANDS,name:id.split('::')[1],category:'Pokémon & growth',type:'number',min:1,max:500,locked:false,label:(i?'Trainer':'Wild')+' battle experience (%)',description:'Reviewed stock FireRed/Emerald source. 100 restores the original amount. Scales final per-Pokémon battle EXP once, after native participation, Exp. Share, Lucky Egg and traded bonuses. Positive amounts remain at least 1; edited reward is capped at 32,767 to fit the native signed EXP controller. Does not change EV yield, level caps, scripted rewards or excluded battle types.'}])),
+
  [PRIZE_MONEY]:{id:PRIZE_MONEY,path:BATTLE_COMMANDS,name:'POKEBACON_TRAINER_PRIZE_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Trainer battle prize money (%)',description:'Reviewed stock FireRed/Emerald source. 100 restores the native prize exactly; 0 disables prize money; 200 doubles it. Includes native class, levels, double-battle and held-item multipliers first. Custom amounts are capped at 99,999 to fit the native five-digit message. Pay Day, wallet limit, shops and other rewards are unchanged.'},
  [FR_WHITEOUT]:{id:FR_WHITEOUT,path:OVERWORLD,name:'POKEBACON_FR_WHITEOUT_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Whiteout: native money penalty (%)',description:'Reviewed FireRed source. 100 keeps the native highest-level/badge penalty; 0 loses nothing; 200 doubles it. The same calculation is used for the loss message and actual wallet deduction. Cannot lose more than the wallet contains.'},
  [EM_WHITEOUT]:{id:EM_WHITEOUT,path:OVERWORLD,name:'POKEBACON_EM_WHITEOUT_WALLET_PERCENT',category:'Economy',type:'number',min:0,max:100,locked:false,label:'Whiteout: wallet lost (%)',description:'Reviewed Emerald source. 50 keeps the native half-wallet loss. 0 keeps all money; 100 loses all. Remaining money rounds down, as in the stock game. Healing, respawn and story flags stay native.'},
@@ -764,7 +771,69 @@ function economyAnchor(files,engine,id){
  const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
  return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>fmt(stock.replace(old,transform(v)))};
 }
-const anchor=(id,files,engine)=>[PRIZE_MONEY,FR_WHITEOUT,EM_WHITEOUT].includes(id)?economyAnchor(files,engine,id):REPEL_IDS.includes(id)||id===REPEL_ALL?repelAnchor(files,engine,id):ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+// The shiny predicate also drives palette selection and native no-shiny
+// creation. Guard all four sites before changing the shared threshold.
+function shinyAnchor(files,engine){
+ if(!['pokefirered','pokeemerald'].includes(engine)||!files.has(POKEMON_CONSTANTS)||!files.has(POKEMON_MAIN_HEADER))return null;
+ const em=engine==='pokeemerald';
+ const checked=(sig,len,crc)=>{const a=travelBody(files,POKEMON_SOURCE,sig);return !!a&&bodyFingerprint(a.body,len,crc);};
+ const macro='#define GET_SHINY_VALUE(otId, personality) (HIHALF(otId) ^ LOHALF(otId) ^ HIHALF(personality) ^ LOHALF(personality))';
+ const main=normal(sourceText(files.get(POKEMON_MAIN_HEADER)));
+ if(!unique(main,macro)||[...main.matchAll(/^\s*#\s*(?:define|undef)\s+GET_SHINY_VALUE\b/gm)].length!==1||
+  !checked('void CreateBoxMon(struct BoxPokemon *boxMon, u16 species, u8 level, u8 fixedIV, u8 hasFixedPersonality, u32 fixedPersonality, u8 otIdType, u32 fixedOtId)',em?3475:3445,em?0xbee7f8f2:0xc303bee0)||
+  !checked('const u32 *GetMonSpritePalFromSpeciesAndPersonality(u16 species, u32 otId, u32 personality)',em?394:383,em?0xcc9f6e0f:0x16654bfd)||
+  !checked('const struct CompressedSpritePalette *GetMonSpritePalStructFromOtIdPersonality(u16 species, u32 otId , u32 personality)',330,0x68a76086)||
+  !checked((em?'':'static ')+'bool8 IsShinyOtIdPersonality(u32 otId, u32 personality)',em?217:224,em?0x0edd1755:0x1ff0c2b0))return null;
+ const original=sourceText(files.get(POKEMON_CONSTANTS)),s=normal(original);
+ const matches=[...s.matchAll(/^#define SHINY_ODDS (0|[1-9][0-9]{0,4}) \/\/ Actual probability is SHINY_ODDS\/65536$/gm)];
+ if(matches.length!==1||schemasShinyDuplicate(s))return null;
+ const value=+matches[0][1];if(value>32768)return null;
+ const base='#define SHINY_ODDS 8 // Actual probability is SHINY_ODDS/65536';
+ if(!bodyFingerprint(s.replace(matches[0][0],base),em?9667:10894,em?0x60272848:0x9585017f))return null;
+ return {original,value,originalPart:matches[0][0],replacement:v=>base.replace('ODDS 8','ODDS '+v)};
+}
+const schemasShinyDuplicate=s=>[...s.matchAll(/^\s*#\s*(?:define|undef)\s+SHINY_ODDS\b/gm)].length!==1;
+
+// Both native controllers store the amount in signed 16-bit task data.
+// Scale one time before the existing text and distribution, not at each
+// level-up iteration. The stock path stays byte-exact at 100/100.
+function experienceAnchor(files,engine,id){
+ if(!['pokefirered','pokeemerald'].includes(engine)||!files.has(CONTROLLER_HEADER))return null;
+ const em=engine==='pokeemerald';
+ const checked=(p,sig,len,crc)=>{const a=travelBody(files,p,sig);return !!a&&bodyFingerprint(a.body,len,crc);};
+ if(!unique(normal(sourceText(files.get(CONTROLLER_HEADER))),'void BtlController_EmitExpUpdate(u8 bufferId, u8 partyId, u16 expPoints);')||
+ !checked(CONTROLLER,'void BtlController_EmitExpUpdate(u8 bufferId, u8 partyId, u16 expPoints)',371,0x0c8a4842)||
+ !checked(CONTROLLER_PLAYER,'static void PlayerHandleExpUpdate(void)',763,0xfe7ed2d2)||
+ !checked(CONTROLLER_PLAYER,'static void Task_GiveExpToMon(u8 taskId)',em?1760:1752,em?0xd1d8745b:0xf6944246)||
+ !checked(CONTROLLER_PLAYER,'static void Task_GiveExpWithExpBar(u8 taskId)',em?1956:1952,em?0x463293f9:0x30cf8a18))return null;
+ const a=travelBody(files,BATTLE_COMMANDS,'static void Cmd_getexp(void)');if(!a)return null;
+ const old='                    PREPARE_WORD_NUMBER_BUFFER(gBattleTextBuff3, 5, gBattleMoveDamage);';
+ const code=vs=>vs.every(v=>v===100)?old:[
+  '                    // PokeBacon: experience percent '+vs[0]+' '+vs[1],
+  '                    {',
+  '                        u16 pbExpScale = (gBattleTypeFlags & BATTLE_TYPE_TRAINER) ? '+vs[1]+' : '+vs[0]+';',
+  '                        if (pbExpScale != 100 && gBattleMoveDamage > 0)',
+  '                        {',
+  '                            if (gBattleMoveDamage > 3276700 / pbExpScale)',
+  '                                gBattleMoveDamage = 32767;',
+  '                            else',
+  '                                gBattleMoveDamage = gBattleMoveDamage * pbExpScale / 100;',
+  '                            if (gBattleMoveDamage == 0)',
+  '                                gBattleMoveDamage = 1;',
+  '                        }',
+  '                    }',old].join('\n');
+ const m=[...a.body.matchAll(/^                    \/\/ PokeBacon: experience percent (0|[1-9][0-9]{0,2}) (0|[1-9][0-9]{0,2})$/gm)];
+ if(m.length>1)return null;
+ const vs=m.length?[+m[0][1],+m[0][2]]:[100,100];
+ if(vs.some(v=>v<1||v>500)||(m.length&&vs.every(v=>v===100)))return null;
+ const current=code(vs);
+ if(!unique(a.body,current))return null;
+ const stock=a.body.replace(current,old);
+ if(!bodyFingerprint(stock,em?13508:13257,em?0xbf4fe723:0xc0c0a399))return null;
+ const ix=EXP_OPTIONS.indexOf(id),fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original:a.original,value:vs[ix],originalPart:fmt(a.body),replacement:v=>{const next=vs.slice();next[ix]=v;return fmt(stock.replace(old,code(next)));}};
+}
+const anchor=(id,files,engine)=>id===SHINY_ODDS?shinyAnchor(files,engine):EXP_OPTIONS.includes(id)?experienceAnchor(files,engine,id):[PRIZE_MONEY,FR_WHITEOUT,EM_WHITEOUT].includes(id)?economyAnchor(files,engine,id):REPEL_IDS.includes(id)||id===REPEL_ALL?repelAnchor(files,engine,id):ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
