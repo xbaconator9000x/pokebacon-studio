@@ -6,7 +6,7 @@ import*as Native from'./native-sprites.js';
 import{editsFor}from'./game-edits.js';
 import{makeZip}from'./zip.js';
 import{portableSpeciesCopy}from'./species-pack.js';
-import{spriteViewPalette,setSpriteViewPalette,FRAME_LABELS,checkHnSSet,studioData,spriteId,makeSpriteGroup,copyLayers,mergeLayers,drawPixelLine,fillPixels,transformPixels,nearestPixels,indexRGBA,quantColour,paletteGPL,readPaletteFile,DEFAULT_PALETTE,VIEW_NAMES,VIEW_SIZES}from'./sprite-workbench.js';
+import{spriteViewPalette,setSpriteViewPalette,FRAME_LABELS,checkHnSSet,studioData,spriteId,makeSpriteGroup,copyLayers,mergeLayers,drawPixelLine,fillPixels,transformPixels,nearestPixels,indexRGBA,splitIndexedSpriteSheet,validateSpriteStudio,quantColour,paletteGPL,readPaletteFile,DEFAULT_PALETTE,VIEW_NAMES,VIEW_SIZES}from'./sprite-workbench.js';
 import{chooseNPCAppearance,copyNPCToSpriteGroup,openSpriteLibrary}from'./npc-picker.js';
 import{npcTemplates}from'./npc.js';
 const same=(a,b)=>a?.length===b?.length&&a.every((v,i)=>v===b[i]);
@@ -43,7 +43,7 @@ export function spriteWorkshop(api){
   const shell=make('section','sprite-mobile-shell'),top=make('div','sprite-mobile-top'),stage=make('div','sprite-mobile-stage'),rail=make('nav','sprite-mobile-rail'),sheet=make('section','sprite-mobile-sheet');
   const title=make('button','sprite-mobile-title'),activeGroup=group(),matching=activeGroup?studio().groups.filter(g=>g.name.toLowerCase()===activeGroup.name.toLowerCase()):[],activeName=state.record.name+(matching.length>1?' · Group '+(matching.findIndex(g=>g.id===activeGroup.id)+1):'');title.type='button';title.textContent=activeName+' ▾';title.setAttribute('aria-label','Choose sprite: '+activeName);title.onclick=()=>openSheet('sprite-mobile-browser');
   const prev=take('#spritePrev'),next=take('#spriteNext'),undo=take('#spriteUndo'),redo=take('#spriteRedo');
-  top.append(prev,title,next,undo,redo);stage.append(canvas);{const mini=take('#spriteMini');if(mini)stage.append(mini);}
+  top.append(prev,title,next,undo,redo);stage.append(canvas);{const mini=take('#spriteMini');if(mini)stage.append(mini);stage.classList.toggle('sprite-wide-art',state.record.width>=96||state.record.width>state.record.height*1.5);}
   const palette=take('#spritePalette'),colour=take('#spriteColourEditor'),views=take('.sprite-group-views'),cycle=take('.sprite-cycle'),kind=take('#spriteKind')?.closest('label'),sex=take('#spriteSex')?.closest('label'),fields=take('#spriteFrame')?.closest('.field-row'),head=take('.sprite-heading-actions'),tools=take('.sprite-edit-tools'),viewTools=take('.sprite-view-tools'),layers=take('#spriteLayers')?.closest('details'),trace=take('#spriteReference')?.closest('details'),comparison=take('#spriteComparisonPin')?.closest('details'),selection=take('#spriteSelectAll')?.closest('.smart-actions'),selectionStatus=take('#spriteSelectionStatus'),preview=take('.sprite-preview-line'),imports=take('#spriteImport')?.closest('.smart-actions'),status=take('#spriteStatus');
   const pane=(id,label,nodes)=>{const p=make('div','sprite-mobile-pane');p.id=id;const h=make('h3');h.textContent=label;p.append(h);nodes.filter(Boolean).forEach(n=>p.append(n));sheet.append(p);};
   // Show the active collection, artwork, view and colour before editing actions.
@@ -254,7 +254,40 @@ export function spriteWorkshop(api){
  function fitReference(){const im=state.referenceImage,r=state.record,s=Math.min(r.width/im.width,r.height/im.height);Object.assign(state.reference,{x:(r.width-im.width*s)/2,y:(r.height-im.height*s)/2,w:im.width*s,h:im.height*s});}
  async function addReference(file){const{data,image}=await imageFile(file);const p=api.project();if(p.assets.length>=512)throw Error('This project has reached its image limit.');const a={id:spriteId(),name:file.name,width:image.width,height:image.height,tileSize:16,data};api.change(()=>p.assets.push(a));const before=snapshot();state.reference={assetId:a.id,opacity:.4,x:0,y:0,w:image.width,h:image.height,onTop:false};state.referenceImage=image;fitReference();remember(before);draw();api.toast('Reference added. Use Move trace to position it, then draw on a clothing or base layer.');}
  async function importDialog(file){const{image}=await imageFile(file),r=state.record;save();if(hasSheet()&&sheetColumns(image,r)){if(!group())throw Error('This is a nine-frame sheet. Use as custom template for whole-sheet import, or import individual frames into this ROM sprite.');return importSheetDialog(image);}
- api.modal('Import / resize picture',`<p>${image.width} × ${image.height} → ${r.width} × ${r.height}. Import affects the selected layer only.</p><label>Fit<select id="spriteImportFit"><option value="contain">Fit inside, keep proportions</option><option value="cover">Fill canvas, crop edges</option><option value="stretch">Stretch to the canvas</option></select></label><label>Colours<select id="spriteImportPalette"><option value="keep">Keep the current palette</option><option value="extract">${group()?'Extract a new palette for this view only':'Extract a new 16-colour palette'}</option></select></label><p>${group()&&r.frames.length>1?'Extracting colours also applies them to the other frames in this view. Other views are unchanged. ':''}References for tracing can be added separately, without changing pixels.</p>`,()=>{if($('#spriteImportPalette').value==='extract'&&!approvePalette())return false;importImage(image,{fit:$('#spriteImportFit').value,extract:$('#spriteImportPalette').value==='extract'});render();return false;},'Import frame');}
+ const g=group(),back=g?.kind==='character'&&role()==='back',tile=g?.kind==='tile'&&role()==='tile';
+ if((tile||back)&&(image.width>r.width||image.height>r.height))return importFrameStripDialog(image,{back});
+ return importResizeDialog(image);
+ }
+ function importResizeDialog(image){const r=state.record;
+ api.modal('Import / resize picture',`<p>${image.width} × ${image.height} → ${r.width} × ${r.height}. Import affects the selected layer only.</p>${image.width!==r.width||image.height!==r.height?'<p class="hint-line">Resizing or cropping can remove pixel-art details. To preserve a full sprite strip use an exact frame-sheet import.</p>':''}<label>Fit<select id="spriteImportFit"><option value="contain">Fit inside, keep proportions</option><option value="cover">Fill canvas, crop edges</option><option value="stretch">Stretch to the canvas</option></select></label><label>Colours<select id="spriteImportPalette"><option value="keep">Keep the current palette</option><option value="extract">${group()?'Extract a new palette for this view only':'Extract a new 16-colour palette'}</option></select></label><p>${group()&&r.frames.length>1?'Extracting colours also applies them to the other frames in this view. Other views are unchanged. ':''}References for tracing can be added separately, without changing pixels.</p>`,()=>{if($('#spriteImportPalette').value==='extract'&&!approvePalette())return false;importImage(image,{fit:$('#spriteImportFit').value,extract:$('#spriteImportPalette').value==='extract'});render();return false;},image.width!==r.width||image.height!==r.height?'Resize & import frame':'Import frame');}
+ function importFrameStripDialog(image,{back=false}={}){
+  const r=state.record,g=group(),side=role(),p=api.project(),studioState=studio(),c=document.createElement('canvas');
+  c.width=image.width;c.height=image.height;const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+  const rgba=ctx.getImageData(0,0,c.width,c.height).data;
+  const square=Math.min(c.width,c.height),defaultW=!back&&square>=8&&square<=128&&square%8===0&&c.width%square===0&&c.height%square===0?square:r.width,defaultH=!back&&square===defaultW?square:r.height;
+  const painted=back&&r.frames.some(f=>f.some(Boolean));
+  api.modal('Import exact frame sheet',`<p>${c.width} × ${c.height} source art. Split into complete frames at original pixel size, without shrinking or cropping. Frames share a 16-entry GBA palette (0 transparent).</p><label>Frame width<input type="number" id="spriteStripW" min="8" max="128" step="8" value="${defaultW}" ${back?'readonly':''}></label><label>Frame height<input type="number" id="spriteStripH" min="8" max="128" step="8" value="${defaultH}" ${back?'readonly':''}></label><p id="spriteStripStatus" role="status"></p>${back?'<p>This replaces the current portable backsprite frames, not native ROM sprite data.</p>':'<p>A new tile group will be made. The current artwork stays unchanged. For trainer art, use NPC Workshop → Battle backsprite.</p>'}${painted?'<label><input type="checkbox" id="spriteStripOverwrite"> Replace existing painted backsprite frames</label>':''}<button type="button" id="spriteStripResize">Resize into current frame instead</button>`,()=>{
+   const report=message=>{$('#spriteStripStatus').textContent=message;return false;};
+   let result;try{result=splitIndexedSpriteSheet(rgba,c.width,c.height,+$('#spriteStripW').value,+$('#spriteStripH').value,state.palette);}catch(e){return report(e.message);}
+   if(result.colourCount>15)return report('The sheet has '+result.colourCount+' opaque GBA colours; reduce to 15 before exact import, or choose ordinary resize/recolour.');
+   if(back){
+    if(painted&&!$('#spriteStripOverwrite').checked)return report('Confirm replacing the painted backsprite frames.');
+    const prefix='custom:'+g.id+':'+side+':',keys=Object.keys(studioState.drafts).filter(key=>key.startsWith(prefix)),drafts=keys.map(key=>studioState.drafts[key]);
+    if(drafts.some(d=>d.reference||d.layers.length!==1||d.layers[0].locked||d.layers[0].visible===false||d.layers[0].clip))return report('Extra, locked or reference layers exist. Import into a fresh backsprite or edit one frame at a time to preserve them.');
+    const next={...g,views:{...g.views,[side]:{...g.views[side],normal:result.palette,frames:result.frames}}};
+    validateSpriteStudio({...p,spriteStudio:{...studioState,groups:studioState.groups.map(x=>x===g?next:x)}},new Set(p.assets.map(a=>a.id)));
+    api.change(()=>{g.views=next.views;keys.forEach(key=>delete studioState.drafts[key]);});frameHistory.clear();load({...state.choice,shiny:false},0);render(true);
+   }else{
+    const next=makeSpriteGroup((g.name+' frames').slice(0,80),{tile:[result.width,result.height,result.frames.length],palette:result.palette});
+    next.views.tile.frames=result.frames;
+    validateSpriteStudio({...p,spriteStudio:{...studioState,groups:[...studioState.groups,next]}},new Set(p.assets.map(a=>a.id)));
+    api.change(()=>studioState.groups.push(next));frameHistory.clear();load({kind:'custom',id:next.id,side:'tile',shiny:false},0);render(true);
+   }
+   api.refresh();api.toast('Imported '+result.frames.length+' full-size frames.');return false;
+  },'Import full-size frames');
+  const update=()=>{const w=+$('#spriteStripW').value,h=+$('#spriteStripH').value,count=c.width/w*c.height/h;$('#spriteStripStatus').textContent=w&&h&&c.width%w===0&&c.height%h===0&&Number.isInteger(count)&&count>=2&&count<=64?count+' frames · '+w+' × '+h+' pixels each.':'Choose exact frame dimensions for 2–64 frames.';};
+  $('#spriteStripW').oninput=$('#spriteStripH').oninput=update;update();$('#spriteStripResize').onclick=()=>importResizeDialog(image);
+ }
  const sheetColumns=(image,r)=>image.width===r.width*9&&image.height===r.height?9:image.width===r.width*3&&image.height===r.height*3?3:0;
  function importSheetDialog(image){
   const r=state.record,g=group(),role=state.choice.side,frame=state.frame,cols=sheetColumns(image,r),studioState=studio(),keys=r.frames.map((_,i)=>`custom:${g.id}:${role}:${i}`);

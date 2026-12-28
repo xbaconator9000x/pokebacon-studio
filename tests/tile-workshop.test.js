@@ -18,3 +18,11 @@ test('Tile sheet packs exact indices/transparency without altering source',()=>{
  g.views.tile.frames[0].fill(0);assert.throws(()=>tileSheet(g),/draw or import/i);
  const small=makeTileWorkshopGroup(p,{name:'8px',kind:'tile',width:8,height:8,frames:1});small.views.tile.frames[0][0]=1;assert.throws(()=>tileSheet(small),/map grid/);assert.equal(tileSheet(small,{mapTileSize:8}).width,8);
 });
+
+test('exact sheet split preserves black, alpha and dimensions across 4 full frames',async()=>{
+ const {splitIndexedSpriteSheet,DEFAULT_PALETTE}=await import('../dist/sprite-workbench.js'),w=256,h=64,rgba=new Uint8ClampedArray(w*h*4);
+ for(let f=0;f<4;f++){const pos=(f*64+5+6*w)*4;rgba.set([0,0,0,255],pos);rgba.set([132,132,132,255],pos+4);}
+ const out=splitIndexedSpriteSheet(rgba,w,h,64,64,DEFAULT_PALETTE);assert.equal(out.frames.length,4);
+ for(const frame of out.frames){assert.equal(frame[6*64+4],0);assert.notEqual(frame[6*64+5],0);assert.equal(out.palette[frame[6*64+5]],'#000000');assert.equal(out.palette[frame[6*64+6]],'#848484');}
+ assert.throws(()=>splitIndexedSpriteSheet(rgba,w,h,48,64,DEFAULT_PALETTE),/exact frame/);
+});
