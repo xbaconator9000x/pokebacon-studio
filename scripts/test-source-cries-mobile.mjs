@@ -2,6 +2,7 @@
 // minimal source-project envelope. No ROM or gameplay claim.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {createHash} from 'node:crypto';
 import {readSourceZip} from '../dist/source-archive.js';import {readWAV,writeWAV} from '../dist/pcm-sample.js';import {fixture,P,Q,edited} from '../tests/fixtures/source-cries.mjs';
+const imported={rate:10512,pcm:Uint8Array.from({length:6579},(_,i)=>edited.pcm[i%edited.pcm.length])};
 const files=new Map([...fixture()].map(([k,v])=>[k,Buffer.from(v)]));
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME;if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME');const{chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright'),root=path.resolve('dist');
 const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(name==='fixture.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify([...files].map(([k,v])=>[k,v.toString('base64')])));}if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');return res.end('null');}const f=path.resolve(root,name);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(f)]||'application/octet-stream');const raw=fs.readFileSync(f);res.end(name==='app.js'?raw.toString()+'\nglobalThis.__safariQA={source:()=>sourceTools,project:()=>project,persist,undo,redo};':raw);});
@@ -11,16 +12,19 @@ let browser;try{
  await page.locator('#sourceToolsToggle').click();await page.locator('#sourceToolsSearch').fill('cry');await page.locator('[data-source-tool="cries"]').click();
 
  await page.locator('#sourceCryFind').fill('Pikachu');assert.match(await page.locator('#sourceCryAliasList').innerText(),/Pikachu Starter/);
- await page.locator('#sourceCryFile').setInputFiles({name:'replacement.wav',mimeType:'audio/wav',buffer:Buffer.from(writeWAV(edited))});
- await page.waitForFunction(()=>document.querySelector('#sourceCryEnd').value>4/10512);
+ await page.locator('#sourceCryFile').setInputFiles({name:'replacement.wav',mimeType:'audio/wav',buffer:Buffer.from(writeWAV(imported))});
+ await page.waitForFunction(()=>document.querySelector('#sourceCryStatus').textContent.includes('Imported preview: not queued'));
+ assert.equal(await page.locator('#sourceCryEnd').inputValue(),'0.626');
+ await page.locator('#sourceCryApply').click();assert.match(await page.locator('#sourceCryStatus').innerText(),/Edited preview: not queued/);
+ assert.equal(await page.locator('#sourceCryEnd').inputValue(),'0.626');
  await page.locator('#sourceCryQueue').click();assert.match(await page.locator('#sourceCryError').innerText(),/Confirm/);
  await page.locator('#sourceCryConfirm').check();await page.locator('#sourceCryQueue').click();
  assert.match(await page.locator('#sourceCryStatus').innerText(),/queued/);
- assert.deepEqual(await page.evaluate(()=>__safariQA.project().sourceEngine.cryEdits[0].pcm),[...edited.pcm]);
+ assert.deepEqual(await page.evaluate(()=>__safariQA.project().sourceEngine.cryEdits[0].pcm),[...imported.pcm]);
  for(const size of [{width:915,height:412},{width:412,height:915}])await page.setViewportSize(size);
  await page.evaluate(()=>__safariQA.persist());await page.reload({waitUntil:'commit'});await ready();if(await page.locator('#closeDialog').isVisible())await page.locator('#closeDialog').click();await page.evaluate(()=>__safariQA.source().open('cries'));await page.locator('#sourceCryFind').fill('Pikachu');assert.match(await page.locator('#sourceCryStatus').innerText(),/queued/);
  await page.evaluate(()=>__safariQA.source().open('build'));const dl=page.waitForEvent('download');await page.locator('#sourceExport').click();const result=await readSourceZip(new Uint8Array(fs.readFileSync(await(await dl).path())));assert.deepEqual([...files].filter(([k,v])=>!v.equals(Buffer.from(result.get(k)))).map(([k])=>k),[P]);
- assert.deepEqual(readWAV(result.get(P)).pcm,edited.pcm);assert.deepEqual(result.get(Q),new Uint8Array(files.get(Q)));
+ assert.deepEqual(readWAV(result.get(P)).pcm,imported.pcm);assert.deepEqual(result.get(Q),new Uint8Array(files.get(Q)));
  await page.evaluate(async entries=>{await __safariQA.source().attach(new Map(entries.map(([p,b])=>[p,Uint8Array.from(atob(b),c=>c.charCodeAt(0))])),'Reimported cry source',{confirmReplace:()=>true});await __safariQA.source().open('cries');},[...result].map(([p,b])=>[p,Buffer.from(b).toString('base64')]));await page.locator('#sourceCryFind').fill('Pikachu');assert.match(await page.locator('#sourceCryStatus').innerText(),/Original source unchanged/);
  assert.deepEqual(errors,[]);console.log('PASS actual mobile source cry: paired species alias confirmation, synthetic WAV import, queue, rotation, cold reopen and ZIP export/reimport.');
 }finally{await browser?.close();server.close();}
