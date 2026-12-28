@@ -1,13 +1,16 @@
+import {movementMacroProfile,normalizeMovementStructure} from './source-map-movement-parser.js';
 import {crc32} from './zip.js';
 
 // Dialogue edits only: keep every native event instruction, label and movement
 // unchanged. These profiles are the exact reviewed R7 early map scripts, with
-// the literal text bodies normalized so prior text-only exports can be reopened.
+// literal text bodies and checked movement steps normalized so prior reviewed
+// text/movement exports can be reopened. Locked movement actions and all other
+// event instructions remain part of the exact structural fingerprint.
 const enc=new TextEncoder(),dec=new TextDecoder();
 const CHARMAP='charmap.txt';
 const profiles=[
- {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:12701,crc:0xdfcdaf86},
- {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:52278,crc:0x371d5496}
+ {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:11580,crc:0xbbe52848},
+ {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:49262,crc:0xcd52056}
 ];
 const profileFor=path=>profiles.find(p=>p.path===path);
 const text=(files,path)=>files.has(path)?dec.decode(files.get(path)):'';
@@ -31,12 +34,12 @@ function reviewedCharmap(files){
  return b?.length===23512&&crc32(b)===0x19eb33d0;
 }
 export function inspectSourceDialogue(files,engine){
- if(!files||engine!=='pokeemerald'||!reviewedCharmap(files))return [];
+ if(!files||engine!=='pokeemerald'||!reviewedCharmap(files)||!movementMacroProfile(files))return [];
  const reviewed=[];
  for(const p of profiles){
   if(!files.has(p.path))continue;
   const script=text(files,p.path);
-  try{const normalized=enc.encode(normalizeDialogueStructure(script));if(normalized.length!==p.size||crc32(normalized)!==p.crc)continue;
+  try{const normalized=enc.encode(normalizeMovementStructure(normalizeDialogueStructure(script),movementMacroProfile(files)));if(normalized.length!==p.size||crc32(normalized)!==p.crc)continue;
   reviewed.push({...p,rows:sourceDialogueBlocks(script)});}catch{}
  }
  return reviewed;
