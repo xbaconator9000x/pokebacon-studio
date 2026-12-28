@@ -38,7 +38,14 @@ const WILD='src/wild_encounter.c';
 const REPEL_ITEMS=['ITEM_REPEL','ITEM_SUPER_REPEL','ITEM_MAX_REPEL'];
 const REPEL_IDS=REPEL_ITEMS.map(n=>ITEM_USE+'::POKEBACON_'+n.slice(5)+'_STEPS');
 const REPEL_ALL=WILD+'::POKEBACON_REPEL_ALL_LEVELS';
+const BATTLE_COMMANDS='src/battle_script_commands.c',MONEY='src/money.c';
+const PRIZE_MONEY=BATTLE_COMMANDS+'::POKEBACON_TRAINER_PRIZE_PERCENT';
+const FR_WHITEOUT=OVERWORLD+'::POKEBACON_FR_WHITEOUT_PERCENT',EM_WHITEOUT=OVERWORLD+'::POKEBACON_EM_WHITEOUT_WALLET_PERCENT';
 const definitions={
+ [PRIZE_MONEY]:{id:PRIZE_MONEY,path:BATTLE_COMMANDS,name:'POKEBACON_TRAINER_PRIZE_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Trainer battle prize money (%)',description:'Reviewed stock FireRed/Emerald source. 100 restores the native prize exactly; 0 disables prize money; 200 doubles it. Includes native class, levels, double-battle and held-item multipliers first. Custom amounts are capped at 99,999 to fit the native five-digit message. Pay Day, wallet limit, shops and other rewards are unchanged.'},
+ [FR_WHITEOUT]:{id:FR_WHITEOUT,path:OVERWORLD,name:'POKEBACON_FR_WHITEOUT_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Whiteout: native money penalty (%)',description:'Reviewed FireRed source. 100 keeps the native highest-level/badge penalty; 0 loses nothing; 200 doubles it. The same calculation is used for the loss message and actual wallet deduction. Cannot lose more than the wallet contains.'},
+ [EM_WHITEOUT]:{id:EM_WHITEOUT,path:OVERWORLD,name:'POKEBACON_EM_WHITEOUT_WALLET_PERCENT',category:'Economy',type:'number',min:0,max:100,locked:false,label:'Whiteout: wallet lost (%)',description:'Reviewed Emerald source. 50 keeps the native half-wallet loss. 0 keeps all money; 100 loses all. Remaining money rounds down, as in the stock game. Healing, respawn and story flags stay native.'},
+
  ...Object.fromEntries(REPEL_IDS.map((id,i)=>[id,{id,path:ITEM_USE,name:id.split('::')[1],category:'Encounters & Repels',type:'number',min:0,max:65535,locked:false,label:['Repel','Super Repel','Max Repel'][i]+' duration override (steps)',description:'Reviewed stock FireRed/Emerald source. 0 uses this item’s existing game data (normally '+[100,200,250][i]+'); 1–65535 overrides the duration on its next use. Consumption, already-active refusal and existing saves remain native.'}])),
  [REPEL_ALL]:{id:REPEL_ALL,path:WILD,name:'POKEBACON_REPEL_ALL_LEVELS',category:'Encounters & Repels',type:'boolean',locked:false,label:'Repel blocks all wild levels',description:'While a Repel is active, blocks every level of encounter that already checks Repel, including roaming Pokémon where applicable. Does not add Repel to scripted or fishing encounters that bypass the native check. Original item duration and step countdown remain intact.'},
  ...Object.fromEntries(ROD_OPTIONS.map((id,i)=>[id,{id,path:FISHING,name:id.split('::')[1],category:'Fishing',type:'number',min:i>=3&&i<6?1:0,max:i>=3&&i<6?600:100,locked:false,
@@ -707,7 +714,57 @@ function repelAnchor(files,engine,id){
   const next=vs.slice();next[ix]=v;return fmt(orig.replace(native,code(next)));
  }};
 }
-const anchor=(id,files,engine)=>REPEL_IDS.includes(id)||id===REPEL_ALL?repelAnchor(files,engine,id):ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+// Guard the actual wallet primitives, the two distinct reward calculators
+// and whiteout paths. The generated percentage is reversible exactly;
+// changes to native calculation or adjacent caller code refuse admission.
+function economyAnchor(files,engine,id){
+ if(!['pokefirered','pokeemerald'].includes(engine)||!files.has(MONEY))return null;
+ const em=engine==='pokeemerald',prize=id===PRIZE_MONEY;
+ if(!prize&&(em?id!==EM_WHITEOUT:id!==FR_WHITEOUT))return null;
+ const checked=(path,sig,len,crc)=>{const a=travelBody(files,path,sig);return !!a&&bodyFingerprint(a.body,len,crc);};
+ if(!checked(MONEY,'u32 GetMoney(u32 *moneyPtr)',85,0xf4c388a7)||!checked(MONEY,'void SetMoney(u32 *moneyPtr, u32 newValue)',104,0xb47908df))return null;
+ const src=normal(sourceText(files.get(MONEY)));
+ if(!unique(src,'#define MAX_MONEY 999999'))return null;
+ let path,sig,base,limit,marker,transform,stockLen,stockCrc,old;
+ if(prize){
+  if(!checked(MONEY,'void AddMoney(u32 *moneyPtr, u32 toAdd)',412,0xbeac5aa8)||
+     (em&&!checked(BATTLE_COMMANDS,'static u32 GetTrainerMoneyToGive(u16 trainerId)',2148,0x6e8be837)))return null;
+  path=BATTLE_COMMANDS;sig='static void Cmd_getmoneyreward(void)';base=100;limit=500;marker='trainer prize percent';
+  stockLen=em?386:2771;stockCrc=em?0x54c314a9:0xb535bc88;
+  const indent=em?'    ':'        ';
+  old=indent+'AddMoney(&gSaveBlock1Ptr->money, moneyReward);';
+  transform=v=>v===base?old:indent+'// PokeBacon: '+marker+' '+v+'\n'+
+   (v===0?indent+'moneyReward = 0;\n':indent+'if (moneyReward > '+Math.floor(9999900/v)+')\n'+indent+'    moneyReward = 99999;\n'+indent+'else\n'+indent+'    moneyReward = moneyReward * '+v+' / 100;\n')+old;
+ }else if(em){
+  path=OVERWORLD;sig='void DoWhiteOut(void)';base=50;limit=100;marker='wallet loss percent';stockLen=276;stockCrc=0x4189f478;
+  old='    SetMoney(&gSaveBlock1Ptr->money, GetMoney(&gSaveBlock1Ptr->money) / 2);';
+  transform=v=>v===base?old:'    // PokeBacon: '+marker+' '+v+'\n    SetMoney(&gSaveBlock1Ptr->money, GetMoney(&gSaveBlock1Ptr->money) * '+(100-v)+' / 100);';
+ }else{
+  if(!checked(MONEY,'void RemoveMoney(u32 *moneyPtr, u32 toSub)',239,0x354d50dc)||
+     !checked(OVERWORLD,'static void DoWhiteOut(void)',284,0x655b172e)||
+     !checked(OVERWORLD,'void OverworldWhiteOutGetMoneyLoss(void)',192,0x78595266)||
+     !checked(OVERWORLD,'static u8 CountBadgesForOverworldWhiteOutLossCalculation(void)',273,0x36084fdf))return null;
+  const source=normal(sourceText(files.get(OVERWORLD)));
+  for(const [prefix,len,crc] of [['static const u8 sWhiteOutMoneyLossMultipliers[] = {',125,0x1051c710],['static const u16 sWhiteOutMoneyLossBadgeFlagIDs[] = {',231,0x773747d8]]){
+   const start=source.indexOf(prefix);if(!unique(source,prefix)||!bodyFingerprint(source.slice(start,source.indexOf('\n};',start)+3),len,crc))return null;
+  }
+  path=OVERWORLD;sig='u32 ComputeWhiteOutMoneyLoss(void)';base=100;limit=500;marker='whiteout penalty percent';stockLen=346;stockCrc=0xa241fa67;
+  old='    if (losings > money)';
+  transform=v=>v===base?old:'    // PokeBacon: '+marker+' '+v+'\n    losings = losings * '+v+' / 100;\n'+old;
+ }
+ const a=travelBody(files,path,sig);if(!a)return null;
+ const matches=[...a.body.matchAll(new RegExp('^ +// PokeBacon: '+marker+' (0|[1-9]\\d{0,2})$','gm'))];
+ if(matches.length>1)return null;
+ const value=matches.length?+matches[0][1]:base;
+ if(value>limit||(matches.length&&value===base))return null;
+ const current=transform(value);
+ if(!unique(a.body,current))return null;
+ const stock=a.body.replace(current,old);
+ if(!bodyFingerprint(stock,stockLen,stockCrc))return null;
+ const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>fmt(stock.replace(old,transform(v)))};
+}
+const anchor=(id,files,engine)=>[PRIZE_MONEY,FR_WHITEOUT,EM_WHITEOUT].includes(id)?economyAnchor(files,engine,id):REPEL_IDS.includes(id)||id===REPEL_ALL?repelAnchor(files,engine,id):ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{

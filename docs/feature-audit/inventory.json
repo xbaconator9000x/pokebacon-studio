@@ -3035,6 +3035,7 @@
       "status": "partial",
       "sourceEvidence": [
         "dist/item-maker.js",
+        "dist/source-gameplay-options.js",
         "dist/authoring-native.js",
         "dist/rom-items.js",
         "dist/shattered-adapter.js",
@@ -3042,6 +3043,7 @@
       ],
       "testEvidence": [
         "tests/rom-items.test.js",
+        "tests/source-economy-options.test.js",
         "tests/scene-item-award.test.js"
       ],
       "dependencies": [
@@ -3063,7 +3065,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": "28 Dec: stock source trainer prize scaling and engine-specific Whiteout money loss control, exact source ZIP and extracted C harness verified; hosted mobile pending. See SOURCE_ECONOMY_OPTIONS.md. General economy/ownership workflow still partial."
     },
     {
       "id": "ART01",
