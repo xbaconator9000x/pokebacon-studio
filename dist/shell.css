@@ -603,3 +603,7 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
  .layout-font-editor .screen-stage:not(.zoomed){width:min(100%,81dvh);max-height:none;margin-inline:auto}
  .layout-font-editor .screen-stage:not(.zoomed) .screen-frame{width:100%}
 }
+
+/* A viewport-positioned disclosure may narrow on small phones. Keep long
+   action labels readable and scroll only the list, not the underlying sheet. */
+.viewport-menu>button{min-width:0!important;white-space:normal;overflow-wrap:anywhere;max-width:100%}

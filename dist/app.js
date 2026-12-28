@@ -1,3 +1,4 @@
+import {installViewportMenus} from './viewport-menu.js';
 import {npcWorkshop} from './npc-workshop.js';
 import{nativeSpeciesDraftWarning}from'./species-pack.js';
 import{drawQuickPlayer,quickPlayerCells}from'./quick-player.js';
@@ -859,6 +860,7 @@ function renderSubtools(){
 }
 function customiseToolbar(){toolbarEditor({esc,modal,phone,name:id=>railInfo(id)[1],changed:()=>{toolSignature='';renderToolButtons();}});}
 installToolbarDrag($('#tools'),()=>{toolSignature='';renderToolButtons();});
+installViewportMenus();
 $('#tools').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;const open=!$('#panel').classList.contains('closed');
  if(b.id==='moreMapTools'){closeSubtools();setPanel('maptools',!(open&&activePanel==='maptools'));return;}

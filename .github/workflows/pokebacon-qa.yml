@@ -70,6 +70,7 @@ jobs:
           node scripts/test-sprite-selection-browser.mjs
           node scripts/test-relative-palette-browser.mjs
           node scripts/test-app-appearance-browser.mjs
+          node scripts/test-viewport-more-browser.mjs
           node scripts/test-engine-settings-browser.mjs
       - name: Keep mobile acceptance screenshots
         if: always()
