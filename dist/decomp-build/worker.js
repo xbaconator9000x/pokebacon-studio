@@ -1,4 +1,3 @@
-import {customCampaignBuildProblem} from '../source-intro-pokemon.js';
 import { Make } from './make.js';
 import {exactCheckpointKey,saveExactCheckpoint,loadExactCheckpoint} from './checkpoint-cache.js';
 import {reviewedGeneratedMake,reviewedMapVersionRecipe,reviewedIncFind,literalSed,reviewedExactShellForm} from './generated-shell.js';
@@ -781,7 +780,6 @@ onmessage = async e => {
   busy = true;
   const post = (type, extra) => postMessage({ type, ...extra });
   try {
-    const campaignProblem=customCampaignBuildProblem(new Map(d.files||[]));if(campaignProblem)throw Error(campaignProblem);
     const exact=d.exactCheckpoint||null;
     if(d.reviewedNativeSpecies===true){
       if(!exact||!d.noStarter||!d.allowFull)throw Error('Native species requires exact fresh-worker mode with no starter');
