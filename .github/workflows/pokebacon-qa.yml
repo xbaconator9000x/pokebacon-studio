@@ -85,6 +85,32 @@ jobs:
           node scripts/test-music-midi-parts-ui.mjs
           node scripts/test-music-track-style-ui.mjs
           node scripts/test-music-quick-ui.mjs
+  reviewed-gameplay-settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare exact public source components
+        run: node scripts/fetch-reviewed-gameplay-qa.mjs "$RUNNER_TEMP/reviewed-gameplay"
+      - name: Verify reviewed source transforms and walking counter harness
+        env:
+          PB_PROGRESSION_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_WALK_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+        run: node --test tests/source-progression-options.test.js tests/source-walking-options.test.js
+      - run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund playwright@1.51.1
+      - name: Exercise actual mobile source controls, rotation and recovery
+        env:
+          MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
+        run: |
+          export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          F="$RUNNER_TEMP/reviewed-gameplay"
+          node scripts/test-source-progression-options-mobile.mjs pokefirered "$F/fr/battle_util.c" "$F/fr/new_game.c"
+          node scripts/test-source-progression-options-mobile.mjs pokeemerald "$F/em/battle_util.c" "$F/em/new_game.c"
+          node scripts/test-source-walking-options-mobile.mjs pokefirered "$F/pokefirered/field_control_avatar.c" "$F/pokefirered/field_poison.c"
+          node scripts/test-source-walking-options-mobile.mjs pokeemerald "$F/pokeemerald/field_control_avatar.c" "$F/pokeemerald/field_poison.c"
   decomp-toolchain:
     runs-on: ubuntu-latest
     timeout-minutes: 20

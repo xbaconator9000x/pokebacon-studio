@@ -12,3 +12,11 @@ Public pret source file Git blob IDs:
 - Emerald field_control_avatar.c ed96a8772598908442f9a0e7d84dbcd86df594ec; field_poison.c 1b8ae9409415936ed3c8cd03f73e781f67188996
 
 Validation: exact-source transformation/reversal (LF/CRLF), refusal, source-project ZIP export and readback/reimport for each engine. Extracted edited native C counter bodies compiled and executed on the host with a minimal mock of field map, counters, friendship and poison effects (intervals 0,1,7,255; 510 eligible steps; secret-base exclusion); exact expected callback counts passed. This is not a full ARM game build or a gameplay claim. No compiled ROM settings changed. The existing R110 mobile utility was attempted in this environment; Chromium's launch wrapper exists but /usr/lib/chromium/chromium is missing. R110 and R111 mobile verification remain pending.
+
+The reviewed-gameplay-settings QA job now downloads only the eight exact
+public C blobs for progression and walking controls into runner-temporary
+storage, verifies their Git object hashes, and exercises the actual phone-sized
+source UI for both FireRed and Emerald. This is CI infrastructure, not an app
+network permission or bundled game data. Its focused source and C harness
+tests passed with all eight exact components, zero skips. Hosted browser
+acceptance of the new job remains pending; not a full native gameplay test.

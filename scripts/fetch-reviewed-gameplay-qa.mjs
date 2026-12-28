@@ -1,0 +1,23 @@
+// CI-only exact public C components, never ROMs, private input or app network.
+import assert from 'node:assert/strict';
+import {mkdir,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+const root=process.argv[2];assert.ok(root,'Pass a temporary fixture root');
+const pins={
+ pokefirered:{'battle_util.c':'bb66a0144b6144a72e1d9b22321c541e22302f7e','new_game.c':'3768b3ccb98cdad514b858cbc59244f21bedb7b0','field_control_avatar.c':'b1b6465941133b927505be92d189a7c283e4722f','field_poison.c':'d44e32b63d4ee402752735917fb45cd34d09c2fe'},
+ pokeemerald:{'battle_util.c':'8949cdbe5b8936cd595d9048faeb67c587807f18','new_game.c':'80746561b03bc467f4554bfb988cdd3b889457d3','field_control_avatar.c':'ed96a8772598908442f9a0e7d84dbcd86df594ec','field_poison.c':'1b8ae9409415936ed3c8cd03f73e781f67188996'}
+};
+for(const [engine,entries] of Object.entries(pins)){
+ const prog=path.join(root,engine==='pokefirered'?'fr':'em'),walk=path.join(root,engine);
+ await mkdir(prog,{recursive:true});await mkdir(walk,{recursive:true});
+ for(const [file,sha] of Object.entries(entries)){
+  const response=await fetch('https://api.github.com/repos/pret/'+engine+'/git/blobs/'+sha,{headers:{Accept:'application/vnd.github+json'},signal:AbortSignal.timeout(30000)});
+  assert.ok(response.ok,engine+'/'+file+' HTTP '+response.status);
+  const blob=await response.json();assert.equal(blob.encoding,'base64');
+  const bytes=Buffer.from(blob.content,'base64');
+  assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha);
+  await writeFile(path.join(file==='battle_util.c'||file==='new_game.c'?prog:walk,file),bytes,{flag:'wx'});
+  console.log('Verified exact public component '+engine+'/'+file+' '+sha);
+ }
+}
