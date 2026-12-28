@@ -17,7 +17,7 @@ export function editBytes(edit){const seen=new WeakSet();for(const[k,a,b]of edit
 
 // Keep the newest edit reversible even when it alone exceeds the usual budget.
 // Older edits are evicted first; the next edit can evict this large one normally.
-export function trimEditHistory(history,maxBytes=12e6,maxEntries=35){
+export function trimEditHistory(history,maxBytes=12e6,maxEntries=100){
  let bytes=history.reduce((n,e)=>n+e.bytes,0);
  while(history.length>maxEntries||bytes>maxBytes&&history.length>1)bytes-=history.shift().bytes;
  return bytes;

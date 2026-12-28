@@ -12,10 +12,11 @@ final class EditorViewController: UIViewController, WKNavigationDelegate, WKUIDe
     private var share = false
     private var presentingExport = false
     private let back = UIButton(type: .system)
+    private var appearanceIsLight: Bool?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.09, green: 0.16, blue: 0.13, alpha: 1)
+        view.backgroundColor = .systemBackground
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.allowsInlineMediaPlayback = true
@@ -38,7 +39,7 @@ final class EditorViewController: UIViewController, WKNavigationDelegate, WKUIDe
         // Native escape route remains available even when a nested editor covers the toolbar.
         back.setTitle("‹ Back", for: .normal)
         back.accessibilityLabel = "Back one screen"
-        back.tintColor = UIColor(red: 0.9, green: 0.94, blue: 0.84, alpha: 1)
+        back.tintColor = .label
         back.addTarget(self, action: #selector(goBack), for: .touchUpInside)
         back.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(back)
@@ -61,6 +62,17 @@ final class EditorViewController: UIViewController, WKNavigationDelegate, WKUIDe
                 else { self?.web.load(URLRequest(url: AssetServer.origin.appendingPathComponent("index.html"))) }
             }
         } catch { failure("The bundled editor could not be opened. \(error.localizedDescription)") }
+    }
+    private func applyAppearance(_ theme: String) {
+        let light = theme == "light"
+        appearanceIsLight = light
+        view.backgroundColor = light ? UIColor(red: 244/255, green: 245/255, blue: 247/255, alpha: 1) : UIColor(red: 23/255, green: 24/255, blue: 28/255, alpha: 1)
+        back.tintColor = light ? UIColor(red: 32/255, green: 37/255, blue: 45/255, alpha: 1) : .white
+        setNeedsStatusBarAppearanceUpdate()
+    }
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+        guard let light = appearanceIsLight else { return .default }
+        return light ? .darkContent : .lightContent
     }
     @objc private func goBack() { web.evaluateJavaScript("window.mapStudioBack?.()") }
     private func isLocal(_ url: URL?) -> Bool {
@@ -87,6 +99,11 @@ final class EditorViewController: UIViewController, WKNavigationDelegate, WKUIDe
         guard message.frameInfo.isMainFrame, isLocal(web.url), message.frameInfo.securityOrigin.host == "127.0.0.1", message.frameInfo.securityOrigin.port == Int(AssetServer.port), let body = message.body as? [String: Any], let action = body["action"] as? String else { replyHandler(nil, "Untrusted export request."); return }
         do {
             switch action {
+            case "appearance":
+                guard let theme = body["theme"] as? String, theme == "light" || theme == "dark" else { replyHandler(nil, "Invalid appearance."); return }
+                applyAppearance(theme)
+                replyHandler(nil, nil)
+                return
             case "begin":
                 guard output == nil, !presentingExport, let name = body["name"] as? String, !name.isEmpty, name.count <= 180, URL(fileURLWithPath: name).lastPathComponent == name, !name.contains("/"), !name.contains("\\"), name != ".", name != "..", let size = body["size"] as? Int, (0...100*1024*1024).contains(size) else { throw ExportError.invalid }
                 let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)

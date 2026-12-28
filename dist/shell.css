@@ -15,6 +15,27 @@
 --s-1:4px;--s-2:6px;--s-3:10px;--s-4:14px;--s-5:18px;
 --topbar-h:calc(44px + env(safe-area-inset-top,0px));
 font-family:'PB Inter',system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);color-scheme:dark}
+/* A light, high-contrast editor palette. Game canvases, sprite colours,
+   screenshot previews and exported art are not inverted or recoloured. */
+:root[data-pb-theme="light"]{
+--bg:#f4f5f7;--surface:#fff;--surface-2:#eef0f4;--field:#fff;--canvas:#e3e6eb;--canvas-dot:#c4cad4;
+--line:#b6beca;--grab:#87909e;--ink:#20252d;--muted:#4d5968;
+--accent:#41651c;--accent-ink:#fff;--accent-soft:#eaf3d6;
+--danger:#9d1c2c;--danger-bg:#fce9ec;--warn:#855100;--warn-bg:#fff1d8;--info:#25579f;
+--shadow:0 18px 48px rgba(36,44,58,.18);color-scheme:light;
+}
+:root[data-pb-theme="light"] button.primary:hover{background:#355416}
+:root[data-pb-theme="light"] .home-card i{color:#19221a}
+:root[data-pb-theme="light"] .tile-library-tabs button.active,:root[data-pb-theme="light"] .tile-library-tabs button[aria-selected="true"]{color:var(--accent-ink)}
+:root[data-pb-theme="light"] .danger-card{border-color:var(--danger)}
+:root[data-pb-theme="light"] .palette-meter[data-state=tight]{background:var(--warn-bg);color:var(--warn)}
+:root[data-pb-theme="light"] .palette-meter[data-state=over],:root[data-pb-theme="light"] .palette-meter[data-state=over-colours]{background:var(--danger-bg);color:var(--danger)}
+.appearance-choices{display:grid;gap:8px;margin:12px 0}
+.appearance-choices label{display:flex;align-items:center;gap:10px;min-height:48px;padding:10px 12px;margin:0;border:1px solid var(--line);border-radius:var(--r-m);background:var(--field);color:var(--ink)}
+.appearance-choices label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.appearance-choices input[type=radio]{flex:0 0 auto;width:20px;height:20px;min-height:20px;accent-color:var(--accent);margin:0}
+.appearance-choices span{display:grid;gap:3px}
+.appearance-choices small{color:var(--muted);font-weight:400;line-height:1.4}
 body{background:var(--bg);color:var(--ink)}
 
 /* controls */
