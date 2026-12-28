@@ -149,9 +149,11 @@ const movement=(label,steps)=>'\nPalletTown_Movement_Studio'+label+'::\n'+steps.
 const sidePlan=(side,cutscene=STUDIO_CATCH_CUTSCENE_DEFAULTS)=>{
  const left=side==='Left',turn=left?'left':'right',px=left?12:13,rx=left?13:12;
  return {px,rx,retreat:[...repeat('walk_down',3),'face_up'],
-  approach:approach[left?'OakEnterRight':'OakEnterLeft'],
-  protect:['walk_down','walk_'+turn,'face_up'],
-  pikachu:['set_visible','jump_down',...repeat('delay_16',cutscene.standFrames/16),'walk_fast_down','face_'+turn],
+  approach:[...approach[left?'OakEnterRight':'OakEnterLeft'].slice(0,-2),'face_'+turn],
+  glance:['face_'+(left?'right':'left')],
+  protect:['walk_up','walk_'+turn,'face_up'],
+  reveal:['set_visible','jump_down',...repeat('delay_16',cutscene.standFrames/16)],
+  charge:['walk_fast_down','face_'+turn],
   align:[...repeat('walk_left',left?1:2),'walk_down','walk_down'],
   oakLead:[...repeat('walk_down',10),...repeat('walk_right',5),'walk_in_place_faster_up'],
   playerLead:[...repeat('walk_left',left?1:2),...repeat('walk_down',11),...repeat('walk_right',4)]};
@@ -176,9 +178,14 @@ export function validateStudioCatchChoreography(cells,map,side,cutscene=STUDIO_C
  };
  for(const v of plan.retreat)tick('retreat',v);
  for(const v of plan.approach)tick('approach',null,v);
- pikachu=[plan.rx,0];tick('rustle');
+ for(const v of plan.glance)tick('warning',v);
+ tick('warning');
+ tick('rustle','face_up','face_up');
+ tick('exclaim',null,'emote_exclamation_mark');
+ pikachu=[plan.rx,0];
+ for(const v of plan.reveal)tick('reveal',null,null,v);
  for(const v of plan.protect)tick('protect',null,v);
- for(const v of plan.pikachu)tick('reveal',null,null,v);
+ for(const v of plan.charge)tick('charge',null,null,v);
  if(key(oak)!==plan.px+',2'||key(player)!==plan.px+',3'||key(pikachu)!==plan.rx+',2')throw Error('Unexpected catch stage positions.');
  pikachu=null;
  for(const v of plan.align)tick('align',null,v);
@@ -188,30 +195,33 @@ export function validateStudioCatchChoreography(cells,map,side,cutscene=STUDIO_C
 }
 const buildActorScripts=cutscene=>{
  let script='\nPalletTown_Text_StudioStandBack::\n\t.string '+JSON.stringify(cutscene.standBack+'$')+'\n';
- script+=movement('Retreat',sidePlan('Left').retreat);
+ script+=movement('Retreat',sidePlan('Left').retreat)+movement('LookNorth',['face_up']);
  for(const side of ['Left','Right']){
   const p=sidePlan(side,cutscene);
+  script+='\nPalletTown_EventScript_StudioApproach'+side+'::\n\tapplymovement LOCALID_PALLET_PROF_OAK, PalletTown_Movement_StudioApproach'+side+'\n\twaitmovement 0\n\tapplymovement LOCALID_PLAYER, PalletTown_Movement_StudioGlance'+side+'\n\twaitmovement 0\n\treturn\n';
   script+='\nPalletTown_EventScript_StudioRustle'+side+'::\n'+
    '\tsetobjectxyperm LOCALID_PALLET_STUDIO_PIKACHU, '+p.rx+', 0\n'+
    '\taddobject LOCALID_PALLET_STUDIO_PIKACHU\n'+
    '\tsetfieldeffectargument 0, '+(p.rx+7)+'\n\tsetfieldeffectargument 1, 7\n\tsetfieldeffectargument 2, 3\n\tsetfieldeffectargument 3, 2\n\tdofieldeffect FLDEFF_JUMP_TALL_GRASS\n\treturn\n';
   script+='\nPalletTown_EventScript_StudioProtect'+side+'::\n\tapplymovement LOCALID_PALLET_PROF_OAK, PalletTown_Movement_StudioProtect'+side+'\n\twaitmovement 0\n\treturn\n';
-  script+='\nPalletTown_EventScript_StudioPikachu'+side+'::\n\tapplymovement LOCALID_PALLET_STUDIO_PIKACHU, PalletTown_Movement_StudioPikachu'+side+'\n\twaitmovement 0\n\treturn\n';
+  for(const phase of ['Reveal','Charge'])script+='\nPalletTown_EventScript_Studio'+phase+side+'::\n\tapplymovement LOCALID_PALLET_STUDIO_PIKACHU, PalletTown_Movement_Studio'+phase+side+'\n\twaitmovement 0\n\treturn\n';
   script+='\nPalletTown_EventScript_StudioLead'+side+'::\n\tapplymovement LOCALID_PALLET_PROF_OAK, PalletTown_Movement_StudioAlign'+side+'\n\twaitmovement 0\n\tapplymovement LOCALID_PALLET_PROF_OAK, PalletTown_Movement_StudioOakLead'+side+'\n\tapplymovement LOCALID_PLAYER, PalletTown_Movement_StudioPlayerLead'+side+'\n\twaitmovement 0\n\treturn\n';
-  script+=movement('Protect'+side,p.protect)+movement('Pikachu'+side,p.pikachu)+movement('Align'+side,p.align)+movement('OakLead'+side,p.oakLead)+movement('PlayerLead'+side,p.playerLead);
+  script+=movement('Approach'+side,p.approach)+movement('Glance'+side,p.glance)+movement('Protect'+side,p.protect)+movement('Reveal'+side,p.reveal)+movement('Charge'+side,p.charge)+movement('Align'+side,p.align)+movement('OakLead'+side,p.oakLead)+movement('PlayerLead'+side,p.playerLead);
  }
  return script+'\nPalletTown_EventScript_StudioCatchAbort::\n\tremoveobject LOCALID_PALLET_PROF_OAK\n\tsetflag FLAG_PY_FRLG_HIDE_OAK_IN_PALLET_TOWN\n\treleaseall\n\tend\n';
 };
 const catchHook=cutscene=>
 '\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioRustleLeft\n'+
 '\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioRustleRight\n'+
-'\tplayse SE_PIN\n\tapplymovement LOCALID_PALLET_PROF_OAK, Common_Movement_ExclamationMark\n\twaitmovement 0\n'+
+'\tapplymovement LOCALID_PLAYER, PalletTown_Movement_StudioLookNorth\n\tapplymovement LOCALID_PALLET_PROF_OAK, PalletTown_Movement_StudioLookNorth\n\twaitmovement 0\n\tplayse SE_PIN\n\tapplymovement LOCALID_PALLET_PROF_OAK, Common_Movement_ExclamationMark\n\twaitmovement 0\n'+
 '\twaitfieldeffect FLDEFF_JUMP_TALL_GRASS\n\tdelay '+cutscene.rustleBeat+'\n'+
+'\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioRevealLeft\n'+
+'\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioRevealRight\n'+
 '\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioProtectLeft\n'+
 '\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioProtectRight\n'+
 '\tmsgbox PalletTown_Text_StudioStandBack\n\tclosemessage\n'+
-'\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioPikachuLeft\n'+
-'\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioPikachuRight\n'+
+'\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioChargeLeft\n'+
+'\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioChargeRight\n'+
 '\tplaymoncry SPECIES_PIKACHU, CRY_MODE_NORMAL\n\twaitmoncry\n'+
 '\tsetflag FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU\n'+
 '\tspecial StartStudioCatchTutorialBattle\n\twaitstate\n'+
@@ -248,9 +258,20 @@ export function catchTutorialPrerequisites(files){
 export function sourceCatchSceneScript(source,cutsceneValue){
   let x=source;const cutscene=studioCatchCutscene(cutsceneValue);
   x=one(x,'\tmessage PalletTown_Text_OakDontGoOut\n\twaitmessage\n\tdelay 85\n','\tmessage PalletTown_Text_OakDontGoOut\n\twaitmessage\n\tdelay '+cutscene.warningHold+'\n','warning hold');
-  x=one(x,'\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterRight\n','\tapplymovement LOCALID_PLAYER, PalletTown_Movement_StudioRetreat\n\twaitmovement 0\n\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterRight\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterLeft\n','safe opposite-column approach');
-  x=one(x,'\tdelay 30\n\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n','\tdelay '+cutscene.arrivalBeat+'\n'+catchHook(cutscene)+'\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n','capture before post-encounter text');
+  x=one(x,'\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakEnterLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakEnterRight\n','\tapplymovement LOCALID_PLAYER, PalletTown_Movement_StudioRetreat\n\twaitmovement 0\n\taddobject LOCALID_PALLET_PROF_OAK\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioApproachLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioApproachRight\n','safe opposite-column approach');
+  x=one(x,'\tdelay 30\n\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n','\tmessage PalletTown_Text_StudioWarning\n\twaitmessage\n\tdelay '+cutscene.arrivalBeat+'\n\tclosemessage\n'+catchHook(cutscene)+'\tmsgbox PalletTown_Text_OakGrassUnsafeNeedMon\n','warning, interrupted capture, post-encounter text');
   x=one(x,'\tclosemessage\n\tdelay 30\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_OakLeadPlayerToLabLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_OakLeadPlayerToLabRight\n','\tclosemessage\n\tdelay '+cutscene.postCatchBeat+'\n\tcall_if_eq VAR_TEMP_1, 0, PalletTown_EventScript_StudioLeadLeft\n\tcall_if_eq VAR_TEMP_1, 1, PalletTown_EventScript_StudioLeadRight\n','safe staged original lab approach');
+  // Split the existing reviewed grass-warning page from the private
+  // project-authored dialogue. A preceding close-call page remains after capture.
+  const label='PalletTown_Text_OakGrassUnsafeNeedMon::\n';
+  const block=/PalletTown_Text_OakGrassUnsafeNeedMon::\n((?:\t.string "[^"\n]*"\n)+)/.exec(x);
+  if(!block)throw Error('Reviewed catch tutorial anchor unavailable: warning dialogue');
+  const body=[...block[1].matchAll(/\t.string "([^"\n]*)"/g)].map(m=>m[1]).join('');
+  if(!body.endsWith('$'))throw Error('Reviewed catch tutorial warning terminator changed.');
+  const pages=body.slice(0,-1).split('\\p'),matches=pages.map((page,index)=>({page,index})).filter(({page})=>/\bwild\b/i.test(page.replace(/\\[nl]/g,' '))&&/tall\s+grass/i.test(page.replace(/\\[nl]/g,' ')));
+  if(matches.length!==1||pages.length<2)throw Error('Reviewed catch tutorial warning page boundary changed.');
+  const warning=matches[0].page,post=pages.filter((p,i)=>i!==matches[0].index).join('\\p');
+  x=one(x,block[0],label+'\t.string "'+post+'$"\n\nPalletTown_Text_StudioWarning::\n\t.string "'+warning+'$"\n','split warning from post-catch dialogue');
   return x+buildActorScripts(cutscene);
 }
 export function applySourceCatchTutorial(original,files,engine,s,project){
