@@ -428,6 +428,23 @@ function appendObject(doc,row){
  }
  const allowedMapIds=view=>view.metatileChoices?.ids??[...new Set(view.blocks.map(blockMetatile))];
 
+// A graphical brush carries one native block and its verified bank identity.
+export function sampleSourceMapBrush(view,block,artFingerprint=null){
+ if(!int(block,0,65535)||!allowedMapIds(view).includes(blockMetatile(block)))mapError('Choose a valid source metatile.');
+ return {block,primary:view.primaryTileset??null,secondary:view.secondaryTileset??null,split:view.metatileChoices?.verified?view.metatileChoices.split:null,map:view.name,artFingerprint};
+}
+export function sourceMapBrushCompatible(view,brush,artFingerprint=null){
+ if(!brush||!int(brush.block,0,65535)||!allowedMapIds(view).includes(blockMetatile(brush.block)))return false;
+ if(brush.map===view.name)return true;
+ const split=view.metatileChoices?.verified?view.metatileChoices.split:null;
+ if(!int(split,1,1023)||brush.split!==split||!view.primaryTileset||brush.primary!==view.primaryTileset)return false;
+ if(brush.secondary===view.secondaryTileset&&view.secondaryTileset)return true;
+ return blockMetatile(brush.block)<split&&typeof brush.artFingerprint==='string'&&brush.artFingerprint.length>0&&brush.artFingerprint===artFingerprint;
+}
+export function paintSourceMapBrush(view,block,brush,cloneMetadata=false,artFingerprint=null){
+ if(!int(block,0,65535)||!sourceMapBrushCompatible(view,brush,artFingerprint))mapError('Sample a metatile from this map or a matching assigned tileset bank.');
+ return cloneMetadata?brush.block:(block&0xfc00)|blockMetatile(brush.block);
+}
 export function sourceMapView(files,name){
   const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index);const {doc,path,...view}=m;const metatileChoices=mapMetatileChoices(files,m,index);return {...view,metatileChoices,...(metatileChoices.verified?{primarySplit:metatileChoices.split}:{})};
 }
