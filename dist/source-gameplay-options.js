@@ -31,7 +31,14 @@ const daycareDescriptions=[
  'Chance per production check for the medium-compatibility tier. Parent compatibility, egg groups and dialogue remain native. 0 never; 100 always.',
  'Chance per production check for the high-compatibility tier. Parent compatibility, egg groups and dialogue remain native. 0 never; 100 always.'
 ];
+const RODS=['Old Rod','Good Rod','Super Rod'];
+const ROD_OPTIONS=['OLD_ROD_BITE_CHANCE','GOOD_ROD_BITE_CHANCE','SUPER_ROD_BITE_CHANCE','OLD_ROD_REEL_FRAMES','GOOD_ROD_REEL_FRAMES','SUPER_ROD_REEL_FRAMES','FISHING_ABILITY_BONUS'].map(n=>FISHING+'::POKEBACON_'+n);
+const ROD_DEFAULTS=[50,50,50,36,33,30,85];
 const definitions={
+ ...Object.fromEntries(ROD_OPTIONS.map((id,i)=>[id,{id,path:FISHING,name:id.split('::')[1],category:'Fishing',type:'number',min:i>=3&&i<6?1:0,max:i>=3&&i<6?600:100,locked:false,
+ label:i===6?'Fishing ability extra bite chance (%)':RODS[i%3]+(i<3?' base bite chance (%)':' reaction window (frames)'),
+ description:i===6?'Reviewed stock Emerald source. Extra bite attempt for a non-egg lead with Suction Cups or Sticky Hold, before the rod’s normal bite chance. Stock 85%; 0 disables the extra chance, 100 guarantees a bite where fishing encounters exist.':i<3?'Reviewed stock FireRed/Emerald source. Chance of a bite where this map has fishing encounters, separate from species weights. Stock 50%; Emerald’s ability bonus is checked first. 0 means no regular bite, 100 always gets a regular bite.':'Reviewed stock FireRed/Emerald source. Frames to press A after a bite (60 frames ≈ one second). Includes normal timeout behavior and works with simplified fishing where supported. Stock '+ROD_DEFAULTS[i]+'.'}])),
+
  ...Object.fromEntries(DAYCARE_OPTIONS.map((id,i)=>[id,{id,path:DAYCARE,name:id.split("::")[1],label:daycareLabels[i],category:"Breeding & Day Care",type:"number",min:i<2?1:0,max:i===0?4096:i===1?256:100,locked:false,description:daycareDescriptions[i]}])),
  [POISON_INTERVAL]:{id:POISON_INTERVAL,path:WALK_COUNTERS,name:'POKEBACON_FIELD_POISON_INTERVAL',label:'Overworld poison damage interval (steps)',category:'World & travel',type:'number',min:0,max:255,locked:false,description:'Reviewed FireRed/Emerald source. 0 disables walking poison damage and its screen flash/whiteout trigger without curing the status or changing battles. 1–255 sets eligible steps between native poison ticks. Existing map and movement exclusions remain. Rebuild to apply.'},
  [FRIENDSHIP_INTERVAL]:{id:FRIENDSHIP_INTERVAL,path:WALK_COUNTERS,name:'POKEBACON_WALK_FRIENDSHIP_INTERVAL',label:'Walking friendship interval (steps)',category:'World & travel',type:'number',min:1,max:4096,locked:false,description:'Reviewed FireRed/Emerald source. Sets eligible steps between native party friendship checks; friendship gain, eligibility, held items and all other step-based events retain their native rules. Stock is 128. Rebuild to apply.'},
@@ -601,7 +608,57 @@ function daycareAnchor(files,engine,id){
   return fmt(code);
  }};
 }
-const anchor=(id,files,engine)=>DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+// Preserve the exact native fishing state machine and independent settings.
+// Per-rod base odds are consulted only on maps with native fishing encounters;
+// Emerald's separate lead-ability roll retains its original order and RNG.
+function rodAnchor(files,engine,id){
+ if(!['pokefirered','pokeemerald'].includes(engine)||!files.has(FISHING))return null;
+ const em=engine==='pokeemerald',ix=ROD_OPTIONS.indexOf(id);
+ if(ix===6&&!em)return null;
+ const original=sourceText(files.get(FISHING)),code=normal(original);
+ const fingerprintBetween=(start,end,extra,len,crc)=>{
+  if(!unique(code,start)||!unique(code,end))return false;
+  const a=code.indexOf(start),z=code.indexOf(end,a);
+  return z>=a&&bodyFingerprint(code.slice(a,z+extra),len,crc);
+ };
+ if(!fingerprintBetween('static bool8 (*const sFishingStateFuncs[])(struct Task *) =','    '+(em?'Fishing_EndNoMon,':'Fishing16,')+'\n};',('    '+(em?'Fishing_EndNoMon,':'Fishing16,')+'\n};').length,em?596:295,em?0x93fc71e8:0x70e247b2)
+  ||!fingerprintBetween('#define tStep              data[0]','#define FISHING_SHOW_RESULT 13','#define FISHING_SHOW_RESULT 13'.length,em?506:453,em?0x55320f98:0x73a0177a))return null;
+ const checked=(sig,len,crc)=>{const a=travelBody(files,FISHING,sig);return !!a&&bodyFingerprint(a.body,len,crc);};
+ if(!checked('void StartFishing(u8 rod)',em?142:268,em?0x632d9c7b:0xdb878e2f)||!checked('static void Task_Fishing(u8 taskId)',119,0x3a7d7cee)
+ ||!checked('static bool8 '+(em?'Fishing_MonOnHook':'Fishing10')+'(struct Task *task)',em?339:364,em?0xa10febc3:0x17a2d6c8)
+ ||!checked('static bool8 '+(em?'Fishing_StartEncounter':'Fishing11')+'(struct Task *task)',em?1193:1168,em?0x2c81863e:0xd977d5d2))return null;
+ const a=travelBody(files,FISHING,'static bool8 '+(em?'Fishing_CheckForBite':'Fishing6')+'(struct Task *task)');
+ const r=travelBody(files,FISHING,'static bool8 '+(em?'Fishing_WaitForA':'Fishing8')+'(struct Task *task)');
+ if(!a||!r)return null;
+ const values=[...ROD_DEFAULTS],decl='    bool8 bite;',odds=vs=>decl+'\n    const u8 pbBiteRates[3] = {'+vs.slice(0,3).join(', ')+'}; // PokeBacon: per-rod bite odds';
+ const nativeRoll='Random() & 1',newRoll='(pbBiteRates[task->tFishingRod] == 50 ? (Random() & 1) : (Random() % 100 >= pbBiteRates[task->tFishingRod]))';
+ let stock=a.body;
+ const m=[...stock.matchAll(/    const u8 pbBiteRates\[3\] = \{(0|[1-9][0-9]{0,2}), (0|[1-9][0-9]{0,2}), (0|[1-9][0-9]{0,2})\}; \/\/ PokeBacon: per-rod bite odds/g)];
+ if(m.length){
+  if(m.length!==1||m[0].slice(1).some(v=>+v>100)||!unique(stock,newRoll)||!unique(stock,decl+'\n'+m[0][0]))return null;
+  values.splice(0,3,...m[0].slice(1).map(Number));stock=stock.replace(decl+'\n'+m[0][0],decl).replace(newRoll,nativeRoll);
+ }
+ const bonusNative='Random() % 100 > 14',bonus=v=>'Random() % 100 < '+v+' /* PokeBacon: extra bite */';
+ const bh=[...stock.matchAll(/Random\(\) % 100 < (0|[1-9][0-9]{0,2}) \/\* PokeBacon: extra bite \*\//g)];
+ if(bh.length){if(!em||bh.length!==1||+bh[0][1]>100)return null;values[6]=+bh[0][1];stock=stock.replace(bh[0][0],bonusNative);}
+ if(!bodyFingerprint(stock,em?922:434,em?0x64584a77:0x3afd7759)||!unique(stock,nativeRoll)||!unique(stock,decl))return null;
+ const timeout=vs=>em?'    const s16 reelTimeouts[3] = {\n        [OLD_ROD]   = '+vs[3]+',\n        [GOOD_ROD]  = '+vs[4]+',\n        [SUPER_ROD] = '+vs[5]+'\n    };':'    const s16 reelTimeouts[3] = {'+vs.slice(3,6).join(', ')+'};';
+ const pattern=em?/    const s16 reelTimeouts\[3\] = \{\n        \[OLD_ROD\]   = ([1-9][0-9]{0,2}),\n        \[GOOD_ROD\]  = ([1-9][0-9]{0,2}),\n        \[SUPER_ROD\] = ([1-9][0-9]{0,2})\n    \};/g:/    const s16 reelTimeouts\[3\] = \{([1-9][0-9]{0,2}), ([1-9][0-9]{0,2}), ([1-9][0-9]{0,2})\};/g;
+ const hits=[...r.body.matchAll(pattern)];if(hits.length!==1||hits[0].slice(1).some(v=>+v>600))return null;
+ values.splice(3,3,...hits[0].slice(1).map(Number));
+ const stockReel=r.body.replace(hits[0][0],timeout(ROD_DEFAULTS));
+ if(!bodyFingerprint(stockReel,em?410:370,em?0xa15372cd:0xa12b4163))return null;
+ const fmt=x=>original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original,value:values[ix],originalPart:fmt(ix>=3&&ix<6?r.body:a.body),replacement:v=>{
+  const next=values.slice();next[ix]=v;
+  if(ix>=3&&ix<6)return fmt(stockReel.replace(timeout(ROD_DEFAULTS),timeout(next)));
+  let result=stock;
+  if(next.slice(0,3).some(n=>n!==50))result=result.replace(decl,odds(next)).replace(nativeRoll,newRoll);
+  if(em&&next[6]!==85)result=result.replace(bonusNative,bonus(next[6]));
+  return fmt(result);
+ }};
+}
+const anchor=(id,files,engine)=>ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{

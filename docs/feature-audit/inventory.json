@@ -2235,13 +2235,15 @@
         "dist/npc-picker.js",
         "dist/rom-npc-profile.js",
         "dist/event-model.js",
-        "dist/game-edits.js"
+        "dist/game-edits.js",
+        "dist/source-gameplay-options.js"
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
         "tests/game-data-capabilities.test.js",
         "tests/rom-items.test.js",
-        "tests/field.test.js"
+        "tests/field.test.js",
+        "tests/source-fishing-options.test.js"
       ],
       "dependencies": [
         "EVT"
@@ -2262,7 +2264,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "EVT"
+      "backlogGroup": "EVT",
+      "implementationNotes": "28 Dec: reviewed stock FireRed/Emerald rod-specific bite odds and reaction windows; Emerald separate lead ability bonus. Exact source transformations and extracted native C harness tested, mobile hosted acceptance pending. See SOURCE_FISHING_OPTIONS.md. No native gameplay claim."
     },
     {
       "id": "NPC05",

@@ -5,8 +5,8 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 const root=process.argv[2];assert.ok(root,'Pass a temporary fixture root');
 const pins={
- pokefirered:{'battle_util.c':'bb66a0144b6144a72e1d9b22321c541e22302f7e','new_game.c':'3768b3ccb98cdad514b858cbc59244f21bedb7b0','field_control_avatar.c':'b1b6465941133b927505be92d189a7c283e4722f','field_poison.c':'d44e32b63d4ee402752735917fb45cd34d09c2fe','daycare.c':'efa5a951e7ecca5ba6c22d17ca9dfe86a0284d07','daycare-constants.h':'65ae403a2773415166d6d36d49f6b894caf2cbed','global.h':'77155b09014aa854fcf87260e6ad2969e222da53'},
- pokeemerald:{'battle_util.c':'8949cdbe5b8936cd595d9048faeb67c587807f18','new_game.c':'80746561b03bc467f4554bfb988cdd3b889457d3','field_control_avatar.c':'ed96a8772598908442f9a0e7d84dbcd86df594ec','field_poison.c':'1b8ae9409415936ed3c8cd03f73e781f67188996','daycare.c':'ef4eaabb531c483187dd30f8b227c26d04d28f47','daycare-constants.h':'e412d2ab770706c1cb1b813dbe13243eef3b7189','global.h':'f6248506501a8018512dd572accf13df19342f9d'}
+ pokefirered:{'battle_util.c':'bb66a0144b6144a72e1d9b22321c541e22302f7e','new_game.c':'3768b3ccb98cdad514b858cbc59244f21bedb7b0','field_control_avatar.c':'b1b6465941133b927505be92d189a7c283e4722f','field_poison.c':'d44e32b63d4ee402752735917fb45cd34d09c2fe','field_player_avatar.c':'ef086dda3a6bf2d175861d6a7be1831790208ecb','daycare.c':'efa5a951e7ecca5ba6c22d17ca9dfe86a0284d07','daycare-constants.h':'65ae403a2773415166d6d36d49f6b894caf2cbed','global.h':'77155b09014aa854fcf87260e6ad2969e222da53'},
+ pokeemerald:{'battle_util.c':'8949cdbe5b8936cd595d9048faeb67c587807f18','new_game.c':'80746561b03bc467f4554bfb988cdd3b889457d3','field_control_avatar.c':'ed96a8772598908442f9a0e7d84dbcd86df594ec','field_poison.c':'1b8ae9409415936ed3c8cd03f73e781f67188996','field_player_avatar.c':'5b22ff74c38fefbc3606945ac7f35f3bec303b3c','daycare.c':'ef4eaabb531c483187dd30f8b227c26d04d28f47','daycare-constants.h':'e412d2ab770706c1cb1b813dbe13243eef3b7189','global.h':'f6248506501a8018512dd572accf13df19342f9d'}
 };
 for(const [engine,entries] of Object.entries(pins)){
  const prog=path.join(root,engine==='pokefirered'?'fr':'em'),walk=path.join(root,engine);
