@@ -21,6 +21,9 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Show IVs and EVs in Pokémon Summary](#iv-ev-summary) (4 min)
 - [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
+- [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
+- [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
+- [Build a scripted catching demonstration](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -326,6 +329,53 @@ These switches change compatible pokefirered source. They do not modify a loaded
 
 - The source Features screen also recognises compatible FireRed and Emerald Safari step limits, and compatible Emerald simplified fishing and National Mode. Source changes require rebuilding; source text export and reset are checked, but native playthroughs of these new source recipes are not yet verified.
 - National Mode does not hand out an early Pokédex or add species. The clock only drives Eevee’s day/night friendship evolutions. It does not change lighting or timed encounters and does not use phone time. The options are not available on unsupported source projects.
+
+## Change the Pokémon in Professor Oak’s introduction
+<a id="yellow-intro"></a>
+
+For Yellow Heart & Soul, I want Oak to release Pikachu in the introduction rather than Nidoran. Here’s how to do that from source.
+
+**Why it works this way.** The Pokémon released in the opening and your actual starter are two separate things. Studio queues a reviewed source change and keeps the original source intact.
+
+1. Create or open your Studio project. Open Engine & source and choose Import ZIP to attach the source project.
+2. Under Features, find Intro Pokémon. Select Pikachu (or another supported Pokémon). It will use that Pokémon’s native cry.
+3. Tap Review & build, check the intended change to src/oak_speech.c, then Export source project ZIP. Keep an original source backup and an editable project backup as well.
+4. Reopen the project and check the selection is still there. For the screenshots and more detail, see the Yellow Heart & Soul chapter in the training manual: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-intro
+
+- This control appears only on reviewed source versions. A compiled ROM workflow is different.
+- The custom Yellow Heart & Soul build target is not yet supported by the in-app compiler, so this example verifies the source edit and export, not a playable ROM. The original Yellow voice clip is a separate cry edit.
+
+## Replace a Pokémon’s cry from source
+<a id="yellow-cry"></a>
+
+For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the game, including Oak’s introduction.
+
+**Why it works this way.** Changing the native cry WAV keeps the game’s own cry system. A cry slot may be used by multiple forms, so check the shared list first.
+
+1. Open Engine & source → Tools, search for cry, and choose Pokémon cries. Search for the Pokémon.
+2. Preview the original, then Import WAV (mono/stereo 8 or 16-bit PCM, up to 3 seconds). Preview or adjust the clip, and Apply audio edits if needed.
+3. Check whether forms share the cry slot, confirm if required, and Queue cry replacement.
+4. Under Review & build, verify the WAV path and Export source project ZIP. Back up the editable project and reopen it to verify Replacement queued.
+5. For the screenshots and a more detailed walkthrough, see https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-cry
+
+- The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
+- The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
+
+## Build a scripted catching demonstration
+<a id="yellow-catch"></a>
+
+For Yellow Heart & Soul, I want Oak to catch Pikachu before he takes the player to his lab.
+
+**Why it works this way.** Move the trigger and the actor movement sequences as well as the grass. Import the trainer’s artwork at its original frame size.
+
+1. In Source maps, extend the grass and move both Oak coordinate triggers one tile north. Queue the map changes.
+2. In Source movements and Source dialogue, adjust and queue the linked sequences and relevant dialogue.
+3. Create a Character sprite group, add a battle backsprite and import four exact 64 × 64 frames from a sheet with one shared 16-colour palette.
+4. Open Catching demonstration, assign the sprite group and map the four poses. Queue, review and export the source ZIP.
+5. Test each route using the reviewed native build. For the exact map coordinates, screenshots and steps, see https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-catch
+
+- This capture recipe is specific to the reviewed combined Yellow Heart & Soul source. Native external build and both grass-trigger journeys have been tested; the in-app custom compiler is not yet ready.
+- The lab’s original starter-ball arrangement is unchanged.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>
