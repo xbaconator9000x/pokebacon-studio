@@ -1,3 +1,4 @@
+import {installViewportMenus} from './viewport-menu.js';
 import {npcWorkshop} from './npc-workshop.js';
 import{nativeSpeciesDraftWarning}from'./species-pack.js';
 import{drawQuickPlayer,quickPlayerCells}from'./quick-player.js';
@@ -859,6 +860,7 @@ function renderSubtools(){
 }
 function customiseToolbar(){toolbarEditor({esc,modal,phone,name:id=>railInfo(id)[1],changed:()=>{toolSignature='';renderToolButtons();}});}
 installToolbarDrag($('#tools'),()=>{toolSignature='';renderToolButtons();});
+installViewportMenus();
 $('#tools').onclick=e=>{
  const b=e.target.closest('button');if(!b)return;const open=!$('#panel').classList.contains('closed');
  if(b.id==='moreMapTools'){closeSubtools();setPanel('maptools',!(open&&activePanel==='maptools'));return;}
@@ -1094,7 +1096,7 @@ window.mapStudioResume=()=>{protectMapImages();requestDraw();};
 function disposeEditor(){disposed=true;clearTimeout(saveTimer);clearTimeout(pointerTimer);cancelAnimationFrame(renderFrame);cancelImageJobs();imageCache.clear();tileChunks.clear();mapPreviews.clear();musicTools?.stop();projectStore?.close();}
 window.addEventListener("pagehide",e=>{if(!e.persisted)disposeEditor();});
 
-window.mapStudioHealth=()=>({version:'4.79.2',at:Date.now(),workspace,view,tool:activeTool,dialogOpen:$('#dialog').open,appInert:$('#app').hasAttribute('inert'),appHasClickHandler:typeof $('#app').onclick==='function',dialogGeneration,pointers:pointers.size,savePending:!!saveInFlight,maps:project?.maps.length||0,images:imageCache.stats(),recentActions,recentErrors});
+window.mapStudioHealth=()=>({version:'4.79.3',at:Date.now(),workspace,view,tool:activeTool,dialogOpen:$('#dialog').open,appInert:$('#app').hasAttribute('inert'),appHasClickHandler:typeof $('#app').onclick==='function',dialogGeneration,pointers:pointers.size,savePending:!!saveInFlight,maps:project?.maps.length||0,images:imageCache.stats(),recentActions,recentErrors});
 window.mapStudioRecover=()=>{noteAction('recovery','keep-project-open');dialogGeneration++;if(pointers.size)cancelGesture();const d=$('#dialog');if(d.open)d.close();$('#app').onclick=null;$('#app').inert=false;$('#app').removeAttribute('inert');workspaceSwitchPending=false;workspace='map';if(project){setView('map');syncNavigation();requestDraw();}return true;};
 
 async function makeNativeTerrain(){
