@@ -612,6 +612,9 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
 export function applySourceMapEdits(files,settings){
  validateSourceMapEdits(settings);files=applySourceLayerClones(files,settings);if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
  const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map(),objectAdds=new Map();
+ // A queued event move or destination edit cannot invalidate a just-authored
+ // exit variant. Review that warp separately before changing its endpoints.
+ for(const c of settings.sourceLayerClones||[]){if(c.behaviorKind!=='south-exit')continue;const v=sourceSouthExitBinding(files,c.name,c.warpAt,index),endpoints=new Set([c.name+':'+v.warpIndex,v.targetName+':'+v.targetIndex]);for(const e of settings.mapEdits){if(e.events.some(w=>w.list==='warp_events'&&endpoints.has(e.name+':'+w.index))||(e.warpDestinations||[]).some(w=>endpoints.has(e.name+':'+w.index)||w.reciprocal&&endpoints.has(w.targetName+':'+w.targetIndex)))mapError('A queued move or destination edit affects a reviewed South exit. Export or review the warp separately.');}}
  const warpWrites=new Map(),warpKey=(name,i)=>name+':'+i;
  for(const e of settings.mapEdits)for(const w of e.warpDestinations??[]){
    for(const key of [warpKey(e.name,w.index),...(w.reciprocal?[warpKey(w.targetName,w.targetIndex)]:[])]){
@@ -629,7 +632,7 @@ export function applySourceMapEdits(files,settings){
      if(seenBlocks.has(m.blockdata))mapError('Two queued edits write the same shared layout; combine them in a single map.');
      seenBlocks.add(m.blockdata);
      const allowed=new Set(mapMetatileChoices(files,m,index).ids);const blocks=[...m.blocks];
-     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout or verified in the assigned source banks.');blocks[c.at]=c.after;}
+     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout or verified in the assigned source banks.');const warpCopy=settings.sourceLayerClones?.find(v=>v.behaviorKind==='south-exit'&&v.newId===blockMetatile(c.after)&&[m.primaryTileset,m.secondaryTileset].includes(v.label));if(warpCopy){const binding=sourceSouthExitBinding(files,e.name,c.at,index);if((c.after^binding.block)&0xfc00)mapError('A South exit copy preserves collision and elevation.');}blocks[c.at]=c.after;}
      planned.set(m.blockdata,writeLayoutBlocks(files,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));
    }
    if(e.border){
@@ -1051,25 +1054,49 @@ function sourceLayerBank(files,name,id){
  }
  return {name,id,kind,label,tilePath,attrPath,tiles,attributes,width,count,offset,capacity};
 }
-export function sourceLayerCloneCandidate(files,name,id,layer){
- if(!pathName(name)||!int(id,0,1023)||!int(layer,0,2))mapError('Choose a native tile and supported drawing layer.');
- const b=sourceLayerBank(files,name,id),i=id-b.offset,shift=b.width===4?29:12,mask=b.width===4?0x60000000:0xf000,a=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),raw=j=>b.width===4?a.getUint32(j*4,true):a.getUint16(j*2,true),before=raw(i),after=((before&~mask)|(layer<<shift))>>>0,art=b.tiles.subarray(i*16,i*16+16);
+function sourceVariantCandidate(files,name,id,change){
+ const b=sourceLayerBank(files,name,id),i=id-b.offset,behavior=change.behaviorKind==='south-exit',shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),value=behavior?0x65:change.layer,a=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),raw=j=>b.width===4?a.getUint32(j*4,true):a.getUint16(j*2,true),before=raw(i),after=((before&~mask)|(value<<shift))>>>0,art=b.tiles.subarray(i*16,i*16+16);
  for(let j=0;j<b.count;j++)if(raw(j)===after&&sameArray(b.tiles.subarray(j*16,j*16+16),art))return {id:b.offset+j,edit:null};
  if(b.count>=b.capacity)mapError('No unused end-of-bank space for a new tile.');
- return {id:b.offset+b.count,edit:{name,id,layer,newId:b.offset+b.count,label:b.label,tilePath:b.tilePath,attrPath:b.attrPath,tilesCrc:crc32(b.tiles),attrsCrc:crc32(b.attributes)}};
+ return {id:b.offset+b.count,edit:{name,id,...change,newId:b.offset+b.count,label:b.label,tilePath:b.tilePath,attrPath:b.attrPath,tilesCrc:crc32(b.tiles),attrsCrc:crc32(b.attributes)}};
+}
+export function sourceLayerCloneCandidate(files,name,id,layer){
+ if(!pathName(name)||!int(id,0,1023)||!int(layer,0,2))mapError('Choose a native tile and supported drawing layer.');
+ return sourceVariantCandidate(files,name,id,{layer});
+}
+// An arrow warp is not merely a walkable tile. Verify both map-event ends and
+// a real southern threshold before authoring the native behavior. No new warp,
+// script, destination, collision or elevation is inferred or changed.
+function sourceSouthExitBinding(files,name,at,index=sourceMapIndex(files)){
+ const m=readCanonicalMap(files,name,index),j=m.doc.parsed;
+ if(!int(at,0,m.blocks.length-1)||m.owners.length!==1)mapError('Choose a position on an independent native source map.');
+ const x=at%m.width,y=Math.floor(at/m.width),block=m.blocks[at],matches=(j.warp_events||[]).filter(w=>w.x===x&&w.y===y&&int(w.elevation,0,15)&&(w.elevation===0||w.elevation===blockElevation(block)));
+ if(matches.length!==1||blockCollision(block)!==0)mapError('A South exit needs exactly one existing walkable warp event at the selected cell and matching elevation.');
+ if(y+1<m.height&&blockCollision(m.blocks[at+m.width])===0)mapError('Choose a south-facing exit threshold with a blocked tile or map edge immediately below it.');
+ const warp=matches[0],targetIndex=typeof warp.dest_warp_id==='string'&&/^\d+$/.test(warp.dest_warp_id)?Number(warp.dest_warp_id):warp.dest_warp_id;
+ if(!int(targetIndex,0,255)||!pathName(warp.dest_map))mapError('Choose an existing warp with a concrete native destination.');
+ const targets=index.names.map(n=>mapDocument(files,n,index)).filter(d=>d.j.id===warp.dest_map);
+ if(targets.length!==1)mapError('South exit destination is missing or ambiguous.');
+ const target=targets[0],t=target.j.warp_events?.[targetIndex],tl=index.layouts.get(target.j.layout),returnIndex=typeof t?.dest_warp_id==='string'&&/^\d+$/.test(t.dest_warp_id)?Number(t.dest_warp_id):t?.dest_warp_id;if(!t||t.dest_map!==m.id||!int(returnIndex,0,(j.warp_events||[]).length-1)||!int(t.x,0,tl.width-1)||!int(t.y,0,tl.height-1)||!int(t.elevation,0,15))mapError('South exit destination does not contain a reviewed return warp.');
+ // Bind the exact declared source and destination events, not just IDs.
+ return {block,warpIndex:j.warp_events.indexOf(warp),targetName:target.path.split('/').at(-2),targetIndex,warpIdentity:crc32(enc.encode(JSON.stringify([warp,t])))};
+}
+export function sourceSouthExitCloneCandidate(files,name,at){
+ const binding=sourceSouthExitBinding(files,name,at);
+ return {...sourceVariantCandidate(files,name,blockMetatile(binding.block),{behaviorKind:'south-exit',warpAt:at,warpIdentity:binding.warpIdentity}),block:binding.block};
 }
 export function validateSourceLayerClones(s){
  const edits=s?.sourceLayerClones;if(edits===undefined)return;
  if(!Array.isArray(edits)||edits.length>128)mapError('Too many pending safe layer copies; export this batch first.');
- for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!int(e.layer,0,2)||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath))mapError('Export raw BVD replacements and safe layer copies separately.');}
+ for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!(int(e.layer,0,2)&&e.behaviorKind===undefined||e.behaviorKind==='south-exit'&&e.layer===undefined&&int(e.warpAt,0,CELLS_MAX-1)&&int(e.warpIdentity,0,0xffffffff))||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath))mapError('Export raw BVD replacements and safe layer copies separately.');}
 }
 export function applySourceLayerClones(files,s){
  validateSourceLayerClones(s);if(!s.sourceLayerClones?.length)return files;
  const next=new Map(files);
  for(const e of s.sourceLayerClones){
-  const result=sourceLayerCloneCandidate(next,e.name,e.id,e.layer);if(!result.edit||Object.keys(result.edit).some(k=>result.edit[k]!==e[k])||Object.keys(e).length!==Object.keys(result.edit).length)mapError('Original source bank or layer-copy identity changed. Reattach and review.');
+  const result=e.behaviorKind==='south-exit'?sourceSouthExitCloneCandidate(next,e.name,e.warpAt):sourceLayerCloneCandidate(next,e.name,e.id,e.layer);if(!result.edit||Object.keys(result.edit).some(k=>result.edit[k]!==e[k])||Object.keys(e).length!==Object.keys(result.edit).length)mapError('Original source bank or layer-copy identity changed. Reattach and review.');
   const b=sourceLayerBank(next,e.name,e.id),local=e.id-b.offset,tiles=new Uint8Array(b.tiles.length+16),attrs=new Uint8Array(b.attributes.length+b.width);tiles.set(b.tiles);tiles.set(b.tiles.subarray(local*16,local*16+16),b.tiles.length);attrs.set(b.attributes);
-  const d=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),v=new DataView(attrs.buffer),shift=b.width===4?29:12,mask=b.width===4?0x60000000:0xf000,raw=b.width===4?d.getUint32(local*4,true):d.getUint16(local*2,true),after=((raw&~mask)|(e.layer<<shift))>>>0;
+  const d=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),v=new DataView(attrs.buffer),behavior=e.behaviorKind==='south-exit',shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),raw=b.width===4?d.getUint32(local*4,true):d.getUint16(local*2,true),after=((raw&~mask)|((behavior?0x65:e.layer)<<shift))>>>0;
   if(b.width===4)v.setUint32(b.attributes.length,after,true);else v.setUint16(b.attributes.length,after,true);next.set(b.tilePath,tiles);next.set(b.attrPath,attrs);
  }
  return next;

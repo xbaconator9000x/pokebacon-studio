@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {sourceLayerCloneCandidate,applySourceLayerClones,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,validateSourceLayerClones,paintSourceMapBrush,sampleSourceMapBrush} from '../dist/decomp-project.js';
+import {sourceLayerCloneCandidate,sourceSouthExitCloneCandidate,applySourceLayerClones,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,validateSourceLayerClones,paintSourceMapBrush,sampleSourceMapBrush} from '../dist/decomp-project.js';
 import {sourceMetatileFixture} from '../scripts/synthetic-source-metatile-banks.mjs';
 import {newProject,validateProject,snapshot,restore} from '../dist/model.js';import {captureEdit,finishEdit,applyEdit} from '../dist/edit-history.js';
 const tp='data/tilesets/secondary/synthetic/metatiles.bin',ap='data/tilesets/secondary/synthetic/metatile_attributes.bin',bp='data/layouts/EarlyTown/map.bin';
@@ -22,3 +22,20 @@ test('layer-copy queue participates in ordinary project history and JSON save/re
  const f=fixture(),p=newProject(),c=sourceLayerCloneCandidate(f,'EarlyTown',640,1);p.sourceEngine={version:1,engine:'pokeemerald',archiveId:'source-'+'0'.repeat(64),name:'Synthetic',features:{},sprites:[],music:[]};const before=captureEdit(p);p.sourceEngine.sourceLayerClones=[c.edit];const copied=applySourceLayerClones(f,p.sourceEngine),view=sourceMapView(copied,'EarlyTown'),blocks=view.blocks.slice();blocks[0]=(blocks[0]&0xfc00)|c.id;p.sourceEngine.mapEdits=[snapshotSourceMapEdit(view,{blocks})];validateProject(p);const edit=finishEdit(p,before);applyEdit(p,edit);assert.equal(p.sourceEngine.sourceLayerClones,undefined);applyEdit(p,edit,true);assert.equal(p.sourceEngine.sourceLayerClones[0].newId,643);const next=newProject();restore(next,snapshot(p));assert.deepEqual(applySourceMapEdits(f,next.sourceEngine).files.get(bp),Uint8Array.of(131,0x36,129,0x32,130,0x32,1,0x30));
 });
 test('full native bank refuses a new copy without modifying any bytes',()=>{const f=fixture();f.set(tp,new Uint8Array(384*16));f.set(ap,new Uint8Array(384*2));assert.throws(()=>sourceLayerCloneCandidate(f,'EarlyTown',640,1),/No unused end-of-bank/);assert.equal(f.get(tp).length,384*16);assert.equal(f.get(ap).length,384*2);});
+function warpFixture(){const f=fixture();for(const [name,other,x,y] of [['EarlyTown','EmeraldTown',0,1],['EmeraldTown','EarlyTown',0,0]]){const p='data/maps/'+name+'/map.json',j=JSON.parse(str(f.get(p)));j.warp_events=[{x,y,elevation:3,dest_map:'MAP_'+other,dest_warp_id:'0'}];f.set(p,enc(JSON.stringify(j)));}return f;}
+test('south exit rule verifies both existing warp endpoints and preserves selected tile art, layer, collision and elevation',()=>{
+ const f=warpFixture(),name='EarlyTown',clone=sourceSouthExitCloneCandidate(f,name,2),s={sourceLayerClones:[clone.edit]};assert.equal(clone.id,643);assert.equal(clone.block,0x3282);const out=applySourceLayerClones(f,s);assert.deepEqual(out.get(tp).slice(48),f.get(tp).slice(32,48));assert.deepEqual(out.get(ap).slice(6),Uint8Array.of(0x65,0));const view=sourceMapView(out,name),blocks=view.blocks.slice();blocks[2]=(blocks[2]&0xfc00)|clone.id;s.mapEdits=[snapshotSourceMapEdit(view,{blocks})];const z=applySourceMapEdits(f,s).files;assert.deepEqual(z.get(bp),Uint8Array.of(128,0x36,129,0x32,131,0x32,1,0x30));assert.equal(z.get('data/maps/EarlyTown/map.json'),f.get('data/maps/EarlyTown/map.json'));assert.deepEqual(sourceSouthExitCloneCandidate(out,name,2).edit,null);
+ const invalid=blocks.slice();invalid[3]=0x3283;assert.throws(()=>applySourceMapEdits(f,{...s,mapEdits:[snapshotSourceMapEdit(view,{blocks:invalid})]}),/existing walkable warp/);const blocked=blocks.slice();blocked[2]|=0x400;assert.throws(()=>applySourceMapEdits(f,{...s,mapEdits:[snapshotSourceMapEdit(view,{blocks:blocked})]}),/preserves collision/);
+});
+test('south exit refuses nonwarp, direction mismatch, wrong elevation, absent return, and stale warp binding',()=>{
+ const f=warpFixture(),name='EarlyTown',p='data/maps/EarlyTown/map.json',q='data/maps/EmeraldTown/map.json',clone=sourceSouthExitCloneCandidate(f,name,2),s={sourceLayerClones:[clone.edit]};assert.throws(()=>sourceSouthExitCloneCandidate(f,name,3),/existing walkable warp/);
+ const change=(path,fn)=>{const map=new Map(f),j=JSON.parse(str(f.get(path)));fn(j);map.set(path,enc(JSON.stringify(j)));return map;};
+ assert.throws(()=>sourceSouthExitCloneCandidate(change(p,j=>j.warp_events[0].elevation=4),name,2),/matching elevation/);
+ assert.throws(()=>sourceSouthExitCloneCandidate(change(q,j=>j.warp_events[0].dest_map='MAP_OTHER'),name,2),/return warp/);
+ assert.throws(()=>sourceSouthExitCloneCandidate(change(p,j=>j.warp_events[0].dest_warp_id='7'),name,2),/return warp/);
+ assert.throws(()=>sourceSouthExitCloneCandidate(change(p,j=>{j.warp_events[0].x=1;j.warp_events[0].y=0;}),name,1),/south-facing exit threshold/);
+ assert.throws(()=>applySourceLayerClones(change(p,j=>j.warp_events[0].elevation=0),s),/identity changed/);
+});
+test('south exit rejects simultaneous movement of the declared warp event',()=>{
+ const f=warpFixture(),name='EarlyTown',c=sourceSouthExitCloneCandidate(f,name,2),s={sourceLayerClones:[c.edit]},out=applySourceLayerClones(f,s),view=sourceMapView(out,name),blocks=view.blocks.slice();blocks[2]=(blocks[2]&0xfc00)|c.id;const events=view.events.map(e=>({...e,properties:{...e.properties}}));events.find(e=>e.list==='warp_events').x=1;s.mapEdits=[snapshotSourceMapEdit(view,{blocks,events})];assert.throws(()=>applySourceMapEdits(f,s),/queued move or destination edit/);
+});
