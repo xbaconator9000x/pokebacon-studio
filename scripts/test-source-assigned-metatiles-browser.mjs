@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {readSourceZip} from '../dist/source-archive.js';import {sourceMetatileFixture} from './synthetic-source-metatile-banks.mjs';
+const files=new Map([...sourceMetatileFixture()].map(([p,b])=>[p,Buffer.from(b)])),runtime=process.env.MAP_STUDIO_QA_RUNTIME;const {chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright');
+const root=path.resolve('dist');
+const server=http.createServer((req,res)=>{
+ const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
+ if(name==='fixture.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify([...files].map(([k,v])=>[k,v.toString('base64')])));}
+ if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');return res.end('null');}
+ const file=path.resolve(root,name);
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end();}
+ res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream');
+ const bytes=fs.readFileSync(file);res.end(name==='app.js'?bytes.toString()+'\nglobalThis.__warpQA={source:()=>sourceTools,project:()=>project,persist,undo,redo};':bytes);
+});
+const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'pb-warp-'));
+let browser;
+try{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:[...(process.env.MAP_STUDIO_SINGLE_PROCESS==='1'||process.env.MAP_STUDIO_CHROMIUM==='/tmp/chromium'?['--single-process']:[]),'--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const page=await browser.newPage({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ page.on('pageerror',e=>console.error(e));
+ page.on("requestfailed",r=>console.log("request failed",r.url(),r.failure()));page.on("console",m=>{if(m.type()==="error")console.log(m.text());});
+ console.log("Browser launched.");
+ await page.goto('http://127.0.0.1:'+server.address().port);
+ try{await page.waitForFunction(()=>globalThis.__warpQA&&document.querySelector('#loading')?.hidden,{},{timeout:18000});}catch(e){console.log((await page.locator("body").innerText()).slice(0,1200));throw e;}
+ await page.locator('#closeDialog').click();
+ await page.evaluate(async()=>{
+   const entries=await (await fetch('/fixture.json')).json();
+   await __warpQA.source().attach(new Map(entries.map(([p,b])=>[p,Uint8Array.from(atob(b),c=>c.charCodeAt(0))])),'Synthetic assigned metatile banks');
+   await __warpQA.source().open('maps');
+ });
+
+ await page.locator('#sourceMapPick').selectOption('EarlyTown');
+ assert.match(await page.locator('#sourceMetatileAvailability').innerText(),/secondary starts at 640/);
+ await page.locator('#sourceMapTile').selectOption('13');
+ assert.match(await page.locator('#sourceMapTile option:checked').innerText(),/unused/);
+ await page.locator('#sourceMapCellApply').click();
+ await page.locator('#sourceMapX').fill('1');await page.locator('#sourceMapX').dispatchEvent('change');
+ await page.locator('#sourceMapTile').selectOption('642');await page.locator('#sourceMapCellApply').click();
+ fs.mkdirSync(process.env.MAP_STUDIO_SCREENSHOTS||scratch,{recursive:true});await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS||scratch,'source-unused-metatile-mobile.png')});
+ await page.locator('#sourceMapQueue').click();
+ const cells=()=>page.evaluate(()=>__warpQA.project().sourceEngine.mapEdits?.[0]?.cells??[]);
+ assert.deepEqual(await cells(),[{at:0,before:0x3001,after:0x300d},{at:1,before:0x3002,after:0x3282}]);
+ await page.evaluate(()=>__warpQA.undo());assert.deepEqual(await cells(),[]);
+ await page.evaluate(()=>__warpQA.redo());assert.equal((await cells()).length,2);
+ await page.evaluate(()=>__warpQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__warpQA&&document.querySelector('#loading')?.hidden,{},{timeout:18000});
+ assert.equal((await cells()).length,2);
+ await page.evaluate(()=>__warpQA.source().open('maps'));await page.locator('#sourceMapPick').selectOption('EmeraldTown');
+ assert.match(await page.locator('#sourceMetatileAvailability').innerText(),/secondary starts at 512/);
+ assert.equal(await page.locator('#sourceMapTile option[value="640"]').count(),0);
+ assert.equal(await page.locator('#sourceMapTile option[value="514"]').count(),1);
+ await page.evaluate(()=>__warpQA.source().open('build'));const download=page.waitForEvent('download');await page.locator('#sourceExport').click();
+ const zip=await download,result=await readSourceZip(new Uint8Array(fs.readFileSync(await zip.path())));
+ const p='data/layouts/EarlyTown/map.bin';assert.deepEqual([...files].filter(([p,b])=>!b.equals(result.get(p))).map(([p])=>p),[p]);
+ assert.deepEqual([...result.get(p)].slice(0,4),[13,0x30,130,0x32]);
+ console.log('PASS 412x915 actual Source map picker: unused metatile 13 and secondary 642, mixed-layout 640/512 split, invalid ID excluded, undo/redo/cold reopen/source ZIP precise cell words.');
+}finally{await browser?.close();server.close();fs.rmSync(scratch,{recursive:true,force:true});}
