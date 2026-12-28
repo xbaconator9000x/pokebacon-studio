@@ -20,7 +20,19 @@ const WALK_COUNTERS='src/field_control_avatar.c',FIELD_POISON='src/field_poison.
 const POISON_INTERVAL=WALK_COUNTERS+'::POKEBACON_FIELD_POISON_INTERVAL',FRIENDSHIP_INTERVAL=WALK_COUNTERS+'::POKEBACON_WALK_FRIENDSHIP_INTERVAL';
 const OBEDIENCE_LEVELS=[10,30,50,70],OBEDIENCE_IDS=OBEDIENCE_LEVELS.map((_,i)=>BATTLE_UTIL+'::POKEBACON_OBEDIENCE_BADGE_'+(i*2));
 const START_MONEY=NEW_GAME+'::POKEBACON_STARTING_MONEY';
+const DAYCARE='src/daycare.c',DAYCARE_CONSTANTS='include/constants/daycare.h';
+const DAYCARE_OPTIONS=['EGG_PRODUCTION_INTERVAL','EGG_HATCH_INTERVAL','EGG_LOW_CHANCE','EGG_MEDIUM_CHANCE','EGG_HIGH_CHANCE'].map(n=>DAYCARE+'::POKEBACON_'+n);
+const DAYCARE_DEFAULTS=[256,256,20,50,70];
+const daycareLabels=['Egg production check interval (steps)','Egg hatch-cycle interval (steps)','Egg chance: low compatibility (%)','Egg chance: medium compatibility (%)','Egg chance: high compatibility (%)'];
+const daycareDescriptions=[
+ 'Reviewed stock FireRed/Emerald source. Change how often a compatible Day Care pair is checked. The stock first check is at step 255, then every 256 steps. Existing pending eggs and incompatible pairs are unchanged.',
+ 'Reviewed stock FireRed/Emerald source. Change walking steps per egg cycle (1–256). 256 keeps the original 8-bit counter and first check at 255; shorter intervals reset the existing counter. Species egg cycles, Bad Egg checks and Emerald Flame Body/Magma Armor effects stay intact.',
+ 'Chance per production check for the low-compatibility tier. Parent compatibility, egg groups and dialogue remain native. 0 never; 100 always.',
+ 'Chance per production check for the medium-compatibility tier. Parent compatibility, egg groups and dialogue remain native. 0 never; 100 always.',
+ 'Chance per production check for the high-compatibility tier. Parent compatibility, egg groups and dialogue remain native. 0 never; 100 always.'
+];
 const definitions={
+ ...Object.fromEntries(DAYCARE_OPTIONS.map((id,i)=>[id,{id,path:DAYCARE,name:id.split("::")[1],label:daycareLabels[i],category:"Breeding & Day Care",type:"number",min:i<2?1:0,max:i===0?4096:i===1?256:100,locked:false,description:daycareDescriptions[i]}])),
  [POISON_INTERVAL]:{id:POISON_INTERVAL,path:WALK_COUNTERS,name:'POKEBACON_FIELD_POISON_INTERVAL',label:'Overworld poison damage interval (steps)',category:'World & travel',type:'number',min:0,max:255,locked:false,description:'Reviewed FireRed/Emerald source. 0 disables walking poison damage and its screen flash/whiteout trigger without curing the status or changing battles. 1–255 sets eligible steps between native poison ticks. Existing map and movement exclusions remain. Rebuild to apply.'},
  [FRIENDSHIP_INTERVAL]:{id:FRIENDSHIP_INTERVAL,path:WALK_COUNTERS,name:'POKEBACON_WALK_FRIENDSHIP_INTERVAL',label:'Walking friendship interval (steps)',category:'World & travel',type:'number',min:1,max:4096,locked:false,description:'Reviewed FireRed/Emerald source. Sets eligible steps between native party friendship checks; friendship gain, eligibility, held items and all other step-based events retain their native rules. Stock is 128. Rebuild to apply.'},
  ...Object.fromEntries(OBEDIENCE_IDS.map((id,i)=>[id,{id,path:BATTLE_UTIL,name:id.split('::')[1],label:'Traded Pokémon obedience level ('+(i===0?'before second Gym badge':'after Gym badge '+(i*2))+')',category:'Battle & progression',type:'number',min:1,max:100,locked:false,description:'Reviewed stock FireRed/Emerald source. Guaranteed obedience up to this level for traded Pokémon at this badge milestone; above it, native disobedience logic still applies. Set to 100 for unrestricted level. Original trainer, eighth badge, special encounter and battle type rules stay unchanged. Each milestone is independent; choose increasing levels for usual progression. Rebuild to apply.'}])),
@@ -541,7 +553,55 @@ function natureGlobalAnchor(files,engine){
  if(depth!==0||at<0)return null;
  return {original,value,apply:v=>{const out=lines.slice();out[at]=out[at].replace(/(P_SUMMARY_SCREEN_NATURE_COLORS[ \t]+)(TRUE|FALSE)/,(_,prefix)=>prefix+(v?'TRUE':'FALSE'));return out.join('\n');}};
 }
-const anchor=(id,files,engine)=>id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+// Only the reviewed stock functions, compatibility constants and save-layout
+// field are accepted. Reverse all five own changes before fingerprinting so
+// every setting composes independently and resets byte-for-byte.
+function daycareAnchor(files,engine,id){
+ const em=engine==='pokeemerald';if(!em&&engine!=='pokefirered')return null;
+ if(!files.has(DAYCARE_CONSTANTS)||!files.has('include/global.h'))return null;
+ const constants=normal(sourceText(files.get(DAYCARE_CONSTANTS))),global=normal(sourceText(files.get('include/global.h')));
+ if(!/^#ifndef GUARD_DAYCARE_CONSTANTS_H\n#define GUARD_DAYCARE_CONSTANTS_H\n/.test(constants)||!/^#endif \/\/GUARD_DAYCARE_CONSTANTS_H\s*$/m.test(constants)||[...constants.matchAll(/^\s*#\s*(?:if|ifdef|ifndef|elif|else|endif|undef)\b/gm)].length!==2)return null;
+ const constantPins={PARENTS_INCOMPATIBLE:0,PARENTS_LOW_COMPATIBILITY:20,PARENTS_MED_COMPATIBILITY:50,PARENTS_MAX_COMPATIBILITY:70};
+ for(const [name,value] of Object.entries(constantPins)){
+  const rows=[...constants.matchAll(new RegExp('^#define +'+name+' +([0-9]+)[ \t]*$','gm'))];
+  if(rows.length!==1||Number(rows[0][1])!==value||[...constants.matchAll(new RegExp('^[ \t]*#[ \t]*define[ \t]+'+name+'\\b','gm'))].length!==1)return null;
+ }
+ const structures='struct DaycareMon\n{\n    struct BoxPokemon mon;\n    struct '+(em?'DaycareMail':'DayCareMail')+' mail;\n    u32 steps;\n};\n\nstruct DayCare\n{\n    struct DaycareMon mons[DAYCARE_MON_COUNT];\n    '+(em?'u32':'u16')+' offspringPersonality;\n    u8 stepCounter;\n'+(em?'    //u8 padding[3];\n':'')+'};';
+ if(!unique(global,structures))return null;
+ const check=(sig,len,crc)=>{const f=travelBody(files,DAYCARE,sig);return !!f&&bodyFingerprint(f.body,len,crc);};
+ if(!check('static u8 GetDaycareCompatibilityScore(struct DayCare *daycare)',em?2233:2221,em?0x45c56a9c:0x3b5a5add)
+  ||!check('void SetDaycareCompatibilityString(void)',562,0x4476b2ec)
+  ||!check('bool8 ShouldEggHatch(void)',em?89:230,em?0x7d8700d4:0xbff397d5))return null;
+ const a=travelBody(files,DAYCARE,'static bool8 TryProduceOrHatchEgg(struct DayCare *daycare)');if(!a)return null;
+ let stock=a.body,values=[...DAYCARE_DEFAULTS];
+ const oldProduction='(daycare->mons[1].steps & 0xFF) == 0xFF';
+ const production=v=>'(daycare->mons[1].steps % '+v+'u) == ('+v+'u - 1u)';
+ const productionHits=[...stock.matchAll(/\(daycare->mons\[1\]\.steps % ([1-9][0-9]{0,3})u\) == \(([1-9][0-9]{0,3})u - 1u\)/g)];
+ if(productionHits.length){const m=productionHits[0];if(productionHits.length!==1||m[1]!==m[2]||+m[1]>4096||unique(stock,oldProduction))return null;values[0]=+m[1];stock=stock.replace(m[0],oldProduction);}
+ const oldRate='        if (compatibility > (Random() * 100u) / USHRT_MAX)';
+ const rates=vs=>'        u8 chance = compatibility == PARENTS_LOW_COMPATIBILITY ? '+vs[2]+'\n'
+  +'                  : compatibility == PARENTS_MED_COMPATIBILITY ? '+vs[3]+'\n'
+  +'                  : compatibility == PARENTS_MAX_COMPATIBILITY ? '+vs[4]+' : 0;\n'
+  +'        if ((Random() * 100u) / USHRT_MAX < chance || chance == 100)';
+ const rateHits=[...stock.matchAll(/        u8 chance = compatibility == PARENTS_LOW_COMPATIBILITY \? (0|[1-9][0-9]{0,2})\n                  : compatibility == PARENTS_MED_COMPATIBILITY \? (0|[1-9][0-9]{0,2})\n                  : compatibility == PARENTS_MAX_COMPATIBILITY \? (0|[1-9][0-9]{0,2}) : 0;\n        if \(\(Random\(\) \* 100u\) \/ USHRT_MAX < chance \|\| chance == 100\)/g)];
+ if(rateHits.length){const m=rateHits[0];if(rateHits.length!==1||m.slice(1).some(v=>+v>100)||unique(stock,oldRate))return null;values.splice(2,3,...m.slice(1).map(Number));stock=stock.replace(m[0],oldRate);}
+ const oldHatch='    if (++daycare->stepCounter == 255)\n    {';
+ const hatch=v=>'    if ((u16)daycare->stepCounter + 1 >= '+v+')\n    {\n        daycare->stepCounter = 0; // PokeBacon: custom hatch interval';
+ const tail='    }\n\n    return FALSE;'+(em?'':' // no hatching');
+ const customTail='    }\n    else\n        daycare->stepCounter++; // PokeBacon: count each walking step\n\n    return FALSE;'+(em?'':' // no hatching');
+ const hatchHits=[...stock.matchAll(/    if \(\(u16\)daycare->stepCounter \+ 1 >= ([1-9][0-9]{0,2})\)\n    \{\n        daycare->stepCounter = 0; \/\/ PokeBacon: custom hatch interval/g)];
+ if(hatchHits.length){const m=hatchHits[0];if(hatchHits.length!==1||+m[1]>255||!unique(stock,customTail)||unique(stock,oldHatch))return null;values[1]=+m[1];stock=stock.replace(m[0],oldHatch).replace(customTail,tail);}
+ if(!bodyFingerprint(stock,em?1505:1359,em?0xc0952112:0xc017b4bf)||![oldProduction,oldRate,oldHatch,tail].every(x=>unique(stock,x)))return null;
+ const ix=DAYCARE_OPTIONS.indexOf(id),fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original:a.original,value:values[ix],originalPart:fmt(a.body),replacement:v=>{
+  const next=values.slice();next[ix]=v;let code=stock;
+  if(next[0]!==256)code=code.replace(oldProduction,production(next[0]));
+  if(next[1]!==256)code=code.replace(oldHatch,hatch(next[1])).replace(tail,customTail);
+  if(next.slice(2).some((n,i)=>n!==DAYCARE_DEFAULTS[i+2]))code=code.replace(oldRate,rates(next));
+  return fmt(code);
+ }};
+}
+const anchor=(id,files,engine)=>DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{

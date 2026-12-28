@@ -4011,7 +4011,8 @@
         "compile-time define",
         "runtime flag",
         "conflict",
-        "locked structural macro"
+        "locked structural macro",
+        "Day Care egg production and hatch-cycle intervals and three compatibility-tier chances"
       ],
       "references": [
         "hma",
@@ -4036,7 +4037,9 @@
         "tests/source-safari-admission.test.js",
         "tests/source-running-options.test.js",
         "tests/source-progression-options.test.js",
-        "tests/source-walking-options.test.js"
+        "tests/source-walking-options.test.js",
+        "tests/source-daycare-options.test.js",
+        "scripts/test-source-daycare-options-mobile.mjs"
       ],
       "dependencies": [
         "REL"

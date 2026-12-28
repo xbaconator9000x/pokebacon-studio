@@ -20,3 +20,5 @@ source UI for both FireRed and Emerald. This is CI infrastructure, not an app
 network permission or bundled game data. Its focused source and C harness
 tests passed with all eight exact components, zero skips. Hosted browser
 acceptance of the new job remains pending; not a full native gameplay test.
+
+Follow-up: exact draft a3e5594ccf5847f6f0dfb4483b0508a80ff1b6f0 hosted QA run 52228928431 verified both reviewed native-counter source profiles in the actual mobile editor, including rotation, cold reopen and ZIP reimport; the 8 exact component and host C tests passed without skips. Native gameplay is still unverified.
