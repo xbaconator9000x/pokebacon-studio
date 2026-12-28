@@ -20,6 +20,8 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parent.parent
     report = json.loads((root / 'studio/source-report.json').read_text())
+    if (root / 'include/constants/pikayellow_campaign.h').is_file() or report.get('customCampaignBuild'):
+        raise SystemExit('This combined campaign needs BUILD=pikayellow CURATED_DEX=1 and reviewed custom tools. The generic Studio build helper cannot build it safely.')
     cfru = report['engine'] in ('cfru', 'shiny')
     hns = report.get('sourceProfile') == 'heart-soul-2.0.6'
     if hns and (report['engine'] != 'pokeemerald' or
