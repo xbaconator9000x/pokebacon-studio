@@ -22,6 +22,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
+- [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -342,6 +343,22 @@ For Yellow Heart & Soul, I want Oak to release Pikachu in the introduction rathe
 
 - This control appears only on reviewed source versions. A compiled ROM workflow is different.
 - The custom Yellow Heart & Soul build target is not yet supported by the in-app compiler, so this example verifies the source edit and export, not a playable ROM. The original Yellow voice clip is a separate cry edit.
+
+## Replace a Pokémon’s cry from source
+<a id="yellow-cry"></a>
+
+For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the game, including Oak’s introduction.
+
+**Why it works this way.** Changing the native cry WAV keeps the game’s own cry system. A cry slot may be used by multiple forms, so check the shared list first.
+
+1. Open Engine & source → Tools, search for cry, and choose Pokémon cries. Search for the Pokémon.
+2. Preview the original, then Import WAV (mono/stereo 8 or 16-bit PCM, up to 3 seconds). Preview or adjust the clip, and Apply audio edits if needed.
+3. Check whether forms share the cry slot, confirm if required, and Queue cry replacement.
+4. Under Review & build, verify the WAV path and Export source project ZIP. Back up the editable project and reopen it to verify Replacement queued.
+5. For the screenshots and a more detailed walkthrough, see https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-cry
+
+- The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
+- The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>

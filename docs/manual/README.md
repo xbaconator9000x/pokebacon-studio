@@ -32,6 +32,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
 - **Part 5. Source, playtest and export**
   - [Source projects and building on the phone](#source-build)
   - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
+  - [Yellow Heart & Soul: change a Pokémon’s cry](#yellow-cry)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
 - **Part 6. When things go wrong, and one full walkthrough**
@@ -686,6 +687,42 @@ I’m using Yellow Heart & Soul as a real example of how to develop a ROM hack i
 > Yellow Heart & Soul has a custom build target. Studio can import and export this source, but the in-app compiler doesn’t yet support the combined campaign’s custom map and generator tools. Don’t build it as stock Heart & Soul.
 >
 > I verified the source export and reopened the same project. Only the intended species line changed in this example. That’s not the same as an in-game test. Native compilation, the replacement voice clip and the scripted catch are separate steps.
+
+## Yellow Heart & Soul: change a Pokémon’s cry
+<a id="yellow-cry"></a>
+
+Now that Oak releases Pikachu in the introduction, I want it to use the cry from Pokémon Yellow. I’m going to replace the cry itself rather than add a sound effect to that one scene. That way, Pikachu can use the new cry elsewhere as well.
+
+**Why it works this way.** A number of Pokémon and forms can use the same cry slot. You want to check which ones will be affected before making the change. Replacing the sample isn’t the same thing as changing how the engine pitches it in battle.
+
+![Find the cry editor](../../dist/manual-img/yellow-01-cry-tools.png)
+*Search for cry in the Engine & source tools.*
+
+![Import the replacement cry](../../dist/manual-img/yellow-03-cry-import.png)
+*The waveform is a preview. It hasn’t been queued yet.*
+
+![Confirm a shared cry and queue it](../../dist/manual-img/yellow-04-cry-confirm.png)
+*Check the list of Pokémon and forms before replacing the whole slot.*
+
+![Review the source edits](../../dist/manual-img/yellow-06-cry-review.png)
+*The cry WAV and the introduction species change are listed separately.*
+
+![Check the queued replacement](../../dist/manual-img/yellow-07-cry-reopened.png)
+*The replacement is still there when the project is reopened.*
+
+1. Open your source project, then go to Engine & source → Tools. Search for cry and select Pokémon cries.
+2. Search for the Pokémon you want to edit. Select Pikachu · CRY_PIKACHU in this example. Check the source path and the list of forms sharing that cry.
+3. Tap Preview to listen to the original. Choose Import WAV and select a short recording or an audio clip you have permission to use. Studio accepts mono or stereo 8/16-bit PCM WAV files up to 3 seconds, and converts them to mono at 10,512 Hz for this source profile.
+4. You can preview the imported clip, trim it, change its gain or pitch, reverse it or normalise its volume. Tap Apply audio edits if you adjust those settings. For this example I’m preserving the original clip without further effects. The imported preview is not saved as a source edit yet.
+5. If other forms share that slot, check the list and tick the confirmation to replace the whole shared cry. Tap Queue cry replacement.
+6. Open Review & build. In this example the file I’m changing is sound/direct_sound_samples/cries/pikachu.wav. The earlier intro Pokémon change should still be listed too. Export source project ZIP, and keep an editable project backup.
+7. Reopen the project, find Pikachu again and check that it says Replacement queued. On a supported build, rebuild and test the cry in the game.
+
+> This example uses a reviewed Heart & Soul-derived source project. Compiled ROM cries have a separate workflow.
+>
+> I verified that Studio exported the intended WAV and kept the earlier intro edit, then reopened the project to check the replacement. The custom Yellow Heart & Soul compiler target isn’t supported in the app yet, so this isn’t an in-game audio test.
+>
+> If you choose Restore original cry, review that change before you export. The original source ZIP remains available separately.
 
 ## Playtesting
 <a id="playtest"></a>
