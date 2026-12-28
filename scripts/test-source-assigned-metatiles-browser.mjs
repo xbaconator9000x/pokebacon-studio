@@ -33,7 +33,7 @@ try{
  await page.locator('#sourceMapTile').selectOption('13');
  assert.match(await page.locator('#sourceMapTile option:checked').innerText(),/unused/);
  await page.locator('#sourceMapCellApply').click();
- await page.locator('#sourceMapX').fill('1');await page.locator('#sourceMapX').dispatchEvent('change');
+ await page.locator('#sourceMapGrid').click({position:{x:36,y:12}});assert.equal(await page.locator('#sourceMapX').inputValue(),'1');
  await page.locator('#sourceMapTile').selectOption('642');await page.locator('#sourceMapCellApply').click();
  fs.mkdirSync(process.env.MAP_STUDIO_SCREENSHOTS||scratch,{recursive:true});await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS||scratch,'source-unused-metatile-mobile.png')});
  await page.locator('#sourceMapQueue').click();
