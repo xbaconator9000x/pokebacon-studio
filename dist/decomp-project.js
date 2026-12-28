@@ -610,7 +610,7 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
  if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate)return null;validateSourceMapEdits({mapEdits:[e]});return e;
 }
 export function applySourceMapEdits(files,settings){
- validateSourceMapEdits(settings);if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
+ validateSourceMapEdits(settings);files=applySourceLayerClones(files,settings);if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
  const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map(),objectAdds=new Map();
  const warpWrites=new Map(),warpKey=(name,i)=>name+':'+i;
  for(const e of settings.mapEdits)for(const w of e.warpDestinations??[]){
@@ -1017,6 +1017,63 @@ export function sourceTilesetMetatiles(files,name){
 // Count native map and border cells using the verified bank's identity, not
 // a globally ambiguous metatile number. Include standalone layouts and
 // shared physical files once in totals, while listing each layout's owners.
+// Safe source-bank append: duplicate the eight native graphic words, retaining
+// every non-layer bit. Existing metatiles (and other maps) remain unchanged.
+function sourceLayerBank(files,name,id){
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index),choices=mapMetatileChoices(files,m,index),paths=index.paths;
+ if(!choices.verified||!choices.ids.includes(id)||m.owners.length!==1||[...index.layouts.values()].filter(l=>l.blockdata_filepath===m.blockdata).length!==1)mapError('Choose a verified metatile on an independent source map.');
+ const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),total=directDefine(defs,'NUM_METATILES_TOTAL'),base=directDefine(defs,'NUM_METATILES_IN_PRIMARY'),emerald=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD');
+ const secondary=id>=choices.split,kind=secondary?'secondary':'primary',label=secondary?m.secondaryTileset:m.primaryTileset;
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),decl=fileText(files,mp),bank=h.get(label);
+ if(!bank||bank.secondary!==secondary||total!==1024)mapError('Unverified source bank capacity.');
+ const aliases=[...h].filter(([,v])=>v.tiles===bank.tiles||v.attrs===bank.attrs);
+ if(aliases.some(([,v])=>v.secondary!==secondary||v.tiles!==bank.tiles||v.attrs!==bank.attrs))mapError('Partial native bank alias requires manual review.');
+ const names=new Set(aliases.map(([n])=>n)),tilePath=bvdPath(decl,bank.tiles,16),tiles=files.get(tilePath),count=tiles.length/16;
+ let attrPath,width,attributes;
+ for(const w of [16,32])try{const p=bvdPath(decl,bank.attrs,w),a=files.get(p);if(a instanceof Uint8Array&&a.length===count*(w/8)){if(attributes)mapError('Ambiguous native bank attributes.');attributes=a;attrPath=p;width=w/8;}}catch(e){if(e.message.includes('Ambiguous'))throw e;}
+ if(!attributes||!int(count,1,1024)||!int(id-(secondary?choices.split:0),0,count-1))mapError('Unverified native bank geometry.');
+ const mixed=int(emerald,1,1023)&&emerald!==base,offset=secondary?choices.split:0,capacity=secondary?total-choices.split:choices.split,layout=index.layouts.get(m.layout);
+ const field=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),runtime=fileText(files,'src/fieldmap.c');
+ if(mixed){
+  if(layout.layout_version!=='frlg'||width!==2||label!=='gTileset_Lab_Frlg'||!secondary||directDefine(field,'METATILE_ATTR_LAYER_MASK')!==0xf000||!runtime.includes('gMapHeader.mapLayout->secondaryTileset == &gTileset_Lab_Frlg')||!runtime.includes('attribute = attributes[metatile]')||!runtime.includes('METATILE_ATTR_LAYER_SHIFT_FRLG - METATILE_ATTR_LAYER_SHIFT'))mapError('This mixed-layout bank needs reviewed attribute decoding before layer copies can be made.');
+ }else{const p=bvdProfile(files,paths);if(p.width!==width||p.split!==choices.split)mapError('Unverified native attribute packing.');}
+ // No owner of this physical bank may assign new IDs to a different range, or
+ // already refer to an out-of-range metatile. A missing/ambiguous layout fails closed.
+ for(const l of index.layouts.values()){
+  if(!names.has(secondary?l.secondary_tileset:l.primary_tileset))continue;
+  const split=mixed?(l.layout_version==='emerald'?emerald:['hns','frlg'].includes(l.layout_version)?base:null):choices.split;
+  if(split!==choices.split)mapError('Bank owners disagree on metatile range.');
+  for(const [p,n] of [[l.blockdata_filepath,l.width*l.height],[l.border_filepath,(l.border_width??2)*(l.border_height??2)]]){
+   if(!p||!int(n,1,CELLS_MAX)||files.get(p)?.length!==n*2)mapError('Missing or ambiguous shared-bank map geometry.');
+   const b=files.get(p);
+   for(let i=0;i<b.length;i+=2){const id=blockMetatile(b[i]|b[i+1]<<8);if(id>=offset+count&&id<offset+capacity)mapError('Existing map refers beyond this source bank. Repair invalid IDs before appending.');}
+  }
+ }
+ return {name,id,kind,label,tilePath,attrPath,tiles,attributes,width,count,offset,capacity};
+}
+export function sourceLayerCloneCandidate(files,name,id,layer){
+ if(!pathName(name)||!int(id,0,1023)||!int(layer,0,2))mapError('Choose a native tile and supported drawing layer.');
+ const b=sourceLayerBank(files,name,id),i=id-b.offset,shift=b.width===4?29:12,mask=b.width===4?0x60000000:0xf000,a=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),raw=j=>b.width===4?a.getUint32(j*4,true):a.getUint16(j*2,true),before=raw(i),after=((before&~mask)|(layer<<shift))>>>0,art=b.tiles.subarray(i*16,i*16+16);
+ for(let j=0;j<b.count;j++)if(raw(j)===after&&sameArray(b.tiles.subarray(j*16,j*16+16),art))return {id:b.offset+j,edit:null};
+ if(b.count>=b.capacity)mapError('No unused end-of-bank space for a new tile.');
+ return {id:b.offset+b.count,edit:{name,id,layer,newId:b.offset+b.count,label:b.label,tilePath:b.tilePath,attrPath:b.attrPath,tilesCrc:crc32(b.tiles),attrsCrc:crc32(b.attributes)}};
+}
+export function validateSourceLayerClones(s){
+ const edits=s?.sourceLayerClones;if(edits===undefined)return;
+ if(!Array.isArray(edits)||edits.length>128)mapError('Too many pending safe layer copies; export this batch first.');
+ for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!int(e.layer,0,2)||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath))mapError('Export raw BVD replacements and safe layer copies separately.');}
+}
+export function applySourceLayerClones(files,s){
+ validateSourceLayerClones(s);if(!s.sourceLayerClones?.length)return files;
+ const next=new Map(files);
+ for(const e of s.sourceLayerClones){
+  const result=sourceLayerCloneCandidate(next,e.name,e.id,e.layer);if(!result.edit||Object.keys(result.edit).some(k=>result.edit[k]!==e[k])||Object.keys(e).length!==Object.keys(result.edit).length)mapError('Original source bank or layer-copy identity changed. Reattach and review.');
+  const b=sourceLayerBank(next,e.name,e.id),local=e.id-b.offset,tiles=new Uint8Array(b.tiles.length+16),attrs=new Uint8Array(b.attributes.length+b.width);tiles.set(b.tiles);tiles.set(b.tiles.subarray(local*16,local*16+16),b.tiles.length);attrs.set(b.attributes);
+  const d=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),v=new DataView(attrs.buffer),shift=b.width===4?29:12,mask=b.width===4?0x60000000:0xf000,raw=b.width===4?d.getUint32(local*4,true):d.getUint16(local*2,true),after=((raw&~mask)|(e.layer<<shift))>>>0;
+  if(b.width===4)v.setUint32(b.attributes.length,after,true);else v.setUint16(b.attributes.length,after,true);next.set(b.tilePath,tiles);next.set(b.attrPath,attrs);
+ }
+ return next;
+}
 export function sourceMetatileUsage(files,name,kind,localId){
  const index=sourceMapIndex(files),bank=sourceTilesetMetatiles(files,name).banks.find(b=>b.kind===kind);
  if(!bank||!int(localId,0,bank.count-1))bvdError('Choose a verified bank and metatile index.');
