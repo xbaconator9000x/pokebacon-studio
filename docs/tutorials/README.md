@@ -21,6 +21,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Show IVs and EVs in Pokémon Summary](#iv-ev-summary) (4 min)
 - [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
+- [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -326,6 +327,21 @@ These switches change compatible pokefirered source. They do not modify a loaded
 
 - The source Features screen also recognises compatible FireRed and Emerald Safari step limits, and compatible Emerald simplified fishing and National Mode. Source changes require rebuilding; source text export and reset are checked, but native playthroughs of these new source recipes are not yet verified.
 - National Mode does not hand out an early Pokédex or add species. The clock only drives Eevee’s day/night friendship evolutions. It does not change lighting or timed encounters and does not use phone time. The options are not available on unsupported source projects.
+
+## Change the Pokémon in Professor Oak’s introduction
+<a id="yellow-intro"></a>
+
+For Yellow Heart & Soul, I want Oak to release Pikachu in the introduction rather than Nidoran. Here’s how to do that from source.
+
+**Why it works this way.** The Pokémon released in the opening and your actual starter are two separate things. Studio queues a reviewed source change and keeps the original source intact.
+
+1. Create or open your Studio project. Open Engine & source and choose Import ZIP to attach the source project.
+2. Under Features, find Intro Pokémon. Select Pikachu (or another supported Pokémon). It will use that Pokémon’s native cry.
+3. Tap Review & build, check the intended change to src/oak_speech.c, then Export source project ZIP. Keep an original source backup and an editable project backup as well.
+4. Reopen the project and check the selection is still there. For the screenshots and more detail, see the Yellow Heart & Soul chapter in the training manual: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-intro
+
+- This control appears only on reviewed source versions. A compiled ROM workflow is different.
+- The custom Yellow Heart & Soul build target is not yet supported by the in-app compiler, so this example verifies the source edit and export, not a playable ROM. The original Yellow voice clip is a separate cry edit.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>

@@ -73,3 +73,4 @@ CORE.push('./hma-engine-count.js','./hma-engine-manifest.js','./hma-hex-navigati
 CORE.push('./source-wild-encounters.js','./source-wild-encounters-ui.js','./source-wild-weights.js','./encounter-avatars.js','./encounter-ui.css','./source-tool-navigation.js','./source-tools.css');
 
 CORE.push('./source-bg-events.js','./source-bg-event-ui.js');
+CORE.push('./manual-img/yellow-01-new-project.png','./manual-img/yellow-02-source-workspace.png','./manual-img/yellow-03-import-source.png','./manual-img/yellow-04-intro-before.png','./manual-img/yellow-05-intro-pikachu.png','./manual-img/yellow-06-review.png','./manual-img/yellow-07-reopened.png');

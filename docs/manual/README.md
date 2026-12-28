@@ -31,6 +31,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Music](#music)
 - **Part 5. Source, playtest and export**
   - [Source projects and building on the phone](#source-build)
+  - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
 - **Part 6. When things go wrong, and one full walkthrough**
@@ -644,6 +645,47 @@ Use this route for big hacks, or when you want everything kept in the files the 
 > The Android app can only download the compiler and starter builds, and only from the published page.
 >
 > Create expanded FireRed ROM (same screen) makes a separate ROM from a clean FireRed USA 1.0 with the Expanded FireRed pack. Start a new game for its save layout.
+
+## Yellow Heart & Soul: import source and change Oak’s intro Pokémon
+<a id="yellow-intro"></a>
+
+I’m using Yellow Heart & Soul as a real example of how to develop a ROM hack in Studio. It’s a combined FireRed and Heart & Soul source project, so the first thing I want to do is attach that source, and then replace the Pokémon that Oak releases during the introduction.
+
+**Why it works this way.** A source project is different to a normal .gba. Studio queues the changes you make and can export a new source ZIP, so you still have the original source if anything goes wrong. These controls are only available for reviewed source projects.
+
+![Start a project](../../dist/manual-img/yellow-01-new-project.png)
+*Give your hack its own project.*
+
+![Engine & source in Workspaces](../../dist/manual-img/yellow-02-source-workspace.png)
+*Scroll down to Engine & source.*
+
+![Attach a source ZIP](../../dist/manual-img/yellow-03-import-source.png)
+*Import ZIP attaches the game source, not a finished ROM.*
+
+![Intro Pokémon before the edit](../../dist/manual-img/yellow-04-intro-before.png)
+*Yellow Heart & Soul originally has female Nidoran in the FireRed-style introduction.*
+
+![Intro Pokémon changed to Pikachu](../../dist/manual-img/yellow-05-intro-pikachu.png)
+*Pikachu is now selected. This is a source edit, not a starter change.*
+
+![Review the source change](../../dist/manual-img/yellow-06-review.png)
+*Review & build shows the one changed file and explains the custom build limitation.*
+
+![Pikachu remains selected](../../dist/manual-img/yellow-07-reopened.png)
+*Reopen the project and check the selection is still there.*
+
+1. Open Workspaces, choose New project, enter a name and tap Create project. Your old project stays in Saved projects.
+2. Tap the workspace button and scroll down to Engine & source. Choose Import ZIP and select your source project ZIP. The Import project option on the main screen is for .pokebacon.json backups, not source ZIPs. You don’t need to extract the source by hand.
+3. Wait for the file count to appear at the bottom of Features. In this example I have 37,186 source files.
+4. Look for Intro Pokémon under Features. Choose a Pokémon from the dropdown. I’m changing Nidoran to Pikachu. This is the Pokémon Oak releases in the opening, not the Pokémon you receive as your starter later. It uses the selected Pokémon’s native cry.
+5. Tap Review & build. For this change it should show one file: src/oak_speech.c. Choose Export source project ZIP to keep a copy of your changes, or Back up original source ZIP for the unchanged source.
+6. Back up your editable PokéBacon project too. Reopen the project and go back to Engine & source → Features to check that Pikachu is still selected.
+
+> If Intro Pokémon isn’t available, your source or app version may not support that setting. The app won’t guess where to write it.
+>
+> Yellow Heart & Soul has a custom build target. Studio can import and export this source, but the in-app compiler doesn’t yet support the combined campaign’s custom map and generator tools. Don’t build it as stock Heart & Soul.
+>
+> I verified the source export and reopened the same project. Only the intended species line changed in this example. That’s not the same as an in-game test. Native compilation, the replacement voice clip and the scripted catch are separate steps.
 
 ## Playtesting
 <a id="playtest"></a>
