@@ -41,7 +41,8 @@
       "testEvidence": [
         "tests/rom.test.js",
         "tests/authority-guards.mjs",
-        "tests/platform-lifecycle.test.js"
+        "tests/platform-lifecycle.test.js",
+        "tests/source-attachment-recovery.test.js"
       ],
       "dependencies": [
         "REL"
@@ -62,7 +63,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " Source archive import/recovery guards exact bytes and project ownership; separate original ZIP backup restores editable project source identity. Combined stock/Expansion source-component features and maps, undo/redo, ZIP/reimport and old-format restore verified; actual mobile and native gameplay not verified. See SOURCE_ATTACHMENT_RECOVERY.md."
     },
     {
       "id": "REL02",
@@ -2233,13 +2235,16 @@
         "dist/npc-picker.js",
         "dist/rom-npc-profile.js",
         "dist/event-model.js",
-        "dist/game-edits.js"
+        "dist/game-edits.js",
+        "dist/source-gameplay-options.js"
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
         "tests/game-data-capabilities.test.js",
         "tests/rom-items.test.js",
-        "tests/field.test.js"
+        "tests/field.test.js",
+        "tests/source-fishing-options.test.js",
+        "tests/source-repel-options.test.js"
       ],
       "dependencies": [
         "EVT"
@@ -2260,7 +2265,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "EVT"
+      "backlogGroup": "EVT",
+      "implementationNotes": "28 Dec: reviewed stock FireRed/Emerald rod-specific bite odds and reaction windows; Emerald separate lead ability bonus. Exact source transformations and extracted native C harness tested, mobile hosted acceptance pending. See SOURCE_FISHING_OPTIONS.md. Fishing mobile hosted acceptance subsequently passed. Repel durations (native fallback or up to 65535 steps), all-level native predicate toggle; exact source ZIP and C harness passed, hosted pending. See SOURCE_REPEL_OPTIONS.md. No native gameplay claim."
     },
     {
       "id": "NPC05",
@@ -2767,18 +2773,21 @@
         "cfru"
       ],
       "whyNeeded": "Prefer data-level transforms with preview and one authoritative writer.",
-      "status": "missing",
+      "status": "partial",
       "sourceEvidence": [
         "dist/game-data.js",
         "dist/game-edits.js",
         "dist/creature-model.js",
         "dist/expanded-form-native.js",
-        "dist/ability-native.js"
+        "dist/ability-native.js",
+        "dist/source-evolutions.js",
+        "dist/source-evolutions-ui.js"
       ],
       "testEvidence": [
         "tests/learnset-tools.test.js",
         "tests/creature-import.test.js",
-        "tests/sprite-workbench.test.js"
+        "tests/sprite-workbench.test.js",
+        "tests/source-evolutions.test.js"
       ],
       "dependencies": [
         "REL"
@@ -2793,13 +2802,14 @@
         "Complete applicable Import → Inspect → Edit → Save → Reopen → Export → Execute → Reimport → Validate checks; keep unsupported bytes unchanged."
       ],
       "verification": {
-        "implemented": false,
-        "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
+        "implemented": true,
+        "tested": "Reviewed stock evolution table editing, exact source ZIP reimport, extracted compiled C table, cycle and invalid rule refusals. Mobile hosted pending; broader bulk/where-used work not complete.",
         "integrated": "PR branch only; latest delivered APK source not reconciled.",
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": "28 Dec: reviewed stock FireRed/Emerald source evolution table editor with 386 Pokémon, add/edit/remove up to five supported rules, explicit unsupported/special rows, cycle and ambiguous duplicate checks, source ZIP and host C table compilation. Hosted mobile pending. Bulk rules and where-used remain open. See SOURCE_EVOLUTIONS.md."
     },
     {
       "id": "ITM01",
@@ -3025,6 +3035,7 @@
       "status": "partial",
       "sourceEvidence": [
         "dist/item-maker.js",
+        "dist/source-gameplay-options.js",
         "dist/authoring-native.js",
         "dist/rom-items.js",
         "dist/shattered-adapter.js",
@@ -3032,6 +3043,7 @@
       ],
       "testEvidence": [
         "tests/rom-items.test.js",
+        "tests/source-economy-options.test.js",
         "tests/scene-item-award.test.js"
       ],
       "dependencies": [
@@ -3053,7 +3065,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": "28 Dec: stock source trainer prize scaling and engine-specific Whiteout money loss control, exact source ZIP and extracted C harness verified; hosted mobile pending. See SOURCE_ECONOMY_OPTIONS.md. General economy/ownership workflow still partial."
     },
     {
       "id": "ART01",
@@ -3338,7 +3351,8 @@
         "15 opaque colours",
         "normal/shiny",
         "RGB5",
-        "shared palette"
+        "shared palette",
+        "relative multi-swatch hue, tint, brightness and global contrast"
       ],
       "references": [
         "pixelorama",
@@ -3350,6 +3364,7 @@
       "sourceEvidence": [
         "dist/sprite-workbench.js",
         "dist/sprite-ui.js",
+        "dist/colour-picker.js",
         "dist/native-sprites.js",
         "dist/native-palette-pair.js",
         "dist/sprite-png.js"
@@ -3357,7 +3372,9 @@
       "testEvidence": [
         "tests/sprite-workbench.test.js",
         "tests/sprite-reference-validation.test.js",
-        "tests/palette-conversion.test.js"
+        "tests/palette-conversion.test.js",
+        "tests/relative-palette.test.js",
+        "scripts/test-relative-palette-browser.mjs"
       ],
       "dependencies": [
         "REL"
@@ -4005,7 +4022,8 @@
         "compile-time define",
         "runtime flag",
         "conflict",
-        "locked structural macro"
+        "locked structural macro",
+        "Day Care egg production and hatch-cycle intervals and three compatibility-tier chances"
       ],
       "references": [
         "hma",
@@ -4028,7 +4046,11 @@
         "tests/game-tools.test.js",
         "tests/source-project.test.js",
         "tests/source-safari-admission.test.js",
-        "tests/source-running-options.test.js"
+        "tests/source-running-options.test.js",
+        "tests/source-progression-options.test.js",
+        "tests/source-walking-options.test.js",
+        "tests/source-daycare-options.test.js",
+        "scripts/test-source-daycare-options-mobile.mjs"
       ],
       "dependencies": [
         "REL"
@@ -4050,7 +4072,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": "Reviewed FireRed source Safari admission price and ball count keep native entry and receipt consistent; exact component ZIP and actual mobile app roundtrip, no native gameplay. See SAFARI_ADMISSION_SOURCE_DEV.md. FireRed/Emerald stock-style indoor running and pre-shoes movement controls are independently selectable with actual mobile/source ZIP verification; no native gameplay. See RUNNING_SOURCE_DEV.md."
+      "implementationNotes": "Reviewed FireRed source Safari admission price and ball count keep native entry and receipt consistent; exact component ZIP and actual mobile app roundtrip, no native gameplay. See SAFARI_ADMISSION_SOURCE_DEV.md. FireRed/Emerald stock-style indoor running and pre-shoes movement controls are independently selectable with actual mobile/source ZIP verification; no native gameplay. See RUNNING_SOURCE_DEV.md. Stock FireRed/Emerald source: traded Pokémon badge obedience milestones and initial wallet values, with byte-exact reversal and simultaneous National Mode export/reimport verified. Source component tests only; mobile browser and native gameplay pending. See SOURCE_PROGRESSION_OPTIONS.md. Stock FireRed/Emerald overworld poison tick interval (including disable without cure) and walking friendship interval: exact reviewed source ZIP/readback/reimport and host-compiled native counter functions with mocked effects. No mobile or native gameplay verification. See SOURCE_WALK_COUNTERS.md."
     },
     {
       "id": "UI06",

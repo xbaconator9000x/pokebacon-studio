@@ -18,7 +18,7 @@ export function homeMarkup({esc,project,mapName,current='map',edits=0,rom='',not
 <p class="home-rom">${rom?'ROM open: '+esc(rom):'No ROM open. Your original file is never changed.'}</p>
 <div class="home-groups">${HOME_GROUPS.map(([group,items])=>`<section><h3 class="hub-group">${group}</h3><div class="home-grid">${items.map(card).join('')}</div></section>`).join('')}</div>
 <section id="homeRecent" hidden><h3 class="hub-group">Other recent projects</h3><div class="home-list"></div></section>
-<div class="home-links"><button type="button" id="workspaceProjects">Projects &amp; backups</button><button type="button" id="workspaceNotes">Map notes</button><button type="button" id="workspaceReference">Trace reference</button></div></div>`;
+<div class="home-links"><button type="button" id="workspaceProjects">Projects &amp; backups</button><button type="button" id="workspaceAppearance">Appearance</button><button type="button" id="workspaceNotes">Map notes</button><button type="button" id="workspaceReference">Trace reference</button></div></div>`;
 }
 
 export function recentProjects(all,currentId,limit=3){

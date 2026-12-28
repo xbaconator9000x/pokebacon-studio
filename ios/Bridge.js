@@ -3,6 +3,10 @@
   let busy = false;
   window.NativeBridge = {
     platform: 'ios',
+    setAppTheme(theme) {
+      if (theme !== 'light' && theme !== 'dark') return Promise.resolve();
+      return window.webkit.messageHandlers.studioExport.postMessage({action:'appearance',theme});
+    },
     async exportBlob(blob, name, share = false) {
       if (busy) throw Error('Finish the current export first.');
       if (blob.size > 100 * 1024 * 1024) throw Error('This export is too large. Export individual maps instead.');

@@ -6,6 +6,8 @@ import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Color;
+import android.content.res.Configuration;
+import android.view.View;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -46,6 +48,7 @@ public class MainActivity extends Activity {
     private static final String TOOLS_PATH = "/pokebacon-studio/decomp-build/";
     private static final int PICK_FILE = 110, SAVE_FILE = 111;
     private WebView web;
+    private FrameLayout rootView;
     private final UpdateChecker updateChecker=new UpdateChecker(this);
     private ValueCallback<Uri[]> fileCallback;
     private byte[] pendingBytes;
@@ -65,9 +68,9 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.rgb(24,41,34));
+        rootView = root;
         web = new WebView(this);
-        web.setBackgroundColor(Color.rgb(232,236,230));
+        applyAppearance(systemAppearance());
         root.addView(web,new FrameLayout.LayoutParams(-1,-1));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -198,7 +201,31 @@ public class MainActivity extends Activity {
             Toast.makeText(this,message,Toast.LENGTH_LONG).show();
         });
     }
+    private String systemAppearance(){
+        int night=getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return night==Configuration.UI_MODE_NIGHT_YES?"dark":"light";
+    }
+    private void applyAppearance(String theme){
+        if(!"dark".equals(theme)&&!"light".equals(theme))return;
+        boolean light="light".equals(theme);
+        int colour=light?Color.rgb(244,245,247):Color.rgb(23,24,28);
+        if(rootView!=null)rootView.setBackgroundColor(colour);
+        if(web!=null)web.setBackgroundColor(colour);
+        getWindow().setStatusBarColor(colour);
+        getWindow().setNavigationBarColor(colour);
+        View decor=getWindow().getDecorView();
+        int mask=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        decor.setSystemUiVisibility(light?(decor.getSystemUiVisibility()|mask):(decor.getSystemUiVisibility()&~mask));
+    }
+    @Override public void onConfigurationChanged(Configuration config){
+        super.onConfigurationChanged(config);
+        if(web!=null)web.evaluateJavascript("window.PBAppAppearance && window.PBAppAppearance.refresh()",null);
+    }
     public class Bridge {
+        @JavascriptInterface public String getSystemTheme(){return systemAppearance();}
+        @JavascriptInterface public void setAppTheme(String theme){
+            if("light".equals(theme)||"dark".equals(theme))runOnUiThread(()->applyAppearance(theme));
+        }
         @JavascriptInterface public void checkForUpdates(){updateChecker.check();}
         @JavascriptInterface public void saveFile(String name,String encoded,String type){export(name,encoded,type,false);}
         @JavascriptInterface public void shareFile(String name,String encoded,String type){export(name,encoded,type,true);}

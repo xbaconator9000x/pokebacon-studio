@@ -68,6 +68,8 @@ jobs:
           node scripts/test-release-mobile-browser.mjs
           node scripts/test-sprite-rotation-browser.mjs
           node scripts/test-sprite-selection-browser.mjs
+          node scripts/test-relative-palette-browser.mjs
+          node scripts/test-app-appearance-browser.mjs
           node scripts/test-engine-settings-browser.mjs
       - name: Keep mobile acceptance screenshots
         if: always()
@@ -85,6 +87,50 @@ jobs:
           node scripts/test-music-midi-parts-ui.mjs
           node scripts/test-music-track-style-ui.mjs
           node scripts/test-music-quick-ui.mjs
+  reviewed-gameplay-settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare exact public source components
+        run: node scripts/fetch-reviewed-gameplay-qa.mjs "$RUNNER_TEMP/reviewed-gameplay"
+      - name: Verify reviewed source transforms and walking counter harness
+        env:
+          PB_PROGRESSION_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_WALK_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_DAYCARE_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_ECONOMY_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_GROWTH_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_EVO_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_REPEL_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_FISH_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+        run: node --test tests/source-progression-options.test.js tests/source-walking-options.test.js tests/source-daycare-options.test.js tests/source-fishing-options.test.js tests/source-repel-options.test.js tests/source-evolutions.test.js tests/source-economy-options.test.js tests/source-growth-options.test.js
+      - run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund playwright@1.51.1
+      - name: Exercise actual mobile source controls, rotation and recovery
+        env:
+          MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
+        run: |
+          export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          F="$RUNNER_TEMP/reviewed-gameplay"
+          node scripts/test-source-progression-options-mobile.mjs pokefirered "$F/fr/battle_util.c" "$F/fr/new_game.c"
+          node scripts/test-source-progression-options-mobile.mjs pokeemerald "$F/em/battle_util.c" "$F/em/new_game.c"
+          node scripts/test-source-walking-options-mobile.mjs pokefirered "$F/pokefirered/field_control_avatar.c" "$F/pokefirered/field_poison.c"
+          node scripts/test-source-walking-options-mobile.mjs pokeemerald "$F/pokeemerald/field_control_avatar.c" "$F/pokeemerald/field_poison.c"
+          node scripts/test-source-daycare-options-mobile.mjs pokefirered "$F/pokefirered/daycare.c" "$F/pokefirered/daycare-constants.h" "$F/pokefirered/global.h"
+          node scripts/test-source-daycare-options-mobile.mjs pokeemerald "$F/pokeemerald/daycare.c" "$F/pokeemerald/daycare-constants.h" "$F/pokeemerald/global.h"
+          node scripts/test-source-fishing-options-mobile.mjs pokefirered "$F/pokefirered/field_player_avatar.c"
+          node scripts/test-source-fishing-options-mobile.mjs pokeemerald "$F/pokeemerald/field_player_avatar.c"
+          node scripts/test-source-repel-options-mobile.mjs pokefirered "$F/pokefirered/item_use.c" "$F/pokefirered/wild_encounter.c"
+          node scripts/test-source-repel-options-mobile.mjs pokeemerald "$F/pokeemerald/item_use.c" "$F/pokeemerald/wild_encounter.c"
+          node scripts/test-source-evolutions-mobile.mjs pokefirered "$F/pokefirered/evolution.h" "$F/pokefirered/pokemon.h" "$F/pokefirered/species.h" "$F/pokefirered/items.h" "$F/pokefirered/pokemon.c"
+          node scripts/test-source-evolutions-mobile.mjs pokeemerald "$F/pokeemerald/evolution.h" "$F/pokeemerald/pokemon.h" "$F/pokeemerald/species.h" "$F/pokeemerald/items.h" "$F/pokeemerald/pokemon.c"
+          node scripts/test-source-economy-options-mobile.mjs pokefirered "$F/pokefirered/battle_script_commands.c" "$F/pokefirered/overworld.c" "$F/pokefirered/money.c"
+          node scripts/test-source-economy-options-mobile.mjs pokeemerald "$F/pokeemerald/battle_script_commands.c" "$F/pokeemerald/overworld.c" "$F/pokeemerald/money.c"
+          node scripts/test-source-growth-options-mobile.mjs pokefirered "$F/pokefirered/pokemon.h" "$F/pokefirered/pokemon.c" "$F/pokefirered/pokemon-main.h" "$F/pokefirered/battle_script_commands.c" "$F/pokefirered/battle_controllers.c" "$F/pokefirered/battle_controller_player.c" "$F/pokefirered/battle_controllers.h"
+          node scripts/test-source-growth-options-mobile.mjs pokeemerald "$F/pokeemerald/pokemon.h" "$F/pokeemerald/pokemon.c" "$F/pokeemerald/pokemon-main.h" "$F/pokeemerald/battle_script_commands.c" "$F/pokeemerald/battle_controllers.c" "$F/pokeemerald/battle_controller_player.c" "$F/pokeemerald/battle_controllers.h"
   decomp-toolchain:
     runs-on: ubuntu-latest
     timeout-minutes: 20
