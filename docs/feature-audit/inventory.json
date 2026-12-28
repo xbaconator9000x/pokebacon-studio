@@ -41,7 +41,8 @@
       "testEvidence": [
         "tests/rom.test.js",
         "tests/authority-guards.mjs",
-        "tests/platform-lifecycle.test.js"
+        "tests/platform-lifecycle.test.js",
+        "tests/source-attachment-recovery.test.js"
       ],
       "dependencies": [
         "REL"
@@ -62,7 +63,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " Source archive import/recovery guards exact bytes and project ownership; separate original ZIP backup restores editable project source identity. Combined stock/Expansion source-component features and maps, undo/redo, ZIP/reimport and old-format restore verified; actual mobile and native gameplay not verified. See SOURCE_ATTACHMENT_RECOVERY.md."
     },
     {
       "id": "REL02",
