@@ -8,6 +8,7 @@ const GROUPS=[
   ['heldForms','Held-item forms','Form and type rules linked to held items']]],
  ['Pokémon & artwork',[
   ['species','Import Pokémon','Review and install portable species designs'],
+  ['evolutions','Evolution rules','Edit supported species evolution methods and targets'],
   ['sprites','Sprites','Source artwork and palettes'],
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[
