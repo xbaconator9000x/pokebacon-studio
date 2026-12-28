@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inflateSync} from 'node:zlib';
-import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial} from '../dist/source-catch-tutorial.js';
+import {sourceCatchTutorialProfile,validateSourceCatchTutorial,tutorialSpriteGroups,tutorialSpriteSheet,applySourceCatchTutorial,validateStudioCatchChoreography,studioCatchCutscene} from '../dist/source-catch-tutorial.js';
 const palette=Array.from({length:16},(_,i)=>'#'+(i*0x111111).toString(16).padStart(6,'0'));
 const frames=Array.from({length:4},(_,i)=>Array(4096).fill(i+1));
 const group={id:'test',name:'Test trainer',normal:palette,shiny:palette,views:{back:{width:64,height:64,frames}}};
@@ -30,4 +30,26 @@ test('capture authoring refuses unreviewed engine source and no selection is an 
  assert.equal(sourceCatchTutorialProfile(files,'pokeemerald'),false);assert.equal(sourceCatchTutorialProfile(files,'pokefirered'),false);
  assert.equal(applySourceCatchTutorial(files,files,'pokeemerald',{},project),files);
  assert.throws(()=>applySourceCatchTutorial(files,files,'pokeemerald',settings,project),/exact reviewed/);
+});
+
+test('both capture paths preserve actor separation, explicit rustle and reveal positions, and reviewed lab destination',()=>{
+ const bytes=new Uint8Array(960),cells=new DataView(bytes.buffer);for(let i=0;i<480;i++)cells.setUint16(i*2,0x3001,true);
+ const map={object_events:[{local_id:'LOCALID_PALLET_PROF_OAK',x:10,y:8}]};
+ for(const [side,px,rx] of [['Left',12,13],['Right',13,12]]){
+  const trace=validateStudioCatchChoreography(cells,map,side);
+  assert.deepEqual(trace.find(p=>p.phase==='rustle'),{phase:'rustle',player:[px,3],oak:[rx,1],pikachu:[rx,0],actions:[]});
+  const last=trace.filter(p=>p.phase==='reveal').at(-1);assert.deepEqual(last,{phase:'reveal',player:[px,3],oak:[px,2],pikachu:[rx,2],actions:[side==='Left'?'face_left':'face_right']});
+  for(const p of trace){const active=[p.player,p.oak,p.pikachu].filter(Boolean).map(v=>v.join(','));assert.equal(active.length,new Set(active).size);}
+  assert.deepEqual(trace.at(-1).player,[15,14]);assert.deepEqual(trace.at(-1).oak,[16,14]);assert.equal(trace.at(-1).pikachu,null);
+ }
+ cells.setUint16((2*24+12)*2,0x3401,true);assert.throws(()=>validateStudioCatchChoreography(cells,map,'Left'),/obstructed/);
+});
+
+test('cutscene timing controls allow only reviewed bounds and literal dialogue',()=>{
+ const d=studioCatchCutscene();assert.equal(d.standFrames,32);assert.equal(d.standBack,"Stand back, it's\nnot safe!");
+ assert.equal(studioCatchCutscene({standFrames:48,standBack:'Stand back!'}).standFrames,48);
+ assert.throws(()=>studioCatchCutscene({standFrames:17}),/16–96/);
+ assert.throws(()=>studioCatchCutscene({standBack:'Bad"$'}),/plain-text/);
+ assert.throws(()=>studioCatchCutscene({warningHold:181}),/0–180/);
+ assert.throws(()=>studioCatchCutscene({source:'unsafe'}),/Invalid/);
 });
