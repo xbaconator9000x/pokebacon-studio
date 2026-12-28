@@ -9,6 +9,7 @@ const GROUPS=[
  ['Pokémon & artwork',[
   ['species','Import Pokémon','Review and install portable species designs'],
   ['evolutions','Evolution rules','Edit supported species evolution methods and targets'],
+  ['cries','Pokémon cries','Replace a native cry WAV with shared form confirmation'],
   ['sprites','Sprites','Source artwork and palettes'],
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[

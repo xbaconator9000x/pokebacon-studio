@@ -1,23 +1,29 @@
-<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#514b7d"><title>PokéBacon Studio training manual</title>
+<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#365615"><title>PokéBacon Studio training manual</title>
 <style>
-:root{color-scheme:dark;--bg:#17151f;--card:#232033;--line:#3a3552;--ink:#eeeaf8;--mute:#a9a3c2;--acc:#c6f26a;--ok:#6fd39a}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif;padding:max(14px,env(safe-area-inset-top)) 14px 50px}
-main{max-width:760px;margin:0 auto}h1{font-size:1.5rem;margin:.2em 0}h2{font-size:1.35rem;margin:.3em 0}h3{font-size:1.05rem;margin:1.2em 0 .2em;color:var(--acc)}a{color:var(--acc)}p{margin:.6em 0}
+:root{color-scheme:light;--bg:#eef1eb;--card:#fff;--line:#d5dbd2;--ink:#202832;--mute:#536170;--acc:#365615;--ok:#386821}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;border-top:10px solid var(--acc);padding:max(14px,env(safe-area-inset-top)) 14px 50px}
+main{max-width:940px;margin:0 auto}h1{font-size:1.8rem;margin:.2em 0;line-height:1.2}h2{font-size:1.55rem;margin:.3em 0;line-height:1.25}h3{font-size:1.25rem;margin:0 0 .55em;color:var(--ink);line-height:1.3}a{color:var(--acc)}p{margin:.6em 0;overflow-wrap:anywhere}
 .lead,.meta{color:var(--mute)}.meta{font-size:.85rem}input[type=search]{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;margin:10px 0}
 .part{margin:22px 0 6px;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 .list{list-style:none;padding:0;margin:0;display:grid;gap:8px}.item{display:flex;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--ink);text-decoration:none}.item small{color:var(--mute);white-space:nowrap}.item .d{color:var(--ok)}
 .top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}.btn{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 12px;font:inherit;font-size:.9rem}
-figure{margin:14px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}figure img{max-width:100%;max-height:560px;border-radius:8px;cursor:zoom-in}figcaption{color:var(--mute);font-size:.85rem;margin-top:6px}
-ol.steps{list-style:none;padding:0;margin:10px 0;counter-reset:s}ol.steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
-ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{flex:1}ol.steps label::before{content:counter(s) ". ";color:var(--acc);font-weight:700}ol.steps li.on label{color:var(--mute);text-decoration:line-through}
-.tip{background:var(--card);border-left:4px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0}
+.manual-brand{font-weight:750;color:var(--acc);font-size:.8rem;letter-spacing:.07em;text-transform:uppercase;margin:14px 0 4px}
+.chapter-head,.lesson-page{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--acc);border-radius:8px;padding:clamp(12px,3vw,28px);margin:14px 0}
+.chapter-head{border-top-width:6px}.lesson-page .folio{font-size:.76rem;font-weight:700;color:var(--acc);letter-spacing:.06em;text-transform:uppercase;margin:0 0 6px}
+.screenshot-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin:14px 0 2px}.screenshot-pair.single{grid-template-columns:minmax(0,1fr);max-width:460px;margin-inline:auto}
+figure{min-width:0;margin:0;text-align:left}figure img{display:block;width:auto;max-width:100%;max-height:650px;margin-inline:auto;object-fit:contain;object-position:top;border:1px solid var(--line);border-radius:5px;background:#f3f5f3;cursor:zoom-in}figcaption{color:var(--mute);font-size:.83rem;margin-top:6px;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:480px){.screenshot-pair{gap:8px}figcaption{font-size:.75rem}.lesson-page{padding:12px}.chapter-head{padding:12px}body{padding-inline:9px}.item small{white-space:normal}}
+
+ol.steps{list-style:none;padding:0;margin:10px 0;}ol.steps li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
+ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{flex:1;min-width:0;overflow-wrap:anywhere}ol.steps label::before{content:attr(data-number) ". ";color:var(--acc);font-weight:700}ol.steps li.on label{color:var(--mute);text-decoration:line-through}
+.tip{overflow-wrap:anywhere;background:#edf3e4;border-left:4px solid var(--acc);border-radius:8px;padding:8px 12px;margin:10px 0}
 .bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:10px}.bar i{display:block;height:100%;background:var(--ok);width:0}
 .nav{display:flex;gap:10px;margin-top:22px}.nav button{flex:1;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit}.nav button:disabled{opacity:.4}
 #zoom{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;padding:10px;z-index:9}#zoom.on{display:flex}#zoom img{max-width:100%;max-height:100%}
 @page{size:A4;margin:15mm 16mm 16mm}
 #print-manual{display:none}
 @media print{
-:root{color-scheme:light}body{background:#fff;color:#162032;padding:0;font:10.5pt/1.45 system-ui,sans-serif}
+:root{color-scheme:light}body{background:#fff;color:#202832;border:0;padding:0;font:10.5pt/1.42 system-ui,sans-serif}
 #app,#zoom{display:none!important}#print-manual{display:block;max-width:none;margin:0}
 #print-manual h1{font-size:25pt;color:#18203d;margin:0 0 7mm}
 #print-manual h2{font-size:17pt;color:#18203d;break-after:avoid}
@@ -29,8 +35,21 @@ ol.steps input{width:22px;height:22px;margin-top:3px;flex:none}ol.steps label{fl
 #print-manual .toc-parts{columns:2;column-gap:9mm}#print-manual .toc section{break-inside:avoid}#print-manual .toc li{margin:0 0 1.1mm}
 #print-manual .chapter{margin-block:5mm 0}#print-manual .chapter .folio{break-after:avoid;margin-bottom:0}
 #print-manual .tip{color:inherit;background:#f0f2fa;border-color:#695e98;break-inside:avoid;padding:2mm 3mm}
-#print-manual figure{display:inline-flex;vertical-align:top;flex-direction:column;justify-content:space-between;width:48%;margin:1.5mm 1% 2mm 0;break-inside:avoid;background:white;border-color:#b3b6c3}
-#print-manual figure img{max-width:100%;max-height:78mm;object-fit:contain}
+#print-manual .chapter-head,#print-manual .lesson-page{padding:4mm 0;border:0;border-top:3mm solid #365615;border-radius:0;margin:4mm 0}
+#print-manual .chapter-head{break-after:avoid}
+#print-manual .print-spread{break-before:page;break-inside:avoid;border-top:3mm solid #365615;padding-top:4mm}
+#print-manual .print-spread .chapter-head,#print-manual .print-spread .lesson-page{border:0;padding:0;margin:0 0 2mm}
+#print-manual .print-spread .chapter-head{break-after:auto}
+#print-manual .print-spread .screenshot-pair img{max-height:142mm}
+#print-manual .print-spread.first .screenshot-pair img,#print-manual .print-spread.last .screenshot-pair img{max-height:116mm}
+#print-manual .print-spread .tip{margin:2mm 0;font-size:9pt;padding:2mm 3mm;background:#edf3e4;border-color:#365615}
+#print-manual .print-spread .folio{margin-bottom:1mm}
+#print-manual .print-spread h3{margin-top:2mm}
+#print-manual .screenshot-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm;break-inside:avoid}
+#print-manual .screenshot-pair.single{grid-template-columns:1fr;max-width:85mm;margin-inline:auto}
+#print-manual figure{width:auto;margin:0;break-inside:avoid;background:white}
+#print-manual figure img{width:100%;max-height:160mm;object-fit:contain}
+#print-manual .folio{color:#365615}
 #print-manual figcaption{color:#3d475d;font-size:8.5pt}
 #print-manual ol{padding-inline-start:6mm}
 #print-manual li{padding-block:.45mm}
@@ -44,9 +63,18 @@ const store={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const link=s=>esc(s).replace(/https?:\/\/[^\s)]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const printRoot=document.getElementById('print-manual');
-const printSteps=arr=>arr?.length?`<ol>${arr.map(t=>`<li>${link(t)}</li>`).join('')}</ol>`:'';
+const figures=imgs=>imgs?.length?'<div class="screenshot-pair '+(imgs.length===1?'single':'')+'">'+imgs.map(i=>`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${link(i.cap)}</figcaption></figure>`).join('')+'</div>':'';
+const pairs=imgs=>Array.from({length:Math.ceil((imgs||[]).length/2)},(_,i)=>figures(imgs.slice(i*2,i*2+2))).join('');
+const lesson=(heading,body,kind='',index=0)=>`<section class="lesson-page ${kind}${index===0?' first':''}"><p class="folio">Step group ${index+1}</p><h3>${esc(heading)}</h3>${body}</section>`;
+const laidOut=(c,renderSteps)=>{let off=c.steps.length;return c.layout.map((p,i)=>lesson(p.h,renderSteps(p.steps.map(n=>c.steps[n]),p.steps[0])+figures(p.images.map(n=>c.imgs[n])),c.id.startsWith('yellow-')?'explicit':'',i)).join('')+(c.sections||[]).map((p,i)=>{const h=lesson(p.h,(p.p||[]).map(t=>`<p>${link(t)}</p>`).join('')+(p.steps?.length?renderSteps(p.steps,off):''),'',c.layout.length+i);off+=p.steps?.length||0;return h;}).join('');};
+const legacy=(c,renderSteps)=>{let off=0,idx=0,h='';if(c.steps?.length){h+=lesson('What to do',renderSteps(c.steps,off),'',idx++);off+=c.steps.length;}for(const [sectionIndex,s] of (c.sections||[]).entries()){h+=lesson(s.h,(s.p||[]).map(t=>`<p>${link(t)}</p>`).join('')+(s.steps?.length?renderSteps(s.steps,off):'')+figures((c.sectionImages?.[sectionIndex]||[]).map(n=>c.imgs[n])),'',idx++);off+=s.steps?.length||0;}if(c.imgs?.length&&!c.sectionImages)h+=lesson('Screenshots and examples',pairs(c.imgs),'',idx++);return h;};
+
+const printSteps=(arr,off=0)=>arr?.length?`<ol start="${off+1}">${arr.map(t=>`<li>${link(t)}</li>`).join('')}</ol>`:'';
+const printHead=c=>`<div class="chapter-head"><p class="folio">POKÉBACON STUDIO / ${esc(c.part)}</p><h2>${esc(c.title)}</h2><p>${link(c.intro)}</p>${c.why?`<p class="tip"><b>Why it works this way.</b> ${link(c.why)}</p>`:''}</div>`;
+const printTips=c=>(c.tips||[]).map(t=>`<p class="tip">${link(t)}</p>`).join('');
+const printChapter=c=>{const special=c.id.startsWith('yellow-')&&c.layout;const body=special?c.layout.map((p,i)=>`<section class="print-spread ${i===0?'first':''} ${i===c.layout.length-1?'last':''}">${i===0?printHead(c):'<p class="folio">POKÉBACON STUDIO / YELLOW HEART &amp; SOUL</p>'}${lesson(p.h,printSteps(p.steps.map(n=>c.steps[n]),p.steps[0])+figures(p.images.map(n=>c.imgs[n])),'',i)}${i===c.layout.length-1?printTips(c):''}</section>`).join(''):printHead(c)+(c.layout?laidOut(c,printSteps):legacy(c,printSteps))+printTips(c);return `<article class="chapter" id="print-${c.id}">${body}</article>`;};
 printRoot.innerHTML=`<div class="toc"><p class="folio">PokéBacon Studio</p><h1>Training manual</h1><p>Everything you need to make your own ROM hack in PokéBacon Studio, in order.</p><p><a href="https://xbaconator9000x.github.io/pokebacon-studio/manual.html">Open the interactive manual</a></p><h2>Contents</h2><div class="toc-parts">${PARTS.map(p=>`<section><h3>${esc(p.title)}</h3><ul>${p.chapters.map(c=>`<li><a href="#print-${c.id}">${esc(c.title)}</a></li>`).join('')}</ul></section>`).join('')}</div></div>`+
-ALL.map(c=>`<article class="chapter" id="print-${c.id}"><p class="folio">${esc(c.part)}</p><h2>${esc(c.title)}</h2><p>${link(c.intro)}</p>${c.why?`<p class="tip"><b>Why it works this way.</b> ${link(c.why)}</p>`:''}${(c.imgs||[]).map(i=>`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${link(i.cap)}</figcaption></figure>`).join('')}${printSteps(c.steps)}${(c.sections||[]).map(s=>`<section><h3>${esc(s.h)}</h3>${(s.p||[]).map(t=>`<p>${link(t)}</p>`).join('')}${printSteps(s.steps)}</section>`).join('')}${(c.tips||[]).map(t=>`<p class="tip">${link(t)}</p>`).join('')}</article>`).join('');
+ALL.map(printChapter).join('');
 const loadPrintImages=()=>[...printRoot.querySelectorAll('img')].map(i=>{i.loading='eager';return i;});
 addEventListener('beforeprint',loadPrintImages);
 const printFull=async()=>{await Promise.all(loadPrintImages().map(i=>i.decode().catch(()=>{})));window.print();};
@@ -62,14 +90,13 @@ function list(){
  const i=document.getElementById('q');i.oninput=()=>{q=i.value.trim().toLowerCase();const s=i.selectionStart;list();const n=document.getElementById('q');n.focus();n.setSelectionRange(s,s)};
  document.getElementById('pr').onclick=printFull;
 }
-function stepsHTML(arr,off,ticks){return `<ol class="steps">${arr.map((s,i)=>`<li class="${ticks[off+i]?'on':''}"><input type="checkbox" data-i="${off+i}" id="s${off+i}" ${ticks[off+i]?'checked':''}><label for="s${off+i}">${link(s)}</label></li>`).join('')}</ol>`}
+function stepsHTML(arr,off,ticks){return `<ol class="steps">${arr.map((s,i)=>`<li class="${ticks[off+i]?'on':''}"><input type="checkbox" data-i="${off+i}" id="s${off+i}" ${ticks[off+i]?'checked':''}><label data-number="${off+i+1}" for="s${off+i}">${link(s)}</label></li>`).join('')}</ol>`}
 function show(id){
  const n=ALL.findIndex(c=>c.id===id);if(n<0)return list();const c=ALL[n],ticks=prog(id);let off=0;
- let h=`<button class="btn" id="b">← Contents</button><div class="meta" style="margin-top:10px">${esc(c.part)}</div><h2>${esc(c.title)}</h2><p>${esc(c.intro)}</p>${c.why?`<div class="tip"><b>Why it works this way.</b> ${esc(c.why)}</div>`:''}`;
- for(const i of c.imgs||[])h+=`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${esc(i.cap)}</figcaption></figure>`;
+ let h=`<button class="btn" id="b">← Contents</button><div class="chapter-head"><div class="manual-brand">PokéBacon Studio / ${esc(c.part)}</div><h2>${esc(c.title)}</h2><p>${link(c.intro)}</p>${c.why?`<div class="tip"><b>Why it works this way.</b> ${link(c.why)}</div>`:''}</div>`;
  const total=steps(c).length;if(total)h+='<div class="bar" aria-hidden="true"><i id="bar"></i></div>';
- if(c.steps){h+=stepsHTML(c.steps,off,ticks);off+=c.steps.length;}
- for(const s of c.sections||[]){h+=`<h3>${esc(s.h)}</h3>`;for(const t of s.p||[])h+=`<p>${esc(t)}</p>`;if(s.steps){h+=stepsHTML(s.steps,off,ticks);off+=s.steps.length;}}
+ const renderSteps=(arr,off)=>stepsHTML(arr,off,ticks);
+ h+=c.layout?laidOut(c,renderSteps):legacy(c,renderSteps);
  for(const t of c.tips||[])h+=`<div class="tip">${esc(t)}</div>`;
  h+=`<div class="nav"><button id="pv" ${n?'':'disabled'}>Previous</button><button id="nx" ${n<ALL.length-1?'':'disabled'}>Next</button></div>`;
  app.innerHTML=h;
