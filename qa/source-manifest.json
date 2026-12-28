@@ -1857,7 +1857,7 @@
     "dist/npc-graphics-native.js": "20ef14d3ba5bde62e5e626b347727f66690f086c57f76460aac10d05b47b5ee3",
     "dist/npc-mixer.js": "6edfa4875e7ad88f61bbb0a0f738151bea78bc968f4d54bc716a47dc8fbb30d7",
     "dist/npc-picker.js": "798fa3dc16490cfc09fe475580014dd02490842a3080cb4dd32fdf40a91d3adc",
-    "dist/npc-workshop.js": "a73072270df6fbf0de130d66fc44bd5f53e6ea67434ad8a4428bff5254f03959",
+    "dist/npc-workshop.js": "da4ebe6e847c799f6a6d1675e7e5f89c4fb9afc190fc1a85ae65f4f4680dc6dc",
     "dist/npc.js": "73cecbe1d46ddb2061c9161555d6726d35ead7854dca9adfe270153b6be9f019",
     "dist/object-cutouts.js": "aef7fa06fda69ec1795e0bd9ada1248e719155d0d9e8a4b2ef49b632bc3e6af3",
     "dist/object-recovery.js": "ca225f0a8b4478fb34f46b95e3f20e2a4c55116f959ac742ce5f80ea1f99fe74",
