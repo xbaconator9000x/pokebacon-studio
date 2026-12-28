@@ -3340,7 +3340,8 @@
         "15 opaque colours",
         "normal/shiny",
         "RGB5",
-        "shared palette"
+        "shared palette",
+        "relative multi-swatch hue, tint, brightness and global contrast"
       ],
       "references": [
         "pixelorama",
@@ -3352,6 +3353,7 @@
       "sourceEvidence": [
         "dist/sprite-workbench.js",
         "dist/sprite-ui.js",
+        "dist/colour-picker.js",
         "dist/native-sprites.js",
         "dist/native-palette-pair.js",
         "dist/sprite-png.js"
@@ -3359,7 +3361,9 @@
       "testEvidence": [
         "tests/sprite-workbench.test.js",
         "tests/sprite-reference-validation.test.js",
-        "tests/palette-conversion.test.js"
+        "tests/palette-conversion.test.js",
+        "tests/relative-palette.test.js",
+        "scripts/test-relative-palette-browser.mjs"
       ],
       "dependencies": [
         "REL"
