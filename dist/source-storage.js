@@ -30,7 +30,10 @@ export function writeSourceArchive(db,record){
   old.onsuccess=()=>{
    try{
     const previous=old.result;
-    if(previous?.kind===KIND&&!validManifest(previous,record.id))throw Error('Existing source archive manifest is damaged; keep the original ZIP.');
+    // The caller has recomputed the content-addressed ID from the original
+    // source ZIP. Rewrite its complete manifest and chunks even if the old
+    // manifest is damaged; do not trust its count to delete any tail records.
+    // Unreferenced damaged chunks are ignored by the new manifest.
     for(const part of records)store.put(part);
     if(validManifest(previous,record.id))for(let i=records.length;i<previous.chunkCount;i++)store.delete(chunkId(record.id,i));
     store.put(manifest);

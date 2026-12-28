@@ -16,7 +16,7 @@ function database(initial=[],{failPut}={}){
    if(aborted)return;
    try{req.result=fn();req.onsuccess?.();}
    catch(e){tx.error=e;tx.abort();return;}
-   if(--pending===0){if(mode==='readwrite'){records.clear();for(const [k,v] of working)records.set(k,v);}tx.oncomplete?.();}
+   if(!aborted&&--pending===0){if(mode==='readwrite'){records.clear();for(const [k,v] of working)records.set(k,v);}tx.oncomplete?.();}
   });return req;}
   return tx;
  }};
@@ -55,4 +55,18 @@ test('transaction abort preserves previous manifest and chunks, replacement remo
  await writeSourceArchive(db,fresh);
  assert.deepEqual(await readSourceArchive(db,id),fresh);
  assert.equal(db.records.has(id+':chunk:2'),false);
+});
+test('reattaching an original source repairs a malformed manifest without touching another archive',async()=>{
+ const original={id,entries:Array.from({length:2050},(_,i)=>entry('original'+i))};
+ const other={id:'source-other',entries:[entry('other')]};
+ const db=database();await writeSourceArchive(db,original);await writeSourceArchive(db,other);
+ db.records.set(id,{...db.records.get(id),chunkCount:-1});
+ const damaged=[...db.records.values()];
+ await assert.rejects(readSourceArchive(db,id),/manifest is invalid/);
+ const interrupted=database(damaged,{failPut:v=>v.archive===id&&v.index===1});
+ await assert.rejects(writeSourceArchive(interrupted,original),/simulated storage failure/);
+ assert.deepEqual([...interrupted.records.values()],damaged);
+ await writeSourceArchive(db,original);
+ assert.deepEqual(await readSourceArchive(db,id),original);
+ assert.deepEqual(await readSourceArchive(db,other.id),other);
 });

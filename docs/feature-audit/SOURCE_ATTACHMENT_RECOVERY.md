@@ -12,3 +12,24 @@ Changes:
 - Existing deliberate edited-source reimport test flows explicitly authorize source replacement.
 
 Evidence: seven new focused cases passed. Exact public source component hashes are in tests/source-attachment-recovery.test.js. FireRed PalletTown plus new-game wallet, Emerald LittlerootTown plus new-game wallet, and reviewed Emerald Expansion 1.17.2 Route101 plus native physical/special split each combined a feature, one collision cell, a map flag and an existing NPC position; undo/redo, source ZIP export, expected three changed paths, exact unchanged original paths, original-source backup/old-format project restore, repeated export byte equivalence, cancellation and intentional edited-source reimport verified. Tests use scoped one-map group envelopes with exact source component bytes, not complete upstream projects. Recovery tests exercise actual source workshop cold-load entry point with in-memory storage; no actual Chromium/device/native build or gameplay evidence. Encounter-specific combined acceptance was not attempted after the exact pinned Expansion constants/wild_encounter.h retrieval failed (404); do not substitute or loosen existing guard.
+
+## R156: recover a damaged stored manifest
+
+The large-source archive storage could reject a correct original ZIP forever if
+its previously saved chunk manifest was malformed. The correct archive is
+already identified by a recomputed content digest before storage. Reattach now
+atomically publishes its fresh chunks and manifest; a damaged old count is never
+used as a deletion instruction. Any unreferenced damaged tail records are
+ignored. Valid previous manifests retain the existing stale-tail cleanup.
+Failure during the replacement still aborts the transaction.
+
+The new regression reproduced the previous refusal, then passed with the fix.
+Eight focused tests pass (three optional exact upstream component tests skipped).
+A real 412×915 Chromium session used a disposable synthetic source ZIP, queued
+a setting in the actual UI, damaged only that test project's IndexedDB manifest,
+cold reopened and verified the recovery message and retained edits. A different
+ZIP was declined, the exact original ZIP reattached without a prompt, and a
+second cold reopen retained the change. Original backup bytes matched every
+original entry; edited export changed only the intended config and added normal
+Studio metadata. The new browser regression runs in hosted QA. This is storage,
+not a native-gameplay or physical-device test.
