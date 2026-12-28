@@ -9,7 +9,7 @@ for(const [at,tone] of [[normal,0],[rev,0x10]]){v.setUint32(at,60*256+tone,true)
 const pcm=Uint8Array.from({length:4000},(_,i)=>Math.round(95*Math.sin(i*.23))&255);bytes.set(writeWave({rate:10512,pcm}),sample);
 const reader={bytes},p=newProject('Cry effects fixture'),errors=[],saved=[];let submit;const nodes=[];
 const create=AudioContext.prototype.createBufferSource;
-AudioContext.prototype.createBufferSource=function(){const n=create.call(this);const start=n.start.bind(n),stop=n.stop.bind(n);n.addEventListener('ended',()=>nodes.push({ended:true}));n.start=(...a)=>{nodes.push({loop:n.loop,rate:n.buffer.sampleRate,frames:n.buffer.length});return start(...a);};n.stop=(...a)=>{nodes.push({stop:true});return stop(...a);};return n;};
+AudioContext.prototype.createBufferSource=function(){const n=create.call(this);const start=n.start.bind(n),stop=n.stop.bind(n);n.addEventListener('ended',()=>nodes.push({ended:true}));n.start=(...a)=>{nodes.push({loop:n.loop,rate:n.buffer.sampleRate,frames:n.buffer.length,running:n.context.state==='running',peak:n.buffer.getChannelData(0).reduce((m,v)=>Math.max(m,Math.abs(v)),0)});return start(...a);};n.stop=(...a)=>{nodes.push({stop:true});return stop(...a);};return n;};
 const api={project:()=>p,session:()=>({id,reader}),esc:s=>String(s),modal(t,h,f){document.querySelector('#dialogBody').innerHTML=h;submit=f;},change:f=>f(),toast(){},error:e=>errors.push(e.message),save:async(blob,name)=>{saved.push({name,bytes:Array.from(new Uint8Array(await blob.arrayBuffer()))});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();}};
 const editor=cryWorkshop(api);document.querySelector('#dialog').showModal();document.querySelector('#save').onclick=()=>submit();editor.open();
 globalThis.QA={p,id,pcm:Array.from(pcm),errors,saved,nodes,validate:()=>validateProject(p,[]),editor};window.ready=true;
@@ -27,7 +27,7 @@ try{
  await set('cryFx-pitch',-3);await page.waitForFunction(()=>document.querySelector('#cryFxStatus').textContent.includes('4,757'));
  await get('cryFxUndo').click();assert.equal(await get('cryFx-pitch').inputValue(),'0');
  await get('cryFxIndependent').check();await set('cryFx-pitch',7);await page.waitForTimeout(120);assert.equal(await get('cryFxStatus').innerText(),'0.381 s · 10512 Hz · 4,000 bytes');await get('cryFxReset').click();assert.equal(await get('cryFxIndependent').isChecked(),false);
- await get('cryFxLive').click();await page.waitForFunction(()=>QA.nodes.some(n=>n.loop));
+ await get('cryFxLive').click();await page.waitForFunction(()=>QA.nodes.some(n=>n.loop&&n.running&&n.peak>0));
  await get('cryFxPad').scrollIntoViewIfNeeded();const rect=await get('cryFxPad').boundingBox(),cdp=await context.newCDPSession(page);
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:rect.x+rect.width*.2,y:rect.y+rect.height*.8}]});
  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:rect.x+rect.width*.8,y:rect.y+rect.height*.25}]});
@@ -50,5 +50,6 @@ try{
  await get('cryFxLive').click();await page.waitForFunction(()=>QA.nodes.filter(n=>n.frames).length>QA.nodes.filter(n=>n.ended).length);await get('cryFxApply').click();assert.equal(await get('cryFxHost').isHidden(),true);const count=await page.evaluate(()=>QA.nodes.filter(n=>n.frames).length);await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>QA.nodes.filter(n=>n.frames).length),count);assert(await page.evaluate(()=>QA.nodes.filter(n=>n.stop).length>=count));assert.equal(await page.evaluate(()=>JSON.stringify(QA.p.cryEdits??{})),original);
  await get('save').click();assert.deepEqual(await page.evaluate(()=>QA.p.cryEdits[QA.id][0].pcm),expected);assert.deepEqual(await page.evaluate(()=>QA.errors),[]);assert.deepEqual(errors,[]);
  await page.evaluate(()=>QA.validate());await get('cryUndo').click();await get('save').click();assert.deepEqual(await page.evaluate(()=>QA.p.cryEdits[QA.id]),{});
+ await get('cryDeep').click();await get('cryFxLive').click();await page.waitForFunction(()=>QA.nodes.filter(n=>n.frames).length>count);const finalCount=await page.evaluate(()=>QA.nodes.filter(n=>n.frames).length);await page.evaluate(()=>document.querySelector('#dialogBody').replaceChildren());await page.waitForTimeout(100);await page.evaluate(()=>QA.editor.stop());assert.equal(await page.evaluate(()=>QA.nodes.filter(n=>n.frames).length),finalCount);assert(await page.evaluate(()=>QA.nodes.filter(n=>n.stop).length>=finalCount));assert.deepEqual(errors,[]);
  console.log('PASS actual offline mobile cry editing: linked and independent pitch/tempo, undo, real live WebAudio loop and touch pad shutdown, preset/WAV download and import, landscape, native sample save and undo.');
 }finally{await browser.close();server.close();}

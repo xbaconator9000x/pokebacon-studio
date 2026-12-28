@@ -41,7 +41,7 @@ export function mountCryEffects(host,{sample,onApply,save,onClose,name='Cry'}){
  const $=s=>host.querySelector(s),wave=$('#cryFxWave'),pad=$('#cryFxPad'),error=$('#cryFxError');
  function remember(previous){if(JSON.stringify(previous)===JSON.stringify(recipe))return;history.push(previous);if(history.length>40)history.shift();}
  function stopVoice(){if(!voice)return;try{const now=context.currentTime;voice.gain.gain.cancelScheduledValues(now);voice.gain.gain.setTargetAtTime(0,now,.006);voice.source.stop(now+.025);}catch{}voice=null;}
- function stop(){generation++;live=false;stopVoice();$('#cryFxLive').textContent='Live loop: off';$('#cryFxLive').setAttribute('aria-pressed','false');}
+ function stop(){generation++;live=false;stopVoice();const button=$('#cryFxLive');if(button){button.textContent='Live loop: off';button.setAttribute('aria-pressed','false');}}
  function monitor(){if(!disposed&&!host.isConnected)dispose();}
  // Observe modal removal so a live loop cannot continue after leaving the editor.
  const watcher=new MutationObserver(monitor);watcher.observe(host.ownerDocument.body,{childList:true,subtree:true});
