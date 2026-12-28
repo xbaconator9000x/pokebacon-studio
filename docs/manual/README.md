@@ -1047,7 +1047,7 @@ _Capture: Studio v4.79.3 · unreleased R143 draft_
 
 > You can choose Used on this map or All assigned metatiles in the graphical palette. If the destination uses a different tileset, Studio will only retain a compatible brush.
 >
-> For a longer straight stretch, I can use Eyedropper to sample a tile, tap Line, then tap the start and end. It snaps to a row or column unless I enable diagonal lines. I keep Copy sampled collision and elevation too unticked unless I actually want to copy those rules. A line that would change a declared warp is refused so I can inspect that tile individually. Queue map changes once I am happy with the result.
+> For a longer straight stretch, I can use Eyedropper to sample a tile, tap Line, then tap the start and end. It snaps to a row or column unless I enable diagonal lines. I keep Copy sampled collision and elevation too unticked unless I actually want to copy those rules. If a line, bucket fill, rectangle or prefab would change a declared warp, Studio refuses the whole edit. This includes warps on other maps that share the layout. I can inspect and edit that tile individually if that is what I actually want to do. Queue map changes once I am happy with the result.
 >
 > This has changed four map cells and preserved every other cell, collision and elevation value. I verified the source export. The Encounter grass rule also confirmed that the two cells were already natively flagged. A land encounter table and the coordinate triggers are separate.
 

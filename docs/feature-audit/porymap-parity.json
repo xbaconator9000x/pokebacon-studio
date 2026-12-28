@@ -137,7 +137,7 @@
       "requirement": "Smart paths and straight brush with orientation",
       "status": "not_verified",
       "evidence": [
-        "Bounded two-tap source line brush with axis snapping and optional diagonal line, native metadata and warp guards: docs/feature-audit/PORYMAP_SOURCE_LINE_DEV.md. Full smart/oriented paths not verified."
+        "Bounded two-tap source line brush with axis snapping and optional diagonal line, native metadata and common bulk warp guards (line, bucket, rectangle, prefab; shared layouts and queued warps): docs/feature-audit/PORYMAP_SOURCE_LINE_DEV.md. Full smart/oriented paths not verified."
       ]
     },
     {

@@ -45,3 +45,9 @@ and elevation bit matched the original. The changed map file SHA256 was
 The original project, actual game story and all other 37,190 source files
 were untouched. This was an editor export acceptance, not in-game testing
 or a creative Pallet Town revision.
+
+## Bulk warp safety extension (draft R161)
+
+Line, bucket fill, rectangle transforms and Porymap prefab stamps construct a complete local candidate before changing the map. Compare native block words at original warp coordinates, locally moved warp coordinates, and other map owners referencing the same physical map binary, including queued peer event moves. A change at any protected position refuses the entire operation. A matching word is allowed; explicit single-cell and reviewed doorway operations remain available. Shared-layout acknowledgement remains required for valid ordinary bulk edits. This does not assert all script-driven transitions or every native tile behaviour have been detected.
+
+Actual mobile test uses two synthetic maps sharing a 5×4 map binary. The shared warp blocks a line and rectangle, the original warp blocks an all-map fill and prefab, and a safe two-cell prefab queues, undoes, redoes, cold reopens and exports exactly two native words. Every other original file remains byte-identical. No campaign source edited.

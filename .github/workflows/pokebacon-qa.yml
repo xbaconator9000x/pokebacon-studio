@@ -80,6 +80,7 @@ jobs:
           node scripts/test-exact-frame-strip-browser.mjs
           node scripts/test-source-assigned-metatiles-browser.mjs
           node scripts/test-source-line-mobile.mjs
+          node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-engine-settings-browser.mjs
       - name: Keep mobile acceptance screenshots
         if: always()

@@ -331,7 +331,7 @@ function readCanonicalMap(files,name,index,checkOwners=true){
   if(!int(w,1,512)||!int(h,1,512)||w*h>CELLS_MAX)mapError('Unsupported map size.');
   const bytes=files.get(blockdata);if(!(bytes instanceof Uint8Array)||bytes.length!==2*w*h)mapError('Map.bin size differs from the layout.');
   const blocks=Array.from(readLayoutBlocks(files,{width:w,height:h,blockdata}));
-  const owners=[],documents=[],borderOwners=[];
+  const owners=[],documents=[],borderOwners=[],warpProtection=[],warpOwners=[];
   const bp=l.border_filepath,bw=l.border_width,bh=l.border_height;
   const bb=typeof bp==='string'&&bp.startsWith(index.paths.layoutFolder+'/')&&/\.bin$/i.test(bp)&&!bp.split('/').some(x=>!x||x==='.'||x==='..')&&!bp.includes('\\')?files.get(bp):null;
   const borderLayouts=[...index.layouts.values()].filter(x=>x.border_filepath===bp);
@@ -339,11 +339,11 @@ function readCanonicalMap(files,name,index,checkOwners=true){
   if(checkOwners){
     // Also consider layouts reusing the same blockdata path, not only layout IDs.
     const ids=new Set([...index.layouts.values()].filter(x=>x.blockdata_filepath===blockdata).map(x=>x.id));
-    for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout))owners.push(m);if(validBorder&&borderLayouts.some(x=>x.id===other.layout))borderOwners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
+    for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout)){owners.push(m);const ol=index.layouts.get(other.layout);const compatible=int(ol.width,1,512)&&int(ol.height,1,512)&&ol.width*ol.height===w*h;warpOwners.push({name:m,width:ol.width,height:ol.height,compatible});if(compatible&&Array.isArray(other.warp_events))for(const row of other.warp_events)if(row&&int(row.x,0,ol.width-1)&&int(row.y,0,ol.height-1))warpProtection.push({name:m,x:row.x,y:row.y,at:row.y*ol.width+row.x});}if(validBorder&&borderLayouts.some(x=>x.id===other.layout))borderOwners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
   }
   const header=Object.fromEntries(MAP_HEADER_FLAGS.filter(k=>typeof j[k]==='boolean').map(k=>[k,j[k]]));
   const bg=index.paths.fieldmap==='include/global.fieldmap.h'&&j.bg_events?.length?sourceBackgroundCatalogue(files):null;const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096){const {properties,defaults}=eventProperties(list,e,bg);events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),properties,...(defaults.length?{defaulted:defaults}:{}),...(list==='warp_events'?{warp:{map:e.dest_map,index:e.dest_warp_id}}:{}),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??(list==='bg_events'?(e.item??e.secret_base_id??e.type):list)).slice(0,100)});}});}
-  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,border:validBorder?{path:bp,width:bw,height:bh,owners:borderOwners,tilesets:[l.primary_tileset??null,l.secondary_tileset??null],blocks:Array.from(readLayoutBlocks(files,{width:bw,height:bh,blockdata:bp}))}:null,header,events,...(bg?{backgroundItemChoices:bg.choices}:{}),connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
+  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,warpProtection,warpOwners,border:validBorder?{path:bp,width:bw,height:bh,owners:borderOwners,tilesets:[l.primary_tileset??null,l.secondary_tileset??null],blocks:Array.from(readLayoutBlocks(files,{width:bw,height:bh,blockdata:bp}))}:null,header,events,...(bg?{backgroundItemChoices:bg.choices}:{}),connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
 }
 // Append a new ordinary NPC template at the end of the native object list.
 // mapjson assigns the local ID from the 1-based list index; never copy a
@@ -453,17 +453,29 @@ export function sourceMapLineCells(view,from,to,{axis=true}={}){
  while(true){cells.push(y*w+x);if(x===x1&&y===y1)break;const e=2*err;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}
  return {cells,end:target};
 }
-export function paintSourceMapLine(view,blocks,from,to,brush,{axis=true,cloneMetadata=false,artFingerprint=null,events=[]}={}){
+// Bulk grid tools must not accidentally change a declared warp, including a
+// different map sharing the same physical map.bin or a locally moved event.
+// Single-cell/explicit doorway tooling remains available for deliberate edits.
+export function assertSourceBulkWarpSafe(view,before,after,{events=[],queuedEdits=[],operation='Bulk edit'}={}){
+ const w=view.width,h=view.height,n=w*h;
+ if(!int(w,1,512)||!int(h,1,512)||before.length!==n||after.length!==n||!Array.isArray(events)||!Array.isArray(queuedEdits))mapError('Invalid bulk map preview.');
+ const protectedCells=[...(view.warpProtection??[])];
+ const add=(name,x,y,width,height)=>{if(int(x,0,width-1)&&int(y,0,height-1))protectedCells.push({name,x,y,at:y*width+x});};
+ for(const e of [...(view.events??[]),...events])if(e.list==='warp_events')add(view.name,e.x,e.y,w,h);
+ for(const owner of view.warpOwners??[]){if(owner.compatible===false)mapError('Shared layout owner has incompatible block geometry. Inspect individually.');const queued=queuedEdits.find(e=>e.name===owner.name);if(!queued)continue;
+  if(queued.width!==owner.width||queued.height!==owner.height)mapError('Shared layout warp geometry changed. Review queued edits first.');
+  for(const e of queued.events??[])if(e.list==='warp_events'){add(owner.name,e.beforeX,e.beforeY,owner.width,owner.height);add(owner.name,e.afterX,e.afterY,owner.width,owner.height);}
+ }
+ for(const c of protectedCells)if(before[c.at]!==after[c.at])mapError(operation+' would change a declared warp at '+c.x+', '+c.y+(c.name!==view.name?' on shared map '+c.name:'')+'. Inspect and edit that tile individually.');
+}
+export function paintSourceMapLine(view,blocks,from,to,brush,{axis=true,cloneMetadata=false,artFingerprint=null,events=[],queuedEdits=[]}={}){
  if(!Array.isArray(blocks)||blocks.length!==view.width*view.height||typeof cloneMetadata!=='boolean'||!Array.isArray(events))
   mapError('Invalid source line or map cells.');
  if(!sourceMapBrushCompatible(view,brush,artFingerprint))
   mapError('Sample a metatile from this map or a matching assigned tileset bank.');
- const line=sourceMapLineCells(view,from,to,{axis}),out=blocks.slice(),warps=new Set([...(view.events||[]),...events].filter(e=>e.list==='warp_events'&&int(e.x,0,view.width-1)&&int(e.y,0,view.height-1)).map(e=>e.y*view.width+e.x));
- let changed=0;
- for(const i of line.cells){const b=blocks[i];if(!int(b,0,65535))mapError('Invalid native source tile.');const after=cloneMetadata?brush.block:(b&0xfc00)|blockMetatile(brush.block);if(after===b)continue;
-  if(warps.has(i))mapError('Line crosses a declared warp at '+(i%view.width)+', '+Math.floor(i/view.width)+'. Inspect and edit that tile individually.');
-  out[i]=after;changed++;
- }
+ const line=sourceMapLineCells(view,from,to,{axis}),out=blocks.slice();let changed=0;
+ for(const i of line.cells){const b=blocks[i];if(!int(b,0,65535))mapError('Invalid native source tile.');const after=cloneMetadata?brush.block:(b&0xfc00)|blockMetatile(brush.block);if(after===b)continue;out[i]=after;changed++;}
+ assertSourceBulkWarpSafe(view,blocks,out,{events,queuedEdits,operation:'Line'});
  return {...line,blocks:out,changed};
 }
 // Source walking rules reuse assigned native metatiles, never rewrite shared
