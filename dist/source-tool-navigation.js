@@ -13,6 +13,7 @@ const GROUPS=[
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[
   ['maps','Source maps','Edit source maps, tiles, events and connections'],
+  ['sourceDialogue','Source dialogue','Edit native map dialogue and preview text boxes'],
   ['sourceWild','Encounters','Choose map, method, species, levels and percentages'],
   ['sourcePalettes','Tileset palettes','Edit or import source tileset colors'],
   ['sourceMetatiles','Tileset metatiles','Edit metatile layout and behavior']]],
