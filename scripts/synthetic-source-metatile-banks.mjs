@@ -1,3 +1,4 @@
+import {deflateSync} from 'node:zlib';import {crc32} from '../dist/zip.js';
 // Synthetic two-layout source envelope, no game artwork or source copied.
 export function sourceMetatileFixture(){
  const enc=s=>new TextEncoder().encode(s),files=new Map(),put=(p,s)=>files.set(p,typeof s==='string'?enc(s):s),json=(p,v)=>put(p,JSON.stringify(v));
@@ -24,3 +25,28 @@ export function sourceMetatileFixture(){
  put('src/data/tilesets/metatiles.h',decl);
  return files;
 }
+function indexedTile(index){
+ const chunk=(type,body)=>{const head=Buffer.alloc(8);head.writeUInt32BE(body.length);head.write(type,4);const data=Buffer.concat([Buffer.from(type),body]),crc=Buffer.alloc(4);crc.writeUInt32BE(crc32(data));return Buffer.concat([head,body,crc]);};
+ const ihdr=Buffer.alloc(13);ihdr.writeUInt32BE(8,0);ihdr.writeUInt32BE(8,4);ihdr[8]=4;ihdr[9]=3;
+ const raw=Buffer.alloc(40);for(let y=0;y<8;y++)raw.fill(index<<4|index,y*5+1,(y+1)*5);
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',ihdr),chunk('PLTE',Buffer.alloc(48)),chunk('IDAT',deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
+}
+export function sourceArtworkFixture(){
+ const files=sourceMetatileFixture(),enc=s=>new TextEncoder().encode(s),get=p=>new TextDecoder().decode(files.get(p)),put=(p,s)=>files.set(p,typeof s==='string'?enc(s):s);
+ put('include/fieldmap.h',get('include/fieldmap.h')+'\n#define NUM_TILES_IN_PRIMARY 640\n#define NUM_TILES_IN_PRIMARY_EMERALD 512\n#define NUM_TILES_TOTAL 1024\n#define NUM_PALS_IN_PRIMARY 7\n#define NUM_PALS_IN_PRIMARY_EMERALD 6\n#define NUM_PALS_TOTAL 13\n');
+ put('src/fieldmap.c',get('src/fieldmap.c')+'\nu32 GetNumTilesInPrimary(struct MapLayout const *mapLayout) { switch(mapLayout->layoutVersion) { case LAYOUT_VERSION_FRLG: case LAYOUT_VERSION_HNS: return NUM_TILES_IN_PRIMARY; default: return NUM_TILES_IN_PRIMARY_EMERALD; } }\nu32 GetNumPalsInPrimary(struct MapLayout const *mapLayout) { switch(mapLayout->layoutVersion) { case LAYOUT_VERSION_FRLG: return NUM_PALS_IN_PRIMARY; case LAYOUT_VERSION_HNS: return NUM_PALS_IN_PRIMARY; default: return NUM_PALS_IN_PRIMARY_EMERALD; } }\n');
+ put('src/data/tilesets/headers.h',get('src/data/tilesets/headers.h').replace('.metatiles = gMetatiles_Primary,','.tiles = gTiles_Primary, .palettes = gPals_Primary, .metatiles = gMetatiles_Primary,').replace('.metatiles = gMetatiles_Secondary,','.tiles = gTiles_Secondary, .palettes = gPals_Secondary, .metatiles = gMetatiles_Secondary,'));
+ const p='data/tilesets/primary/synthetic',q='data/tilesets/secondary/synthetic';
+ const palette=(color,index)=>'JASC-PAL\r\n0100\r\n16\r\n'+Array.from({length:16},(_,i)=>i===index?color:'0 0 0').join('\r\n')+'\r\n';
+ for(const [root,label,format,index] of [[p,'Primary','smol',1],[q,'Secondary','fastSmol',2]]){
+  put(root+'/tiles.png',indexedTile(index));
+  const pal=Array.from({length:16},(_,i)=>'INCBIN_U16("'+root+'/'+String(i).padStart(2,'0')+'.gbapal")').join(',\n');
+  put('src/data/tilesets/graphics.h',(files.has('src/data/tilesets/graphics.h')?get('src/data/tilesets/graphics.h'):'')+'const u32 gTiles_'+label+'[] = INCBIN_U32("'+root+'/tiles.4bpp.'+format+'");\nconst u16 ALIGNED(4) gPals_'+label+'[][16] = {\n'+pal+',\n};\n');
+ }
+ put(p+'/00.pal',palette('255 0 0',1));
+ put(q+'/06.pal',palette('0 0 255',2));put(q+'/07.pal',palette('0 255 0',2));put(q+'/00.pal',palette('255 0 255',2)); // trap: wrong secondary index.
+ const primary=files.get(p+'/metatiles.bin'),data=new DataView(primary.buffer,primary.byteOffset,primary.byteLength);
+ for(let j=0;j<8;j++){data.setUint16(13*16+j*2,640|(7<<12),true);data.setUint16(14*16+j*2,512|(6<<12),true);}
+ return files;
+}
+

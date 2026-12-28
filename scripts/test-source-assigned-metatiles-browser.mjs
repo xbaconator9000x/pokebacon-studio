@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {readSourceZip} from '../dist/source-archive.js';import {sourceMetatileFixture} from './synthetic-source-metatile-banks.mjs';
-const files=new Map([...sourceMetatileFixture()].map(([p,b])=>[p,Buffer.from(b)])),runtime=process.env.MAP_STUDIO_QA_RUNTIME;const {chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright');
+import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {readSourceZip} from '../dist/source-archive.js';import {sourceArtworkFixture} from './synthetic-source-metatile-banks.mjs';
+const files=new Map([...sourceArtworkFixture()].map(([p,b])=>[p,Buffer.from(b)])),runtime=process.env.MAP_STUDIO_QA_RUNTIME;const {chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright');
 const root=path.resolve('dist');
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),name=url.pathname==='/'?'index.html':decodeURIComponent(url.pathname.slice(1));
@@ -30,12 +30,13 @@ try{
 
  await page.locator('#sourceMapPick').selectOption('EarlyTown');
  assert.match(await page.locator('#sourceMetatileAvailability').innerText(),/secondary starts at 640/);
- await page.locator('#sourceMapTile').selectOption('13');
+ await page.locator('#sourceMapArtwork').click();await page.waitForFunction(()=>document.querySelector('#sourceMapArtworkStatus')?.textContent.startsWith('Source graphics'));
+ await page.locator('#sourceMapTile').selectOption('13');assert(await page.locator('#sourceChosenMetatile').isVisible());assert.deepEqual(await page.locator('#sourceChosenMetatile').evaluate(c=>[...c.getContext('2d').getImageData(8,8,1,1).data]),[0,255,0,255]);
  assert.match(await page.locator('#sourceMapTile option:checked').innerText(),/unused/);
- await page.locator('#sourceMapCellApply').click();
+ await page.locator('#sourceMapCellApply').click();assert.deepEqual(await page.locator('#sourceMapGrid').evaluate(c=>[...c.getContext('2d').getImageData(12,12,1,1).data]),[0,255,0,255]);
  await page.locator('#sourceMapGrid').click({position:{x:36,y:12}});assert.equal(await page.locator('#sourceMapX').inputValue(),'1');
  await page.locator('#sourceMapTile').selectOption('642');await page.locator('#sourceMapCellApply').click();
- fs.mkdirSync(process.env.MAP_STUDIO_SCREENSHOTS||scratch,{recursive:true});await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS||scratch,'source-unused-metatile-mobile.png')});
+ fs.mkdirSync(process.env.MAP_STUDIO_SCREENSHOTS||scratch,{recursive:true});await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS||scratch,'source-mixed-metatile-art-mobile.png')});
  await page.locator('#sourceMapQueue').click();
  const cells=()=>page.evaluate(()=>__warpQA.project().sourceEngine.mapEdits?.[0]?.cells??[]);
  assert.deepEqual(await cells(),[{at:0,before:0x3001,after:0x300d},{at:1,before:0x3002,after:0x3282}]);
@@ -43,7 +44,8 @@ try{
  await page.evaluate(()=>__warpQA.redo());assert.equal((await cells()).length,2);
  await page.evaluate(()=>__warpQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__warpQA&&document.querySelector('#loading')?.hidden,{},{timeout:18000});
  assert.equal((await cells()).length,2);
- await page.evaluate(()=>__warpQA.source().open('maps'));await page.locator('#sourceMapPick').selectOption('EmeraldTown');
+ await page.evaluate(()=>__warpQA.source().open('maps'));await page.locator('#sourceMapPick').selectOption('EmeraldTown');await page.locator('#sourceMapArtwork').click();await page.waitForFunction(()=>document.querySelector('#sourceMapArtworkStatus')?.textContent.startsWith('Source graphics'));
+ await page.locator('#sourceMapTile').selectOption('14');assert.deepEqual(await page.locator('#sourceChosenMetatile').evaluate(c=>[...c.getContext('2d').getImageData(8,8,1,1).data]),[0,0,255,255]);
  assert.match(await page.locator('#sourceMetatileAvailability').innerText(),/secondary starts at 512/);
  assert.equal(await page.locator('#sourceMapTile option[value="640"]').count(),0);
  assert.equal(await page.locator('#sourceMapTile option[value="514"]').count(),1);
@@ -51,5 +53,5 @@ try{
  const zip=await download,result=await readSourceZip(new Uint8Array(fs.readFileSync(await zip.path())));
  const p='data/layouts/EarlyTown/map.bin';assert.deepEqual([...files].filter(([p,b])=>!b.equals(result.get(p))).map(([p])=>p),[p]);
  assert.deepEqual([...result.get(p)].slice(0,4),[13,0x30,130,0x32]);
- console.log('PASS 412x915 actual Source map picker: unused metatile 13 and secondary 642, mixed-layout 640/512 split, invalid ID excluded, undo/redo/cold reopen/source ZIP precise cell words.');
+ console.log('PASS 412x915 actual Source map picker: unused metatile 13 and secondary 642, mixed-layout 640/512 split, invalid ID excluded, undo/redo/cold reopen/source ZIP precise cell words, actual mixed 640/512 graphics and palette 7/6 rendered in picker and map canvas.');
 }finally{await browser?.close();server.close();fs.rmSync(scratch,{recursive:true,force:true});}

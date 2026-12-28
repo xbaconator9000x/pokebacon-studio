@@ -1036,21 +1036,75 @@ export function renderSourceMetatile(words,sheets,palettes,tileSplit){
  }
  return rgba;
 }
+
+// Mixed H&S layouts use a runtime-selected bank split for metatile words,
+// individual 8x8 graphics and palette slots. Verify the concrete switch and
+// native source defines rather than infer a format from the game title.
+function mixedArtworkSplit(files,paths,view,defs,kind,total){
+ const keys={Tiles:['define_tiles_primary','NUM_TILES_IN_PRIMARY'],Pals:['define_pals_primary','NUM_PALS_IN_PRIMARY']},[config,key]=keys[kind],sym=paths.cfg.get('ident/'+config)||key,normal=directDefine(defs,sym),emerald=directDefine(defs,key+'_EMERALD');
+ if(sym!==key||!int(normal,1,total-1)||!int(emerald,1,total-1)||paths.cfg.has('global_constant/'+sym)&&configInt(paths.cfg.get('global_constant/'+sym))!==normal)mapError('Unsupported mixed '+kind.toLowerCase()+' capacity.');
+ const body=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+ const name='GetNum'+kind+'InPrimary',switchBody=new RegExp(name+'\\s*\\([^)]*\\)\\s*\\{\\s*switch\\s*\\([^)]*layoutVersion\\s*\\)\\s*\\{\\s*case\\s+LAYOUT_VERSION_FRLG\\s*:\\s*(?:return\\s+'+key+'\\s*;\\s*)?case\\s+LAYOUT_VERSION_HNS\\s*:\\s*return\\s+'+key+'\\s*;\\s*default\\s*:\\s*return\\s+'+key+'_EMERALD\\s*;');
+ if(!switchBody.test(body))mapError('Unverified mixed-engine '+kind.toLowerCase()+' runtime split.');
+ const l=sourceMapIndex(files).layouts.get(view.layout),boundary=l.layout_version==='emerald'?emerald:['frlg','hns'].includes(l.layout_version)?normal:null;
+ if(!int(boundary,1,total-1))mapError('Unsupported mixed-engine artwork layout version.');
+ return boundary;
+}
+function mixedArtworkBanks(files,paths,view,choices){
+ const headers=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),source=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
+ return [view.primaryTileset,view.secondaryTileset].map((label,i)=>{
+  const h=headers.get(label);if(!h||h.secondary!==!!i)mapError('Unverified mixed tileset binding.');
+  const path=bvdPath(source,h.tiles,16),tiles=files.get(path),count=tiles?.length/16;
+  if(!int(count,1,i?1024-choices.split:choices.split))mapError('Unsupported mixed metatile geometry.');
+  return{kind:i?'secondary':'primary',tiles,count};
+ });
+}
+// Read-only palette slots follow the native global array index, not the
+// position within the secondary slot range. H&S secondary slot 7 loads
+// palette 07, not palette 00. Do not relax palette-writing restrictions.
+function mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,total){
+ const headers=tilesetHeaders(header),slots=[];
+ for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
+  const h=headers.get(label);if(!h||h.secondary!==!!i)mapError('Unverified mixed palette declaration.');
+  const entries=paletteArray(graphics,h.symbol),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
+  for(let slot=i?paletteSplit:0;slot<(i?total:paletteSplit);slot++){
+   const p=entries[slot];if(!p)continue;
+   const source=safeRelative(p.source);
+   if(!source.startsWith(folder+'/')||!source.endsWith('.pal')||p.compiled&&files.has(p.compiled)||graphics.split('"'+p.reference+'"').length!==2)continue;
+   const b=files.get(source);if(!(b instanceof Uint8Array))continue;
+   try{const d=jascSource(strictDec.decode(b));if(d.colors.length===16)slots.push({slot,colors:d.colors});}catch{}
+  }
+ }
+ return {slots};
+}
+
 export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={}){
  const {readIndexedPNG}=await import('./ui-game-assets.js'),idx=sourceMapIndex(files),view=readCanonicalMap(files,name,idx,false),paths=idx.paths;
- const profile=bvdProfile(files,paths),choices=mapMetatileChoices(files,view,idx);if(choices.verified&&choices.split!==profile.split)mapError('Graphics preview is not verified for this mixed-engine layout; numeric editing remains available.');const meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name,true);
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
- const tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY'),tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
- if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
+ const choices=mapMetatileChoices(files,view,idx),base=directDefine(defs,'NUM_METATILES_IN_PRIMARY'),emerald=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD'),mixed=int(emerald,1,1023)&&emerald!==base;
+ const tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
  const header=fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h')),graphics=sourceArtworkGraphics(files,palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),view.primaryTileset);
+ let profile,meta,pal,tileSplit;
+ if(mixed){
+  if(!choices.verified||tileTotal!==1024)mapError('Mixed-layout metatile or graphics assignment is not verified.');
+  profile={split:choices.split,total:1024};
+  meta={banks:mixedArtworkBanks(files,paths,view,choices)};
+  tileSplit=mixedArtworkSplit(files,paths,view,defs,'Tiles',tileTotal);
+  const paletteTotal=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL'),paletteSplit=mixedArtworkSplit(files,paths,view,defs,'Pals',paletteTotal);
+  pal=mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,paletteTotal);
+ }else {
+  profile=bvdProfile(files,paths);meta=sourceTilesetMetatiles(files,name);pal=sourceTilesetPalettes(files,name,true);
+  tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY');
+ }
+ if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
  const sheets=[];
  for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
    if(!pathName(label))mapError('Invalid native tileset symbol.');
    const h=[...header.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)].filter(x=>x[1]===label),m=h.length===1?[...h[0][2].matchAll(/\.tiles\s*=\s*([A-Za-z_]\w*)\s*,/g)]:[];
    if(m.length!==1)mapError('Missing unique source tile graphics symbol.');
-   const decl=[...graphics.matchAll(/\bconst\s+u32\s+([A-Za-z_]\w*)\s*\[\s*\]\s*=\s*(?:INCGFX_U32\(\s*"([^"\r\n]+\.png)"\s*,\s*"(\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*(?:,\s*"-num_tiles (\d+) -Wnum_tiles"\s*)?\)|INCBIN_U32\(\s*"([^"\r\n]+\.4bpp(?:\.lz)?)"\s*\))\s*;/g)].filter(x=>x[1]===m[0][1]);
+   const decl=[...graphics.matchAll(/\bconst\s+u32\s+([A-Za-z_]\w*)\s*\[\s*\]\s*=\s*(?:INCGFX_U32\(\s*"([^"\r\n]+\.png)"\s*,\s*"(\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*(?:,\s*"-num_tiles (\d+) -Wnum_tiles"\s*)?\)|INCBIN_U32\(\s*"([^"\r\n]+\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*\))\s*;/g)].filter(x=>x[1]===m[0][1]);
    if(decl.length!==1)mapError('Unsupported native source graphic declaration.');
-   const png=safeRelative(decl[0][2]||decl[0][5].replace(/\.4bpp(?:\.lz)?$/,'.png')),compiled=decl[0][5]||png.replace(/\.png$/,decl[0][3]),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
+   const png=safeRelative(decl[0][2]||decl[0][5].replace(/\.4bpp(?:\.lz|\.smol|\.fastSmol)?$/,'.png')),compiled=decl[0][5]||png.replace(/\.png$/,decl[0][3]),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
    if(!png.startsWith(folder+'/')||files.has(compiled))mapError('Ambiguous compiled/source tile graphics.');
    const s=await readIndexedPNG(files.get(png));
    if(s.width%8||s.height%8||s.width*s.height/64>(i?tileTotal-tileSplit:tileSplit)||s.pixels.some(p=>p>15))mapError('Unsupported 4bpp source tile sheet.');

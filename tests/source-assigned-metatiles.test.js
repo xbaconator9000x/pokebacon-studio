@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import{sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,fillSourceMap}from '../dist/decomp-project.js';import{sourceMetatileFixture}from '../scripts/synthetic-source-metatile-banks.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import{sourceMapArtwork,sourceMapView,snapshotSourceMapEdit,applySourceMapEdits,fillSourceMap}from '../dist/decomp-project.js';import{sourceMetatileFixture,sourceArtworkFixture}from '../scripts/synthetic-source-metatile-banks.mjs';
 test('assigned source banks expose unused primary metatiles and each reviewed runtime split',()=>{
  const files=sourceMetatileFixture(),fr=sourceMapView(files,'EarlyTown'),em=sourceMapView(files,'EmeraldTown');
  assert.equal(fr.metatileChoices.verified,true,fr.metatileChoices.reason);assert.equal(em.metatileChoices.verified,true,em.metatileChoices.reason);
@@ -14,4 +14,13 @@ test('assigned source banks expose unused primary metatiles and each reviewed ru
  for(const invalid of [32,512,643,1023])assert.throws(()=>applySourceMapEdits(files,{mapEdits:[snapshotSourceMapEdit(fr,{blocks:[0x3000|invalid,...fr.blocks.slice(1)]})]}),/verified in the assigned/);
  files.delete('data/tilesets/secondary/synthetic/metatile_attributes.bin');assert.equal(sourceMapView(files,'EarlyTown').metatileChoices.verified,false);
  assert.throws(()=>applySourceMapEdits(files,{mapEdits:[change]}),/verified in the assigned/);
+});
+
+test('mixed graphic and palette banks follow each actual layout version, not game name',async()=>{
+ const files=sourceArtworkFixture(),fr=await sourceMapArtwork(files,'EarlyTown',[1,13,642]),em=await sourceMapArtwork(files,'EmeraldTown',[1,14,514]);
+ const solid=(rgba,color)=>{assert.equal(rgba.length,16*16*4);for(let i=0;i<rgba.length;i+=4)assert.deepEqual([...rgba.slice(i,i+4)],color);};
+ solid(fr.get(1),[255,0,0,255]);solid(fr.get(13),[0,255,0,255]);solid(em.get(14),[0,0,255,255]);solid(fr.get(642),[255,0,0,255]);solid(em.get(514),[255,0,0,255]);
+ await assert.rejects(()=>sourceMapArtwork(files,'EarlyTown',[512]),/outside the verified/);
+ const incomplete=await sourceMapArtwork(files,'EarlyTown',[13,14],{allowUnavailable:true});assert(incomplete.has(13));assert(!incomplete.has(14));
+ files.delete('src/fieldmap.c');await assert.rejects(()=>sourceMapArtwork(files,'EarlyTown',[13]),/not verified/);
 });
