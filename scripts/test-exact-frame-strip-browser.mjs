@@ -62,7 +62,7 @@ try{
  await page.locator('#nwKind').selectOption('trainer');
  await page.locator('[data-nw-art="portrait"]').click();await page.locator('#spriteCanvas').waitFor();
  await page.getByRole('button',{name:'Choose sprite: Sheet trainer'}).click();
- const add=page.locator('[data-sprite-view="back"]');await add.waitFor();assert.match(await add.innerText(),/＋ Battle back/);
+ const add=page.locator('[data-sprite-view="back"]');await add.waitFor();assert.match(await add.innerText(),/Add battle back/);
  assert.equal(await page.evaluate(()=>Object.hasOwn(__releaseQA.project().spriteStudio.groups.find(g=>g.name==='Sheet trainer').views,'back')),false);
  await page.screenshot({path:path.join(screens,'character-choose-artwork-add-back.png')});
  await add.click();await page.locator('#spriteCanvas').waitFor();
