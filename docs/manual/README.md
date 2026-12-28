@@ -38,6 +38,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: the single-ball starter scene](#yellow-lab)
   - [Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town](#yellow-encounters)
   - [Yellow Heart & Soul: fix layers and keep exits working](#yellow-layer-warp)
+  - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Playtesting](#playtest)
@@ -1436,9 +1437,63 @@ _Capture: Studio v4.79.3 · unreleased scoped native rule development draft R148
 _Capture: Studio v4.79.3 · unreleased scoped native rule development draft R148–R149_
 
 
-> The actual Studio layer export changed 15 lab cells, using eight new native metatiles. The exit edit only changes its three declared cells; the original art, elevation and collision are preserved. The fresh-room native visual result has been verified; the exit source export is verified, but full exit after both rival outcomes remains a playtest checkpoint.
+### Verify all three exits in game
+
+8. Verify each of the three declared rug positions individually, and use the outside door to re-enter the room. Confirm the same original outdoor destination each time.
+
+![Native exit confirmed](../../dist/manual-img/yellow-r150-native-lab-exit.png)
+*The player leaves via the original laboratory door; all three interior rug positions were tested.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD frames_
+
+
+> The actual Studio layer export changed 15 lab cells, using eight new native metatiles. The exit edit only changes its three declared cells; the original art, elevation and collision are preserved. The fresh-room native visual result and all three exit positions have been verified through normal controller input. Each exits to the same original Pallet door, and the lab can be re-entered. First rival outcomes are tested separately.
 >
 > The wider source audit compares the actual tile and warp semantics to the donor project. A matching side apron or an intentional foreground object isn’t automatically a defect.
+
+## Yellow Heart & Soul: review declared warps and repair doorways
+<a id="yellow-doorway"></a>
+
+The lab exit wasn’t the only entrance with an issue in this combined game. I wanted a way to check the actual warp tiles across the game, instead of waiting until I walked into a broken door.
+
+**Why it works this way.** A map can have a valid warp event but a normal tile that does not trigger it. That doesn’t mean all normal tiles next to warps should be changed. Some are intentional side aprons, scripted gates or places where you land after coming through a different warp. The review shows candidates without writing to the source.
+
+
+### Review the map and choose a repair
+
+1. Open Source maps, select the appropriate map and show its native graphics. Under Rules choose Review declared warp tiles. This is a read-only list of the declared warps and their current tile behaviours.
+2. Check which cells are actually meant to trigger a doorway. In the Cinnabar laboratory, the three room entrances each have a unique reciprocal exit and a walkable approach. The native art matches a working non-animated doorway elsewhere in this source.
+
+![Review declared warps](../../dist/manual-img/yellow-doorway-06-doorway-review-before.png)
+*The Cinnabar lab has six declared warps, five worth reviewing before the repair.*
+
+_Capture: Studio v4.79.3 · unreleased native doorway development draft (R150 base)_
+
+![Choose Non-animated doorway](../../dist/manual-img/yellow-doorway-07-doorway-rule.png)
+*Tap the actual doorway cell, not the floor in front of it.*
+
+_Capture: Studio v4.79.3 · unreleased native doorway development draft (R150 base)_
+
+
+### Queue and verify the narrow change
+
+3. Choose Non-animated doorway / warp, then tap each of those three declared cells. This keeps the original tile graphics, collision, elevation and warp destinations. The editor refuses if the route or return warp is ambiguous, or if the tile was a gate that needed scripting.
+4. Queue the map changes, then review the declared warp tiles again. In this example, only the two side apron cells remain for review. Export the source and rebuild. Enter each of the rooms and return to the hall in the native game.
+
+![Queue the three doorways](../../dist/manual-img/yellow-doorway-08-doorways-queued.png)
+*One exact artwork copy is reused, with each door attached to its own existing destination.*
+
+_Capture: Studio v4.79.3 · unreleased native doorway development draft (R150 base)_
+
+![Check the remaining side aprons](../../dist/manual-img/yellow-doorway-09-doorway-review-after.png)
+*Two deliberate side cells are still flagged for review, not silently changed.*
+
+_Capture: Studio v4.79.3 · unreleased native doorway development draft (R150 base)_
+
+
+> Actual mobile export verified exactly three source files changed. No unrelated map or tile behaviour was rewritten. The three Cinnabar native room visits still require gameplay acceptance.
+>
+> The wider audit compared 977 registered maps, 850 layouts and 765,890 cells with the original source. It found 22 intentional Pallet edits and no collision/elevation drift; other candidate gates and landings are being reviewed separately.
 
 ## Yellow Heart & Soul: give the parcel and Pokégear to the player
 <a id="yellow-elm-parcel"></a>

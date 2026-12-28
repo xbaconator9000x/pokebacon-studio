@@ -18,3 +18,32 @@ Source maps → Show source graphics → Rules → South exit / warp; tap the ex
 All seven source maps assigned to the reviewed Lab_Frlg bank contain 14 declared warps. Six center exits already use native south-arrow behavior. Three exit cells in the early Pallet laboratory were normal-floor behavior despite valid destinations. Two Cinnabar laboratory side aprons are normal but have an adjacent functioning center exit, so they are not silently changed. Three Cinnabar interior entrances share a normal-behavior tile at their northern threshold and merit a separate matching entrance rule/native test, not a southern-arrow substitution. This change does not automatically reclassify any of those maps.
 
 Mobile Chromium 412×915 acceptance: the three existing Pallet Lab exit cells were tapped under the actual South exit rule, producing IDs 823–825. Source ZIP manifest comparison confirmed only the same three source files changed (plus Studio editor JSON/report). All three added compact attributes are 0x0065; graphic words match the original IDs 656–658 and all map cell collision/elevation bits remain unchanged. Exported source delta is private; no game data is committed. Native fresh traversal of this new UI export remains pending. The broader source regression suite passed 37 focused tests; source and feature-audit gates passed.
+
+
+## Native non-animated doorway rule (draft, not a release)
+
+Rules → Non-animated doorway / warp operates on a selected existing source
+event, not on an arbitrary tile. The source must be an ordinary walkable
+threshold with exactly one same-elevation open approach, no local competing
+coordinate/tile/warp script, and a concrete reciprocal native return tile with
+reviewed existing behavior. The native 0x60 behavior must be declared by the
+source engine. Existing art, collision, elevation and drawing layer are
+preserved. The allocator reuses a verified exact-art native variant or appends
+one without changing shared original metatiles. Every selected cell saves a
+separate source/return identity even when all three share one appended ID.
+Stale bindings, unrelated ordinary brush copies, endpoint or approach edits,
+or simultaneous map resizing fail closed. Remove map changes or repaint back
+to the original to discard the associated per-cell rule.
+
+Rules → Review declared warp tiles is an explicit, read-only per-map check.
+Normal tiles, unsupported native banks and out-of-layout declarations require
+review; nearby ordinary apron tiles may intentionally remain inactive. This is
+not a full gameplay certification or an auto-fix. The mixed compact lab bank
+is now read using its separately reviewed 16-bit decoder in this catalogue.
+
+Synthetic regression tests cover exact variant reuse, undo/project save and
+reopen support, stale or missing per-cell identity, unsupported behaviors,
+scripted/blocked thresholds, ambiguous return, approach changes and return
+cell changes. Actual Cinnabar source acceptance is separate: one native tile
+826, three local source cell replacements and three separate doorway identities;
+the result requires native gameplay replay before claiming runtime success.
