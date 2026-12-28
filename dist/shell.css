@@ -607,3 +607,6 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 /* A viewport-positioned disclosure may narrow on small phones. Keep long
    action labels readable and scroll only the list, not the underlying sheet. */
 .viewport-menu>button{min-width:0!important;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+
+/* Wide/full-size sprite sheets must not have the mini preview obscuring pixels. */
+.sprite-mobile-stage.sprite-wide-art #spriteMini{display:none}
