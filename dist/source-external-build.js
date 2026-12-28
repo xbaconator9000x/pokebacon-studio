@@ -4,7 +4,8 @@
 import {crc32} from './zip.js';
 const enc=new TextEncoder();
 export const CAMPAIGN_BUILD_INPUT_COUNT=204;
-const CAMPAIGN_BUILD_INPUT_CRC=0x45ca0710;
+// Two exact reviewed tool sets: original and restored FireRed encounter catalogue.
+const CAMPAIGN_BUILD_INPUT_CRCS=new Set([0x45ca0710,0x70489b24]);
 export function campaignBuildInputPath(path){
  return path==='Makefile'||path==='sym_common.txt'||(!path.includes('/')&&/\.(?:mk|sh|ld|ps1)$/.test(path))
   ||path.startsWith('tools/')||path.startsWith('libagbsyscall/');
@@ -16,5 +17,5 @@ export function campaignBuildInputFingerprint(files){
 export function reviewedCampaignExternalBuild(files){
  if(!files?.has('include/constants/pikayellow_campaign.h'))return false;
  const f=campaignBuildInputFingerprint(files);
- return f.count===CAMPAIGN_BUILD_INPUT_COUNT&&f.crc===CAMPAIGN_BUILD_INPUT_CRC;
+ return f.count===CAMPAIGN_BUILD_INPUT_COUNT&&CAMPAIGN_BUILD_INPUT_CRCS.has(f.crc);
 }

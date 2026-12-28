@@ -1511,7 +1511,22 @@ _Capture: Studio v4.79.3 · unreleased native doorway development draft (R150 ba
 _Capture: Studio v4.79.3 · unreleased native doorway development draft (R150 base)_
 
 
-> Actual mobile export verified exactly three source files changed. No unrelated map or tile behaviour was rewritten. The three Cinnabar native room visits still require gameplay acceptance.
+### Test native entrance and return
+
+5. For late-game locations you can use a separate, clearly labelled development fixture. I tested all three Cinnabar doorways and their return paths using normal controller movement after a synthetic starting position in the entrance hall. That verifies the door mechanics, not the story progression to Cinnabar.
+
+![Native entry test](../../dist/manual-img/yellow-r153-native-cinnabar-research.png)
+*The player enters the research room by normal controller movement. The initial QA position was synthetic.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+![Native return to the entrance hall](../../dist/manual-img/yellow-r153-native-cinnabar-return.png)
+*The actual return warp works; all three entrances and returns were tested.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
+
+
+> Actual mobile export verified exactly three source files changed. No unrelated map or tile behaviour was rewritten. All three Cinnabar entrance and reciprocal return warps were verified in the actual native engine with ordinary controller input after an isolated synthetic QA starting position. Ordinary story arrival remains a separate later test.
 >
 > The wider audit compared 977 registered maps, 850 layouts and 765,890 cells with the original source. It found 22 intentional Pallet edits and no collision/elevation drift; other candidate gates and landings are being reviewed separately.
 

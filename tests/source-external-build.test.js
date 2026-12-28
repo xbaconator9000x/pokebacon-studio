@@ -48,3 +48,17 @@ assert 'MAKEFLAGS' not in env and 'MAKEFILES' not in env and env['DEVKITARM']=='
  const r=spawnSync('python3',['-c',program,fileURLToPath(new URL('../dist/native-source/build-source-project.py',import.meta.url))],{encoding:'utf8'});
  assert.equal(r.status,0,r.stderr||r.stdout);
 });
+
+const actualZip=process.env.PB_CAMPAIGN_SOURCE_ZIP, restored=process.env.PB_CAMPAIGN_RESTORED_GENERATOR;
+test('both exact campaign external tool fingerprints accept only reviewed original and restored generator',{skip:!actualZip||!restored},async()=>{
+ const fs=await import('node:fs'),{readSourceZip}=await import('../dist/source-archive.js');
+ const original=await readSourceZip(new Uint8Array(fs.readFileSync(actualZip)));
+ assert.deepEqual(campaignBuildInputFingerprint(original),{count:204,crc:0x45ca0710});
+ assert.equal(reviewedCampaignExternalBuild(original),true);
+ const edited=new Map(original),path='tools/wild_encounters/wild_encounters_to_header.py';
+ edited.set(path,new Uint8Array(fs.readFileSync(restored)));
+ assert.deepEqual(campaignBuildInputFingerprint(edited),{count:204,crc:0x70489b24});
+ assert.equal(reviewedCampaignExternalBuild(edited),true);
+ const tampered=new Map(edited);tampered.set(path,bytes('unreviewed'));
+ assert.equal(reviewedCampaignExternalBuild(tampered),false);
+});

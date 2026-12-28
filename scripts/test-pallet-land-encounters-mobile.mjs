@@ -8,7 +8,7 @@ const doc={wild_encounter_groups:[{label:'gWildMonHeaders',encounters:[
  {map:'MAP_PALLET_TOWN',base_label:'sPalletTown_LeafGreen',water_mons:{encounter_rate:1,mons:[]},fishing_mons:{encounter_rate:10,mons:[]}},
  {map:'MAP_ROUTE1',base_label:'sRoute1_FireRed',land_mons:{encounter_rate:20,mons:[]}}
 ]}]};
-const json=JSON.stringify(doc,null,2)+'\n',enc=new TextEncoder(),generator='synthetic generator';
+const json=JSON.stringify(doc,null,2)+'\n',enc=new TextEncoder(),generator='self.WriteLine(f"#ifdef {version}")\nself.WriteLine(f"#ifdef {version}")\n';
 const mk=()=>new Map(Object.entries({'src/wild_encounter.c':runtime,'src/data/wild_encounters.json':json,'tools/wild_encounters/wild_encounters_to_header.py':generator,'include/constants/pikayellow_campaign.h':'#define FLAG_PY_FRLG_SYS_POKEMON_GET 0xBFB\n#define VAR_PY_FRLG_MAP_SCENE_PALLET_TOWN_OAK 0x4130\n','data/maps/PalletTown_Frlg/map.json':'{"id":"MAP_PALLET_TOWN","layout":"LAYOUT_PALLET_TOWN"}','include/constants/species.h':'SPECIES_PIKACHU','src/data/pokemon/species_info/gen_1_families.h':'[SPECIES_PIKACHU] = {'}).map(([k,v])=>[k,enc.encode(v)]));
 
 const files=mk();for(const [p,v] of [...files])files.set(p,Buffer.from(v));for(const [p,v] of Object.entries({'Makefile':'ROM_NAME = pokeemerald','src/main.c':'','include/global.h':'','data/layouts/layouts.json':'{"layouts":[]}' }))files.set(p,Buffer.from(v));
@@ -45,7 +45,8 @@ let browser;try{
  await page.evaluate(()=>__safariQA.source().open('sourceWild'));if(await page.locator('#palletRoute').isVisible())await page.locator('#palletRoute').click();assert.equal(await page.locator('#palletRate').inputValue(),'1');
  await page.locator('#palletReview').click();
  const dl=page.waitForEvent('download');await page.locator('#sourceExport').click();const result=await readSourceZip(new Uint8Array(fs.readFileSync(await(await dl).path())));
- assert.deepEqual([...files].filter(([k,v])=>!v.equals(Buffer.from(result.get(k)))).map(([k])=>k),['src/wild_encounter.c','src/data/wild_encounters.json']);
+ assert.deepEqual([...files].filter(([k,v])=>!v.equals(Buffer.from(result.get(k)))).map(([k])=>k),['src/wild_encounter.c','src/data/wild_encounters.json','tools/wild_encounters/wild_encounters_to_header.py']);
+ assert.equal(sourceText(result.get('tools/wild_encounters/wild_encounters_to_header.py')).split('defined(PIKAYELLOW)').length,3);
  const report=JSON.parse(sourceText(result.get('studio/source-report.json')));assert.deepEqual(report.sourceWildEncounters[0].cells,[[12,0],[13,0]]);assert.equal(report.sourceWildEncounters[0].ratePercent,1);
  await page.evaluate(async entries=>{await __safariQA.source().attach(new Map(entries.map(([p,b])=>[p,Uint8Array.from(atob(b),c=>c.charCodeAt(0))])),'Reimported Pallet source',{confirmReplace:()=>true});await __safariQA.source().open('sourceWild');},[...result].map(([p,b])=>[p,Buffer.from(b).toString('base64')]));
  if(await page.locator('#palletRoute').isVisible())await page.locator('#palletRoute').click();assert.equal(await page.locator('#palletRate').inputValue(),'1');assert.equal(await page.locator('#palletMax').inputValue(),'8');assert.deepEqual(errors,[]);

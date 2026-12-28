@@ -15,6 +15,8 @@ from pathlib import Path
 
 CAMPAIGN_BUILD_INPUT_COUNT = 204
 CAMPAIGN_BUILD_INPUT_SHA256 = 'f9e6c311738d607a8b4e136b2341ecd03e3bca0afff853fbe7f59171ec9aa262'
+# The independently reviewed restoration of the FireRed encounter catalogue.
+CAMPAIGN_BUILD_INPUT_RESTORED_SHA256 = '565981a2cd24e1baa88f9a7f3be8fb57f84b29655d2b98b5116142e22730422c'
 
 
 def campaign_build_input_path(name):
@@ -45,7 +47,8 @@ def reviewed_campaign_build(root, report):
         fingerprint = campaign_build_input_digest(root)
     except (OSError, ValueError) as exc:
         raise SystemExit('Cannot verify reviewed campaign build tools: ' + str(exc))
-    if fingerprint != (CAMPAIGN_BUILD_INPUT_COUNT, CAMPAIGN_BUILD_INPUT_SHA256):
+    if (fingerprint[0] != CAMPAIGN_BUILD_INPUT_COUNT or
+            fingerprint[1] not in (CAMPAIGN_BUILD_INPUT_SHA256, CAMPAIGN_BUILD_INPUT_RESTORED_SHA256)):
         raise SystemExit('Custom campaign build tools differ from the reviewed source. No build executed.')
 
 
