@@ -57,3 +57,18 @@ test('actual reviewed source: exact forward/reverse, export, cold project recove
  assert.equal(inspectPlayerAppearance(reimported.files,'pokeemerald').current,'kanto');
 
 });
+
+const campaignZip=process.env.PB_YELLOW_COMBINED_ZIP;
+const campaignProject=process.env.PB_YELLOW_COMBINED_PROJECT;
+test('actual combined campaign exports Oak tutorial and Kanto appearance together', {skip:!campaignZip||!campaignProject}, async()=>{
+ const {readSourceZip}=await import('../dist/source-archive.js');
+ const files=await readSourceZip(new Uint8Array(fs.readFileSync(campaignZip)));
+ const project=JSON.parse(fs.readFileSync(campaignProject,'utf8'));
+ project.sourceEngine.playerAppearance='kanto';
+ assert.ok(project.sourceEngine.sourceCatchTutorial);
+ const output=prepareSourceExport(files,project.sourceEngine,project);
+ assert.equal(output.report.playerAppearance,'kanto');
+ assert.ok(output.report.sourceCatchTutorial);
+ assert.equal(inspectPlayerAppearance(output.files,'pokeemerald')?.current,'kanto');
+ assert.equal(inspectPlayerAppearance(output.files,'pokeemerald')?.variant,'postOak');
+});
