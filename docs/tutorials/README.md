@@ -23,8 +23,8 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
 - [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
-- [Extend grass on a source map](#yellow-grass) (5 min)
-- [Build a scripted catching demonstration (first prototype)](#yellow-catch) (15 min)
+- [Extend grass with the visual source map painter](#yellow-grass) (5 min)
+- [Build and test Oak’s scripted catching cutscene](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -362,35 +362,35 @@ For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the ga
 - The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
 - The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
 
-## Extend grass on a source map
+## Extend grass with the visual source map painter
 <a id="yellow-grass"></a>
 
-I want to extend the tall grass down one tile without changing collision or elevation.
+I want to move the end of the path down a tile and extend tall grass into the space it used to occupy.
 
-**Why it works this way.** Copy the matching tile from the adjacent route first. Tile IDs are specific to each tileset.
+**Why it works this way.** Use the eyedropper and graphical palette instead of entering metatile numbers, and keep the existing collision and elevation.
 
-1. Under Engine & source → Tools, open Source maps. Choose the adjacent route and inspect the grass tile.
-2. Choose the destination map and select the first cell. Set the matching metatile, keeping the correct collision and elevation. Apply cell.
-3. Repeat for the next cell, check the visual map, and Queue map changes.
-4. Review & build, verify the expected map.bin and export a source ZIP. The detailed example is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
+1. Open Engine & source → Tools → Source maps, select PalletTown_Frlg and tap Show source graphics. Sample each path edge tile in turn using Eyedropper, then paint it one row below. Queue the map changes.
+2. Select Route1_Frlg, show source graphics and sample tall grass with the eyedropper.
+3. Return to PalletTown_Frlg, show source graphics and choose Paint. Paint both top cells. The path transition is now one row below. Leave Copy sampled collision and elevation too off.
+4. Choose Rules → Walking rules → Encounter grass and tap both new grass cells. Check the native behaviour; the existing Route 1 grass already has this rule.
+5. Queue the map, open Review & build, verify the expected map.bin and export the source ZIP. The illustrated lesson is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
 
-- This only changes the map tiles; moving an event trigger is a separate edit.
+- This only changes the map tiles; moving the event trigger is a separate edit.
 
-## Build a scripted catching demonstration (first prototype)
+## Build and test Oak’s scripted catching cutscene
 <a id="yellow-catch"></a>
 
-This covers the first prototype. The revised scene uses Sleep Powder and more detailed choreography, which is being tested separately.
+Build Oak’s catching demonstration after preparing the visual grass and walking rule.
 
-**Why it works this way.** Move the trigger and the actor movement sequences as well as the grass. Import the trainer’s artwork at its original frame size.
+**Why it works this way.** The tile, coordinate trigger, movements, dialogue and battle each serve a distinct purpose.
 
-1. In Source maps, extend the grass and move both Oak coordinate triggers one tile north. Queue the map changes.
-2. In Source movements and Source dialogue, adjust and queue the linked sequences and relevant dialogue.
-3. Create a Character sprite group, add a battle backsprite and import four exact 64 × 64 frames from a sheet with one shared 16-colour palette.
-4. Open Catching demonstration, assign the sprite group and map the four poses. Queue, review and export the source ZIP.
-5. Test each route using the reviewed native build. For the exact map coordinates, screenshots and steps, see https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-catch
+1. Move the two coordinate triggers one tile north, then adjust the six movement sequences and queue dialogue using Source movements and Source dialogue.
+2. Make a Character sprite group and Add battle back. Import the exact four original-size 64 × 64 frames in one palette.
+3. Open Catching demonstration, adjust the delays and stand-back dialogue, preview both actor movements, then choose the sprite group and four animation poses.
+4. Queue, review and export the source. Build with the reviewed custom target and test both grass entrance tiles in a new game. Check the real battle uses Sleep Powder and the native Poké Ball catch works.
+5. The detailed illustrated manual is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-catch
 
-- This capture recipe is specific to the reviewed combined Yellow Heart & Soul source. Native external build and both grass-trigger journeys have been tested; the in-app custom compiler is not yet ready.
-- The lab’s original starter-ball arrangement is unchanged.
+- This reviewed recipe is specific to the combined campaign. The lab starter handoff is a separate native verification.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>

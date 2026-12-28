@@ -1,10 +1,10 @@
 import{weightedEncounterPackageMarkup,bindWeightedEncounterPackage}from'./team-import.js';
 import{sourceEncounterSpecies,sourceEncounterAvatar,sourceEncounterRoute,readableEncounterName,paintEncounterAvatar}from'./encounter-avatars.js';
-import{WILD_FIELDS,WILD_SOURCE_PATH,WILD_PROFILE_PIN,sourceWildCatalogue,snapshotSourceWildEdit,applySourceWildEdits,normalizeWildSpecies}from'./source-wild-encounters.js';
+import{WILD_FIELDS,WILD_SOURCE_PATH,WILD_PROFILE_PIN,sourceWildCatalogue,snapshotSourceWildEdit,applySourceWildEdits,normalizeWildSpecies,inspectPalletLand,applyPalletLand}from'./source-wild-encounters.js';
 import{WILD_WEIGHT_JSON,wildWeightTotals,validateWildWeights}from'./source-wild-weights.js';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function sourceWildEncounterUI(api,{files,settings:s,state,actions,status,redraw,review}){
- const $=q=>document.querySelector(q),esc=api.esc,c=$('#sourceContent');actions('');state.wildCanLeave=null;let catalog;
+ const $=q=>document.querySelector(q),esc=api.esc,c=$('#sourceContent');actions('');state.wildCanLeave=null;const pallet=inspectPalletLand(files);if(pallet)return palletLandUI(api,{files,settings:s,state,actions,status,redraw,review,pallet,content:c});let catalog;
  try{catalog=sourceWildCatalogue(files);applySourceWildEdits(files,files,s);}catch(error){c.innerHTML='<p class="callout">'+esc(error.message)+'</p><p>Existing source and binary-ROM encounters remain untouched.</p>';return;}
  const label=m=>{const route=sourceEncounterRoute(m.map),variant=readableEncounterName(m.label.replace(/^g/,'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/([A-Za-z])([0-9])/g,'$1 $2'));return route+' · '+(variant.toLowerCase().replace(/[^a-z0-9]/g,'')===route.toLowerCase().replace(/[^a-z0-9]/g,'')?'Default':variant);},queued=s.sourceWildEdits||[],lookup=(m,f)=>catalog.records.get([m.map,m.label,f].join(':')),saved=r=>queued.find(e=>e.map===r.map&&e.label===r.label&&e.field===r.field),current=r=>saved(r)?.after||r.table,currentWeights=r=>saved(r)?.weightsAfter||r.weights;
  if(state.wildArchive!==s.archiveId){state.wildArchive=s.archiveId;state.wildLabel=null;state.wildField=null;state.wildSearch='';}
@@ -54,4 +54,25 @@ export function sourceWildEncounterUI(api,{files,settings:s,state,actions,status
  $('#wildReview').onclick=()=>{try{warn();review();}catch(e){api.error(e);}};
  $('#wildDownload').onclick=()=>{try{warn();const out=applySourceWildEdits(files,files,s);api.save(new Blob([out.files.get(WILD_SOURCE_PATH)],{type:'application/json'}),'wild_encounters.json').catch(api.error);if(out.files.has(WILD_WEIGHT_JSON))status('Porymap JSON excludes custom percentages. Download the policy separately or export the full source ZIP.');}catch(e){api.error(e);}};
  if($('#wildDownloadWeights'))$('#wildDownloadWeights').onclick=()=>{try{warn();const out=applySourceWildEdits(files,files,s),policy=out.files.get(WILD_WEIGHT_JSON);if(!policy)throw Error('No custom weights are queued or installed.');api.save(new Blob([policy],{type:'application/json'}),'pokebacon_wild_weights.json').catch(api.error);}catch(e){api.error(e);}};
+}
+
+function palletLandUI(api,{files,settings:s,state,actions,status,redraw,review,pallet,content:c}){
+ const $=id=>c.querySelector(id),esc=api.esc,requested=state.wildMapId;state.wildMapId=null;
+ if(requested)state.wildRoute=requested;
+ const base=s.palletLandEncounter||pallet.installed||{rate:1,min:3,max:8,species:'SPECIES_PIKACHU'};
+ const showRoute=()=>{state.wildRoute='MAP_PALLET_TOWN';state.wildStage='methods';redraw();};
+ if(state.wildStage==='routes'||state.wildRoute!=='MAP_PALLET_TOWN'){
+  c.innerHTML='<h2>Choose a route or map</h2><p class="hint-line">Reviewed PikaYellow source · new land table support</p>'+(requested&&requested!=='MAP_PALLET_TOWN'?'<p>That map is not covered by this reviewed campaign encounter adapter.</p>':'')+'<div class="encounter-list"><button id="palletRoute"><b>Pallet Town · Kanto</b><small>Grass / land · '+(pallet.installed?'installed':'new method')+'</small></button></div><p>Other map tables and existing water/fishing are preserved by this adapter. Full source encounter editing for this custom campaign requires further review.</p>';$('#palletRoute').onclick=showRoute;actions('');return;
+ }
+ c.innerHTML='<div class="encounter-nav"><button id="palletBack">‹ All maps</button></div><h2>Pallet Town · Grass / land</h2><p class="hint-line">FireRed and LeafGreen variants · '+(pallet.installed?'existing reviewed land table':'add a new land encounter method')+'</p><label>Species<select id="palletSpecies"><option value="SPECIES_PIKACHU">Pikachu</option></select></label><canvas id="palletAvatar" class="encounter-avatar" aria-label="Pikachu artwork"></canvas><label>Random encounter chance per eligible step (%)<input id="palletRate" type="number" min="1" max="100" value="'+base.rate+'"></label><div class="field-row"><label>Min level<input id="palletMin" type="number" min="1" max="100" value="'+base.min+'"></label><label>Max level<input id="palletMax" type="number" min="1" max="100" value="'+base.max+'"></label></div><p class="callout">100% Pikachu species weight. Only grass cells (12, 0) and (13, 0). Random battles cannot start until Oak’s scene has completed and the player has received a Pokémon. Repel and lead ability may suppress encounters; no entry-tile penalty or lure/roamer substitution here. Sweet Scent is disabled for this new land table. Water and fishing unchanged.</p><p id="palletQueueStatus">'+(s.palletLandEncounter?'Queued changes loaded.':pallet.installed?'Installed land table loaded.':'No land table installed. Queue to add it.')+'</p>';
+ const canvas=$('#palletAvatar');paintEncounterAvatar(canvas,null,'Pikachu');sourceEncounterAvatar(files,'SPECIES_PIKACHU').then(icon=>{if(canvas.isConnected)paintEncounterAvatar(canvas,icon,'Pikachu');});
+ const read=()=>({rate:$('#palletRate').valueAsNumber,min:$('#palletMin').valueAsNumber,max:$('#palletMax').valueAsNumber,species:$('#palletSpecies').value});
+ const warn=()=>{if(!same(read(),base))throw Error('Queue or discard the local encounter edits before leaving.');};state.wildCanLeave=warn;
+ const btn=(id,label)=>'<button id="'+id+'" type="button">'+label+'</button>';
+ actions(btn('palletQueue',pallet.installed?'Queue land table':'Queue new land table')+btn('palletReview','Review &amp; build')+btn('palletDiscard','Discard local edits')+(s.palletLandEncounter?btn('palletRemove','Remove queued change'):''));
+ $('#palletBack').onclick=()=>{try{warn();state.wildStage='routes';redraw();}catch(e){api.error(e);}};
+ document.querySelector('#palletQueue').onclick=()=>{try{const next=read();applyPalletLand(files,files,next);api.change(()=>{s.palletLandEncounter=next;});api.refresh();redraw();status('Pallet land encounter queued. Review & build exports the source.');}catch(e){api.error(e);}};
+ document.querySelector('#palletReview').onclick=()=>{try{warn();review();}catch(e){api.error(e);}};
+ document.querySelector('#palletDiscard').onclick=()=>redraw();
+ if(s.palletLandEncounter)document.querySelector('#palletRemove').onclick=()=>{try{warn();api.change(()=>{delete s.palletLandEncounter;});api.refresh();redraw();status('Removed queued land change. Imported source untouched.');}catch(e){api.error(e);}};
 }

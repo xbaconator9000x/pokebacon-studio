@@ -10,6 +10,7 @@ const SCRIPT='data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc'
 const TRAINERS='src/data/trainers_pikayellow.party';
 const NATIVE={
  'src/battle_setup.c':[99369,0x945dd816],
+ 'src/battle_script_commands.c':[526589,0xc42e9182],
  'include/battle_setup.h':[4639,0x4d518fcd],
  'src/event_data.c':[8145,0xe569924e],
  'include/constants/pikayellow_campaign.h':[65055,0x5b0582b7],
@@ -42,7 +43,7 @@ export const defaultYellowLabDialogue=defaults;
 const read=(files,path)=>{const b=files.get(path);if(!b)throw Error('Missing reviewed lab source: '+path);return dec.decode(b);};
 const same=(a,b)=>a&&b&&a.length===b.length&&a.every((v,i)=>v===b[i]);
 const pin=(files,p,len,crc)=>files.get(p)?.length===len&&crc32(files.get(p))===crc;
-const installedCapture=files=>Object.entries(NATIVE).every(([p,[len,crc]])=>pin(files,p,len,crc)||(p==='src/battle_setup.c'&&pin(files,p,99492,0x8c918fdb)));
+const installedCapture=files=>Object.entries(NATIVE).every(([p,[len,crc]])=>pin(files,p,len,crc)||(p==='src/battle_setup.c'&&pin(files,p,99492,0x8c918fdb))||(p==='src/battle_script_commands.c'&&pin(files,p,526591,0x0db5b62f)));
 function trainerRecord(src){
  const matches=[...src.matchAll(new RegExp('^=== '+CAPTURE_PARTY+' ===\\n[\\s\\S]*?(?=^=== |(?![\\s\\S]))','gm'))];
  if(matches.length!==1)throw Error('Missing or duplicated reviewed immediate rival trainer record.');
@@ -84,19 +85,34 @@ function one(src,anchor,replacement,label){
  return src.slice(0,i)+replacement+src.slice(i+anchor.length);
 }
 const patch=(out,path,fn)=>out.set(path,enc.encode(fn(read(out,path))));
+ // The centre counter cell is elevation 0 (transition). In this engine its
+ // object retains the initial previous elevation for OAM priority while
+ // current elevation becomes zero, which still matches adjacent players.
+ export function patchYellowLabCenterBall(src){
+  const anchor='      "local_id": "LOCALID_SQUIRTLE_BALL",\n      "type": "object",\n      "graphics_id": "OBJ_EVENT_GFX_ITEM_BALL",\n      "x": 9,\n      "y": 4,\n      "elevation": 0,';
+  return one(src,anchor,anchor.replace('"elevation": 0','"elevation": 4'),'visible centre ball above counter');
+ }
+
 const newNative=
 '// Persistent pending handoff in previously unused existing campaign flags and vars.\n'+
 '#define STUDIO_CAUGHT_PIKACHU_PID 0x5678\n#define STUDIO_CAUGHT_PIKACHU_TAG 0x5940\n'+
+'static EWRAM_DATA struct Pokemon sStudioCaughtPikachu = {0};\n'+
+'static EWRAM_DATA bool8 sStudioCaughtPikachuStaged = FALSE;\n'+
+'static void ClearStudioCaughtPikachuStage(void)\n{\n    memset(&sStudioCaughtPikachu, 0, sizeof(sStudioCaughtPikachu));\n    sStudioCaughtPikachuStaged = FALSE;\n}\n\n'+
+'void StageStudioCaughtPikachu(void)\n{\n'+
+'    // The native tutorial ball-throw branch guarantees capture. Preserve the actual mon\n'+
+'    // before battle teardown destroys the enemy party; publish nothing until outcome CAUGHT.\n'+
+'    if (IsStudioCatchTutorial() && !sStudioCaughtPikachuStaged)\n    {\n        memcpy(&sStudioCaughtPikachu, &gEnemyParty[0], sizeof(sStudioCaughtPikachu));\n        sStudioCaughtPikachuStaged = TRUE;\n    }\n}\n\n'+
 'static void ClearStudioCaughtPikachu(void)\n{\n'+
 '    FlagClear(FLAG_PY_STUDIO_CAUGHT_PIKACHU);\n'+
 '    VarSet(VAR_PY_STUDIO_CAUGHT_IVS_LO, 0);\n    VarSet(VAR_PY_STUDIO_CAUGHT_IVS_HI, 0);\n    VarSet(VAR_PY_STUDIO_CAUGHT_TAG, 0);\n}\n\n'+
 'static bool8 RecordStudioCaughtPikachu(void)\n{\n'+
-'    struct Pokemon *mon = &gEnemyParty[0];\n'+
+'    struct Pokemon *mon = &sStudioCaughtPikachu;\n'+
 '    u32 ivs = GetMonData(mon, MON_DATA_IVS);\n'+
 '    u32 ability = GetMonData(mon, MON_DATA_ABILITY_NUM);\n'+
 '    u32 shiny = GetMonData(mon, MON_DATA_IS_SHINY);\n'+
 '    u32 trainerId;\n    memcpy(&trainerId, gSaveBlock2Ptr->playerTrainerId, sizeof(trainerId));\n'+
-'    if (GetMonData(mon, MON_DATA_SPECIES_OR_EGG) != SPECIES_PIKACHU\n'+
+'    if (!sStudioCaughtPikachuStaged || GetMonData(mon, MON_DATA_SPECIES_OR_EGG) != SPECIES_PIKACHU\n'+
 '        || GetMonData(mon, MON_DATA_PERSONALITY) != STUDIO_CAUGHT_PIKACHU_PID\n'+
 '        || GetMonData(mon, MON_DATA_OT_ID) != trainerId\n'+
 '        || GetMonData(mon, MON_DATA_LEVEL) != 5 || ivs > 0x3FFFFFFF || ability > 2 || shiny > 1)\n        return FALSE;\n'+
@@ -206,15 +222,17 @@ export function applyYellowLab(original,files,engine,s){
   x=one(x,'#define FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU 0xBFC','#define FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU 0xBFC\n#define FLAG_PY_STUDIO_CAUGHT_PIKACHU 0xBFD\n#define FLAG_PY_STUDIO_RIVAL_TOOK_EEVEE 0xBFE','reserved existing flag byte');
   return one(x,'#define PY_VAR_COUNT 224','#define PY_VAR_COUNT 224\n#define VAR_PY_STUDIO_CAUGHT_IVS_LO 0x418B\n#define VAR_PY_STUDIO_CAUGHT_IVS_HI 0x418C\n#define VAR_PY_STUDIO_CAUGHT_TAG 0x418D','three reserved existing campaign vars');
  });
+ patch(out,MAP,patchYellowLabCenterBall);
  patch(out,'src/event_data.c',x=>one(x,'id <= FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU','id <= FLAG_PY_STUDIO_RIVAL_TOOK_EEVEE','existing flag storage limit'));
  patch(out,'data/pikayellow/reset_frlg.inc',x=>one(x,'\tsetflag FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU','\tsetflag FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU\n\tclearflag FLAG_PY_STUDIO_CAUGHT_PIKACHU\n\tclearflag FLAG_PY_STUDIO_RIVAL_TOOK_EEVEE\n\tsetvar VAR_PY_STUDIO_CAUGHT_IVS_LO, 0\n\tsetvar VAR_PY_STUDIO_CAUGHT_IVS_HI, 0\n\tsetvar VAR_PY_STUDIO_CAUGHT_TAG, 0\n\tsetflag FLAG_PY_FRLG_HIDE_BULBASAUR_BALL\n\tsetflag FLAG_PY_FRLG_HIDE_CHARMANDER_BALL\n\tclearflag FLAG_PY_FRLG_HIDE_SQUIRTLE_BALL','new game pending and centre visibility'));
- patch(out,'include/battle_setup.h',x=>one(x,'bool8 IsStudioCatchTutorial(void);','bool8 IsStudioCatchTutorial(void);\nu8 CanStartStudioYellowLab(void);\nu8 CanGiveStudioCaughtPikachu(void);\nu8 GiveStudioCaughtPikachu(void);','new reviewed native specials'));
+ patch(out,'include/battle_setup.h',x=>one(x,'bool8 IsStudioCatchTutorial(void);','bool8 IsStudioCatchTutorial(void);\nvoid StageStudioCaughtPikachu(void);\nu8 CanStartStudioYellowLab(void);\nu8 CanGiveStudioCaughtPikachu(void);\nu8 GiveStudioCaughtPikachu(void);','new reviewed native specials'));
  patch(out,'src/battle_setup.c',x=>{
   x=one(x,'#include "constants/moves.h"','#include "constants/moves.h"\n#include "constants/pokemon.h"','native gift constant');
-  x=one(x,'static void CB2_EndStudioCatchTutorial(void)\n{\n',newNative+'static void CB2_EndStudioCatchTutorial(void)\n{\n    if (gBattleOutcome == B_OUTCOME_CAUGHT && !RecordStudioCaughtPikachu())\n        gBattleOutcome = B_OUTCOME_LOST;\n','record catch before restore; reject invalid catch');
-  x=one(x,'void StartStudioCatchTutorialBattle(void)\n{\n    u32 i;','void StartStudioCatchTutorialBattle(void)\n{\n    u32 i;\n    ClearStudioCaughtPikachu();','fresh pending state');
+  x=one(x,'static void CB2_EndStudioCatchTutorial(void)\n{\n',newNative+'static void CB2_EndStudioCatchTutorial(void)\n{\n    if (gBattleOutcome == B_OUTCOME_CAUGHT && !RecordStudioCaughtPikachu())\n    {\n        gBattleOutcome = B_OUTCOME_LOST;\n        gSpecialVar_Result = gBattleOutcome;\n    }\n    ClearStudioCaughtPikachuStage();\n','commit staged catch only on successful outcome; reject invalid catch');
+  x=one(x,'void StartStudioCatchTutorialBattle(void)\n{\n    u32 i;','void StartStudioCatchTutorialBattle(void)\n{\n    u32 i;\n    ClearStudioCaughtPikachuStage();\n    ClearStudioCaughtPikachu();','fresh pending state');
   return one(x,'CreateMonWithIVs(&gEnemyParty[0], SPECIES_PIKACHU, 5, 0x5678, OTID_STRUCT_RANDOM_NO_SHINY, 10);','CreateMonWithIVs(&gEnemyParty[0], SPECIES_PIKACHU, 5, STUDIO_CAUGHT_PIKACHU_PID, OTID_STRUCT_PLAYER_ID, 10);','same permanent owner through handoff');
  });
+ patch(out,'src/battle_script_commands.c',x=>one(x,'    else if (gBattleTypeFlags & BATTLE_TYPE_CATCH_TUTORIAL)\n    {\n        BtlController_EmitBallThrowAnim(gBattlerAttacker, B_COMM_TO_CONTROLLER, BALL_3_SHAKES_SUCCESS);','    else if (gBattleTypeFlags & BATTLE_TYPE_CATCH_TUTORIAL)\n    {\n        if (IsStudioCatchTutorial())\n            StageStudioCaughtPikachu();\n        BtlController_EmitBallThrowAnim(gBattlerAttacker, B_COMM_TO_CONTROLLER, BALL_3_SHAKES_SUCCESS);','capture actual mon before native teardown'));
  patch(out,'data/specials.inc',x=>x+'\n\tdef_special CanStartStudioYellowLab\n\tdef_special CanGiveStudioCaughtPikachu\n\tdef_special GiveStudioCaughtPikachu\n');
  patch(out,SCRIPT,x=>patchLabScript(x,d));
  patch(out,TRAINERS,x=>{const m=trainerRecord(x);return x.slice(0,m.index)+one(m[0],'\nSquirtle\nLevel: 5\n','\nEevee\nLevel: 5\n','centre rival initial species')+x.slice(m.index+m[0].length);});

@@ -34,7 +34,9 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
   - [Yellow Heart & Soul: change a Pokémon’s cry](#yellow-cry)
   - [Yellow Heart & Soul: extend the tall grass by one tile](#yellow-grass)
-  - [Yellow Heart & Soul: catching demonstration (first prototype)](#yellow-catch)
+  - [Yellow Heart & Soul: script Oak’s catching cutscene](#yellow-catch)
+  - [Yellow Heart & Soul: the single-ball starter scene](#yellow-lab)
+  - [Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town](#yellow-encounters)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
 - **Part 6. When things go wrong, and one full walkthrough**
@@ -92,6 +94,8 @@ The Android app and the web editor are the same editor. The app works offline on
 ![Workspace tour](../../dist/manual-img/workspace-tour.gif)
 *A quick tour: map editor, hub, Pokémon and sprites, Game maker, Story, Interface designer, Engine and source, build and export.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 
 ### Find the tools you need
 
@@ -102,8 +106,12 @@ The Android app and the web editor are the same editor. The app works offline on
 ![The workspace hub](../../dist/manual-img/workspace-hub.png)
 *The hub. Everything starts here: open a ROM, switch workspace, export.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 ![The map editor](../../dist/manual-img/map-editor.png)
 *The Map editor with the tool column on the left and panels along the bottom.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 > Help, then Open tutorials, gives short guides inside the app. Open the training manual and choose Print full manual / PDF to print all chapters.
@@ -124,6 +132,8 @@ Studio autosaves your project on the device. A backup is a file you keep yoursel
 
 ![The Projects menu](../../dist/manual-img/projects-menu.png)
 *The Projects menu.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 ### Keep an editable backup
@@ -156,8 +166,12 @@ This is where you will spend most of your time.
 ![Map editor](../../dist/manual-img/map-editor.png)
 *Tools down the left, layer and zoom controls at the bottom.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 ![Drawing and stamping](../../dist/manual-img/map-workspace.gif)
 *Painting paths and placing whole objects.*
+
+_Capture: Studio v4.74.5 · original manual capture_
 
 
 ### The bottom panels
@@ -168,6 +182,8 @@ This is where you will spend most of your time.
 4. Connections lists links between maps (see the Connections chapter).
 ![Tiles panel](../../dist/manual-img/tiles-panel.png)
 *Tiles: Objects, Brushes and Source tiles.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 ### Everyday controls
@@ -198,6 +214,8 @@ Looking right and behaving right are separate. A tree can look fine and still le
 ![Layers panel](../../dist/manual-img/layers-panel.png)
 *Layers and visibility.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 
 > Imported ROM maps keep their own layers and movement data. If a layout cannot be decoded safely, Studio shows it as a planning map instead of flattening it.
 >
@@ -218,6 +236,8 @@ Stamps and brushes are how you build quickly without losing control.
 ![Placing whole objects](../../dist/manual-img/asset-library.gif)
 *Buildings, a laboratory and trees stamped in one go.*
 
+_Capture: Studio v4.74.5 · original manual capture_
+
 
 ### Paint with brushes
 
@@ -227,6 +247,8 @@ Stamps and brushes are how you build quickly without losing control.
 
 ![Brushes](../../dist/manual-img/brush-tools.gif)
 *Path corners and a junction, with undo and redo.*
+
+_Capture: Studio v4.74.5 · original manual capture_
 
 
 > You can always edit single tiles after a brush.
@@ -262,6 +284,8 @@ Maps are not a game until you can walk between them.
 ![Connections](../../dist/manual-img/connections-panel.png)
 *Link map tiles, continuous map edges and the connection list.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 
 ### Doors and gates
 
@@ -270,6 +294,8 @@ Maps are not a game until you can walk between them.
 
 ![Gates](../../dist/manual-img/gates.jpg)
 *Opening gates and customisation.*
+
+_Capture: Studio v4.74.5 · original manual capture_
 
 
 > Compass marks show continuous edges. An arrow mark is a two-way portal. OUT and IN mark one-way portals.
@@ -292,6 +318,8 @@ A generated layout is a starting point. You can edit all of it.
 ![Town generator](../../dist/manual-img/town-tools.gif)
 *Generating a coastal city and its interiors.*
 
+_Capture: Studio v4.74.5 · original manual capture_
+
 
 ### Region builder
 
@@ -306,8 +334,12 @@ A generated layout is a starting point. You can edit all of it.
 ![Region route](../../dist/manual-img/region-route.png)
 *A generated route.*
 
+_Capture: Studio v4.74.5 · original manual capture_
+
 ![Region settlement](../../dist/manual-img/region-settlement.png)
 *A generated settlement.*
+
+_Capture: Studio v4.74.5 · original manual capture_
 
 
 ### Cartographer import
@@ -344,6 +376,8 @@ Some games have hundreds of maps. Heart & Soul has 981. A phone cannot keep all 
 
 ![Unload maps](../../dist/manual-img/unload-maps.png)
 *Unload maps takes finished maps out of the project.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 > Unloading throws away that map's edits in this project, so export first if you want to keep them in a ROM.
@@ -382,6 +416,8 @@ Events are what make a map alive: people to talk to, things to trigger, shops, p
 ![Event tools](../../dist/manual-img/script-tools.gif)
 *Visual scenes, quest templates and the event editor.*
 
+_Capture: Studio v4.74.5 · original manual capture_
+
 
 ### Import or share an authored event as JSON
 
@@ -412,6 +448,8 @@ Game maker holds the reusable definitions that your maps link to. NPC Workshop l
 ![Game maker](../../dist/manual-img/game-maker.png)
 *Game maker overview.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 
 ### Configure your game rules
 
@@ -440,6 +478,8 @@ Story is a board for the shape of your game.
 ![Story](../../dist/manual-img/story.png)
 *Story cards linked to real maps and scenes.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 
 > Quest progress needs space reserved in the save. The expanded FireRed pack reserves its own.
 
@@ -458,6 +498,8 @@ Change how menus and boxes look.
 
 ![Interface designer](../../dist/manual-img/interface-designer.png)
 *Editing a dialogue window.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 > Only layouts Studio recognises can be edited here.
@@ -479,6 +521,8 @@ Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encoun
 
 ![Game data before a ROM is open](../../dist/manual-img/game-data-open-rom.png)
 *Game data needs a ROM. Choose GBA ROM first.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 > If a tab is missing, your ROM layout is not recognised for it yet. Heart & Soul builds are recognised for Pokémon, moves, trainers and wild encounters.
@@ -588,6 +632,8 @@ A sprite group is a reusable set of artwork for one Pokémon, character or objec
 ![Pokémon and sprites](../../dist/manual-img/pokemon-sprites.png)
 *Create a Pokémon group with its sprites and data.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 
 ### Add a native form to a supported ROM
 
@@ -627,6 +673,8 @@ Pixel art tools with the palette rules built in.
 
 ![Sprite maker](../../dist/manual-img/sprite-maker.gif)
 *Drawing, filling, recolouring and undoing.*
+
+_Capture: Studio v4.74.5 · original manual capture_
 
 
 ### Edit and save the full sprite group
@@ -673,6 +721,8 @@ Import it, write it, or generate it and then edit it.
 ![Music workspace](../../dist/manual-img/music-workspace.gif)
 *Music library and Quick Track generator.*
 
+_Capture: Studio v4.74.5 · original manual capture_
+
 
 ### Preview and keep your track
 
@@ -702,8 +752,12 @@ Use this route for big hacks, or when you want everything kept in the files the 
 ![Engine and source, empty](../../dist/manual-img/engine-source.png)
 *Before you load anything: Import ZIP, Import folder or Open GBA ROM.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 ![Engine and source, loaded](../../dist/manual-img/engine-source-loaded.png)
 *After importing a source project. The tabs are Features, Sprites, Music and Review & build.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 ### Adjust the source features and sprites
@@ -714,8 +768,12 @@ Use this route for big hacks, or when you want everything kept in the files the 
 ![Features tab](../../dist/manual-img/src-features.png)
 *Features: switches and settings the project exposes.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 ![Sprites tab](../../dist/manual-img/src-sprites.png)
 *Sprites: replace source art.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 ### Review your edits and start the build
@@ -725,8 +783,12 @@ Use this route for big hacks, or when you want everything kept in the files the 
 ![Music tab](../../dist/manual-img/src-music.png)
 *Music: replace a source song with a Music Studio track.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 ![Review and build](../../dist/manual-img/src-review-build.png)
 *Review & build: what will change, and Export source project ZIP.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 ### Save the compiled game or edited source
@@ -737,8 +799,12 @@ Use this route for big hacks, or when you want everything kept in the files the 
 ![Build ROM here](../../dist/manual-img/build-rom-here.png)
 *Build ROM here compiles on the device.*
 
+_Capture: Studio v4.74.6 · refreshed manual capture_
+
 ![Tour](../../dist/manual-img/workspace-tour.gif)
 *A quick tour of the workspaces.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 > On compatible pokefirered source, Features → Starting options can start new games in National Mode, enable direct-use held trade items, add a Link Cable or turn on a one-hour gameplay clock for Eevee’s day/night evolutions. Rebuild to apply. The clock does not change lighting, use phone time or add timed encounters.
@@ -764,6 +830,8 @@ I’m using Yellow Heart & Soul as a real example of how to develop a ROM hack i
 ![Start a project](../../dist/manual-img/yellow-01-new-project.png)
 *Give your hack its own project.*
 
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
 
 ### Attach the source project
 
@@ -773,8 +841,12 @@ I’m using Yellow Heart & Soul as a real example of how to develop a ROM hack i
 ![Engine & source in Workspaces](../../dist/manual-img/yellow-02-source-workspace.png)
 *Scroll down to Engine & source.*
 
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
 ![Attach a source ZIP](../../dist/manual-img/yellow-03-import-source.png)
 *Import ZIP attaches the game source, not a finished ROM.*
+
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
 
 ### Change Nidoran to Pikachu
@@ -784,8 +856,12 @@ I’m using Yellow Heart & Soul as a real example of how to develop a ROM hack i
 ![Intro Pokémon before the edit](../../dist/manual-img/yellow-04-intro-before.png)
 *Yellow Heart & Soul originally has female Nidoran in the FireRed-style introduction.*
 
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
 ![Intro Pokémon changed to Pikachu](../../dist/manual-img/yellow-05-intro-pikachu.png)
 *Pikachu is now selected. This is a source edit, not a starter change.*
+
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
 
 ### Save, export and check it
@@ -796,15 +872,29 @@ I’m using Yellow Heart & Soul as a real example of how to develop a ROM hack i
 ![Review the source change](../../dist/manual-img/yellow-06-review.png)
 *Review & build shows the one changed file and explains the custom build limitation.*
 
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
 ![Pikachu remains selected](../../dist/manual-img/yellow-07-reopened.png)
 *Reopen the project and check the selection is still there.*
+
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
+
+### Check the revised opening in the native game
+
+7. If the animated front sprite clips the dialogue, choose Base frame 0 and Custom · above dialogue (X72, Y80 for Pikachu). Queue opening display. After building, check the actual game.
+
+![Opening in the native game](../../dist/manual-img/yellow-scene-native-intro.png)
+*Base frame 0, positioned above dialogue after the actual build.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
 
 
 > If Intro Pokémon isn’t available, your source or app version may not support that setting. The app won’t guess where to write it.
 >
 > Yellow Heart & Soul has a custom build target. Studio can import and export this source, but the in-app compiler doesn’t yet support the combined campaign’s custom map and generator tools. Don’t build it as stock Heart & Soul.
 >
-> I verified the source export and reopened the same project. Only the intended species line changed in this example. That’s not the same as an in-game test. Native compilation, the replacement voice clip and the scripted catch are separate steps.
+> I verified the source export and reopened the same project. Only the intended species line changed in this example. The later revised opening was also verified in the native game, with the base Pikachu frame above the dialogue. The cry and subsequent cutscene are separate steps.
 
 ## Yellow Heart & Soul: change a Pokémon’s cry
 <a id="yellow-cry"></a>
@@ -822,8 +912,12 @@ Now that Oak releases Pikachu in the introduction, I want it to use the cry from
 ![Find the cry editor](../../dist/manual-img/yellow-01-cry-tools.png)
 *Search for cry in the Engine & source tools.*
 
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
 ![Preview the original cry](../../dist/manual-img/yellow-02-cry-original.png)
 *Find Pikachu and check which forms share the same cry.*
+
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
 
 ### Import and adjust the replacement
@@ -835,8 +929,12 @@ Now that Oak releases Pikachu in the introduction, I want it to use the cry from
 ![Import the replacement cry](../../dist/manual-img/yellow-03-cry-import.png)
 *The waveform is a preview. It hasn’t been queued yet.*
 
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
 ![Confirm a shared cry and queue it](../../dist/manual-img/yellow-04-cry-confirm.png)
 *Check the list of Pokémon and forms before replacing the whole slot.*
+
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
 
 ### Review, export and reopen
@@ -847,8 +945,12 @@ Now that Oak releases Pikachu in the introduction, I want it to use the cry from
 ![Review the source edits](../../dist/manual-img/yellow-06-cry-review.png)
 *The cry WAV and the introduction species change are listed separately.*
 
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
 ![Check the queued replacement](../../dist/manual-img/yellow-07-cry-reopened.png)
 *The replacement is still there when the project is reopened.*
+
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
 
 > This example uses a reviewed Heart & Soul-derived source project. Compiled ROM cries have a separate workflow.
@@ -860,137 +962,410 @@ Now that Oak releases Pikachu in the introduction, I want it to use the cry from
 ## Yellow Heart & Soul: extend the tall grass by one tile
 <a id="yellow-grass"></a>
 
-I want Oak to stop the player as soon as they step into the tall grass. The first thing I need to do is extend the grass into Pallet Town by one row. I’ll set up the event separately.
+I want Oak to stop the player when they actually step into tall grass. I need to extend the grass into Pallet Town by one row. I also need to move the edge of the path down by a row, otherwise the path will end abruptly when I paint over the original edge.
 
-**Why it works this way.** A tile’s appearance, collision and elevation are separate settings. I’m going to copy the values from the existing grass on the adjacent route rather than guess at the metatile number.
-
-
-### Find the original grass
-
-1. With your source attached, open Engine & source → Tools. Search for map and choose Source maps.
-2. Select Route1_Frlg and turn on Show source graphics. X and Y start at zero at the top left of the map. Tap the grass at X12,Y39 or enter those coordinates. Take note of the metatile ID (13, Primary), collision (0), elevation (3).
-
-![Source tools](../../dist/manual-img/yellow-grass-01-source-maps-tool.png)
-*Open Source maps.*
-
-![Check a matching grass tile](../../dist/manual-img/yellow-grass-02-route1-grass-reference.png)
-*Route1_Frlg, X12,Y39: metatile 13, collision 0, elevation 3.*
+**Why it works this way.** We don’t need to manually enter metatile IDs to paint a map. The source map painter has an eyedropper and a graphical tile palette: I can copy the existing art and paint it wherever it needs to go. I’m leaving the collision and elevation alone because the existing path and grass should both be walkable.
 
 
-### Check the cells I want to change
+### Open the visual map painter
 
-3. Select PalletTown_Frlg. Turn on Show source graphics and look at the two cells at the top of the path.
-4. Tap or enter X12,Y0. The original tile is 678 in the secondary tileset. X13,Y0 is 679. Both have collision 0 and elevation 3. I only want to change the art here.
+1. Open Engine & source → Tools → Source maps. Select PalletTown_Frlg and tap Show source graphics. You can choose a tile directly from the graphical palette or sample one from the map.
+2. Tap Eyedropper, then the left-hand tile at the very top of the path. Notice that Studio automatically switches to Paint.
 
-![Before the change](../../dist/manual-img/yellow-grass-03-pallet-original-visual.png)
-*The top of the path in Pallet Town has bare ground.*
+![The visual painting tools](../../dist/manual-img/yellow-grass-visual-01-paint-tools.png)
+*Choose Show source graphics to reveal the eyedropper, palette and paint tools.*
 
-![Inspect the first cell](../../dist/manual-img/yellow-grass-04-pallet-original-cell.png)
-*X12,Y0 uses secondary metatile 678.*
+_Capture: Studio v4.79.3 · unreleased R143 draft_
 
+![Sample the original path edge](../../dist/manual-img/yellow-grass-visual-02-sample-left-edge.png)
+*Tap Eyedropper and then the left path tile. Studio switches to Paint with that tile selected.*
 
-### Extend the grass by one row
-
-5. At X12,Y0, select metatile 13 from the dropdown. Leave collision 0 and elevation 3, then tap Apply cell.
-6. Change X to 13 and Y to 0. Choose the same metatile, check collision and elevation again, and tap Apply cell.
-
-![Set the first cell](../../dist/manual-img/yellow-grass-05-pallet-left-values.png)
-*Choose the primary grass tile, ID 13. Keep collision 0 and elevation 3.*
-
-![Set the second cell](../../dist/manual-img/yellow-grass-06-pallet-right-values.png)
-*Repeat at X13,Y0.*
+_Capture: Studio v4.79.3 · unreleased R143 draft_
 
 
-### Review and export
+### Move the path edge before painting
 
-7. Scroll back up to look at the map. There should be two grass tiles at the top of the path. The blue outline is the selected cell; any red tint in this editor indicates collision, not the game palette. Tap Queue map changes.
-8. Open Review & build. Check that only data/layouts/PalletTown_Frlg/map.bin is modified. Export source project ZIP and keep a backup. The coordinate triggers still need to be moved separately.
+3. Tap the tile directly beneath it. Leave Copy sampled collision and elevation too unticked. This keeps the existing walkable tile settings.
+4. Tap Eyedropper again and sample the right-hand edge tile. Paint it directly below itself as well. Tap Queue map changes before changing maps.
 
-![Check both tiles visually](../../dist/manual-img/yellow-grass-07-pallet-extended-visual.png)
-*The two grass tiles now extend into Pallet Town.*
+![Move the left path transition down](../../dist/manual-img/yellow-grass-visual-03-paint-left-edge.png)
+*Tap the tile directly below the sampled edge.*
 
-![Review the source export](../../dist/manual-img/yellow-grass-08-review-grass-export.png)
-*Only Pallet Town’s map.bin should change for this edit.*
+_Capture: Studio v4.79.3 · unreleased R143 draft_
+
+![Move the right path transition down](../../dist/manual-img/yellow-grass-visual-04-paint-right-edge.png)
+*Repeat for the right-hand tile. Queue the map before switching to the route.*
+
+_Capture: Studio v4.79.3 · unreleased R143 draft_
 
 
-> These metatile IDs are specific to this source and its assigned tilesets. Find the matching grass in your own project first.
+### Sample and paint the grass
+
+5. Choose Route1_Frlg from the source map dropdown and tap Show source graphics. Tap Eyedropper and sample an existing tall grass tile.
+6. Return to PalletTown_Frlg, tap Show source graphics and choose Paint. Studio retains the brush from Route 1 because the matching primary tileset is compatible. Paint the original top two path-edge tiles with the grass.
+
+![Sample the grass from Route 1](../../dist/manual-img/yellow-grass-visual-05-sample-grass.png)
+*Choose Eyedropper and tap its existing tall grass.*
+
+_Capture: Studio v4.79.3 · unreleased R143 draft_
+
+![The path now meets the grass](../../dist/manual-img/yellow-grass-visual-06-finished-grass-path.png)
+*Back in Pallet Town, paint the top two tiles. The original path edge is still there, one row below.*
+
+_Capture: Studio v4.79.3 · unreleased R143 draft_
+
+
+### Set the walking rule
+
+7. Check the result: two grass tiles at the top, and the original path transition immediately below. Painting an image isn’t the same as marking a tile as encounter grass. Tap Rules, then Walking rules → Encounter grass. Tap both grass tiles.
+8. The native behaviour should say Encounter grass. In this example the grass I sampled already had the correct native rule, so Studio doesn’t need to change the underlying tile or shared tileset. Turn on Show walking rule overlay to check both cells.
+
+![Set the walking rule](../../dist/manual-img/yellow-grass-visual-08-encounter-rule.png)
+*Rules → Walking rules → Encounter grass. The sampled tile already has native tall grass behaviour.*
+
+_Capture: Studio v4.79.3 · unreleased R144 draft_
+
+![Check the encounter grass overlay](../../dist/manual-img/yellow-grass-visual-09-rule-overlay.png)
+*Both tiles are flagged as encounter grass. The coloured overlay is only an editor aid.*
+
+_Capture: Studio v4.79.3 · unreleased R144 draft_
+
+
+### Check and export the map
+
+9. Tap Queue map changes. Open Review & build and Export source project ZIP. If you want random encounters, set up the map’s land encounter table separately. The Oak event itself is a separate coordinate trigger.
+
+![Review the source export](../../dist/manual-img/yellow-grass-visual-07-review-grass-export.png)
+*This edit changes only Pallet Town’s map.bin.*
+
+_Capture: Studio v4.79.3 · unreleased R143 draft_
+
+
+> You can choose Used on this map or All assigned metatiles in the graphical palette. If the destination uses a different tileset, Studio will only retain a compatible brush.
 >
-> Collision 0 is walkable. Elevation 3 matches the adjacent route and the existing path. Don’t change these just to paint the grass.
->
-> I verified this source export: exactly two map words changed and the other 478 cells and all other source files were unchanged. The scripted event is covered separately.
+> This has changed four map cells and preserved every other cell, collision and elevation value. I verified the source export. The Encounter grass rule also confirmed that the two cells were already natively flagged. A land encounter table and the coordinate triggers are separate.
 
-## Yellow Heart & Soul: catching demonstration (first prototype)
+## Yellow Heart & Soul: script Oak’s catching cutscene
 <a id="yellow-catch"></a>
 
-This is the first prototype, not the final cutscene. I’m revising the choreography and replacing Stun Spore with Sleep Powder. Next I want to change the very first quest. Rather than Oak just stopping you from walking into the grass, I want him to actually catch a Pikachu. There are a few separate things I need to do to make that happen: extend the grass, move the event, adjust the walking paths and import Oak’s battle artwork.
+I want Oak to stop the player, notice something moving in the grass, stand in front of them, and catch the Pikachu that runs out. I’m using a reviewed catching demonstration sequence for this particular source project. The ordinary map, movement and dialogue editors do the preliminary work, and the catching sequence joins those events to a native scripted battle.
 
-**Why it works this way.** A trigger and a tile are two different things. Moving the grass won’t automatically move the script that runs when you walk onto it. And if I move the trigger, the existing movement sequences will start a tile further away than before. I need to account for that rather than just shift the markers around.
-
-
-### Extend the grass and move the event
-
-1. Go to Engine & source → Source maps and choose PalletTown_Frlg (the early Kanto map). At X12,Y0 and X13,Y0, use metatile 13, collision 0 and elevation 3 to extend the tall grass. The metatile number is specific to this tileset. Check the visual preview if it is available. Apply each cell.
-2. In the event selector, choose OakTriggerLeft and OakTriggerRight. Change each Y coordinate from 1 to 0, leaving X, elevation, script label and scene condition as they were. Apply the event changes and Queue map changes.
-
-![The grass metatile](../../dist/manual-img/yellow-catch-01-grass.png)
-*Set the two cells to the matching tall grass, walkable and at elevation 3.*
-
-![Move the trigger with the grass](../../dist/manual-img/yellow-catch-02-trigger.png)
-*Change its Y coordinate from 1 to 0. Leave the script and scene condition alone.*
+**Why it works this way.** The encounter grass, coordinate trigger, dialogue, actor movements and battle are separate things. I need to make them work together, but changing a tile should never automatically rewrite the scene that happens when you walk onto it.
 
 
-### Adjust movement and dialogue
+### Move the trigger and edit the dialogue
 
-3. Under Tools → Source movements, select Pallet Town (early Kanto). For Oak Enter Left and Oak Enter Right, insert one walk up before End and queue each sequence. For both Oak Walk To Lab sequences and both Player Walk To Lab sequences, insert one walk down before the first step and queue each. This puts the actors back on their original route to the lab.
-4. Use Tools → Source dialogue, select the early Pallet Town map and preview the existing warning and the dialogue after the capture. Edit the relevant text boxes and queue the dialogue. I kept the warning and changed the follow-up dialogue for this example; don’t change the event label.
+1. Complete the visual grass and walking-rule lesson first. In Source maps, choose PalletTown_Frlg. Open the event selector and select the left Oak coordinate trigger. Change only Y from 1 to 0. Repeat for the right trigger. Keep X12 and X13 respectively, elevation 3, and the original condition and script. Apply event changes for each, then Queue map changes.
+2. Open Tools → Source dialogue and select Pallet Town (early Kanto). Choose Oak Dont Go Out for the original warning. Use New line for the second line of the same box, New page to start a separate box, and Scroll line to continue a full textbox. Check each page with Next. Keep the original dialogue label and queue any change. Select Oak Grass Unsafe Need Mon to edit the text that runs after the catch, and queue that separately.
 
-![Move Oak one more step north](../../dist/manual-img/yellow-catch-03-enter.png)
-*Add the extra walk up before the end of his approach.*
+![Move the coordinate trigger](../../dist/manual-img/yellow-catch-02-trigger.png)
+*Move both northern Oak triggers one tile up.*
 
-![Compensate for the new starting position](../../dist/manual-img/yellow-catch-04-lead.png)
-*Insert walk down at the beginning of the route to the lab.*
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
+![Edit the dialogue](../../dist/manual-img/yellow-scene-dialogue.png)
+*Use the preview and line/page controls. Keep the existing event labels.*
 
-### Import the trainer’s battle artwork
-
-5. Open Tools → Catching demonstration. Choose Open Sprite Workshop, create a Character group and give it a name. Choose the group’s artwork and Add battle back. This is optional for an ordinary NPC, but a capture demonstration needs four completed battle frames.
-6. Use File → Import / resize picture and select a horizontal 256 × 64 PNG containing four 64 × 64 frames with a shared 16-colour GBA palette, including transparency. Choose Left to right, then next row and Import full-size frames. This preserves the artwork instead of scaling it to one frame.
-
-![Add optional battle artwork](../../dist/manual-img/yellow-catch-05-back-role.png)
-*In a character sprite group, choose Add battle back.*
-
-![Import the four original-size frames](../../dist/manual-img/yellow-catch-06-import.png)
-*Use the exact sheet import, not the resize option.*
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
 
-### Configure and export the capture
+### Prepare the original movement sequences
 
-7. Return to Engine & source → Catching demonstration. Select the completed trainer sprite group. My artwork is ordered idle, windup, swing, release so I set Windup to Frame 2, Swing to Frame 3, Release to Frame 4 and Idle to Frame 1. Choose Queue catching demonstration.
-8. Open Review & build and export a source ZIP. Review the changes and keep a backup. Studio verifies that the two grass tiles, trigger positions and actor movement prerequisites are present before exporting the reviewed capture recipe.
+3. Open Tools → Source movements. Select Pallet Town (early Kanto), then Oak Enter Left. Choose walk up, Insert before End, Insert step, Queue movement. Repeat for Oak Enter Right. This compensates for moving both grass triggers one tile north.
+4. For Oak Walk To Lab Left, Oak Walk To Lab Right, Player Walk To Lab Left and Player Walk To Lab Right, insert one walk down before the first step and queue each movement separately. This preserves the original route to the lab. The complete capture sequence will handle the new beginning of the walk; we aren’t changing the route in front of the building.
 
-![Choose the animation order](../../dist/manual-img/yellow-catch-07-frames.png)
-*This sheet is idle, windup, swing, release. Match the fields to the poses.*
+![Edit the initial approach movement](../../dist/manual-img/yellow-catch-03-enter.png)
+*Insert a single walk up before End for each original approach.*
 
-![Review the source changes](../../dist/manual-img/yellow-catch-08-review.png)
-*The capture changes engine code, the map event and the trainer artwork together.*
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
+![Adjust the starting offset for the existing walk](../../dist/manual-img/yellow-catch-04-lead.png)
+*Insert one walk down at the beginning. The original lab route remains unchanged.*
 
-### Playtest both approaches
-
-9. Rebuild the combined campaign using its reviewed native toolchain and test from a fresh new game. Walk into each of the two grass tiles separately. In my tests Oak appeared with the imported backsprite, used Bulbasaur’s Stun Spore and caught Pikachu with a Poké Ball. Both sequences led the player to the lab with the original party and inventory restored.
-
-![Native battle test](../../dist/manual-img/yellow-catch-09-native-battle.png)
-*Bulbasaur and Pikachu in the actual externally built game.*
-
-![Native arrival at Oak’s lab](../../dist/manual-img/yellow-catch-10-native-lab.png)
-*The player arrived safely. The original starter selection still needs updating.*
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
 
 
-> For a more detailed walkthrough of the grass edit, see the preceding chapter. The revised cutscene will have its own step-by-step walkthrough.
+### Read the cutscene and create the NPC artwork
+
+5. Open Tools → Catching demonstration and read the Cutscene sequence. It shows message / waitmessage / delay, player retreat, Oak approach, the rustle effect, exclamation and protective movement, then Pikachu’s jump, pause and run, followed by the battle and walk to the lab. This is the reviewed native recipe, not a general-purpose event language.
+6. Tap Open Sprite Workshop. Create a new group named Professor Oak, choose Character as the template, and tap Create group. Tap the artwork group name at the top and choose Add battle back.
+
+![Read the sequence of events](../../dist/manual-img/yellow-scene-09-cutscene-sequence.png)
+*The recipe shows the six stages in the order they run.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+![Create the character artwork group](../../dist/manual-img/yellow-scene-10-character-group.png)
+*Choose Professor Oak and Add battle back.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Import the four throwing frames
+
+7. Tap File → Import / resize picture and choose the horizontal four-frame throwing PNG.
+8. Choose Import exact frame sheet. Check each frame is 64 × 64 and the order is Left to right, then next row. Tap Import full-size frames rather than resizing to one frame.
+
+![Import the artwork](../../dist/manual-img/yellow-scene-10b-file-import.png)
+*Use File → Import / resize picture.*
+
+_Capture: Studio v4.79.3 · earlier development capture (exact revision not recorded)_
+
+![Import the exact four frames](../../dist/manual-img/yellow-scene-11-import-exact-sheet.png)
+*Preserve each 64 × 64 frame and its shared sixteen-colour palette.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Check the art and configure timing
+
+9. Inspect the artwork and use the group picker to look through all four frames. Tap Save group to project. The backsprite is now available to the catching demonstration.
+10. Return to Catching demonstration. In Timing and stand-back dialogue set Warning delay 85, Oak arrival 30, Rustle reaction 12, Pikachu delay 32 and After catch delay 30. These are frame counts, not seconds. Start with those values and adjust after a gameplay test.
+
+![Check the imported sprite](../../dist/manual-img/yellow-scene-12-oak-back-frames.png)
+*All four poses belong to the one character group.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+![Adjust the delays](../../dist/manual-img/yellow-scene-13-cutscene-timing.png)
+*These values are in frames (roughly 60 frames per second).*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Write the warning and preview the left approach
+
+11. Enter the new stand-back dialogue across two lines. The game should wait for the player to advance the dialogue before Pikachu jumps out.
+12. Under Step-by-step position preview, choose the left trigger. Use Next step or drag the slider to see where the player (P), Oak (O) and Pikachu (K) move. Check that they stay out of blocked tiles and don’t overlap.
+
+![Add the new dialogue](../../dist/manual-img/yellow-scene-14-stand-back-dialogue.png)
+*The new warning has two visible lines.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+![Preview the left approach](../../dist/manual-img/yellow-scene-15-left-preview.png)
+*Step through each actor position.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Preview the other approach and assign the poses
+
+13. Choose the right trigger and repeat the checks. The two routes are deliberately mirrored at the grass and use the same later path.
+14. Select Professor Oak as the Trainer sprite group. Set Windup to Frame 2, Swing to Frame 3, Release to Frame 4 and Idle to Frame 1. This order corresponds to my sheet; check yours if the source art is ordered differently.
+
+![Preview the right approach](../../dist/manual-img/yellow-scene-16-right-preview.png)
+*The player retreats and Oak moves to keep the player safe.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+![Assign the throwing poses](../../dist/manual-img/yellow-scene-17-catch-frame-order.png)
+*Windup 2, swing 3, release 4, idle 1 for my sheet.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Queue and export the complete scene
+
+15. Tap Queue catching demonstration. If a prerequisite is missing, go back and fix that before trying to export. The recipe sets up a level 13 Bulbasaur with Leech Seed, Vine Whip, Poison Powder and Sleep Powder, and a level 5 wild Pikachu. It preserves the player’s original party and bag rather than giving them Oak’s Bulbasaur.
+16. Open Review & build, review each source change, and Export source project ZIP. This combined campaign has a special build target; rebuild it using the reviewed external build helper, not a stock Heart & Soul target.
+
+![Queue the demonstration](../../dist/manual-img/yellow-scene-18-catch-queued.png)
+*Studio checks the grass, trigger and movement prerequisites.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+![Review the source changes](../../dist/manual-img/yellow-scene-21-final-review.png)
+*Export a source project ZIP before building.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Play the native opening of the scene
+
+17. Start a fresh game in the rebuilt ROM. Walk north into one of the two grass tiles and check that Oak’s warning appears. Watch the actors move rather than skipping the whole scene with rapid button presses.
+18. Check the grass rustle and exclamation, Oak stepping between the player and the grass, and the stand-back dialogue. Proceed only after reading the message.
+
+![Native scene begins](../../dist/manual-img/yellow-scene-native-warning.png)
+*Both entrance trigger positions should lead to the same warning.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+![Oak notices movement](../../dist/manual-img/yellow-scene-native-exclamation.png)
+*The native exclamation appears.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+
+### Watch the protective movement and Pikachu jump
+
+19. Watch Pikachu jump out, pause, and run towards Oak. The scripted battle should start when the Pokémon reaches him.
+
+![Oak steps in front](../../dist/manual-img/yellow-scene-native-shield.png)
+*The dialogue runs while Oak stands between the player and the grass.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+![Pikachu leaves the grass](../../dist/manual-img/yellow-scene-native-pikachu.png)
+*It jumps, pauses and then approaches Oak.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+
+### Verify the native catch
+
+20. Check the battle shows the imported Oak backsprite, and Bulbasaur uses Sleep Powder. The native battle menu and status indicator should show that Pikachu is asleep.
+21. Let Oak catch Pikachu with a Poké Ball. Confirm the native catch result and check the return to the overworld. The subsequent lab sequence is a separate lesson. Repeat using a fresh game and the other grass tile before distributing your hack.
+
+![The scripted native battle](../../dist/manual-img/yellow-scene-native-sleep.png)
+*Pikachu is asleep after Bulbasaur uses Sleep Powder.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+![The native catch result](../../dist/manual-img/yellow-scene-native-caught.png)
+*The game reports a successful capture.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+
+### Watch the actual cutscene
+
+22. Watch the native recording below to see the complete timing and choreography. The recording uses the revised left approach and preserves the actual game frames.
+
+![Actual native cutscene playback](../../dist/manual-img/yellow-scene-native-cutscene.gif)
+*One uninterrupted actual native recording from the left-hand grass trigger through lab arrival, accelerated for viewing.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+
+> The Catching demonstration recipe is specific to the reviewed combined Yellow Heart & Soul source. It doesn’t overwrite the native Wally tutorial.
 >
-> The Catching demonstration recipe is specific to the reviewed Yellow Heart & Soul source. It preserves the original Wally tutorial. Don’t use these tile numbers or event labels on an unrelated game.
+> The screenshots and GIF show the actual Studio tools and native catch. The lab handoff and save/reload were also verified separately in the next lesson. A successful Poké Ball animation alone does not prove that handoff works.
 >
-> I built the exported source outside Studio using the native combined campaign target and tested actual gameplay with ordinary button input. This is not yet an on-device build. The lab still has its original three starter balls; changing the starter selection sequence is a separate task.
+> The original lab wall and collision stay unchanged. A separate FRLG native layer decoder fix is required on this source to correct head clipping.
+
+## Yellow Heart & Soul: the single-ball starter scene
+<a id="yellow-lab"></a>
+
+Now that Oak has caught a Pikachu, I want the player to walk up to a single Poké Ball on the table. The rival will take the Eevee, and then Oak will offer the player the Pikachu he caught.
+
+**Why it works this way.** The cutscene and the starter are separate events. If you make a successful catch and then hand the player a completely new Pokémon, that isn’t really the same Pikachu. This reviewed sequence stages the actual captured Pokémon identity before the native battle cleans up its temporary enemy party.
+
+
+### Author the one-ball scene
+
+1. Open Engine & source → Tools → Lab arrival & starter. The editor recognises the centre ball in the reviewed lab; the other two will be hidden.
+2. Click each Dialogue dropdown entry and make your edits using New line, New page and Scroll line. The stages cover arrival, invitation, rival protest and reply, taking the ball, Oak’s gift, receipt, nickname and rival challenge. You can also import your own validated sixteen-entry dialogue JSON.
+
+![Open the starter scene](../../dist/manual-img/yellow-scene-19-lab-sequence.png)
+*One visible centre ball, with separate dialogue stages.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Queue and export the scene
+
+3. Tap Queue complete lab sequence. If the catching demonstration isn’t ready, the editor will tell you rather than exporting a broken starter route.
+
+![Queue the full sequence](../../dist/manual-img/yellow-scene-20-lab-queued.png)
+*The lab editor checks the capture is queued before exporting.*
+
+_Capture: Studio v4.79.3 · unreleased R143–R146 development draft_
+
+
+### Check the counter and rival interception
+
+4. Open Review & build and export the source ZIP. Rebuild using the reviewed custom target. Test in a fresh game: the visible centre ball should be the only one on the table. Walk up and interact with it.
+5. Watch the rival intercept and take Eevee. Confirm that the player remains free to move towards Oak, and that the ball disappears from the table.
+
+![The single visible centre ball](../../dist/manual-img/yellow-scene-native-lab-ready.png)
+*The repaired ball appears on top of the lab counter.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+![The rival takes Eevee](../../dist/manual-img/yellow-scene-native-eevee-interception.gif)
+*Actual native interaction at the centre ball, accelerated.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+
+### Save and cold Continue
+
+6. Make a normal in-game Save before speaking to Oak. Wait until the saving screen disappears and the field returns. Close the emulator, reopen the same game and choose Continue. Check that the ball stays gone and the rival has already taken Eevee.
+
+![Save before the gift](../../dist/manual-img/yellow-scene-native-save-complete.png)
+*Wait until the save finishes and the field returns.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+![Reopen the saved game](../../dist/manual-img/yellow-scene-native-cold-lab.png)
+*Actual cold Continue in the lab before taking Pikachu.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+
+### Receive Pikachu and start the rival battle
+
+7. Walk back to Oak, interact and receive the Pikachu. Check that it is exactly the captured Pokémon, not a fresh copy. Start the first rival battle by heading towards the exit. Confirm Eevee and Pikachu are both level 5.
+
+![Pikachu after a genuine cold load](../../dist/manual-img/yellow-scene-native-pikachu-gift.gif)
+*Actual native receipt and first rival encounter, accelerated.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+![First rival battle](../../dist/manual-img/yellow-scene-native-eevee-first-battle.png)
+*Eevee at level 5, and the player’s captured Pikachu at level 5.*
+
+_Capture: Native gameplay · authored with Studio v4.79.3 (unreleased Yellow development builds R143–R146)_
+
+
+> The centre ball has a scoped object-event elevation change so it appears above its correctly rendered counter. The table tiles, collision, original path and other object data are not changed.
+>
+> The native scene, visible centre ball, rival interception, completed normal save, cold Continue, same captured PID and trainer identity, and first Eevee battle have been verified. The player art and counter foreground around the rival are still being refined; the recording is not a final visual build.
+
+## Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town
+<a id="yellow-encounters"></a>
+
+The two tiles we painted now have the native Encounter grass rule, but Pallet Town didn’t originally have a land encounter table. I’m going to make it possible to find a wild Pikachu there. It should be rare, and it absolutely shouldn’t interrupt the opening.
+
+**Why it works this way.** The walking rule determines whether the tile can trigger grass encounters. The encounter table determines which Pokémon are available and how often a battle can start. A 1% species weight would mean one in a hundred encounters is Pikachu; I want a 1% chance of an encounter, with Pikachu being the only species.
+
+
+### Add a new land encounter method
+
+1. With your source attached, open Engine & source → Tools → Encounters. Choose Pallet Town · Kanto, Grass / land.
+2. Select Pikachu. Set Random encounter chance per eligible step (%) to 1, Min level to 3 and Max level to 8. Pikachu has 100% species weight because it’s the only possibility.
+
+![Choose the encounter map](../../dist/manual-img/yellow-scene-25-pallet-encounter-map.png)
+*Pallet Town, Grass / land, a new method.*
+
+_Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d8471515)_
+
+![Configure the rare wild Pikachu](../../dist/manual-img/yellow-scene-26-rare-pikachu-setup.png)
+*1% chance per eligible step, minimum 3 and maximum 8.*
+
+_Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d8471515)_
+
+
+### Queue, export and test
+
+3. Read the guard under the settings: land encounters are limited to the two new grass tiles and cannot start until Oak’s scene is complete and the player has actually received their first Pokémon. Repel and lead abilities can still suppress a battle. Tap Queue new land table.
+4. Open Review & build and verify the new table and its scoped native encounter rule. Export the source project ZIP. Test the actual opening to ensure the scripted catch takes precedence, then return with a starter and check that only the two intended tiles can generate the rare Pikachu.
+
+![Queue the new method](../../dist/manual-img/yellow-scene-27-rare-pikachu-queued.png)
+*The original fishing and water tables remain untouched.*
+
+_Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d8471515)_
+
+![Review the source changes](../../dist/manual-img/yellow-scene-28-rare-pikachu-review.png)
+*The source adds a land table and a scoped encounter guard.*
+
+_Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d8471515)_
+
+
+> The source editor supports this reviewed custom campaign table; other settings stay on their supported tools. The 1% is an exact nominal probability per eligible check rather than a 1% species slot. Existing no-encounter flags, post-battle immunity and the starter guard still apply.
+>
+> This source export was verified against the existing project: only src/data/wild_encounters.json and src/wild_encounter.c changed for the rare encounter edit, and the original water/fishing tables remained intact. Native gameplay acceptance is separate.
 
 ## Playtesting
 <a id="playtest"></a>
@@ -1021,6 +1396,8 @@ Export is the step that writes a new file. The review step tells you what will a
 
 ![Export](../../dist/manual-img/export.png)
 *Export: Apply to your game, check and patch, keep or share the project.*
+
+_Capture: Studio v4.74.6 · refreshed manual capture_
 
 
 ### Run checks and save your backups

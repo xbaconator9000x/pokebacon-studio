@@ -1,6 +1,6 @@
 import {writeFileSync,mkdirSync} from 'node:fs';
 import {PARTS} from '../dist/manual.js';
-const img=(i)=>`![${i.alt}](../../dist/manual-img/${i.src})\n*${i.cap}*\n`;
+const img=(i)=>`![${i.alt}](../../dist/manual-img/${i.src})\n*${i.cap}*\n\n_Capture: ${i.version}_\n`;
 export function markdown(){
  let o='# PokéBacon Studio training manual\n\nA step by step guide to making your own ROM hack with PokéBacon Studio. The same manual is in the app (Help, then Open training manual) and on the [published page](https://xbaconator9000x.github.io/pokebacon-studio/manual.html). This file is generated from `dist/manual.js`, so edit that one.\n\n## Contents\n\n';
  for(const p of PARTS){o+=`- **${p.title}**\n`;for(const c of p.chapters)o+=`  - [${c.title}](#${c.id})\n`;}

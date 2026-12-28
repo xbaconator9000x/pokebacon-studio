@@ -11,7 +11,7 @@ main{max-width:940px;margin:0 auto}h1{font-size:1.8rem;margin:.2em 0;line-height
 .chapter-head,.lesson-page{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--acc);border-radius:8px;padding:clamp(12px,3vw,28px);margin:14px 0}
 .chapter-head{border-top-width:6px}.lesson-page .folio{font-size:.76rem;font-weight:700;color:var(--acc);letter-spacing:.06em;text-transform:uppercase;margin:0 0 6px}
 .screenshot-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;margin:14px 0 2px}.screenshot-pair.single{grid-template-columns:minmax(0,1fr);max-width:460px;margin-inline:auto}
-figure{min-width:0;margin:0;text-align:left}figure img{display:block;width:auto;max-width:100%;max-height:650px;margin-inline:auto;object-fit:contain;object-position:top;border:1px solid var(--line);border-radius:5px;background:#f3f5f3;cursor:zoom-in}figcaption{color:var(--mute);font-size:.83rem;margin-top:6px;line-height:1.4;overflow-wrap:anywhere}
+figure{min-width:0;margin:0;text-align:left}figure img{display:block;width:auto;max-width:100%;max-height:650px;margin-inline:auto;object-fit:contain;object-position:top;border:1px solid var(--line);border-radius:5px;background:#f3f5f3;cursor:zoom-in}figcaption{color:var(--mute);font-size:.83rem;margin-top:6px;line-height:1.4;overflow-wrap:anywhere}.capture-version{display:block;font-size:.76rem;font-weight:650;color:var(--acc);margin-top:.3rem}
 @media(max-width:480px){.screenshot-pair{gap:8px}figcaption{font-size:.75rem}.lesson-page{padding:12px}.chapter-head{padding:12px}body{padding-inline:9px}.item small{white-space:normal}}
 
 ol.steps{list-style:none;padding:0;margin:10px 0;}ol.steps li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -61,7 +61,7 @@ const ALL=PARTS.flatMap(p=>p.chapters.map(c=>({...c,part:p.title})));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const link=s=>esc(s).replace(/https?:\/\/[^\s)]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const printRoot=document.getElementById('print-manual');
-const figures=imgs=>imgs?.length?'<div class="screenshot-pair '+(imgs.length===1?'single':'')+'">'+imgs.map(i=>`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${link(i.cap)}</figcaption></figure>`).join('')+'</div>':'';
+const figures=imgs=>imgs?.length?'<div class="screenshot-pair '+(imgs.length===1?'single':'')+'">'+imgs.map(i=>`<figure><img src="manual-img/${esc(i.src)}" alt="${esc(i.alt)}" loading="lazy"><figcaption>${link(i.cap)}<span class="capture-version">${esc(i.version)}</span></figcaption></figure>`).join('')+'</div>':'';
 const pairs=imgs=>Array.from({length:Math.ceil((imgs||[]).length/2)},(_,i)=>figures(imgs.slice(i*2,i*2+2))).join('');
 const lesson=(heading,body,kind='',index=0)=>`<section class="lesson-page ${kind}${index===0?' first':''}"><p class="folio">Step group ${index+1}</p><h3>${esc(heading)}</h3>${body}</section>`;
 const laidOut=(c,renderSteps)=>{let off=c.steps.length;return c.layout.map((p,i)=>lesson(p.h,renderSteps(p.steps.map(n=>c.steps[n]),p.steps[0])+figures(p.images.map(n=>c.imgs[n])),c.id.startsWith('yellow-')?'explicit':'',i)).join('')+(c.sections||[]).map((p,i)=>{const h=lesson(p.h,(p.p||[]).map(t=>`<p>${link(t)}</p>`).join('')+(p.steps?.length?renderSteps(p.steps,off):''),'',c.layout.length+i);off+=p.steps?.length||0;return h;}).join('');};
