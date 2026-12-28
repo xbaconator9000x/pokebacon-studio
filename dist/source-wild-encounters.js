@@ -67,6 +67,17 @@ export function applySourceWildEdits(original,files,settings){validateSourceWild
 const PALLET_RUNTIME='src/wild_encounter.c',PALLET_LABELS=['sPalletTown_FireRed','sPalletTown_LeafGreen'];
 const PALLET_RUNTIME_LEN=50279,PALLET_RUNTIME_CRC=0x2cf8a983,PALLET_JSON_LEN=2083111,PALLET_JSON_CRC=0xa846a907;
 const PALLET_GEN='tools/wild_encounters/wild_encounters_to_header.py';
+const PALLET_GEN_OLD='self.WriteLine(f"#ifdef {version}")';
+const PALLET_GEN_NEW='self.WriteLine("#if defined(FIRERED) || defined(PIKAYELLOW)" if version == "FIRERED" else f"#ifdef {version}")';
+function palletGeneratorInstall(s){
+ check(s.split(PALLET_GEN_OLD).length===3&&!s.includes(PALLET_GEN_NEW),'Reviewed encounter generator anchors differ.');
+ return s.split(PALLET_GEN_OLD).join(PALLET_GEN_NEW);
+}
+function palletGeneratorOriginal(s){
+ if(!s.includes(PALLET_GEN_NEW))return s;
+ check(s.split(PALLET_GEN_NEW).length===3&&!s.includes(PALLET_GEN_OLD),'Reviewed upgraded encounter generator anchors differ.');
+ return s.split(PALLET_GEN_NEW).join(PALLET_GEN_OLD);
+}
 const PALLET_ANCHOR='bool8 StandardWildEncounter(u16 curMetatileBehavior, u16 prevMetatileBehavior)\n';
 const PALLET_GATE='    if (sWildEncountersDisabled == TRUE)\n        return FALSE;\n';
 const PALLET_SWEET='    PlayerGetDestCoords(&x, &y);\n    headerId = GetCurrentMapWildMonHeaderId();\n';
@@ -160,7 +171,7 @@ export function inspectPalletLand(files){
  try{
   const runtime=sourceText(files.get(PALLET_RUNTIME)),originalRuntime=palletRuntimeOriginal(runtime),raw=sourceText(files.get(WILD_SOURCE_PATH));
   check(pinText(originalRuntime,PALLET_RUNTIME_LEN,PALLET_RUNTIME_CRC),'Unreviewed Pallet runtime.');
-  const gen=files.get(PALLET_GEN);check(gen?.length===12374&&crc32(gen)===0x9d204de4,'Unreviewed encounter generator.');
+  const runtimeGenerator=sourceText(files.get(PALLET_GEN)),originalGenerator=palletGeneratorOriginal(runtimeGenerator),gen=encoder.encode(originalGenerator);check(gen?.length===12374&&crc32(gen)===0x9d204de4,'Unreviewed encounter generator.');
   const defs=sourceText(files.get('include/constants/pikayellow_campaign.h'));
   check(/^#define FLAG_PY_FRLG_SYS_POKEMON_GET 0xBFB$/m.test(defs)&&/^#define VAR_PY_FRLG_MAP_SCENE_PALLET_TOWN_OAK 0x4130$/m.test(defs),'Reviewed campaign flags missing.');
   const map=JSON.parse(sourceText(files.get('data/maps/PalletTown_Frlg/map.json')));
@@ -178,16 +189,16 @@ export function inspectPalletLand(files){
   const symbols=sourceText(files.get('include/constants/species.h')),gen1=sourceText(files.get('src/data/pokemon/species_info/gen_1_families.h'));
   check(/\bSPECIES_PIKACHU\b/.test(symbols)&&/\[SPECIES_PIKACHU\]\s*=\s*\{/.test(gen1),'Reviewed Pikachu species missing.');
   const species=[{id:'SPECIES_PIKACHU',name:'Pikachu'}];
-  return {originalRuntime,originalJSON,installed,species:species.sort((a,b)=>a.name.localeCompare(b.name))};
+  return {originalRuntime,originalJSON,originalGenerator,generatorUpgradeRequired:runtimeGenerator===originalGenerator,installed,species:species.sort((a,b)=>a.name.localeCompare(b.name))};
  }catch{return null;}
 }
 export function applyPalletLand(original,files,edit){
  const profile=inspectPalletLand(original);check(profile,'Attach the reviewed PikaYellow source.');
  validatePalletLandEdit(edit);check(profile.species.some(s=>s.id===edit.species),'Choose an enabled reviewed species.');
- check(bytesEqual(original.get(PALLET_RUNTIME),files.get(PALLET_RUNTIME))&&bytesEqual(original.get(WILD_SOURCE_PATH),files.get(WILD_SOURCE_PATH)),'Another source writer changed the encounter engine/tables.');
+ check(bytesEqual(original.get(PALLET_RUNTIME),files.get(PALLET_RUNTIME))&&bytesEqual(original.get(WILD_SOURCE_PATH),files.get(WILD_SOURCE_PATH))&&bytesEqual(original.get(PALLET_GEN),files.get(PALLET_GEN)),'Another source writer changed the encounter engine/tables.');
  let json=profile.originalJSON;const block=palletLandBlock(edit);
  for(const label of PALLET_LABELS){const needle=palletNeedle(label);json=uniqueReplace(json,needle,needle+block);}
- const out=new Map(files);out.set(WILD_SOURCE_PATH,encoder.encode(json));out.set(PALLET_RUNTIME,encoder.encode(palletRuntimeInstall(profile.originalRuntime)));
+ const out=new Map(files);out.set(WILD_SOURCE_PATH,encoder.encode(json));out.set(PALLET_RUNTIME,encoder.encode(palletRuntimeInstall(profile.originalRuntime)));out.set(PALLET_GEN,encoder.encode(palletGeneratorInstall(profile.originalGenerator)));
  check(inspectPalletLand(out),'Generated Pallet source could not be reopened.');
  return {files:out,encounters:[{map:'MAP_PALLET_TOWN',method:'land_mons',variants:PALLET_LABELS,ratePercent:edit.rate,minimumLevel:edit.min,maximumLevel:edit.max,species:edit.species,cells:[[12,0],[13,0]],starterGuard:true,modifiers:'Repel and lead ability may suppress; no transition penalty, lure or roaming substitution for these two cells. Sweet Scent is not enabled for this new land table.',runtimeStatus:'source candidate; native external rebuild required'}]};
 }

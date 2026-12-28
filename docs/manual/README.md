@@ -1367,7 +1367,7 @@ _Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d84
 _Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d8471515)_
 
 
-> The source editor supports this reviewed custom campaign table; other settings stay on their supported tools. The 1% is an exact nominal probability per eligible check rather than a 1% species slot. Existing no-encounter flags, post-battle immunity and the starter guard still apply.
+> The source editor supports this reviewed custom campaign table; other settings stay on their supported tools. The 1% is an exact nominal probability per eligible check rather than a 1% species slot. The combined campaign previously excluded the FireRed encounter tables at compile time. This source export now also enables the reviewed native early-Kanto tables; the separate Heart & Soul tables remain intact. Existing no-encounter flags, post-battle immunity and the starter guard still apply.
 >
 > This source export was verified against the existing project: only src/data/wild_encounters.json and src/wild_encounter.c changed for the rare encounter edit, and the original water/fishing tables remained intact. Native gameplay acceptance is separate.
 
