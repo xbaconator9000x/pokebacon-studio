@@ -18,6 +18,8 @@ const files=new Map(Object.entries({
  'data/layouts/layouts.json':'{"layouts":[]}',
  'README.md':'Synthetic original source'
 }).map(([p,t])=>[p,sourceBytes(t)]));
+// A modest many-file source exercises compressed exports without private assets.
+for(let i=0;i<1030;i++)files.set('src/fixture'+i+'.c',sourceBytes('/* synthetic '+i+' */\n'+'int example;\n'.repeat(60)));
 const zip=async f=>Buffer.from(await makeZip([...f]).arrayBuffer());
 const original=await zip(files),other=await zip(new Map([...files,['README.md',sourceBytes('Different source')]]));
 const server=http.createServer((req,res)=>{
@@ -63,11 +65,30 @@ try{
  await page.evaluate(()=>__recoveryQA.persist());await page.reload({waitUntil:'commit'});await ready();await search();assert.equal(await setting().isChecked(),false);
  await page.locator('#sourceReviewQuick').click();
  const backup=page.waitForEvent('download');await page.locator('#sourceOriginalExport').click();
- assert.deepEqual(await readSourceZip(new Uint8Array(fs.readFileSync(await(await backup).path()))),files);
+ const backupBytes=new Uint8Array(fs.readFileSync(await(await backup).path()));
+ assert.ok(backupBytes.length<original.length/3);
+ assert.match(await page.locator('#sourceStatus').innerText(),/Original source ZIP prepared \(\d+\.\d MB\)/);
+ assert.deepEqual(await readSourceZip(backupBytes),files);
  const edited=page.waitForEvent('download');await page.locator('#sourceExport').click();
- const result=await readSourceZip(new Uint8Array(fs.readFileSync(await(await edited).path())));
+ const editedBytes=new Uint8Array(fs.readFileSync(await(await edited).path()));
+ assert.ok(editedBytes.length<original.length/2);
+ assert.match(await page.locator('#sourceStatus').innerText(),/Source ZIP prepared \(\d+\.\d MB\)/);
+ const result=await readSourceZip(editedBytes);
  assert.match(sourceText(result.get('include/config.h')),/^\/\/#define CAN_RUN_IN_BUILDINGS/m);
  for(const [p,bytes] of files)if(p!=='include/config.h')assert.deepEqual(result.get(p),bytes,p);
+ // An edit that arrives while the build helper is being read must not save a
+ // stale export. Only the disposable test project is mutated by this fault.
+ let releaseHelper,requestStarted;
+ const helperPending=new Promise(r=>{requestStarted=r;}),helperRelease=new Promise(r=>{releaseHelper=r;});
+ let unexpectedDownloads=0;page.on('download',()=>unexpectedDownloads++);
+ await page.route('**/native-source/build-source-project.py',async route=>{requestStarted();await helperRelease;await route.continue();});
+ await page.locator('#sourceExport').click();await helperPending;
+ await page.evaluate(()=>{__recoveryQA.project().sourceEngine.features['include/config.h::CAN_RUN_IN_BUILDINGS']=true;});
+ releaseHelper();
+ await page.locator('#dialogError').filter({hasText:'Project changed during source export'}).waitFor({state:'visible'});
+ await page.waitForFunction(()=>!__recoveryQA.source().state.busy);
+ assert.equal(unexpectedDownloads,0);
+ assert.equal(await page.evaluate(()=>__recoveryQA.project().sourceEngine.features['include/config.h::CAN_RUN_IN_BUILDINGS']),true);
  assert.deepEqual(errors,[]);
- console.log('PASS actual mobile original ZIP recovery after malformed IndexedDB manifest, cancel different source, retained queued setting, cold reopen, exact original backup and edited export.');
+ console.log('PASS actual mobile original ZIP recovery after malformed IndexedDB manifest, cancel different source, retained queued setting, cold reopen, compact exact original backup and edited export, stale export refused.');
 }finally{await browser?.close();server.close();}

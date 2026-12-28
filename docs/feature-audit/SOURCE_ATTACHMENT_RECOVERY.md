@@ -33,3 +33,37 @@ second cold reopen retained the change. Original backup bytes matched every
 original entry; edited export changed only the intended config and added normal
 Studio metadata. The new browser regression runs in hosted QA. This is storage,
 not a native-gameplay or physical-device test.
+
+## R158: compact, reimportable source downloads
+
+A current 37,191-file campaign source previously exported as a 181.7 MB
+stored ZIP despite the attached archive being 74.1 MB. This also caused
+a browser download to be cancelled when temporary disk space was constrained.
+Large source exports and original backups now use the same compact
+incremental ZIP writer: retain stored entries where raw deflate is unavailable
+or would increase size; yield by elapsed work time and file batch instead of
+two timers per tiny source file. Small archives keep the existing stored writer.
+The ROM archive path retains its existing raw-deflate behavior.
+
+Both source ZIP routes respect the importer limits (40,000 files including
+Studio metadata, 32 MiB per file, 256 MiB unpacked and archive size).
+The editor checks that the exact source/project scope is still current after
+reading the build helper and after packing before initiating the download.
+The status reports the prepared ZIP size, and does not assert the browser
+successfully finished saving it.
+
+Synthetic focused tests covered standard mixed stored/deflate ZIP entries,
+fallback on unavailable raw deflate, exact entry round trip, file/size/path
+limits and the unchanged ROM archive mode. The actual mobile recovery scenario
+now also uses a many-file source, checks size reduction and preserves all
+unmodified entries; a synthetic edit during helper fetch refuses the stale
+export without starting a download. Actual current campaign acceptance used
+the authorised private source, not an external ROM or source fetch.
+
+The actual 412×915 Chromium export of the current R157 campaign produced
+74,249,885 bytes versus 181,692,936 bytes with the same files stored, a 59.1%
+reduction. An independent ZIP reader decompressed and compared every one of
+37,191 original entries byte-for-byte. The only three additional entries were
+Studio's standard project JSON, report and reviewed helper. That export had
+SHA256 `db18f276edd47676443436c9af0437ea6f8346810e1dc296d769ecbbe52171b9`.
+No gameplay, source code or physical device changes are implied.

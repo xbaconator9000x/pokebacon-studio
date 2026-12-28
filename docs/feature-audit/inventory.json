@@ -37,7 +37,9 @@
         "dist/rom-writer.js",
         "dist/rom-free-space.js",
         "dist/project-store.js",
-        "dist/source-storage.js"
+        "dist/source-storage.js",
+        "dist/zip.js",
+        "dist/source-project.js"
       ],
       "testEvidence": [
         "tests/rom.test.js",
@@ -45,7 +47,8 @@
         "tests/platform-lifecycle.test.js",
         "tests/source-attachment-recovery.test.js",
         "tests/source-archive-storage.test.js",
-        "scripts/test-source-attachment-recovery-mobile.mjs"
+        "scripts/test-source-attachment-recovery-mobile.mjs",
+        "tests/source-zip-export.test.js"
       ],
       "dependencies": [
         "REL"
@@ -67,7 +70,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": " Source archive import/recovery guards exact bytes and project ownership; separate original ZIP backup restores editable project source identity. Combined stock/Expansion source-component features and maps, undo/redo, ZIP/reimport and old-format restore verified; actual mobile and native gameplay not verified. See SOURCE_ATTACHMENT_RECOVERY.md. R156: exact source ZIP repairs a malformed local IndexedDB archive manifest; genuine mobile browser cold recovery, different ZIP refusal, original backup and edited export demonstrated on synthetic source. Interrupted transactions preserve previous records; untrusted damaged counts never drive deletion."
+      "implementationNotes": " Source archive import/recovery guards exact bytes and project ownership; separate original ZIP backup restores editable project source identity. Combined stock/Expansion source-component features and maps, undo/redo, ZIP/reimport and old-format restore verified; actual mobile and native gameplay not verified. See SOURCE_ATTACHMENT_RECOVERY.md. R156: exact source ZIP repairs a malformed local IndexedDB archive manifest; genuine mobile browser cold recovery, different ZIP refusal, original backup and edited export demonstrated on synthetic source. Interrupted transactions preserve previous records; untrusted damaged counts never drive deletion. R158: compact source ZIP packaging for large or many-file archives, existing importer limits checked including Studio metadata; stored fallback for WebViews without raw deflate. Export rechecks exact active source scope after helper fetch and packing. Actual synthetic mobile recovery and compressed export, plus complete authorised 37,191-file source output acceptance."
     },
     {
       "id": "REL02",

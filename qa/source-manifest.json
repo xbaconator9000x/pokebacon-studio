@@ -2116,11 +2116,11 @@
     "dist/source-neighbour-house-ui.js": "35c610817b537d1bb47c6b2dc9b577347554ef9a3f0e20f0d0d389991c28809b",
     "dist/source-neighbour-house.js": "b0718fc93355392d07e1df4ec199039f28947e30f154274209f1906fdd11230c",
     "dist/source-player-appearance.js": "162a636710f967210926babbd472c4eec77ad9047c20229b63e1895aa0e6e5f1",
-    "dist/source-project.js": "e1cc8e24bf5f13c7b0c65b8f59895a92c6bf90f89aba95446b0f036392bdf776",
+    "dist/source-project.js": "08dfa6794d5cb6171dfce480420fd56960d54084a5a13448ec3d3c3d9e23bdcf",
     "dist/source-storage.js": "3d2ec65154953c7c77ee107edde7c559a7ea259d2c85370db477441f0b3d903d",
     "dist/source-tool-navigation.js": "0660b299ff5a2a4ffbeda640ecbdc7086526e200802cd7bd1ba7d68250360f5e",
     "dist/source-tools.css": "95c8f25db41900da9a33843cdb11783420211c03feedec6583bbecba0e831200",
-    "dist/source-ui.js": "9f6fce83c287cac61708df0ec7d9dde6adbab679c28bcb0ea4038d5f4392d439",
+    "dist/source-ui.js": "8a96de86735154b267555fe2fc3b67af8d01af9ddecfc727612818e349d54972",
     "dist/source-wild-encounters-ui.js": "dc1cac4fca3a58f51d0c2b785d27c4a5ef1f66ead8813d768dec6ec5382169d0",
     "dist/source-wild-encounters.js": "37d7f9840edaa4c057c29c3d51b3cac158770ecdb12e330ff6a727f766201457",
     "dist/source-wild-weights.js": "c18337f77c3e4cdf672685e1cc48be101adf090169927675e08806ad83f9128a",
@@ -2238,7 +2238,7 @@
     "dist/world-map-workshop.js": "95f46ac0c9d8054c85529804d44ff4fb6980f6d2687967ff71f4169608cf2568",
     "dist/world-model.js": "b3c3122cb4905001217f4ee3395498ee51c3d2c36b4728695a5e6b0ec6251408",
     "dist/world-ui.js": "203f185a5937146d9422e0b384632222b9eec3bd4e3f34eb7a8c950ed0eaa954",
-    "dist/zip.js": "8d949c3fd348631a849c36b974a5bc162a2f131bb4f671d5547891ffb7234266"
+    "dist/zip.js": "5a33f78a3c7e33cbbe83bbb3627ebd65b8bda174fd8511d0c53d98aecd0a9e8c"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
