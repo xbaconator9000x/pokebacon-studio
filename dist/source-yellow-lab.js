@@ -85,6 +85,14 @@ function one(src,anchor,replacement,label){
  return src.slice(0,i)+replacement+src.slice(i+anchor.length);
 }
 const patch=(out,path,fn)=>out.set(path,enc.encode(fn(read(out,path))));
+ // The centre counter cell is elevation 0 (transition). In this engine its
+ // object retains the initial previous elevation for OAM priority while
+ // current elevation becomes zero, which still matches adjacent players.
+ export function patchYellowLabCenterBall(src){
+  const anchor='      "local_id": "LOCALID_SQUIRTLE_BALL",\n      "type": "object",\n      "graphics_id": "OBJ_EVENT_GFX_ITEM_BALL",\n      "x": 9,\n      "y": 4,\n      "elevation": 0,';
+  return one(src,anchor,anchor.replace('"elevation": 0','"elevation": 4'),'visible centre ball above counter');
+ }
+
 const newNative=
 '// Persistent pending handoff in previously unused existing campaign flags and vars.\n'+
 '#define STUDIO_CAUGHT_PIKACHU_PID 0x5678\n#define STUDIO_CAUGHT_PIKACHU_TAG 0x5940\n'+
@@ -214,6 +222,7 @@ export function applyYellowLab(original,files,engine,s){
   x=one(x,'#define FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU 0xBFC','#define FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU 0xBFC\n#define FLAG_PY_STUDIO_CAUGHT_PIKACHU 0xBFD\n#define FLAG_PY_STUDIO_RIVAL_TOOK_EEVEE 0xBFE','reserved existing flag byte');
   return one(x,'#define PY_VAR_COUNT 224','#define PY_VAR_COUNT 224\n#define VAR_PY_STUDIO_CAUGHT_IVS_LO 0x418B\n#define VAR_PY_STUDIO_CAUGHT_IVS_HI 0x418C\n#define VAR_PY_STUDIO_CAUGHT_TAG 0x418D','three reserved existing campaign vars');
  });
+ patch(out,MAP,patchYellowLabCenterBall);
  patch(out,'src/event_data.c',x=>one(x,'id <= FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU','id <= FLAG_PY_STUDIO_RIVAL_TOOK_EEVEE','existing flag storage limit'));
  patch(out,'data/pikayellow/reset_frlg.inc',x=>one(x,'\tsetflag FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU','\tsetflag FLAG_PY_FRLG_HIDE_STUDIO_PIKACHU\n\tclearflag FLAG_PY_STUDIO_CAUGHT_PIKACHU\n\tclearflag FLAG_PY_STUDIO_RIVAL_TOOK_EEVEE\n\tsetvar VAR_PY_STUDIO_CAUGHT_IVS_LO, 0\n\tsetvar VAR_PY_STUDIO_CAUGHT_IVS_HI, 0\n\tsetvar VAR_PY_STUDIO_CAUGHT_TAG, 0\n\tsetflag FLAG_PY_FRLG_HIDE_BULBASAUR_BALL\n\tsetflag FLAG_PY_FRLG_HIDE_CHARMANDER_BALL\n\tclearflag FLAG_PY_FRLG_HIDE_SQUIRTLE_BALL','new game pending and centre visibility'));
  patch(out,'include/battle_setup.h',x=>one(x,'bool8 IsStudioCatchTutorial(void);','bool8 IsStudioCatchTutorial(void);\nvoid StageStudioCaughtPikachu(void);\nu8 CanStartStudioYellowLab(void);\nu8 CanGiveStudioCaughtPikachu(void);\nu8 GiveStudioCaughtPikachu(void);','new reviewed native specials'));

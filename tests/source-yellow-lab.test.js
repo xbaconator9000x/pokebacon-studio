@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {YELLOW_LAB_DIALOGUE,defaultYellowLabDialogue,inspectYellowLab,validateYellowLabSettings,validateYellowLabDialogue,yellowLabExportBlocker,applyYellowLab} from '../dist/source-yellow-lab.js';
+import {YELLOW_LAB_DIALOGUE,defaultYellowLabDialogue,inspectYellowLab,validateYellowLabSettings,validateYellowLabDialogue,yellowLabExportBlocker,applyYellowLab,patchYellowLabCenterBall} from '../dist/source-yellow-lab.js';
 test('single-ball design cannot silently export without the complete starter and rival route',()=>{
  const draft={sourceLabArrivalDraft:{version:1,visibleBall:'LOCALID_SQUIRTLE_BALL'}};
  assert.doesNotThrow(()=>validateYellowLabSettings(draft));
@@ -43,4 +43,13 @@ test('native tutorial stages the actual caught Pokémon before battle teardown, 
  assert.match(source,/ClearStudioCaughtPikachuStage\(\);\\n','commit staged catch/);
  assert.match(source,/ClearStudioCaughtPikachuStage\(\);\\n    ClearStudioCaughtPikachu\(\);/);
  assert.match(source,/if \(IsStudioCatchTutorial\(\)\)\\n            StageStudioCaughtPikachu\(\);\\n        BtlController_EmitBallThrowAnim/);
+});
+
+test('lone lab ball has foreground priority while keeping position and every other object unchanged',()=>{
+ const source='      "local_id": "LOCALID_SQUIRTLE_BALL",\n      "type": "object",\n      "graphics_id": "OBJ_EVENT_GFX_ITEM_BALL",\n      "x": 9,\n      "y": 4,\n      "elevation": 0,\n';
+ const other='      "local_id": "LOCALID_BULBASAUR_BALL",\n      "elevation": 0,\n';
+ const map=other+source;
+ assert.equal(patchYellowLabCenterBall(map),other+source.replace('"elevation": 0','"elevation": 4'));
+ assert.throws(()=>patchYellowLabCenterBall(other),/visible centre ball/);
+ assert.throws(()=>patchYellowLabCenterBall(source+source),/visible centre ball/);
 });
