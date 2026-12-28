@@ -2243,7 +2243,8 @@
         "tests/game-data-capabilities.test.js",
         "tests/rom-items.test.js",
         "tests/field.test.js",
-        "tests/source-fishing-options.test.js"
+        "tests/source-fishing-options.test.js",
+        "tests/source-repel-options.test.js"
       ],
       "dependencies": [
         "EVT"
@@ -2265,7 +2266,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "EVT",
-      "implementationNotes": "28 Dec: reviewed stock FireRed/Emerald rod-specific bite odds and reaction windows; Emerald separate lead ability bonus. Exact source transformations and extracted native C harness tested, mobile hosted acceptance pending. See SOURCE_FISHING_OPTIONS.md. No native gameplay claim."
+      "implementationNotes": "28 Dec: reviewed stock FireRed/Emerald rod-specific bite odds and reaction windows; Emerald separate lead ability bonus. Exact source transformations and extracted native C harness tested, mobile hosted acceptance pending. See SOURCE_FISHING_OPTIONS.md. Fishing mobile hosted acceptance subsequently passed. Repel durations (native fallback or up to 65535 steps), all-level native predicate toggle; exact source ZIP and C harness passed, hosted pending. See SOURCE_REPEL_OPTIONS.md. No native gameplay claim."
     },
     {
       "id": "NPC05",

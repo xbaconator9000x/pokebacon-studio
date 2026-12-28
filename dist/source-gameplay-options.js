@@ -34,7 +34,13 @@ const daycareDescriptions=[
 const RODS=['Old Rod','Good Rod','Super Rod'];
 const ROD_OPTIONS=['OLD_ROD_BITE_CHANCE','GOOD_ROD_BITE_CHANCE','SUPER_ROD_BITE_CHANCE','OLD_ROD_REEL_FRAMES','GOOD_ROD_REEL_FRAMES','SUPER_ROD_REEL_FRAMES','FISHING_ABILITY_BONUS'].map(n=>FISHING+'::POKEBACON_'+n);
 const ROD_DEFAULTS=[50,50,50,36,33,30,85];
+const WILD='src/wild_encounter.c';
+const REPEL_ITEMS=['ITEM_REPEL','ITEM_SUPER_REPEL','ITEM_MAX_REPEL'];
+const REPEL_IDS=REPEL_ITEMS.map(n=>ITEM_USE+'::POKEBACON_'+n.slice(5)+'_STEPS');
+const REPEL_ALL=WILD+'::POKEBACON_REPEL_ALL_LEVELS';
 const definitions={
+ ...Object.fromEntries(REPEL_IDS.map((id,i)=>[id,{id,path:ITEM_USE,name:id.split('::')[1],category:'Encounters & Repels',type:'number',min:0,max:65535,locked:false,label:['Repel','Super Repel','Max Repel'][i]+' duration override (steps)',description:'Reviewed stock FireRed/Emerald source. 0 uses this item’s existing game data (normally '+[100,200,250][i]+'); 1–65535 overrides the duration on its next use. Consumption, already-active refusal and existing saves remain native.'}])),
+ [REPEL_ALL]:{id:REPEL_ALL,path:WILD,name:'POKEBACON_REPEL_ALL_LEVELS',category:'Encounters & Repels',type:'boolean',locked:false,label:'Repel blocks all wild levels',description:'While a Repel is active, blocks every level of encounter that already checks Repel, including roaming Pokémon where applicable. Does not add Repel to scripted or fishing encounters that bypass the native check. Original item duration and step countdown remain intact.'},
  ...Object.fromEntries(ROD_OPTIONS.map((id,i)=>[id,{id,path:FISHING,name:id.split('::')[1],category:'Fishing',type:'number',min:i>=3&&i<6?1:0,max:i>=3&&i<6?600:100,locked:false,
  label:i===6?'Fishing ability extra bite chance (%)':RODS[i%3]+(i<3?' base bite chance (%)':' reaction window (frames)'),
  description:i===6?'Reviewed stock Emerald source. Extra bite attempt for a non-egg lead with Suction Cups or Sticky Hold, before the rod’s normal bite chance. Stock 85%; 0 disables the extra chance, 100 guarantees a bite where fishing encounters exist.':i<3?'Reviewed stock FireRed/Emerald source. Chance of a bite where this map has fishing encounters, separate from species weights. Stock 50%; Emerald’s ability bonus is checked first. 0 means no regular bite, 100 always gets a regular bite.':'Reviewed stock FireRed/Emerald source. Frames to press A after a bite (60 frames ≈ one second). Includes normal timeout behavior and works with simplified fishing where supported. Stock '+ROD_DEFAULTS[i]+'.'}])),
@@ -658,7 +664,50 @@ function rodAnchor(files,engine,id){
   return fmt(result);
  }};
 }
-const anchor=(id,files,engine)=>ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+// Repel uses an existing 16-bit step variable. Override only the three
+// stock item IDs; zero deliberately delegates to the native item parameter.
+function repelAnchor(files,engine,id){
+ if(!['pokefirered','pokeemerald'].includes(engine))return null;
+ const em=engine==='pokeemerald',check=(path,sig,len,crc)=>{
+  const a=travelBody(files,path,sig);return !!a&&bodyFingerprint(a.body,len,crc);
+ };
+ if(!check(WILD,'bool8 UpdateRepelCounter(void)',em?498:461,em?0x603219e2:0x994dacfa))return null;
+ const level=travelBody(files,WILD,'static bool8 IsWildLevelAllowedByRepel(u8 wildLevel)');
+ if(!level)return null;
+ const mark='    if (VarGet(VAR_REPEL_STEP_COUNT))\n        return FALSE; // PokeBacon: repel all wild levels\n\n';
+ const key='    if (!VarGet(VAR_REPEL_STEP_COUNT))';
+ const all=unique(level.body,mark),nativeLevel=all?level.body.replace(mark,''):level.body;
+ if(!bodyFingerprint(nativeLevel,508,0xd9595a92)||!unique(nativeLevel,key))return null;
+ if(id===REPEL_ALL){
+  const fmt=x=>level.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+  return {original:level.original,value:all,originalPart:fmt(level.body),replacement:v=>fmt(v?nativeLevel.replace(key,mark+key):nativeLevel)};
+ }
+ if(!check(ITEM_USE,'void '+(em?'ItemUseOutOfBattle_Repel':'FieldUseFunc_Repel')+'(u8 taskId)',em?425:335,em?0xb2d0608d:0x5b8c71b5)
+ ||(em&&!check(ITEM_USE,'static void Task_StartUseRepel(u8 taskId)',210,0xe5c7598c)))return null;
+ const a=travelBody(files,ITEM_USE,'static void Task_UseRepel(u8 taskId)');
+ if(!a||!normal(a.original).includes('#include "constants/items.h"'))return null;
+ const get=em?'GetItemHoldEffectParam':'ItemId_GetHoldEffectParam';
+ const native='        VarSet(VAR_REPEL_STEP_COUNT, '+get+'(gSpecialVar_ItemId));';
+ const code=vs=>{
+  let expr=get+'(gSpecialVar_ItemId)';
+  for(let i=2;i>=0;i--)if(vs[i])expr='gSpecialVar_ItemId == '+REPEL_ITEMS[i]+' ? '+vs[i]+' : ('+expr+')';
+  return '        VarSet(VAR_REPEL_STEP_COUNT, '+expr+');'+(vs.some(Boolean)?' // PokeBacon: repel durations':'');
+ };
+ const matches=[...a.body.matchAll(/^        VarSet\(VAR_REPEL_STEP_COUNT, .*\);(?: \/\/ PokeBacon: repel durations)?$/gm)];
+ if(matches.length!==1)return null;
+ const current=matches[0][0],vs=REPEL_ITEMS.map(n=>{
+  const m=current.match(new RegExp('gSpecialVar_ItemId == '+n+' \\? ([1-9][0-9]{0,4}) :'));
+  return m?+m[1]:0;
+ });
+ if(vs.some(v=>v>65535)||code(vs)!==current)return null;
+ const orig=a.body.replace(current,native);
+ if(!bodyFingerprint(orig,em?453:375,em?0x2f2f2fcf:0xdbe0eb64))return null;
+ const ix=REPEL_IDS.indexOf(id),fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
+ return {original:a.original,value:vs[ix],originalPart:fmt(a.body),replacement:v=>{
+  const next=vs.slice();next[ix]=v;return fmt(orig.replace(native,code(next)));
+ }};
+}
+const anchor=(id,files,engine)=>REPEL_IDS.includes(id)||id===REPEL_ALL?repelAnchor(files,engine,id):ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{

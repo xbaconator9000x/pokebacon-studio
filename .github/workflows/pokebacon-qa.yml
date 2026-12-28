@@ -101,8 +101,9 @@ jobs:
           PB_PROGRESSION_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
           PB_WALK_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
           PB_DAYCARE_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
+          PB_REPEL_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
           PB_FISH_FIXTURES: ${{ runner.temp }}/reviewed-gameplay
-        run: node --test tests/source-progression-options.test.js tests/source-walking-options.test.js tests/source-daycare-options.test.js tests/source-fishing-options.test.js
+        run: node --test tests/source-progression-options.test.js tests/source-walking-options.test.js tests/source-daycare-options.test.js tests/source-fishing-options.test.js tests/source-repel-options.test.js
       - run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund playwright@1.51.1
       - name: Exercise actual mobile source controls, rotation and recovery
         env:
@@ -118,6 +119,8 @@ jobs:
           node scripts/test-source-daycare-options-mobile.mjs pokeemerald "$F/pokeemerald/daycare.c" "$F/pokeemerald/daycare-constants.h" "$F/pokeemerald/global.h"
           node scripts/test-source-fishing-options-mobile.mjs pokefirered "$F/pokefirered/field_player_avatar.c"
           node scripts/test-source-fishing-options-mobile.mjs pokeemerald "$F/pokeemerald/field_player_avatar.c"
+          node scripts/test-source-repel-options-mobile.mjs pokefirered "$F/pokefirered/item_use.c" "$F/pokefirered/wild_encounter.c"
+          node scripts/test-source-repel-options-mobile.mjs pokeemerald "$F/pokeemerald/item_use.c" "$F/pokeemerald/wild_encounter.c"
   decomp-toolchain:
     runs-on: ubuntu-latest
     timeout-minutes: 20
