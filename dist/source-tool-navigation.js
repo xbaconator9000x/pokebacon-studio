@@ -16,6 +16,7 @@ const GROUPS=[
   ['sourceDialogue','Source dialogue','Edit native map dialogue and preview text boxes'],
   ['sourceMovements','Source movements','Edit reviewed native actor movement sequences'],
   ['sourceCatch','Catching demonstration','Configure a reviewed scripted trainer capture scene'],
+  ['sourceLabArrival','Lab arrival design','Stage a one-ball arrival before defining its starter story'],
   ['sourceWild','Encounters','Choose map, method, species, levels and percentages'],
   ['sourcePalettes','Tileset palettes','Edit or import source tileset colors'],
   ['sourceMetatiles','Tileset metatiles','Edit metatile layout and behavior']]],
