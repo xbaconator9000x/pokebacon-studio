@@ -61,7 +61,7 @@ test('NPC artwork copies native data, preserves original, and permits existing i
  assert.equal(actor.native.graphics,4);
  art.views.front=art.views.back; delete art.views.portrait;
  art.views.extra=art.views.back;
- assert.deepEqual(npcArtRoles(art,'trainer').map(r=>r.role),['overworld','front','back','extra']);
+ assert.deepEqual(npcArtRoles(art,'trainer').map(r=>r.role),['overworld','front','back','mugshot','extra']);
  const pokemon=makeSpriteGroup('Pokémon donor');studioData(project).groups.push(pokemon);
  const linked={name:'Pokémon actor',spriteGroupId:pokemon.id};
  assert.throws(()=>ensureNpcArtRole(project,linked,'portrait'),/character sprite group/);

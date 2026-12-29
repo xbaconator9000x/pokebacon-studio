@@ -13,6 +13,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Layers, walking rules and collision](#layers-collision)
   - [Paint, erase and pick from a specific layer](#edit-map-layers)
   - [Fix a map palette warning](#map-palette-repair)
+  - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
   - [Connecting maps, doors and gates](#connections)
@@ -21,6 +22,8 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
+  - [Use a credited community mugshot reference](#community-mugshot-references)
   - [Game maker](#game-maker)
   - [Story workspace and quests](#story-flow)
   - [Interface designer and Bag](#interface)
@@ -33,6 +36,8 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Music](#music)
 - **Part 5. Source, playtest and export**
   - [Source projects and building on the phone](#source-build)
+  - [Replace a source song with your own music](#source-music-practice)
+  - [Fit dialogue to the actual native text box](#source-dialogue-layout)
   - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
   - [Yellow Heart & Soul: change a Pokémon’s cry](#yellow-cry)
   - [Yellow Heart & Soul: extend the tall grass by one tile](#yellow-grass)
@@ -43,6 +48,11 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: refine both sides of Oak’s cutscene](#yellow-oak-facing)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
+  - [Make an existing door work as a side exit](#source-side-warp)
+  - [Plant a native berry garden](#source-native-berry-garden)
+  - [Mark berry soil in a map](#berry-soil-rules)
+  - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
+  - [Match ground under decorations and make a two-tile side mat](#source-native-ground-mat)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
@@ -234,9 +244,30 @@ Looking right and behaving right are separate. A tree can look fine and still le
 _Capture: Studio v4.74.6 · refreshed manual capture_
 
 
+### Read the actual movement overlay
+
+6. Open Walking rules and Show movement overlay. Ordinary ground with empty upper artwork is green. Actual foreground cover is solid purple; an explicit Walk behind rule without covering artwork is shown with a purple outline. Opacity changes how the colours blend with the art, not the walking rule.
+
+![Actual movement overlay colour meanings](../../dist/manual-img/movement-overlay-practice-colours.png)
+*In this synthetic row, solid purple means occupied foreground cover, green with a purple outline means the Walk behind rule is selected but no foreground pixels cover the actor. Cyan P is a reflective puddle and red is blocked.*
+
+_Capture: Studio v4.80.0 · unreleased R196 movement overlay coverage update; actual phone-size synthetic exercise_
+
+
+### Raised path example: keep the movement planes separate
+
+Lower path · elevation 3, collision 0 for the walkable ground. Upper path · elevation 4, collision 0 for the walkable deck. These are example plane IDs, not universal bridge values.
+
+Stairs or ramp transition · elevation 0 allows the movement plane to change. A compatible shared crossing · elevation 15 preserves the player’s previous plane; entering underneath does not allow the player to leave on the upper path. Match the adjoining tiles and block unintended routes.
+
+Use the native bridge behaviour and background priority appropriate to the actual source engine: the deck must appear in front when you are below it and behind the player when you are on it. Native priority alone is not movement; elevation alone is not drawing. This is how the native rules are intended to work, not a verified universal new-bridge authoring workflow in Studio. Test both directions, transitions and the actual rebuilt game. For further reference: Porymap collision documentation (https://huderlem.github.io/porymap/manual/editing-map-collisions.html).
+
+
 > Imported ROM maps keep their own layers and movement data. If a layout cannot be decoded safely, Studio shows it as a planning map instead of flattening it.
 >
-> Check collision with the playtester before exporting.
+> For a tree canopy, choose Walk behind and keep Native collision at 0 (passable), Elevation on the same walking plane as the adjacent ground (often 3), and Native behaviour at 0 for ordinary terrain. Native priority Normal · middle + top describes the source background order, not the walking plane. Under Visual layers, Ground stays below the player; set the canopy’s detail or overhead artwork to Foreground to draw above the player. Leave the trunk blocked. Changing the walking rule alone does not change the artwork. In Rules, green is ordinary walkable, solid purple is passable with actual covering artwork, red is blocked, gold is encounter grass. A purple outline marks an explicit Walk behind rule without actual covering artwork. A native upper layer with no visible pixels stays green; different brightness can simply be the translucent overlay over different artwork. These colours do not change native priority, collision or export.
+>
+> Check collision with the playtester before exporting. A map-only project is an editable design, not proof of native ROM changes.
 
 ## Paint, erase and pick from a specific layer
 <a id="edit-map-layers"></a>
@@ -291,7 +322,7 @@ _Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-s
 ### Merge colours and check your work
 
 3. Tap Merge chosen colours. Check the new map preview and palette count. Repeat as needed, undo a merge you don’t like, or Reset map colours to return to the original artwork.
-4. Tap Apply to map. The change is saved in your editable project and can be undone in the main editor. It applies to matching colours in this map, not the original asset or other maps. Export a backup, then compile and review the ROM as usual.
+4. Tap Apply to map. The change is saved in your editable project and can be undone in the main editor. It applies to matching colours in this map, not the original asset or other maps. Export a backup. With an attached native ROM or source, the portable colour repair is preview-only; use the reviewed native palette tools for the actual game.
 
 ![Review the new palette count](../../dist/manual-img/palette-repair-03-merged.png)
 *The remaining over-colour count is zero. Tap Apply to map to save the change.*
@@ -299,9 +330,51 @@ _Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-s
 _Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-size synthetic project_
 
 
-> The live counter is an estimate from the flattened artwork. A game that draws those tiles on separate planes may fit even when the preview flags them. The actual ROM compile checks its own layers, shared tilesets and other limits.
+### Wait for the updated estimate
+
+5. After making an edit or pressing Undo, wait for Recalculating… to finish. The new estimate is ready when the palette total reappears.
+
+![Updated palette estimate pending](../../dist/manual-img/palette-status-practice-pending.png)
+*After Undo, Recalculating… means the old total is no longer being shown.*
+
+_Capture: Studio v4.80.0 · unreleased R191 palette clarity update; actual phone-size synthetic exercise_
+
+
+> The live counter is an estimate from the flattened artwork. If it says Recalculating… after an edit or Undo, wait for the updated result. All 57 visible GBA map colours means 57 distinct shades; Palettes 10/13 means an estimated ten banks (each up to 15 opaque colours plus transparency), not 57 divided by 15. Colours can be reused across banks depending on which shades appear together in each 8×8 subtile. Two colour replacements means two map-only merges. A game that draws those tiles on separate planes may fit even when the preview flags them. The actual ROM compile checks its own layers, shared tilesets and other limits.
 >
-> The counts are for visible pixels, not hidden artwork. If a colour is used on a layer covered by another tile or object, it can still change when merged. The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
+> The counts are for visible pixels in the full export composite, including layers switched off in the editor. Layer checkboxes only change visibility; select a layer to edit it. Unused assets in the library do not count until placed. Covered pixels are not counted. If a colour is used on a layer covered by another tile or object, it can still change when merged. The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
+
+## Reduce the number of map palette banks
+<a id="map-palette-bank-optimiser"></a>
+
+The number of individual colours isn’t the same as the number of palettes. I check how the colours are grouped first, because a better grouping may fit the same artwork without losing a colour.
+
+
+### Try lossless grouping first (v4.80.0 unreleased R198)
+
+1. Tap the map palette counter. The map preview stays above the controls. Expand Reduce palette banks. Choose Find fewer banks. Studio tries a bounded alternative grouping of the same 8×8 subtile colours. It may find a smaller estimate with no pixel changes. Try again to search further. If it can’t, that does not prove a smaller grouping is impossible.
+2. Choose a group under Inspect estimated groups. The swatches show that group’s opaque shades and the cyan outlines identify the 8×8 subtiles assigned to it. Red still marks over-colour subtiles. This is an estimate, not a native bank index assignment.
+
+![Find a smaller exact-colour grouping](../../dist/manual-img/palette-bank-practice-lossless.png)
+*The synthetic swatch map estimates four banks. The alternative groups the same pixels into three; a selected group shows 15 opaque shades and three cyan-outlined subtiles. Apply stays disabled because no artwork changed.*
+
+_Capture: Studio v4.80.0 · unreleased R198 compact palette update; actual hosted 412×915 synthetic exercise_
+
+
+### Preview a small colour replacement
+
+3. If you still need to reduce the estimate, tap Suggest near colours. Studio checks a bounded selection of similar GBA shades. Each proposed replacement shows estimated banks before and after, affected visible pixels and subtile count. Choose a proposal to preview it.
+4. Check the actual recomputed preview. Undo merge to reject it or try another proposal. Apply to map saves only the map-local colour replacement in your portable project; the original shared artwork and transparency stay intact. The main editor can Undo/Redo the applied change.
+
+![Review the actual near-colour preview](../../dist/manual-img/palette-bank-practice-near.png)
+*The synthetic swatch map now estimates one bank instead of two, with one colour replacement. Apply remains an explicit choice and only saves the portable project.*
+
+_Capture: Studio v4.80.0 · unreleased R198 compact palette update; actual hosted 412×915 synthetic exercise_
+
+
+> The estimate includes the export composite even when a layer is hidden, not unused library assets or reference images. Covered artwork with the same colour can still change when a map-only replacement is applied.
+>
+> The lossless alternative is a temporary grouping estimate, not an automatic rewrite to the game’s shared palette banks. With a native source or matching ROM attached, colour replacements are preview-only. Actual native export checks its own layers and palette indices.
 
 ## Stamps, brushes and the asset library
 <a id="objects-brushes"></a>
@@ -493,7 +566,7 @@ Events are what make a map alive: people to talk to, things to trigger, shops, p
 2. Choose what it is: an NPC, a trigger, a sign, a shop, an interactive object. Start from a preset if one fits.
 3. Write the dialogue. Add movement paths if the NPC walks.
 4. Add conditions using flags and counters so the event only happens at the right time, or only once.
-5. Preview it in the playtester.
+5. Preview it in the playtester. For a quick check without a ROM, open More map tools → Quick play check and walk onto the trigger, or face the tile and press A. A · Scroll line keeps the previous second line visible; A · Next page opens a new box. Check subsequent actions too.
 
 ![Event tools](../../dist/manual-img/script-tools.gif)
 *Visual scenes, quest templates and the event editor.*
@@ -513,6 +586,85 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 > Turn Events on in the three dots menu to see outlines.
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
+
+## Draw a character’s dialogue mugshots
+<a id="dialogue-mugshots"></a>
+
+Your character’s dialogue mugshot has a separate sprite page to the trainer battle art. Draw your own expressions, then choose which one appears beside each line of dialogue. Use the regular event and scene tools to preview your artwork. For playable source changes, there is also a separate, limited native dialogue tool for two reviewed Heart & Soul-derived campaign dialogue calls.
+
+
+### Draw the artwork and choose your speaker
+
+1. Open Sprite Workshop, choose a character group (or make a new Character group), then open the artwork group menu and choose Add dialogue mugshot. You can also open NPC Workshop, choose a character and Add & edit the Dialogue mugshot page.
+2. Each expression is 64 × 64 pixels and shares a dedicated 16-colour palette, including index 0 for transparency. Pick Neutral, Happy, Angry, Sad or Surprised in the artwork group menu. Draw the expression or use File → Import / resize picture. Keep the existing palette when importing another expression so you do not recolour the previous ones. Save the group.
+3. Open or make an event or visual scene. Add Show dialogue, write the line, expand Speaker mugshot · optional, and select the character, expression and side. Only expressions with artwork are available. Select No mugshot to hide it for that action.
+
+![Choose the expression and side](../../dist/manual-img/dialogue-mugshot-practice-01-preview.png)
+*This made-up practice character has Happy selected on the right; the actual edited sprite is shown beside the text.*
+
+_Capture: Studio v4.80.0 · unreleased mugshot workspace draft, actual phone-size cropped synthetic practice art_
+
+
+### Preview the action and save the project
+
+4. Save the event and try Quick play check or Preview sequence. Save an editable project JSON to keep the artwork and its dialogue references together. A portable event JSON requires the matching sprite group in the destination project.
+
+![Check the expression during Quick play](../../dist/manual-img/dialogue-mugshot-practice-02-play.png)
+*The next dialogue action uses the Neutral expression on the left. Choosing No mugshot for the following action hides the portrait.*
+
+_Capture: Studio v4.80.0 · unreleased mugshot workspace draft, actual phone-size cropped synthetic practice art_
+
+
+### Export reviewed native source dialogue
+
+5. For a supported source project, open Engine & source → Source dialogue. Choose the reviewed map and dialogue call. Expand Speaker mugshot · optional, select the character, expression and side, and queue dialogue. The native option only appears for the two exact reviewed calls.
+6. Open Review & build and export the source ZIP. Rebuild with the correct target and walk through the dialogue in-game. The artwork should appear above the dialogue box and clear after acknowledgement. Keep the original source ZIP and editable Studio project for further edits. If you reattach the generated source, its already-installed mugshot code is preserved, but the original reviewed source is required to change those generated wrappers.
+
+![Preview the native field placement](../../dist/manual-img/source-native-mugshot-practice.png)
+*The practice portrait is shown in the left corner of the 240 × 160 field, above its dialogue box. The actual overworld is omitted.*
+
+_Capture: Studio v4.80.0 · unreleased R187 reviewed native dialogue tool, actual phone-size layout with synthetic practice portrait and text_
+
+
+### Add an authored native dialogue NPC
+
+7. To use your own dialogue rather than edit an existing call, make a repeatable Interact event in Events. Add 1–8 Show dialogue actions; at least one must use a drawn mugshot. Save the event. The native version supports ordinary dialogue only, not a one-time event, choices, movement or battles.
+8. Attach the reviewed source and open Engine & source → Source dialogue → Add authored dialogue NPC. Choose your saved event, native map, free X and Y cell and existing native NPC appearance. This adds a new solid NPC without replacing any story character. Queue new dialogue NPC, then Review & build. Existing warps, triggers and occupied or roaming cells are refused.
+9. Rebuild and talk to the NPC. A or B advances the text. In the practice event the portrait changes sides with the next dialogue and disappears for the plain third line. Repeat the interaction and enter/exit a nearby door to check that the portrait remains cleared after dialogue.
+
+![Native dialogue NPC queued](../../dist/manual-img/source-authored-npc-practice.png)
+*My synthetic repeatable talk event is queued at a free native map cell. Existing native story objects are unchanged.*
+
+_Capture: Studio v4.80.0 · unreleased R188 authored native dialogue NPC, actual phone-size queued synthetic event_
+
+
+> Native proof: left and right portraits rendered and cleared in the two reviewed default dialogue calls in the Heart & Soul-derived PikaYellow source. The actual sprite editor export matched all six native-tested source inputs byte-for-byte, including the indexed artwork. New repeatable authored talk NPCs are additionally supported only on the two reviewed native maps. Actual native left/right/plain dialogue, B acknowledgement, repeat and normal house warp were tested. Generic visual scenes, other source versions, arbitrary scripts and raw ROMs still refuse mugshot compilation. Unexpected external script interruption has not been separately native-tested. The existing trainer front and backsprite roles are unchanged.
+
+## Use a credited community mugshot reference
+<a id="community-mugshot-references"></a>
+
+If I want to start from community mugshot art rather than draw a character from scratch, Studio has a searchable source-reference catalogue. These are links and reported credits, not preloaded artwork. Studio does not download the images.
+
+
+### Find and verify the source reference
+
+1. Open Sprite Workshop, choose the character and the Dialogue mugshot expression you want to edit. Open File, then Community mugshot references. Search by character or contributor, or filter by generation and image-link versus credit-only sources. Each named character has one canonical reference.
+2. Select a name and read the source credit, permission and availability. Some older image links could not be checked, and some credits are uncertain or disputed. Open the source post or original image reference yourself if you want to check it. Credit-only entries link to the named source but do not guess which anonymous image is theirs. Collections are listed separately.
+
+![Check the source and reported credit](../../dist/manual-img/community-mugshot-practice-source.png)
+*The source card explicitly identifies the uncertain individual artist, link verification and permission caveat. Use only a local PNG you have permission to use.*
+
+_Capture: Studio v4.80.0 · unreleased R190 community source references, actual phone-size source-credit view; no artwork fetched_
+
+
+### Import your own local PNG and keep its credit
+
+3. After checking the source and permission, select your own local 64 × 64 PNG. Studio checks the actual pixels, not the source thread’s format claim. If the image has a solid background, choose its exact colour to make transparent, or keep the existing transparency. The palette must fit up to 15 opaque colours plus transparency. Semi-transparent edges or too many colours need fixing in the normal sprite tools first.
+4. Confirm that you checked the local file and permission, then tap Import local PNG. This replaces the selected expression’s layers, not the other expressions. The preview reports the colour count and preserves colours already used by the other expressions and their editor layers. Use Undo or Redo as usual.
+5. Use Frame source credit to copy the recorded attribution. Edits keep the source reference. The editable project and sprite-group ZIP preserve the per-expression credit; the group ZIP includes a mugshot-source-credits.txt note, and source ZIP export includes a visible credit note as well. This does not grant permission to redistribute artwork.
+
+
+> No third-party artwork is bundled, fetched or automatically cached. Link availability, original artist and palette suitability were not individually verified during the index audit. Do not treat a source link as a licence to redistribute.
 
 ## Game maker
 <a id="game-maker"></a>
@@ -896,6 +1048,83 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 > The Android app can only download the compiler and starter builds, and only from the published page.
 >
 > Create expanded FireRed ROM (same screen) makes a separate ROM from a clean FireRed USA 1.0 with the Expanded FireRed pack. Start a new game for its save layout.
+
+## Replace a source song with your own music
+<a id="source-music-practice"></a>
+
+If you’ve made a track in Music Studio, you can replace an existing song in a supported source project without manually editing all the notes and instruments.
+
+**Why it works this way.** Different projects build their music from different folders. Studio checks the source Makefile so the new music actually gets included when you build the game.
+
+
+### Import a track
+
+1. Import your source ZIP under Engine & source. Make or import a track in Music Studio using your own music or music you have permission to use. For this example I’ve imported a simple practice music pack.
+
+![Import your music](../../dist/manual-img/source-music-practice-01-library.png)
+*I’ve imported a basic practice track into Music Studio.*
+
+_Capture: Studio v4.80.0 · unreleased source music path fix, actual phone-size synthetic practice project_
+
+
+### Choose the source song to replace
+
+2. Go back to Engine & source, open Tools and select Music. Choose your Music Studio track and the source song it should replace. Check the reviewed source output path, then tap Bind song.
+
+![Bind the track](../../dist/manual-img/source-music-practice-02-bind.png)
+*Select the track and the source song you want to replace. The reviewed output directory is listed.*
+
+_Capture: Studio v4.80.0 · unreleased source music path fix, actual phone-size synthetic practice project_
+
+
+### Review, export and playtest
+
+3. Open Review & build. Check the song table change and the new assembly file. In this example the new file is asm/mus_studio_0.s. Some supported projects use sound/songs/ instead. Export source project ZIP to keep the edited source.
+4. Rebuild using the toolchain supported by your project, then playtest the actual scene or map that uses the song. A compiled track is not the same as checking how it sounds in the game.
+
+![Review your edits](../../dist/manual-img/source-music-practice-03-review.png)
+*The existing song table is modified and a new assembly file is added.*
+
+_Capture: Studio v4.80.0 · unreleased source music path fix, actual phone-size synthetic practice project_
+
+
+> If Studio cannot verify the assembly folder, it won’t bind the song. This is to avoid exporting a track that your source build silently ignores.
+>
+> Replacing one slot does not automatically change other scenes or alternate sound systems. Check which song your scene actually calls.
+>
+> The screenshots show a small synthetic source exercise, not a playable game.
+
+## Fit dialogue to the actual native text box
+<a id="source-dialogue-layout"></a>
+
+You can fit quite a lot of text on a line in a GBA game, but not every letter is the same width. Studio can check the actual font and box for reviewed source projects. It now checks every page even if you are looking at a different page in the preview.
+
+
+### Find and correct the overflow
+
+1. Open Engine & source, attach a supported source ZIP, then Tools → Source dialogue. Select the map and the existing dialogue you want to edit. The original event, movement and conditions are kept.
+2. Type your text. Enter or New line starts another line; New page starts a separate box; Scroll line continues a two-line box. If the source font is reviewed, Studio compares each line to the native width, keeping room for the arrow.
+3. A warning identifies the page and line even if you are previewing another page. Shorten the text or tap Auto-fit lines, which explicitly refits the lines while keeping page breaks. If it cannot size a game-text token safely, it tells you rather than guessing.
+
+![A line on the second page is too wide](../../dist/manual-img/dialogue-layout-practice-01-warning.png)
+*The preview is still showing the first box, but the warning identifies page 2, line 1. This is intentionally oversized practice text.*
+
+_Capture: Studio v4.80.0 · unreleased dialogue layout update; actual phone-size composer cropped to synthetic practice text_
+
+
+### Preview and queue the corrected text
+
+4. Use Next or Scroll line to inspect each preview step, then Queue dialogue. A known overflowing edit is refused rather than saved, but an untouched original stays intact. Review & build and export, rebuild, then check the dialogue in the actual game.
+
+![Use Auto-fit lines for a readable message](../../dist/manual-img/dialogue-layout-practice-02-fitted.png)
+*The new page remains separate. Scroll line keeps a longer message moving inside the two-line box.*
+
+_Capture: Studio v4.80.0 · unreleased dialogue layout update; actual phone-size composer cropped to synthetic practice text_
+
+
+> The 208-pixel example uses a reviewed source font and box. Other games or source profiles may have different dimensions, and dynamic text without a reviewed width remains unmeasured.
+>
+> The screenshots are cropped to the real composer and show only made-up practice text.
 
 ## Yellow Heart & Soul: import source and change Oak’s intro Pokémon
 <a id="yellow-intro"></a>
@@ -1788,6 +2017,156 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 >
 > The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
 
+## Make an existing door work as a side exit
+<a id="source-side-warp"></a>
+
+If you want to walk out of the side of a building, moving the existing warp alone isn’t enough. The tile needs the correct direction, and you need to make sure the return path actually works.
+
+
+### Prepare and find the direction tool
+
+1. Open Engine & source and attach the reviewed source ZIP. In Source maps, choose the existing warp event on each map and move it to the side threshold. Keep each original destination and warp index. Check the path is clear and the approach tile is at the same elevation, then queue the maps.
+2. Open Tools → Map event additions → East / west side exit pair. Choose the east-facing map and existing warp index, then choose the west-facing map and its existing index. The pair has to be reciprocal.
+
+![Find the side exit tool](../../dist/manual-img/side-warp-practice-select.png)
+*In Map event additions, open East / west side exit pair.*
+
+_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+
+
+### Specify the two ends and queue them
+
+3. If you want a visible mat, enter the native metatile ID of a matching left cap from a south-facing mat in the same bank. In this practice source I used ID 641. Leave the other cap empty to keep its existing art. The app makes a separate metatile rather than changing the original wherever it is used.
+4. Tap Add directional warp rule and Queue map additions. Open Review & build and check the map grid and bank changes. Export the source ZIP and rebuild using the correct target.
+
+![Select and queue the existing pair](../../dist/manual-img/side-warp-practice-queued.png)
+*Select each map and existing warp index. The practice east-facing endpoint has a mat cap, and the west-facing endpoint keeps the existing art.*
+
+_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+
+
+### Review and test the route
+
+5. Walk through the actual side exit from both directions, revisit the map, and check that other doors and the surrounding walls still work. Don’t use a regular pond or water tile as a walking rule. The example screenshots are from a synthetic source exercise, not a playable game.
+
+![Review the map and bank changes](../../dist/manual-img/side-warp-practice-review.png)
+*Two map grids and their secondary metatile and attribute banks are changed in this example.*
+
+_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+
+
+> Use Source maps for the layout and collision first. The side exit tool is a native rule for an existing pair, not a replacement for map editing.
+>
+> If you get a warning about the approach or original warp, check the map first. Don’t force the export.
+
+## Plant a native berry garden
+<a id="source-native-berry-garden"></a>
+
+I wanted a small berry garden that acts like the real thing, rather than painted trees that look ready to pick but do nothing. Native berry IDs, growth and saved state matter. This tool currently supports the reviewed PikaYellow early-Kanto source only.
+
+
+### Choose the plot and the four berry types
+
+1. Open Engine & source, attach the complete reviewed source ZIP and use Tools → Source maps. Find six tiles across and two down with a clear walking approach below. The outer tiles are soil edges; the four inner tiles are the actual plants. A portable map JSON is useful for visual editing but cannot establish native berry IDs or growth state.
+2. Go to Tools → Map event additions → Plant a native berry garden. Choose the reviewed map, enter the X and Y of the first plant (not the left soil edge) and select the four distinct berry types. In this example I used (17,17), Oran, Cheri, Pecha and Chesto. Tap Add four berry trees. If Studio refuses the location, source or art bank, check the original map and source rather than forcing an ID.
+
+![Queue four native berry trees](../../dist/manual-img/berry-garden-practice-queued.png)
+*The berry garden uses the actual source map controls. The reviewed example uses Pallet Town (early Kanto), first plant (17,17), then Oran, Cheri, Pecha and Chesto.*
+
+_Capture: Studio v4.80.0 · unreleased R185 berry garden tool proof; actual phone-size source controls only, no native artwork_
+
+
+### Queue, build and check growth
+
+3. Review the pending addition and tap Queue map additions. Undo and Redo work like the other queued source edits. Open Review & build. This example changes twelve source files including the map, native tile bank, berry IDs, one initialization flag and growth graphics. Export source ZIP, preserving your original project. The reviewed combined campaign requires its native build target outside the current mobile compiler.
+4. In a fresh game, enter the map. The trees should begin mature. Walk up to each tree, face it and press A to collect berries. The existing berry system replants the tree, so don’t add a separate event to give berries again on each visit. Leave and return, then save and cold Continue to confirm that the planted growth states and acquired berries persist.
+
+
+> This is not a generic binary-ROM berry editor. Studio refuses unsupported source signatures, shared layout conflicts, occupied tiles, reused tree IDs and initialization flags. It does not expand the native save structure.
+>
+> In the reviewed native proof, all four trees began mature on a fresh New Game and gave 5 Oran, 6 Cheri, 6 Pecha and 6 Chesto berries in the tested ordinary save. They all replanted and preserved growth and bag counts through Save and cold Continue. The actual phone source export matched the twelve compiled source inputs byte-for-byte. The integrated R194 source export pipeline and a fresh controlled actual mobile attachment, queue and export also match those same twelve inputs exactly; the guide screenshot is from the original R185 mobile witness.
+
+## Mark berry soil in a map
+<a id="berry-soil-rules"></a>
+
+Painting a brown tile doesn’t make a berry garden. A native soil tile and a berry-tree event with a persistent planting slot are separate things.
+
+
+### Mark soil using Rules (v4.81.0)
+
+1. In the portable Map editor, open More → Rules and choose Berry soil. Paint the intended cells. The brown B overlay marks a blocked plot: collision 1, elevation 3, native behaviour 160 (0xA0). It does not add an event, plant a berry or allocate a save slot. Undo/Redo works like other map edits.
+
+
+### Check the reviewed native source soil and event
+
+2. For a compatible reviewed Emerald-family source, open Engine & source → Source maps. Choose the outdoor map, Show source graphics, then Rules → Berry soil. The source checks the native soil constant and runtime. Stock FireRed/LeafGreen planting and unsupported engine profiles are refused. Select an ordinary ground cell at elevation 3 without a non-berry event.
+3. Studio reuses an identical-art native soil tile or appends a separate metatile with the soil behaviour. It preserves the shared original artwork and attributes. Queue the map changes and add the actual berry-tree event and persistent ID using the separately reviewed source planting workflow where supported. See the native berry garden chapter for its limited reviewed profile. Raw ROM export cannot turn a portable Berry soil marker into a native planting system.
+
+
+> The soil rule by itself is not a working berry event. The new persistent garden expansion and clock behaviour are not part of this release. Keep your original editable map and source backup.
+
+## Bring an edited portable map into reviewed source
+<a id="source-reviewed-native-map-conversion"></a>
+
+An editable map JSON is a visual project. Editing it does not automatically change the game’s native art banks, map grid or event bindings. Keep your original artwork and matching source separate.
+
+
+### Keep the portable map and native source separate
+
+1. Open Projects → Import project and choose your editable map JSON. Edit the art, object positions and walking rules as usual. Check each roaming character’s entire movement range, not just its starting tile. Export and keep the edited project JSON.
+2. A separately reviewed native conversion plan translates the visual edits into compatible native tiles, palettes, map cells and event positions. This draft supports only a reviewed early-Kanto Pallet source bank; it cannot convert arbitrary maps or raw ROMs automatically.
+
+
+### Review and export the native conversion (v4.80.0 unreleased R197)
+
+3. Attach the matching source ZIP (including previously exported changes). In Engine & source → Tools → Map event additions, open Import a reviewed native map conversion. Choose the reviewed plan JSON and tap Review and add map conversion.
+4. Review the changed cells and moved characters, tap Queue map additions, then Review & build. Export the source ZIP and rebuild with the correct external source toolchain. Keep the original source and editable project.
+5. Play through the edited map in the rebuilt game. Check the walking rules, character movement, doors, and saved state. Save normally and cold Continue.
+
+
+> Studio checks the original source fingerprints, append-only graphical and metatile data, used palettes, exact event cells and allowed roaming ranges. The art is decoded and reviewed again after reopening before export. A stale or incompatible plan is refused, rather than changing shared original map banks silently.
+>
+> A previously reviewed conversion passed actual phone export and native Save/cold checks; its seven source outputs also match the integrated R197 export model byte-for-byte. The current combined browser cold-export retest remains pending.
+
+## Match ground under decorations and make a two-tile side mat
+<a id="source-native-ground-mat"></a>
+
+Sometimes a native fence or tree has the wrong bit of ground baked in underneath it. You don’t need to repaint the whole decoration. And if the side exit looks like half a doormat, you can use the existing filled mat art to make a proper two-tile entrance.
+
+
+### Build a complete side mat
+
+1. Use Source maps to prepare the existing reciprocal east and west warp events as in the previous chapter. Keep the original destination and index. The other half of the two-tile mat needs a clear walkable approach at the same elevation.
+2. Open Map event additions → East / west side exit pair. Choose the existing warp index, matching left cap and filled centre from the same native mat bank. In this synthetic project those IDs are 641 and 643. Tick Two-cell vertical mat, if you want both halves to work. Tap Add directional warp rule. The extra warp leads to the same destination and return stays on the original cell.
+
+![Choose a complete vertical mat](../../dist/manual-img/source-native-ground-mat-practice-01-mat.png)
+*I selected the matching cap and centre from the practice bank and enabled Two-cell vertical mat. The return still goes to the original cell.*
+
+_Capture: Studio v4.80.0 · unreleased R183 native ground and mat update, actual phone-size synthetic exercise_
+
+
+### Match the decoration ground and export
+
+3. For a blocked fence or other native decoration with the wrong background, open Match ground under a native decoration. Choose its map and coordinate, and enter an ordinary native secondary ground tile. In the practice map I used 640. Tap Match native ground. Studio clones the decoration with the selected ground, keeping its upper art, collision, elevation and native layer. It does not edit the shared original.
+4. Tap Queue map additions, then Review & build. Check your map and tileset changes and export the source ZIP. Rebuild using your source project’s correct target.
+5. Walk from both halves of the side mat. Make sure the adjacent ordinary floor doesn’t warp and that the original return and front door still work. Check the re-grounded decoration is still blocked and that the object above it draws as expected. If you painted a puddle, check its native reflection and ripple separately.
+
+![Match native ground under an existing decoration](../../dist/manual-img/source-native-ground-mat-practice-02-ground.png)
+*Select the blocked decoration’s map and coordinate, then the ground metatile that should appear underneath it.*
+
+_Capture: Studio v4.80.0 · unreleased R183 native ground and mat update, actual phone-size synthetic exercise_
+
+
+### Keep an invisible exit on ordinary ground (v4.80.0 unreleased R186)
+
+6. To blend an existing invisible outside threshold into grass or ordinary ground, leave the warp event alone. Open Map event additions → Match ground under an invisible side exit. Choose the existing outdoor warp index and ordinary native ground metatile with the same drawing layer. Tap Match invisible exit ground.
+7. Studio makes a separate native tile with the selected ground artwork and keeps the east/west behaviour, elevation, collision and reciprocal destination. Queue map additions and export. Walk through both exit directions and check nearby ground. This is reviewed for the FRLG-style outdoor source bank, and refuses unsupported or unpaired exits.
+
+
+> A filled mat centre and cap must be valid native metatiles within the same bank. The tool refuses incompatible art, occupied cells or an unsafe approach.
+>
+> These screenshots show a synthetic practice source, not a playable game. Test your own rebuilt game before relying on the new route.
+
 ## Review a South exit that is shared between maps
 <a id="yellow-shared-exit"></a>
 
@@ -2227,7 +2606,7 @@ If you want to change the opening cinematic, you can import a storyboard made up
 ### Choose the storyboard and frame count
 
 1. Open Engine & source, attach a reviewed Heart & Soul source ZIP and open Features. Find Native opening · storyboard.
-2. Choose your storyboard graphics ZIP. Open Pack format and limits for the manifest fields. The storyboard is made of 4bpp background tiles and native-sized objects, using 16-colour BGR555 palette banks. Draw operations specify the order, position and flip of each asset. You can use a foreground layer, a clipped or repeating scrolling background, and set the letterbox and solid colours for each frame.
+2. Choose your storyboard graphics ZIP. Open Pack format and limits for the manifest fields. Use 4bpp background tiles and native-sized objects with 16-colour BGR555 palette banks. Version 2 also supports an 8bpp background with a 256-colour palette; keep the background modes separate and use the reserved matte colour. Objects remain 4bpp. Draw operations specify the order, position and flip of each asset. You can use a foreground layer, a clipped or repeating scrolling background, and set the letterbox and solid colours for each frame.
 3. Choose the number of frames to play, from 1 to 540. The animation runs at 20 frames per second, so 540 frames is 27 seconds. My small practice storyboard has just four frames, so I have entered 4. Studio checks each frame’s actual hardware resource requirements, rather than trying to squeeze every asset into the same tile or palette memory at once.
 4. Tap Import & queue opening. Head to Review & build. If this was your only source change you should see just src/intro_hns.c. Export the source ZIP and rebuild using your correct build target. You can Undo or Redo in your session, or Restore imported opening to go back to the attached source. An older queued prefix remains unchanged until you choose to import a new storyboard.
 
@@ -2244,7 +2623,34 @@ _Capture: Studio v4.79.3 · R178-based unreleased layered opening draft, actual 
 
 ### Rebuild and test the opening
 
-5. Boot a test copy. The original copyright and any existing expansion splash appear first, then the selected storyboard, then the game’s title. Check the actual native pixels and timing, check that A, START or SELECT skip the animation, and that Continue still loads a backup of your save. This tool imports graphics and timing only. It does not import or create video, audio or executable scripts.
+5. Boot a test copy. The original copyright and any existing expansion splash appear first, then the selected storyboard, then the game’s title. Check the actual native pixels and timing, check that A, START or SELECT skip the animation, and that Continue still loads a backup of your save. An optional storyboard cue can play a cry already in the game at a specified frame. The graphics pack does not import sound files, video or executable scripts.
+
+![Queue an 8bpp storyboard with an existing cry](../../dist/manual-img/opening-8bpp-practice-queued.png)
+*The practice cue is at frame 1, or 0.05 seconds into the sequence.*
+
+_Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic exercise_
+
+
+### Optional native music timing (v4.80.0 unreleased R189)
+
+6. To time music you own or have permission to use, first import the native song through Music and bind it to the reviewed Heart & Soul slot. In a version 2 opening manifest, use logoCue {frame, slot: MUS_RG_GAME_FREAK} for the optional logo sound and musicCue {frame, slot: MUS_HG_INTRO} for the opening. Frames start at 0. For example, in a synthetic storyboard I can start the logo at frame 0 and the opening at frame 20 (one second later). The logo must start before the opening.
+7. Import and queue the storyboard, then inspect the frame listed in Features. Review & build refuses the cue until the matching imported native song is bound. Rebuild and test normal playback, early skip and title transition. Omit the optional cue fields to keep the original audio behaviour.
+
+
+### Distinct voice and carried title song (v4.80.0 unreleased R193)
+
+8. For a separate opening voice and title confirmation cry, use version 2 storyboard.json with titleCue {frame:20,slot:MUS_HG_TITLE}, after the opening musicCue. Bind the title slot in Music and include carryTitleMusic:true in version 2 Title.json. This continues that same song when the title appears, rather than restarting it. Do not use musicPCM:true together with carryTitleMusic:true.
+9. Include voiceCue {frame:25,file:voice.wav} in the storyboard ZIP. This requires a local mono WAV at 10512 Hz, up to three seconds, after the title music cue. Use audio you own or have permission to use. It is separate from the species cry chosen for A or Start; do not include the older cue field as well. Queue both packs, review the exact source changes and test timing, early skip, title transition and A/Start. The actual preview below uses a synthetic test click, not a Pokémon cry.
+
+![Queue separate opening and title cues](../../dist/manual-img/distinct-cues-practice-queued.png)
+*The practice opening starts music at frame 0, changes to the title song at 20, and uses a distinct 0.100-second local click at 25; the title carries the song.*
+
+_Capture: Studio v4.80.0 · unreleased R193 distinct voice and title cue update; actual phone-size synthetic exercise_
+
+
+### Optional pre-title effect (v4.80.0 unreleased R199)
+
+10. If a separate voice or effect belongs before the title music, choose a voiceCue frame after the opening song has finished, leave enough time for the entire WAV plus one storyboard frame before titleCue, and keep the same mono 10512 Hz limit. The storyboard runs at 20 frames per second. Studio refuses timing that overlaps the declared title cue. The native runtime does not start a pre-title voice while the opening song is still active; check the actual track end and play the rebuilt sequence. The old post-title voice option still ducks the title music.
 
 
 > Keep your original source and save backups. Use the separate native title tool to customise the interactive title. This is an animation storyboard, not an audio editor.
@@ -2258,7 +2664,7 @@ Your title screen is a separate thing from the opening cinematic. You can change
 ### Choose and queue the graphics
 
 1. Open Engine & source, attach a reviewed Heart & Soul source ZIP and open Features. Find Native title screen · graphics pack. This is only available when the native title source is a reviewed match.
-2. Choose your title graphics ZIP. The Pack format dropdown explains the filenames and dimensions. The background uses 4bpp tiles, a 32 × 32 tile map and one 16-colour BGR555 palette. The first tile must be blank. The portrait uses a separate palette, three frames of six 1D objects (two 64 × 64 and four 32 × 16 sprites), and a fixed position on the 240 × 160 screen. The backdrop behind transparent background tiles is white.
+2. Choose your title graphics ZIP. The Pack format dropdown explains the filenames and dimensions. The original pack uses 4bpp tiles, a 32 × 32 tile map and one 16-colour BGR555 palette. The version 2 pack can instead use an 8bpp background with a 256-colour BGR555 palette and a reviewed portrait position. The first tile must be blank. The portrait uses a separate palette, three frames of six 1D objects (two 64 × 64 and four 32 × 16 sprites), and a fixed position on the 240 × 160 screen. The backdrop behind transparent background tiles is white.
 3. Tap Import & queue title. If your data is not compatible, Studio tells you why instead of trying to guess how to convert it. You can Undo or Redo in your session, or choose Restore imported title to go back to the title in your attached source.
 
 ![Find the native title importer](../../dist/manual-img/title-practice-01-import.png)
@@ -2275,7 +2681,32 @@ _Capture: Studio v4.79.3 · R175-based unreleased native title draft, actual pho
 ### Rebuild and test the title
 
 4. Open Review & build. If this is the only change you have made, you should see just src/title_screen.c listed. Export the source ZIP and rebuild it using the correct build target for your game.
-5. Boot a test copy of your game. Check the title graphics at native resolution, check that A and START both take you to the normal menu, and that you can Continue from a backup of your existing save. The opening cinematic and the existing native title audio selection have not been changed. This tool does not import sound, videos or executable scripts.
+5. Boot a test copy of your game. Check the title graphics at native resolution, check that A and START both take you to the normal menu, and that you can Continue from a backup of your existing save. Unless you opt in to the native title music slot, the original audio selection remains unchanged. The graphics pack itself does not import sound, videos or executable scripts.
+
+![Queue an 8bpp title](../../dist/manual-img/title-8bpp-practice-queued.png)
+*Both the separate opening and title packs are queued in this synthetic exercise.*
+
+_Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic exercise_
+
+
+### Optional native title music (v4.80.0 unreleased R189)
+
+6. For an 8bpp version 2 title pack, add musicPCM: true to Title.json only if you have imported and bound a compatible native song to the reviewed title slot in Music. Alternatively, use carryTitleMusic:true with the distinct opening titleCue to continue that already-bound song. Never set both carryTitleMusic and musicPCM. Leave both out to preserve the original title audio selection. Review & build verifies the exact source playback profile and refuses a missing song binding. It does not change the global GBS setting or the separate Start cry.
+
+
+### Blink and confirmation controls (v4.80.0 unreleased R192)
+
+7. To vary how often your title portrait blinks, add blink: {starts:[180,600],cycle:1380} to version 2 Title.json. These are VBlank frame numbers, so 180 and 600 are approximately 3 and 10 seconds into the repeat. The three frames are open, intermediate and closed. The starts must be ordered with safe gaps. Optional confirmDuck:true lowers the music briefly for an already configured reviewed title cry; queue and export that cry first if needed. With an explicit PCM music selection and duck enabled, Studio must not stop the music before the cry. Omit blink for the default repeating frame cycle. Omit confirmDuck to retain the imported cry behaviour. Review the resulting times, export, then test the blink loop, A/Start and menu transition in game.
+
+![Review queued blink and music duck controls](../../dist/manual-img/title-controls-practice-queued.png)
+*The blink times are shown in seconds, and Studio confirms that an existing title cry will lower the music.*
+
+_Capture: Studio v4.80.0 · unreleased R192 title controls; actual phone-size synthetic exercise_
+
+
+### Make a seamless title transition (v4.80.0 unreleased R199)
+
+8. When the opening storyboard ends on the same visual frame as the interactive title, version 2 Title.json can also contain seamless:true with carryTitleMusic:true. This removes the title’s redundant white fade; it does not change the Start confirmation or add music. The title still uses its own supplied graphics. Only enable this when you have matched the final storyboard and title artwork; otherwise keep the normal fade. After import, Features lists Seamless title · no entry white fade. Rebuild and check both normal playback and early skip.
 
 
 > The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.
@@ -2473,7 +2904,7 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
 
 > Keep the enclosure accessible only through the Lab, and never mark the pasture as encounter grass. The Pokémon event marks Seen only after obtaining the Pokédex, not Caught, and preserves party and progression.
 >
-> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening.
+> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Make an existing door work as a side exit and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
 
 ## Playtesting
 <a id="playtest"></a>

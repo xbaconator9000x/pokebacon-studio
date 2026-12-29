@@ -1,3 +1,4 @@
+import {validateMugshot,rejectNativeMugshot} from './dialogue-mugshot.js';
 import {validateMenuStudio} from './menu-studio-model.js';
 import {nativeMovementIssues} from './native-movement-bridge.js';
 import {nativeFlagNumber} from './native-flag-bridge.js';
@@ -57,7 +58,7 @@ export function conditionIssues(c,p,path='Requirement'){
   if(c.kind==='item'&&!(c.itemRef?a.items.some(v=>v.id===c.itemRef):Number.isInteger(+c.itemId)&&+c.itemId>0))return error('Choose an item.');
   if(!['flag','variable','option','event','visited','badge','hm','item','money'].includes(c.kind))return error('Choose a requirement type.');return[];
 }
-export function sceneIssues(n,p,map,{native=false}={}){
+export function sceneIssues(n,p,map,{native=false,allowPreviewMugshots=false}={}){
   const issues=[],r=n.runtime,a=readAuthoring(p),add=(path,message,severity='error')=>issues.push({path,message,severity});
   if(!r||r.action!=='scene')return issues;
   if(!inBounds(map,n.x,n.y))add('Trigger','Place the event inside its map.');
@@ -78,6 +79,7 @@ export function sceneIssues(n,p,map,{native=false}={}){
   if(actions.length>256)add('Actions','Keep one scene within 256 actions.');
   for(const [i,s]of actions.entries()){
     const at='Action '+(i+1);for(const message of effectIssues(s,map))add(at,message);if(s.type==='completeField'&&!map.fieldObjects?.some(o=>o.id===s.targetId&&o.permanent))add(at,'Choose a permanent HM object.');
+    if(s.mugshot!==undefined){try{if(s.type!=='say')throw Error('Mugshots belong to dialogue actions.');validateMugshot(p,s.mugshot);if(native&&!allowPreviewMugshots)rejectNativeMugshot(s.mugshot);}catch(e){add(at,e.message);}}
     if(s.type==='say'&&s.messageType!==undefined&&![4,6].includes(+s.messageType))add(at,'Choose a supported native dialogue box style.');
     if(['say','choice','answers'].includes(s.type)){const value=s.dialogueId?a.dialogues.find(d=>d.id===s.dialogueId)?.text:s.text;if(!value?.trim())add(at,s.dialogueId?'The linked dialogue is missing.':'Write the dialogue / question.');else try{wrapDialogue(value);}catch(e){add(at,e.message);}}
     if(s.type==='answers'&&(!s.id||!Array.isArray(s.choices)||s.choices.length<2||s.choices.length>4||s.choices.some(c=>!c.label?.trim()||c.label.length>24)))add(at,'Add two to four labelled answers (up to 24 characters each).');

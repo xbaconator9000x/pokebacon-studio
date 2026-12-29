@@ -6,11 +6,27 @@ import { sourceDigest, makeSourceSettings } from './gba-source-project.js';
 import { normalizeSource, sourcePath, SOURCE_LIMIT } from './source-archive.js';
 import { detectSourceEngine } from './source-features.js';
 import { makeZip, makeZipAsync } from './zip.js';
+import {prepareNativeMapPlan} from './source-native-map-plan.js';
+import {applyPorymapConfig,applySourceMapEdits,applySourcePaletteEdits,applySourceBvdEdits} from './decomp-project.js';
+import {applySourceMapAdditions} from './source-map-additions.js';
 export function sourceInventory(files, engine = detectSourceEngine(files)) {
   return resolveSourceRuntime(engine).inspect(files);
 }
 export function prepareSourceExport(original, settings, project, options = {}) {
   return resolveSourceRuntime(settings?.engine).export(original, settings, project, options);
+}
+// Source export is synchronous for existing workflows. Native art plans need
+// an explicit async review on the effective attached source, with that plan
+// omitted, before the normal immutable export can apply it.
+export async function prepareSourceNativeMapPlans(original,settings,project,options={}){
+ const plans=settings?.sourceMapAdditions?.nativePlans;if(!plans?.length)return;
+ if(!Array.isArray(plans)||plans.length!==1)throw Error('Only one reviewed native map conversion is supported.');
+ const without={...settings,sourceMapAdditions:{...settings.sourceMapAdditions,nativePlans:[]}};
+ // Only materialise the bounded map stage, not a second whole source report
+ // or editor-project serialization. Final synchronous export still rechecks
+ // exact source/bank CRCs and refuses conflicting intervening edits.
+ let effective=applyPorymapConfig(original,without);effective=applySourceMapEdits(effective,without).files;effective=applySourcePaletteEdits(effective,without).files;effective=applySourceBvdEdits(effective,without).files;effective=applySourceMapAdditions(effective,settings.engine,without);
+ await prepareNativeMapPlan(effective,plans[0]);
 }
 export async function importSourceEntries(entries, name) {
   const files = normalizeSource(entries), engine = detectSourceEngine(files);

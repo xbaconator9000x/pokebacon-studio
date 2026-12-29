@@ -69,6 +69,7 @@ jobs:
           node scripts/test-sprite-rotation-browser.mjs
           node scripts/test-sprite-selection-browser.mjs
           node scripts/test-relative-palette-browser.mjs
+          node scripts/test-palette-optimiser-browser.mjs
           node scripts/test-app-appearance-browser.mjs
           node scripts/test-viewport-more-browser.mjs
           node scripts/test-npc-workshop-browser.mjs
@@ -79,10 +80,18 @@ jobs:
           node scripts/test-source-attachment-recovery-mobile.mjs
           node scripts/test-exact-frame-strip-browser.mjs
           node scripts/test-source-assigned-metatiles-browser.mjs
+          node scripts/test-berry-soil-browser.mjs
           node scripts/test-source-line-mobile.mjs
           node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-source-map-draft-mobile.mjs
           node scripts/test-engine-settings-browser.mjs
+      - name: Keep synthetic palette guide screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: palette-guide-synthetic-screenshots
+          path: ${{ runner.temp }}/pokebacon-mobile-screens/palette-bank-*.png
+          if-no-files-found: ignore
       - name: Keep mobile acceptance screenshots
         if: always()
         uses: actions/upload-artifact@v4

@@ -55,6 +55,31 @@ export function fitFieldDialogue(raw,metrics,placeholderWidths={}){
  }).join('\\p');
 }
 
+// Check the actual source field box, across every page and scroll step.
+// Unknown dynamic tokens/effects are explicitly unmeasured, never guessed.
+export function inspectFieldDialogueLayout(raw,metrics=null,placeholderWidths={}){
+ const issues=[],unknown=[];let measured=0;
+ for(const [pageIndex,page] of raw.split('\\p').entries()){
+  const pieces=page.split(/(\\[nl])/);let visible=1,line=1;
+  for(let i=0;i<pieces.length;i+=2,line++){
+   if(i){visible=pieces[i-1]==='\\l'?Math.min(2,visible+1):visible+1;}
+   const position={page:pageIndex+1,line};
+   if(visible>2)issues.push({...position,kind:'lines',message:'Page '+position.page+', line '+line+': more than two visible lines. Use Scroll line or New page.'});
+   if(!metrics)continue;
+   try{
+    if(/\\(?!["'$])/.test(pieces[i]))throw Error('Advanced text effect may change the native layout.');
+    const width=measureFieldDialogue(pieces[i],metrics,placeholderWidths);measured++;
+    if(width>metrics.width)issues.push({...position,kind:'width',width,limit:metrics.width,message:'Page '+position.page+', line '+line+': '+width+'/'+metrics.width+' native pixels. Shorten the line or use Auto-fit lines.'});
+   }catch(e){unknown.push({...position,message:'Page '+position.page+', line '+line+': '+e.message});}
+  }
+ }
+ return{issues,unknown,measured,metricsAvailable:!!metrics};
+}
+export function assertFieldDialogueLayout(raw,metrics=null,placeholderWidths={}){
+ const result=inspectFieldDialogueLayout(raw,metrics,placeholderWidths);
+ if(result.issues.length)throw Error(result.issues[0].message+(result.issues.length>1?' '+(result.issues.length-1)+' more layout issue(s).':''));
+ return result;
+}
 const tools = [
  ['\\n','New line'], ['\\p','New page'], ['\\l','Scroll line'], ['{PLAYER}','Player name']
 ];
@@ -143,7 +168,10 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
    next.textContent=steps[step].next==='Scroll line'?'Scroll line':'Next';
    $('[data-dialogue-arrow]').hidden=next.disabled;
    $('[data-dialogue-count]').textContent=(step+1)+' of '+steps.length;
-   status.textContent=steps[step].text.split('\n').length>2?'More than two lines in this box. Try Scroll line or New page.':'';
+   const layout=inspectFieldDialogueLayout(src,fitMetrics,typeof placeholderWidths==='function'?placeholderWidths():placeholderWidths);
+   const problem=layout.issues[0],unmeasured=layout.unknown[0];
+   status.textContent=problem?(problem.message+(layout.issues.length>1?' '+(layout.issues.length-1)+' more layout issue(s).':'')):unmeasured?unmeasured.message:fitMetrics?'Checked '+layout.measured+' line(s) against '+fitMetrics.width+' native pixels.':'';
+   status.classList.toggle('native-dialogue-layout-warning',!!(problem||unmeasured));
   }catch(error){status.textContent=error.message;}
  }
  function set(src){
