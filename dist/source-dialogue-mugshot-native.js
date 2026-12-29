@@ -4,6 +4,7 @@ import {sha256Small} from './sha256.js';
 import {inspectSourceDialogue} from './source-map-dialogue.js';
 import {validateMugshot} from './dialogue-mugshot.js';
 import {spriteViewPalette} from './sprite-workbench.js';
+import {applyAuthoredDialogueNpcs} from './source-authored-dialogue-npc.js';
 const PINS=Object.freeze({
  'Makefile':'e762a33755a87d4542cf3195b020c833b85b5e64b0307944e1fe5fd0ba4619fb',
  'src/sprite.c':'94946ba00ac7678dd90b8659b14196f40bd16acb67380e7e1e5bb1e8569a019b',
@@ -74,21 +75,28 @@ static void Show(const u8 *tiles,const u16 *palette,bool8 right)
 `;
  return code+rows.map((r,i)=>'void PBShowDialogueMugshot'+i+'(void){Show(sPBMugshotTiles'+i+',sPBMugshotPalette'+i+','+(r.side==='right'?'TRUE':'FALSE')+');}\n').join('');
 }
-export function prepareNativeMugshotCandidate(original,engine,project,bindings,files=original){
- if(!Array.isArray(bindings)||bindings.length<1||bindings.length>12)throw Error('Choose 1–12 reviewed direct dialogue call sites.');
+export function prepareNativeMugshotCandidate(original,engine,project,bindings,files=original,authored=[]){
+ if(!Array.isArray(bindings)||(!bindings.length&&!authored.length)||bindings.length>12)throw Error('Choose 1–12 reviewed direct dialogue call sites.');
  if(!nativeMugshotCapability(original,engine)||!nativeMugshotCapability(files,engine))throw Error('This exact attachment has no reviewed candidate native mugshot source path.');
  const profiles=inspectSourceDialogue(files,engine),out=new Map(files),rows=[],ids=new Set();
+ const appendArt=(value,path,label)=>{
+  if(rows.length>=12)throw Error('Use at most 12 native mugshot dialogue actions per source export.');
+  const g=validateMugshot(project,value),i=rows.length;
+  rows.push({path,label,tiles:mugshot4bpp(g.views.mugshot.frames[value.frame]),palette:palette555(spriteViewPalette(g,'mugshot')),side:value.side});
+  return i;
+ };
  for(const b of bindings){
   if(!b||Object.keys(b).some(k=>!['path','label','groupId','frame','side'].includes(k)))throw Error('Invalid source mugshot binding.');
   const profile=profiles.find(p=>p.path===b.path),row=profile?.rows.find(r=>r.label===b.label),key=b.path+'::'+b.label;
   if(!row||!SITES.has(key)||ids.has(key))throw Error('Choose a unique exact reviewed dialogue label.');ids.add(key);
-  const g=validateMugshot(project,{groupId:b.groupId,frame:b.frame,side:b.side});
+  
   const script=text(out,b.path),match=[...script.matchAll(new RegExp('^([\\t ]*)msgbox[\\t ]+'+b.label+'(?:[\\t ]*,[\\t ]*MSGBOX_DEFAULT)?[\\t ]*(?:@[^\\r\\n]*)?$', 'gm'))];
   if(match.length!==1)throw Error('Only one reviewed direct default message call is supported; no choices or conditional messages.');
-  const m=match[0],i=rows.length,ind=m[1],wrap=ind+'special PBShowDialogueMugshot'+i+'\n'+m[0]+'\n'+ind+'special PBHideDialogueMugshot';
+  const m=match[0],i=appendArt({groupId:b.groupId,frame:b.frame,side:b.side},b.path,b.label),ind=m[1],wrap=ind+'special PBShowDialogueMugshot'+i+'\n'+m[0]+'\n'+ind+'special PBHideDialogueMugshot';
   out.set(b.path,enc.encode(script.slice(0,m.index)+wrap+script.slice(m.index+m[0].length)));
-  rows.push({path:b.path,label:b.label,tiles:mugshot4bpp(g.views.mugshot.frames[b.frame]),palette:palette555(spriteViewPalette(g,'mugshot')),side:b.side});
  }
+ for(const b of authored)if(!profiles.some(p=>p.path==='data/pikayellow/maps/'+b.map+'/scripts.inc'))throw Error('The selected native map script is not an exact reviewed source profile.');
+ applyAuthoredDialogueNpcs(out,original,engine,project,authored,appendArt);
  const specials=text(files,'data/specials.inc');
  out.set('data/specials.inc',enc.encode(specials+(specials.endsWith('\n')?'':'\n')+rows.map((r,i)=>'\tdef_special PBShowDialogueMugshot'+i+'\n').join('')+'\tdef_special PBHideDialogueMugshot\n'));
  out.set(C,enc.encode(generateC(rows)));
@@ -97,7 +105,7 @@ export function prepareNativeMugshotCandidate(original,engine,project,bindings,f
   for(const anchor of anchors)s=exact(s,anchor,anchor+'\n    PBHideDialogueMugshot();');
   out.set(p,enc.encode(s));
  }
- return{files:out,report:{profile:'exact-reviewed-HS-PikaYellow-source',runtime:'two verified default dialogue call sites; unsupported elsewhere',bindings:rows.map(({path,label,side})=>({path,label,side})),changes:[...out.keys()].filter(p=>out.get(p)!==files.get(p))}};
+ return{files:out,report:{profile:'exact-reviewed-HS-PikaYellow-source',runtime:'reviewed direct dialogue and explicitly generated repeatable NPC talk scripts only',bindings:rows.map(({path,label,side})=>({path,label,side})),changes:[...out.keys()].filter(p=>out.get(p)!==files.get(p))}};
 }
 
 export function validateNativeMugshotBindings(s){

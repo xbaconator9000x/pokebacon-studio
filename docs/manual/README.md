@@ -558,7 +558,19 @@ _Capture: Studio v4.80.0 · unreleased mugshot workspace draft, actual phone-siz
 _Capture: Studio v4.80.0 · unreleased R187 reviewed native dialogue tool, actual phone-size layout with synthetic practice portrait and text_
 
 
-> Native proof: left and right portraits rendered and cleared in the two reviewed default dialogue calls in the Heart & Soul-derived PikaYellow source. The actual sprite editor export matched all six native-tested source inputs byte-for-byte, including the indexed artwork. Generic scenes, arbitrary call sites, other source versions and raw ROMs still refuse mugshot compilation. Unexpected script interruption has not been separately native-tested. The existing trainer front and backsprite roles are unchanged.
+### Add an authored native dialogue NPC
+
+7. To use your own dialogue rather than edit an existing call, make a repeatable Interact event in Events. Add 1–8 Show dialogue actions; at least one must use a drawn mugshot. Save the event. The native version supports ordinary dialogue only, not a one-time event, choices, movement or battles.
+8. Attach the reviewed source and open Engine & source → Source dialogue → Add authored dialogue NPC. Choose your saved event, native map, free X and Y cell and existing native NPC appearance. This adds a new solid NPC without replacing any story character. Queue new dialogue NPC, then Review & build. Existing warps, triggers and occupied or roaming cells are refused.
+9. Rebuild and talk to the NPC. A or B advances the text. In the practice event the portrait changes sides with the next dialogue and disappears for the plain third line. Repeat the interaction and enter/exit a nearby door to check that the portrait remains cleared after dialogue.
+
+![Native dialogue NPC queued](../../dist/manual-img/source-authored-npc-practice.png)
+*My synthetic repeatable talk event is queued at a free native map cell. Existing native story objects are unchanged.*
+
+_Capture: Studio v4.80.0 · unreleased R188 authored native dialogue NPC, actual phone-size queued synthetic event_
+
+
+> Native proof: left and right portraits rendered and cleared in the two reviewed default dialogue calls in the Heart & Soul-derived PikaYellow source. The actual sprite editor export matched all six native-tested source inputs byte-for-byte, including the indexed artwork. New repeatable authored talk NPCs are additionally supported only on the two reviewed native maps. Actual native left/right/plain dialogue, B acknowledgement, repeat and normal house warp were tested. Generic visual scenes, other source versions, arbitrary scripts and raw ROMs still refuse mugshot compilation. Unexpected external script interruption has not been separately native-tested. The existing trainer front and backsprite roles are unchanged.
 
 ## Game maker
 <a id="game-maker"></a>
