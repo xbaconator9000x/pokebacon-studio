@@ -664,25 +664,25 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
  if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate)return null;validateSourceMapEdits({mapEdits:[e]});return e;
 }
 export function applySourceMapEdits(files,settings){
- validateSourceMapEdits(settings);files=applySourceLayerClones(files,settings);if(settings.sourceDoorwayRuleEdits?.length&&(settings.mapCreate||!settings.mapEdits?.length))mapError('A doorway rule needs its queued selected cell.');if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
+ validateSourceMapEdits(settings);for(const e of settings.sourceLayerClones||[])if(e.crossBank&&!settings.sourceDoorwayRuleEdits?.some(r=>r.kind==='south-exit-cross'&&r.name===e.name&&r.at===e.warpAt&&r.newId===e.newId&&r.warpIdentity===e.warpIdentity))mapError('A cross-bank South exit needs its original queued selected cell. Remove or reapply that rule before exporting.');files=applySourceLayerClones(files,settings);if(settings.sourceDoorwayRuleEdits?.length&&(settings.mapCreate||!settings.mapEdits?.length))mapError('A doorway rule needs its queued selected cell.');if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
  const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map(),objectAdds=new Map();
  // A queued event move or destination edit cannot invalidate a just-authored
  // warp variant. Review that warp separately before changing endpoints.
  const reviewedWarps=[];
- for(const c of settings.sourceLayerClones||[])if(c.behaviorKind==='south-exit')reviewedWarps.push([c.name,sourceSouthExitBinding(files,c.name,c.warpAt,index)]);
+ for(const c of settings.sourceLayerClones||[])if(c.behaviorKind==='south-exit'&&!c.crossBank)reviewedWarps.push([c.name,sourceSouthExitBinding(files,c.name,c.warpAt,index)]);
  const doorwayKeys=new Set();
  for(const r of settings.sourceDoorwayRuleEdits||[]){
-  const c=sourceNonAnimatedDoorwayCloneCandidate(files,r.name,r.at);
-  if(c.edit||Object.keys(r).some(k=>r[k]!==c.rule[k]))mapError('Original doorway cell, native variant or source/return identity changed. Reattach and review.');
+  const c=r.kind==='south-exit-cross'?sourceSouthExitCloneCandidate(files,r.name,r.at):sourceNonAnimatedDoorwayCloneCandidate(files,r.name,r.at);
+  if(c.edit||!c.rule||Object.keys(r).some(k=>r[k]!==c.rule[k]))mapError('Original doorway cell, native variant or source/return identity changed. Reattach and review.');
   const e=settings.mapEdits.find(e=>e.name===r.name),cell=e?.cells.find(c=>c.at===r.at);
   if(!cell||cell.before!==r.block||cell.after!==((r.block&0xfc00)|r.newId))mapError('A doorway rule requires its exact selected map cell with collision and elevation retained.');
-  doorwayKeys.add(r.name+':'+r.at);reviewedWarps.push([r.name,sourceWarpThresholdBinding(files,r.name,r.at,index,'nonanimated-door')]);
+  doorwayKeys.add(r.name+':'+r.at);reviewedWarps.push([r.name,c.crossBinding??sourceWarpThresholdBinding(files,r.name,r.at,index,'nonanimated-door')]);
  }
  for(const [name,v] of reviewedWarps){
-  const endpoints=new Set([name+':'+v.warpIndex,v.targetName+':'+v.targetIndex]);
+  const endpoints=new Set([name+':'+v.warpIndex,v.targetName+':'+v.targetIndex,...(v.extraWarpIndex===undefined?[]:[name+':'+v.extraWarpIndex])]);
   for(const e of settings.mapEdits){
    if(e.events.some(w=>w.list==='warp_events'&&endpoints.has(e.name+':'+w.index))||(e.warpDestinations||[]).some(w=>endpoints.has(e.name+':'+w.index)||w.reciprocal&&endpoints.has(w.targetName+':'+w.targetIndex)))mapError('A queued move or destination edit affects a reviewed warp. Export or review the warp separately.');
-   if(v.targetAt!==null&&(e.resize&&(e.name===name||e.name===v.targetName)||e.name===v.targetName&&e.cells.some(c=>c.at===v.targetAt)||e.name===name&&e.cells.some(c=>v.neighborAt.includes(c.at)&&((c.before^c.after)&0xfc00))))mapError('Queued terrain or resize affects a reviewed doorway approach or return cell. Export or review separately.');
+   if(v.targetAt!==null&&(e.resize&&(e.name===name||e.name===v.targetName)||e.name===v.targetName&&e.cells.some(c=>c.at===v.targetAt)||e.name===name&&e.cells.some(c=>v.neighborAt.includes(c.at)&&(v.extraWarpIndex!==undefined||((c.before^c.after)&0xfc00)))))mapError('Queued terrain or resize affects a reviewed doorway approach or return cell. Export or review separately.');
   }
  }
  const warpWrites=new Map(),warpKey=(name,i)=>name+':'+i;
@@ -702,7 +702,7 @@ export function applySourceMapEdits(files,settings){
      if(seenBlocks.has(m.blockdata))mapError('Two queued edits write the same shared layout; combine them in a single map.');
      seenBlocks.add(m.blockdata);
      const allowed=new Set(mapMetatileChoices(files,m,index).ids);const blocks=[...m.blocks];
-     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout or verified in the assigned source banks.');const warpCopy=settings.sourceLayerClones?.find(v=>v.behaviorKind==='south-exit'&&v.newId===blockMetatile(c.after)&&[m.primaryTileset,m.secondaryTileset].includes(v.label));if(warpCopy){const binding=sourceSouthExitBinding(files,e.name,c.at,index);if((c.after^binding.block)&0xfc00)mapError('A South exit copy preserves collision and elevation.');}const doorCopy=settings.sourceLayerClones?.find(v=>v.behaviorKind==='nonanimated-door'&&v.newId===blockMetatile(c.after)&&[m.primaryTileset,m.secondaryTileset].includes(v.label));if(doorCopy&&!doorwayKeys.has(e.name+':'+c.at))mapError('Use the non-animated doorway rule on each declared warp cell; ordinary painting cannot bypass its endpoint review.');blocks[c.at]=c.after;}
+     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout or verified in the assigned source banks.');const warpCopy=settings.sourceLayerClones?.find(v=>v.behaviorKind==='south-exit'&&v.newId===blockMetatile(c.after)&&[m.primaryTileset,m.secondaryTileset].includes(v.label));if(warpCopy?.crossBank&&!doorwayKeys.has(e.name+':'+c.at))mapError('Use the South exit rule on every declared cross-bank warp cell.');if(warpCopy){const binding=sourceSouthExitBinding(files,e.name,c.at,index);if((c.after^binding.block)&0xfc00)mapError('A South exit copy preserves collision and elevation.');}const doorCopy=settings.sourceLayerClones?.find(v=>v.behaviorKind==='nonanimated-door'&&v.newId===blockMetatile(c.after)&&[m.primaryTileset,m.secondaryTileset].includes(v.label));if(doorCopy&&!doorwayKeys.has(e.name+':'+c.at))mapError('Use the non-animated doorway rule on each declared warp cell; ordinary painting cannot bypass its endpoint review.');blocks[c.at]=c.after;}
      planned.set(m.blockdata,writeLayoutBlocks(files,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));
    }
    if(e.border){
@@ -711,7 +711,7 @@ export function applySourceMapEdits(files,settings){
      for(const [k,v] of Object.entries(binding))if(JSON.stringify(b[k])!==JSON.stringify(v))mapError('Border binding changed; reattach and review.');
      if(planned.has(b.path))mapError('Two queued edits write the same border.');
      const blocks=[...original],allowed=new Set(mapMetatileChoices(files,m,index).borderIds);
-     for(const c of b.cells){if(blocks[c.at]!==c.before||!allowed.has(blockMetatile(c.after))||((c.before^c.after)&~1023))mapError('Original border changed, or unsupported metatile or flags.');blocks[c.at]=c.after;}
+     for(const c of b.cells){if(settings.sourceLayerClones?.some(v=>v.crossBank&&v.newId===blockMetatile(c.after)&&m.secondaryTileset===v.label))mapError('Cross-bank South exit variants cannot be painted into borders.');if(blocks[c.at]!==c.before||!allowed.has(blockMetatile(c.after))||((c.before^c.after)&~1023))mapError('Original border changed, or unsupported metatile or flags.');blocks[c.at]=c.after;}
      planned.set(b.path,writeLayoutBlocks(files,{width:b.width,height:b.height,blockdata:b.path},blocks).get(b.path));
    }
    const changes=e.flags.map(f=>({path:[f.key],before:f.before,after:f.after}));
@@ -1096,7 +1096,7 @@ export function sourceTilesetMetatiles(files,name){
 // shared physical files once in totals, while listing each layout's owners.
 // Safe source-bank append: duplicate the eight native graphic words, retaining
 // every non-layer bit. Existing metatiles (and other maps) remain unchanged.
-function sourceLayerBank(files,name,id){
+function sourceLayerBank(files,name,id,crossFrlg=false){
  const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index),choices=mapMetatileChoices(files,m,index),paths=index.paths;
  if(!choices.verified||!choices.ids.includes(id)||m.owners.length!==1||[...index.layouts.values()].filter(l=>l.blockdata_filepath===m.blockdata).length!==1)mapError('Choose a verified metatile on an independent source map.');
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),total=directDefine(defs,'NUM_METATILES_TOTAL'),base=directDefine(defs,'NUM_METATILES_IN_PRIMARY'),emerald=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD');
@@ -1108,26 +1108,38 @@ function sourceLayerBank(files,name,id){
  if(aliases.some(([,v])=>v.secondary!==secondary||v.tiles!==bank.tiles||v.attrs!==bank.attrs))mapError('Partial native bank alias requires manual review.');
  const names=new Set(aliases.map(([n])=>n)),tilePath=bvdPath(decl,bank.tiles,16),tiles=files.get(tilePath),count=tiles.length/16;
  let attrPath,width,attributes;
- for(const w of [16,32])try{const p=bvdPath(decl,bank.attrs,w),a=files.get(p);if(a instanceof Uint8Array&&a.length===count*(w/8)){if(attributes)mapError('Ambiguous native bank attributes.');attributes=a;attrPath=p;width=w/8;}}catch(e){if(e.message.includes('Ambiguous'))throw e;}
+ for(const w of [16,32])try{const p=bvdPath(decl,bank.attrs,w),a=files.get(p);if(a instanceof Uint8Array&&(crossFrlg?a.length===count*4:a.length===count*(w/8))){if(attributes)mapError('Ambiguous native bank attributes.');attributes=a;attrPath=p;width=a.length/count;}}catch(e){if(e.message.includes('Ambiguous'))throw e;}
  if(!attributes||!int(count,1,1024)||!int(id-(secondary?choices.split:0),0,count-1))mapError('Unverified native bank geometry.');
  const mixed=int(emerald,1,1023)&&emerald!==base,offset=secondary?choices.split:0,capacity=secondary?total-choices.split:choices.split,layout=index.layouts.get(m.layout);
  const field=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),runtime=fileText(files,'src/fieldmap.c');
  if(mixed){
-  if(layout.layout_version!=='frlg'||width!==2||label!=='gTileset_Lab_Frlg'||!secondary||directDefine(field,'METATILE_ATTR_LAYER_MASK')!==0xf000||!runtime.includes('gMapHeader.mapLayout->secondaryTileset == &gTileset_Lab_Frlg')||!runtime.includes('attribute = attributes[metatile]')||!runtime.includes('METATILE_ATTR_LAYER_SHIFT_FRLG - METATILE_ATTR_LAYER_SHIFT'))mapError('This mixed-layout bank needs reviewed attribute decoding before layer copies can be made.');
+  if(crossFrlg){
+   const code=runtime.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'').replace(/\s+/g,'');
+   const primaryRead='constu16*attributes=(constu16*)gMapHeader.mapLayout->primaryTileset->metatileAttributes;attribute=(u32)attributes[metatile*2]|((u32)attributes[metatile*2+1]<<16);';
+   const secondaryRead='constu16*attributes=(constu16*)gMapHeader.mapLayout->secondaryTileset->metatileAttributes;metatile-=GetNumMetatilesInPrimary(gMapHeader.mapLayout);';
+   const body='staticu32GetAttributeByMetatileIdAndMapLayoutFrlg(u16metatile,u8attributeType){u32attribute;if(metatile<GetNumMetatilesInPrimary(gMapHeader.mapLayout)){'+primaryRead+'}elseif(metatile<NUM_METATILES_TOTAL){'+secondaryRead;
+   const tail='else{attribute=(u32)attributes[metatile*2]|((u32)attributes[metatile*2+1]<<16);}}else{returnMB_INVALID;}returnExtractMetatileAttribute(attribute,attributeType,LAYOUT_VERSION_FRLG);}';
+   const compact='if(gMapHeader.mapLayout->secondaryTileset==&gTileset_Lab_Frlg){attribute=attributes[metatile];attribute=(attribute&METATILE_ATTR_BEHAVIOR_MASK)|((attribute&METATILE_ATTR_LAYER_MASK)<<(METATILE_ATTR_LAYER_SHIFT_FRLG-METATILE_ATTR_LAYER_SHIFT));}';
+   if(mixedBankVariant(defs)!=='hns-emerald'||layout.layout_version!=='frlg'||width!==4||label==='gTileset_Lab_Frlg'||names.has('gTileset_Lab_Frlg')||directDefine(field,'METATILE_ATTR_LAYER_MASK_FRLG')!==0x60000000||directDefine(field,'METATILE_ATTR_BEHAVIOR_MASK_FRLG')!==0x1ff||directDefine(field,'METATILE_ATTR_BEHAVIOR_SHIFT_FRLG')!==0||directDefine(field,'METATILE_ATTR_LAYER_SHIFT_FRLG')!==29||!code.includes('if(layoutVersion==LAYOUT_VERSION_FRLG)return(attributes&sMetatileAttrMasks[attributeType])>>sMetatileAttrShifts[attributeType];')||!code.includes('[METATILE_ATTRIBUTE_BEHAVIOR]=METATILE_ATTR_BEHAVIOR_MASK_FRLG')||!code.includes('[METATILE_ATTRIBUTE_BEHAVIOR]=METATILE_ATTR_BEHAVIOR_SHIFT_FRLG')||!code.includes('[METATILE_ATTRIBUTE_LAYER_TYPE]=METATILE_ATTR_LAYER_MASK_FRLG')||!code.includes('[METATILE_ATTRIBUTE_LAYER_TYPE]=METATILE_ATTR_LAYER_SHIFT_FRLG')||!code.includes(body+compact+tail)||!code.includes('if(layoutVersion==LAYOUT_VERSION_FRLG)returnGetAttributeByMetatileIdAndMapLayoutFrlg(metatile,attributeType);'))mapError('Cross-bank South exit needs reviewed FRLG four-byte attribute decoding.');
+  }else if(layout.layout_version!=='frlg'||width!==2||label!=='gTileset_Lab_Frlg'||!secondary||directDefine(field,'METATILE_ATTR_LAYER_MASK')!==0xf000||!runtime.includes('gMapHeader.mapLayout->secondaryTileset == &gTileset_Lab_Frlg')||!runtime.includes('attribute = attributes[metatile]')||!runtime.includes('METATILE_ATTR_LAYER_SHIFT_FRLG - METATILE_ATTR_LAYER_SHIFT'))mapError('This mixed-layout bank needs reviewed attribute decoding before layer copies can be made.');
  }else{const p=bvdProfile(files,paths);if(p.width!==width||p.split!==choices.split)mapError('Unverified native attribute packing.');}
  // No owner of this physical bank may assign new IDs to a different range, or
  // already refer to an out-of-range metatile. A missing/ambiguous layout fails closed.
+ const ownerProof=[];
  for(const l of index.layouts.values()){
+  if(crossFrlg&&names.has(secondary?l.primary_tileset:l.secondary_tileset))mapError('Cross-bank owner assigns the physical bank to the wrong role.');
   if(!names.has(secondary?l.secondary_tileset:l.primary_tileset))continue;
   const split=mixed?(l.layout_version==='emerald'?emerald:['hns','frlg'].includes(l.layout_version)?base:null):choices.split;
-  if(split!==choices.split)mapError('Bank owners disagree on metatile range.');
+  if(split!==choices.split||crossFrlg&&l.layout_version!=='frlg')mapError('Bank owners disagree on metatile range or native layout.');
+  if(crossFrlg&&(!int(l.width,1,512)||!int(l.height,1,512)||!int(l.border_width??2,1,16)||!int(l.border_height??2,1,16)))mapError('Unverified cross-bank owner geometry.');
+  if(crossFrlg)ownerProof.push([l.id,l.primary_tileset,l.secondary_tileset,l.layout_version,l.blockdata_filepath,l.width,l.height,l.border_filepath,l.border_width??2,l.border_height??2]);
   for(const [p,n] of [[l.blockdata_filepath,l.width*l.height],[l.border_filepath,(l.border_width??2)*(l.border_height??2)]]){
    if(!p||!int(n,1,CELLS_MAX)||files.get(p)?.length!==n*2)mapError('Missing or ambiguous shared-bank map geometry.');
    const b=files.get(p);
    for(let i=0;i<b.length;i+=2){const id=blockMetatile(b[i]|b[i+1]<<8);if(id>=offset+count&&id<offset+capacity)mapError('Existing map refers beyond this source bank. Repair invalid IDs before appending.');}
   }
  }
- return {name,id,kind,label,tilePath,attrPath,tiles,attributes,width,count,offset,capacity};
+ return {name,id,kind,label,tilePath,attrPath,tiles,attributes,width,count,offset,capacity,ownerIdentity:crc32(enc.encode(JSON.stringify(ownerProof)))};
 }
 function sourceVariantCandidate(files,name,id,change){
  const b=sourceLayerBank(files,name,id),i=id-b.offset,behavior=change.behaviorKind!==undefined,shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),value=behavior?sourceWarpRuleValue(change.behaviorKind):change.layer,a=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),raw=j=>b.width===4?a.getUint32(j*4,true):a.getUint16(j*2,true),before=raw(i),after=((before&~mask)|(value<<shift))>>>0,art=b.tiles.subarray(i*16,i*16+16);
@@ -1180,9 +1192,41 @@ function sourceWarpThresholdBinding(files,name,at,index=sourceMapIndex(files),ki
  return {block,warpIndex,targetName,targetIndex,targetAt,neighborAt,warpIdentity:crc32(enc.encode(JSON.stringify(proof)))};
 }
 function sourceSouthExitBinding(files,name,at,index=sourceMapIndex(files)){return sourceWarpThresholdBinding(files,name,at,index,'south-exit');}
+// A full primary bank cannot grow into the adjacent secondary range. For a
+// reviewed FRLG mat with an actual adjacent south-arrow exit, duplicate its
+// exact native eight tile words into its own map's compatible secondary bank.
+function sourceCrossSouthExitCandidate(files,name,at,binding,index){
+ const m=readCanonicalMap(files,name,index,false),choices=mapMetatileChoices(files,m,index),id=blockMetatile(binding.block);
+ const defs=fileText(files,index.paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+ if(!choices.verified||mixedBankVariant(defs)!=='hns-emerald'||index.layouts.get(m.layout).layout_version!=='frlg')return null;
+ if(id>=choices.split){try{if(sourceMapWalkingCatalogue(files,name).get(id)?.behavior===0x65)return {id,edit:null,block:binding.block};}catch{}return null;}
+ const source=sourceLayerBank(files,name,id,true),a=new DataView(source.attributes.buffer,source.attributes.byteOffset,source.attributes.byteLength),before=a.getUint32(id*4,true);
+ if((before&0x1ff)===0x65)return {id,edit:null,block:binding.block};
+ if(source.kind!=='primary'||source.count!==source.capacity||(before&0x1ff)!==0)mapError('Cross-bank South exit requires a full primary bank and an ordinary floor threshold.');
+ const target=sourceLayerBank(files,name,choices.split,true);
+ if(target.kind!=='secondary'||target.width!==source.width||target.tiles===source.tiles||target.attributes===source.attributes)mapError('Cross-bank South exit requires independent four-byte assigned banks.');
+ const w=m.doc.parsed.warp_events[binding.warpIndex],x=at%m.width,y=Math.floor(at/m.width),cat=sourceMapWalkingCatalogue(files,name),native=cat.get(id);
+ const neighbor=m.doc.parsed.warp_events.flatMap((v,i)=>i!==binding.warpIndex&&v.y===y&&Math.abs(v.x-x)===1&&v.elevation===w.elevation&&v.dest_map===w.dest_map&&String(v.dest_warp_id)===String(w.dest_warp_id)?[{v,i,at:v.x+v.y*m.width}]:[]).filter(r=>{const b=m.blocks[r.at];return blockCollision(b)===0&&blockElevation(b)===blockElevation(binding.block)&&cat.get(blockMetatile(b))?.behavior===0x65&&cat.get(blockMetatile(b))?.label==='MB_FRLG_SOUTH_ARROW_WARP';});
+ if(!native||native.label!=='MB_FRLG_NORMAL'||native.raw!==before||neighbor.length!==1)mapError('Cross-bank South exit needs exactly one adjacent existing native south-arrow warp to the same endpoint.');
+ const other=neighbor[0],targetMap=readCanonicalMap(files,binding.targetName,index,false),returnWarp=targetMap.doc.parsed.warp_events[binding.targetIndex],targetAt=returnWarp.x+returnWarp.y*targetMap.width,returnBlock=targetMap.blocks[targetAt],returnRecord=sourceMapWalkingCatalogue(files,binding.targetName).get(blockMetatile(returnBlock));
+ if(String(returnWarp.dest_warp_id)!==String(other.i)&&String(returnWarp.dest_warp_id)!==String(binding.warpIndex)||!returnRecord||![0x60,0x65,0x69].includes(returnRecord.behavior)||!(returnWarp.elevation===0||returnWarp.elevation===blockElevation(returnBlock))||returnRecord.behavior!==0x69&&blockCollision(returnBlock)!==0)mapError('Cross-bank South exit needs an exact native return threshold.');
+ const approach=at-m.width;
+ if(y===0||blockCollision(m.blocks[approach])!==0||blockElevation(m.blocks[approach])!==blockElevation(binding.block))mapError('Cross-bank South exit needs an open north approach at matching elevation.');
+ if((m.doc.parsed.coord_events||[]).some(e=>[at,other.at,approach].includes(e.x+e.y*m.width)))mapError('A coordinate script owns this threshold; review separately.');
+ for(const path of [index.paths.maps+'/'+name+'/scripts.inc','data/pikayellow/maps/'+name+'/scripts.inc']){const raw=files.get(path);if(raw&&/^\s*(?:setmetatile|setwarp|warp|warpsilent|warpteleport|setdynamicwarp)\b/m.test(dec.decode(raw)))mapError('This map has scripted warp or tile mutations; review separately.');}
+ if((targetMap.doc.parsed.coord_events||[]).some(e=>e.x===returnWarp.x&&e.y===returnWarp.y))mapError('A coordinate script owns this return threshold; review separately.');
+ for(const path of [index.paths.maps+'/'+binding.targetName+'/scripts.inc','data/pikayellow/maps/'+binding.targetName+'/scripts.inc']){const raw=files.get(path);if(raw&&new RegExp('^\\s*setmetatile\\s+'+returnWarp.x+'\\s*,\\s*'+returnWarp.y+'\\s*,','m').test(dec.decode(raw)))mapError('The return threshold has a scripted tile mutation; review separately.');}
+ const warpIdentity=crc32(enc.encode(JSON.stringify([binding.warpIdentity,other.v,m.blocks[other.at],m.blocks[approach],returnBlock,returnRecord.raw])));
+ const art=source.tiles.subarray(id*16,id*16+16),after=((before&~0x1ff)|0x65)>>>0,d=new DataView(target.attributes.buffer,target.attributes.byteOffset,target.attributes.byteLength);
+ let local=-1;for(let j=0;j<target.count;j++)if(d.getUint32(j*4,true)===after&&sameArray(target.tiles.subarray(j*16,j*16+16),art)){local=j;break;}
+ if(local<0&&target.count>=target.capacity)mapError('No unused end-of-bank space for a cross-bank South exit.');
+ const newId=target.offset+(local<0?target.count:local),rule={name,at,block:binding.block,newId,warpIdentity,kind:'south-exit-cross'};
+ const edit=local>=0?null:{name,id,behaviorKind:'south-exit',warpAt:at,warpIdentity,newId,label:target.label,tilePath:target.tilePath,attrPath:target.attrPath,tilesCrc:crc32(target.tiles),attrsCrc:crc32(target.attributes),crossBank:true,sourceTilePath:source.tilePath,sourceAttrPath:source.attrPath,sourceTilesCrc:crc32(source.tiles),sourceAttrsCrc:crc32(source.attributes),sourceOwnerIdentity:source.ownerIdentity,targetOwnerIdentity:target.ownerIdentity};
+ return {id:newId,edit,rule,block:binding.block,crossBinding:{...binding,targetAt,neighborAt:[other.at,approach],extraWarpIndex:other.i}};
+}
 export function sourceSouthExitCloneCandidate(files,name,at){
- const binding=sourceSouthExitBinding(files,name,at);
- return {...sourceVariantCandidate(files,name,blockMetatile(binding.block),{behaviorKind:'south-exit',warpAt:at,warpIdentity:binding.warpIdentity}),block:binding.block};
+ const index=sourceMapIndex(files),binding=sourceSouthExitBinding(files,name,at,index);
+ return sourceCrossSouthExitCandidate(files,name,at,binding,index)??{...sourceVariantCandidate(files,name,blockMetatile(binding.block),{behaviorKind:'south-exit',warpAt:at,warpIdentity:binding.warpIdentity}),block:binding.block};
 }
 export function sourceNonAnimatedDoorwayCloneCandidate(files,name,at){
  const binding=sourceWarpThresholdBinding(files,name,at,sourceMapIndex(files),'nonanimated-door');
@@ -1190,18 +1234,18 @@ export function sourceNonAnimatedDoorwayCloneCandidate(files,name,at){
  return {...variant,block:binding.block,rule:{name,at,block:binding.block,newId:variant.id,warpIdentity:binding.warpIdentity}};
 }
 export function validateSourceLayerClones(s){
- const rules=s?.sourceDoorwayRuleEdits;if(rules!==undefined){if(!Array.isArray(rules)||rules.length>128)mapError('Too many pending doorway bindings.');const seen=new Set();for(const r of rules){if(!r||Object.keys(r).sort().join(',')!=='at,block,name,newId,warpIdentity'||!pathName(r.name)||!int(r.at,0,CELLS_MAX-1)||!int(r.block,0,65535)||!int(r.newId,0,1023)||!int(r.warpIdentity,0,0xffffffff)||seen.has(r.name+':'+r.at))mapError('Invalid saved non-animated doorway binding.');seen.add(r.name+':'+r.at);}}
+ const rules=s?.sourceDoorwayRuleEdits;if(rules!==undefined){if(!Array.isArray(rules)||rules.length>128)mapError('Too many pending doorway bindings.');const seen=new Set();for(const r of rules){if(!r||!(Object.keys(r).sort().join(',')==='at,block,name,newId,warpIdentity'||r.kind==='south-exit-cross'&&Object.keys(r).sort().join(',')==='at,block,kind,name,newId,warpIdentity')||!pathName(r.name)||!int(r.at,0,CELLS_MAX-1)||!int(r.block,0,65535)||!int(r.newId,0,1023)||!int(r.warpIdentity,0,0xffffffff)||seen.has(r.name+':'+r.at))mapError('Invalid saved non-animated doorway binding.');seen.add(r.name+':'+r.at);}}
  const edits=s?.sourceLayerClones;if(edits===undefined)return;
  if(!Array.isArray(edits)||edits.length>128)mapError('Too many pending safe layer copies; export this batch first.');
- for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!(int(e.layer,0,2)&&e.behaviorKind===undefined||['south-exit','nonanimated-door'].includes(e.behaviorKind)&&e.layer===undefined&&int(e.warpAt,0,CELLS_MAX-1)&&int(e.warpIdentity,0,0xffffffff))||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath))mapError('Export raw BVD replacements and safe layer copies separately.');}
+ for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!(int(e.layer,0,2)&&e.behaviorKind===undefined||['south-exit','nonanimated-door'].includes(e.behaviorKind)&&e.layer===undefined&&int(e.warpAt,0,CELLS_MAX-1)&&int(e.warpIdentity,0,0xffffffff))||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(e.crossBank){if(e.crossBank!==true||e.behaviorKind!=='south-exit'||!['sourceTilesCrc','sourceAttrsCrc','sourceOwnerIdentity','targetOwnerIdentity'].every(k=>int(e[k],0,0xffffffff)))mapError('Invalid cross-bank source binding.');safeRelative(e.sourceTilePath);safeRelative(e.sourceAttrPath);if(e.sourceTilePath===e.tilePath||e.sourceAttrPath===e.attrPath)mapError('Cross-bank source and destination must be separate.');}if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath||e.crossBank&&(x.tilePath===e.sourceTilePath||x.attrPath===e.sourceAttrPath)))mapError('Export raw BVD replacements and safe layer copies separately.');}
 }
 export function applySourceLayerClones(files,s){
  validateSourceLayerClones(s);if(!s.sourceLayerClones?.length)return files;
  const next=new Map(files);
  for(const e of s.sourceLayerClones){
   const result=e.behaviorKind==='south-exit'?sourceSouthExitCloneCandidate(next,e.name,e.warpAt):e.behaviorKind==='nonanimated-door'?sourceNonAnimatedDoorwayCloneCandidate(next,e.name,e.warpAt):sourceLayerCloneCandidate(next,e.name,e.id,e.layer);if(!result.edit||Object.keys(result.edit).some(k=>result.edit[k]!==e[k])||Object.keys(e).length!==Object.keys(result.edit).length)mapError('Original source bank or layer-copy identity changed. Reattach and review.');
-  const b=sourceLayerBank(next,e.name,e.id),local=e.id-b.offset,tiles=new Uint8Array(b.tiles.length+16),attrs=new Uint8Array(b.attributes.length+b.width);tiles.set(b.tiles);tiles.set(b.tiles.subarray(local*16,local*16+16),b.tiles.length);attrs.set(b.attributes);
-  const d=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),v=new DataView(attrs.buffer),behavior=e.behaviorKind!==undefined,shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),raw=b.width===4?d.getUint32(local*4,true):d.getUint16(local*2,true),after=((raw&~mask)|((behavior?sourceWarpRuleValue(e.behaviorKind):e.layer)<<shift))>>>0;
+  const original=sourceLayerBank(next,e.name,e.id,!!e.crossBank),b=e.crossBank?sourceLayerBank(next,e.name,e.newId-1,true):original,local=e.id-original.offset,tiles=new Uint8Array(b.tiles.length+16),attrs=new Uint8Array(b.attributes.length+b.width);tiles.set(b.tiles);tiles.set(original.tiles.subarray(local*16,local*16+16),b.tiles.length);attrs.set(b.attributes);
+  const d=new DataView(original.attributes.buffer,original.attributes.byteOffset,original.attributes.byteLength),v=new DataView(attrs.buffer),behavior=e.behaviorKind!==undefined,shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),raw=b.width===4?d.getUint32(local*4,true):d.getUint16(local*2,true),after=((raw&~mask)|((behavior?sourceWarpRuleValue(e.behaviorKind):e.layer)<<shift))>>>0;
   if(b.width===4)v.setUint32(b.attributes.length,after,true);else v.setUint16(b.attributes.length,after,true);next.set(b.tilePath,tiles);next.set(b.attrPath,attrs);
  }
  return next;

@@ -39,6 +39,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town](#yellow-encounters)
   - [Yellow Heart & Soul: fix layers and keep exits working](#yellow-layer-warp)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
+  - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Playtesting](#playtest)
@@ -1531,6 +1532,66 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development
 > Actual mobile export verified exactly three source files changed. No unrelated map or tile behaviour was rewritten. All three Cinnabar entrance and reciprocal return warps were verified in the actual native engine with ordinary controller input after an isolated synthetic QA starting position. Ordinary story arrival remains a separate later test.
 >
 > The wider audit compared 977 registered maps, 850 layouts and 765,890 cells with the original source. It found 22 intentional Pallet edits and no collision/elevation drift; other candidate gates and landings are being reviewed separately.
+
+## Yellow Heart & Soul: fix a door mat that won’t let you out
+<a id="yellow-crossbank-exit"></a>
+
+If you’re playing through your hack and you can’t leave a room by walking out the door, the issue might not be collision. In my example, one side of the Pallet Town bedroom house mat worked and the other didn’t.
+
+**Why it works this way.** A door mat is a tile. The map has an event telling the game where to send you when you leave, but the tile itself needs the correct behaviour. If the primary tile bank is full, Studio can use the compatible secondary bank assigned to the map without changing the artwork elsewhere.
+
+
+### Find the broken exit and set the rule
+
+1. Open Engine & source → Tools → Source maps. Choose the relevant room, then tap Show source graphics. Select the non-working part of the door mat. In the player’s house in Pallet Town, mine is the right-hand cell at X 5, Y 8.
+2. Tap Rules, then South exit / warp under Walking rules. The original cell has normal behaviour, despite having a declared exit. Collision is already 0 and elevation is already 3. Don’t change either of those.
+
+![Select the original exit cell](../../dist/manual-img/yellow-crossbank-01.png)
+*Select the right-hand mat, X 5, Y 8.*
+
+_Capture: Studio v4.79.3 · unreleased R162-derived cross-bank south-exit draft_
+
+![Choose the walking rule](../../dist/manual-img/yellow-crossbank-02.png)
+*The normal behaviour is the issue; collision 0 and elevation 3 are already correct.*
+
+_Capture: Studio v4.79.3 · unreleased R162-derived cross-bank south-exit draft_
+
+
+### Queue the local copy and review the export
+
+3. Tap the selected door mat. Studio copies the tile independently, preserving its art, rather than changing every map that uses that tile. If the primary bank is full, it uses space in the assigned secondary bank only when it can check that it’s compatible. Queue map changes.
+4. Open Review & build. For this single edit, Studio shows three changed source files: the map, secondary metatiles and native attributes. Export the source ZIP. Your original source remains unchanged.
+
+![Queue the repaired mat](../../dist/manual-img/yellow-crossbank-03.png)
+*The graphic and warp are unchanged.*
+
+_Capture: Studio v4.79.3 · unreleased R162-derived cross-bank south-exit draft_
+
+![Review the exact source changes](../../dist/manual-img/yellow-crossbank-04.png)
+*The map, secondary metatiles and their attributes are the only changed source files for this single edit.*
+
+_Capture: Studio v4.79.3 · unreleased R162-derived cross-bank south-exit draft_
+
+
+### Check both exits in the native game
+
+5. Build with the reviewed toolchain for your source. If you’re loading a save that was made in the room before your edit, leave using the working exit and re-enter to reload the map. The saved room can still have the old tile IDs.
+6. Walk out via your repaired exit, then test the original working exit separately. Both should take you to the same original outdoor destination.
+
+![Approach the repaired mat](../../dist/manual-img/yellow-crossbank-native-approach.png)
+*Actual native play, after reloading the room.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
+
+![Walk out normally](../../dist/manual-img/yellow-crossbank-native-exit.png)
+*The original outdoor destination is preserved.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
+
+
+> This is deliberately restricted to independently reviewed source thresholds with an adjacent native south exit. Studio refuses an ambiguous return path, dormant doors, scripted gates and unverified shared layouts instead of blindly changing other maps.
+>
+> The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
 
 ## Yellow Heart & Soul: give the parcel and Pokégear to the player
 <a id="yellow-elm-parcel"></a>
