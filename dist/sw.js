@@ -134,3 +134,5 @@ CORE.push('./movement-overlay.js');
 CORE.push('./manual-img/movement-overlay-practice-colours.png');
 
 CORE.push('./palette-optimiser.js');
+
+CORE.push('./manual-img/palette-bank-practice-lossless.png','./manual-img/palette-bank-practice-near.png');

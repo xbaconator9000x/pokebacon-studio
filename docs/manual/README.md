@@ -354,11 +354,21 @@ The number of individual colours isn’t the same as the number of palettes. I c
 1. Tap the map palette counter. The map preview stays above the controls. Expand Reduce palette banks. Choose Find fewer banks. Studio tries a bounded alternative grouping of the same 8×8 subtile colours. It may find a smaller estimate with no pixel changes. Try again to search further. If it can’t, that does not prove a smaller grouping is impossible.
 2. Choose a group under Inspect estimated groups. The swatches show that group’s opaque shades and the cyan outlines identify the 8×8 subtiles assigned to it. Red still marks over-colour subtiles. This is an estimate, not a native bank index assignment.
 
+![Find a smaller exact-colour grouping](../../dist/manual-img/palette-bank-practice-lossless.png)
+*The synthetic swatch map estimates four banks. The alternative groups the same pixels into three; a selected group shows 15 opaque shades and three cyan-outlined subtiles. Apply stays disabled because no artwork changed.*
+
+_Capture: Studio v4.80.0 · unreleased R198 compact palette update; actual hosted 412×915 synthetic exercise_
+
 
 ### Preview a small colour replacement
 
 3. If you still need to reduce the estimate, tap Suggest near colours. Studio checks a bounded selection of similar GBA shades. Each proposed replacement shows estimated banks before and after, affected visible pixels and subtile count. Choose a proposal to preview it.
 4. Check the actual recomputed preview. Undo merge to reject it or try another proposal. Apply to map saves only the map-local colour replacement in your portable project; the original shared artwork and transparency stay intact. The main editor can Undo/Redo the applied change.
+
+![Review the actual near-colour preview](../../dist/manual-img/palette-bank-practice-near.png)
+*The synthetic swatch map now estimates one bank instead of two, with one colour replacement. Apply remains an explicit choice and only saves the portable project.*
+
+_Capture: Studio v4.80.0 · unreleased R198 compact palette update; actual hosted 412×915 synthetic exercise_
 
 
 > The estimate includes the export composite even when a layer is hidden, not unused library assets or reference images. Covered artwork with the same colour can still change when a map-only replacement is applied.
