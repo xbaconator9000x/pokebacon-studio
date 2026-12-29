@@ -116,3 +116,7 @@ CORE.push('./manual-img/opening-8bpp-practice-queued.png','./manual-img/title-8b
 CORE.push('./manual-img/source-native-ground-mat-practice-01-mat.png','./manual-img/source-native-ground-mat-practice-02-ground.png');
 
 CORE.push('./manual-img/dialogue-layout-practice-01-warning.png','./manual-img/dialogue-layout-practice-02-fitted.png');
+
+CORE.push('./dialogue-mugshot.js');
+
+CORE.push('./manual-img/dialogue-mugshot-practice-01-preview.png','./manual-img/dialogue-mugshot-practice-02-play.png');

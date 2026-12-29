@@ -21,6 +21,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
   - [Game maker](#game-maker)
   - [Story workspace and quests](#story-flow)
   - [Interface designer and Bag](#interface)
@@ -517,6 +518,36 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 > Turn Events on in the three dots menu to see outlines.
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
+
+## Draw a character’s dialogue mugshots
+<a id="dialogue-mugshots"></a>
+
+Your character’s dialogue mugshot has a separate sprite page to the trainer battle art. Draw your own expressions, then choose which one appears beside each line of dialogue. This is an editable project and quick-preview feature at the moment; it is not yet supported in a playable ROM.
+
+
+### Draw the artwork and choose your speaker
+
+1. Open Sprite Workshop, choose a character group (or make a new Character group), then open the artwork group menu and choose Add dialogue mugshot. You can also open NPC Workshop, choose a character and Add & edit the Dialogue mugshot page.
+2. Each expression is 64 × 64 pixels and shares a dedicated 16-colour palette, including index 0 for transparency. Pick Neutral, Happy, Angry, Sad or Surprised in the artwork group menu. Draw the expression or use File → Import / resize picture. Keep the existing palette when importing another expression so you do not recolour the previous ones. Save the group.
+3. Open or make an event or visual scene. Add Show dialogue, write the line, expand Speaker mugshot · optional, and select the character, expression and side. Only expressions with artwork are available. Select No mugshot to hide it for that action.
+
+![Choose the expression and side](../../dist/manual-img/dialogue-mugshot-practice-01-preview.png)
+*This made-up practice character has Happy selected on the right; the actual edited sprite is shown beside the text.*
+
+_Capture: Studio v4.80.0 · unreleased mugshot workspace draft, actual phone-size cropped synthetic practice art_
+
+
+### Preview the action and save the project
+
+4. Save the event and try Quick play check or Preview sequence. Save an editable project JSON to keep the artwork and its dialogue references together. A portable event JSON requires the matching sprite group in the destination project.
+
+![Check the expression during Quick play](../../dist/manual-img/dialogue-mugshot-practice-02-play.png)
+*The next dialogue action uses the Neutral expression on the left. Choosing No mugshot for the following action hides the portrait.*
+
+_Capture: Studio v4.80.0 · unreleased mugshot workspace draft, actual phone-size cropped synthetic practice art_
+
+
+> The native engine still needs a reviewed dialogue-mugshot adapter. Studio refuses to compile a playable ROM containing a mugshot action instead of silently dropping it. The existing trainer front and backsprite roles are unchanged.
 
 ## Game maker
 <a id="game-maker"></a>

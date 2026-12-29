@@ -2,7 +2,7 @@ import {createNPC} from './npc-mixer.js';
 import {npcTemplates} from './npc.js';
 import {authoring,conditionIssues} from './authoring-model.js';
 import {uid} from './model.js';
-import {makeSpriteGroup,studioData,validateSpriteStudio,VIEW_NAMES,VIEW_SIZES} from './sprite-workbench.js';
+import {makeSpriteGroup,studioData,validateSpriteStudio,VIEW_NAMES,VIEW_SIZES,ensureOptionalCharacterMugshot} from './sprite-workbench.js';
 import {nativeTrainerId} from './native-trainer-bridge.js';
 
 
@@ -17,6 +17,7 @@ export function npcArtRoles(group,kind){
  if(kind==='trainer'||group?.views.portrait||group?.views.front||group?.views.back){
   slots.push(!group?.views.portrait&&group?.views.front?'front':'portrait','back');
  }else if(characterArt(group)||!group){slots.push('portrait','back');}
+ if(characterArt(group)||!group)slots.push('mugshot');
  for(const role of Object.keys(group?.views||{}))if(!slots.includes(role))slots.push(role);
  return slots.filter(role=>!group||characterArt(group)||Object.hasOwn(group.views,role)).map(role=>({
   role,label:role==='front'&&group?.views.portrait?'Front (additional view)':NPC_ART_LABELS[role]||VIEW_NAMES[role]||role,
@@ -32,9 +33,10 @@ function validateArtCandidate(project,group,original){
 export function ensureNpcArtRole(project,actor,role,nativeTemplate=null){
  let group=npcArtGroup(project,actor);
  if(group&&Object.hasOwn(group.views,role))return group;
- if(!['overworld','portrait','back'].includes(role))throw Error('Choose an NPC sprite page.');
+ if(!['overworld','portrait','back','mugshot'].includes(role))throw Error('Choose an NPC sprite page.');
  if(group&&!characterArt(group))throw Error('Use a character sprite group to add NPC art. Linked Pokémon artwork is unchanged.');
  if(group){
+  if(role==='mugshot'){ensureOptionalCharacterMugshot(project,group.id);return group;}
   const next={...group,views:{...group.views,[role]:blankView(role)}};
   validateArtCandidate(project,next,group);group.views=next.views;return group;
  }
@@ -43,7 +45,7 @@ export function ensureNpcArtRole(project,actor,role,nativeTemplate=null){
  group=makeSpriteGroup(actor.name,{human:true,...opts});delete group.creature;
  group.views={overworld:nativeTemplate?{width:nativeTemplate.width,height:nativeTemplate.height,
   frames:(nativeTemplate.frames||[nativeTemplate.indices]).map(frame=>Array.from(frame))}:group.views.overworld};
- if(role!=='overworld')group.views[role]=blankView(role);
+ if(role!=='overworld')group.views[role]=blankView(role);if(role==='mugshot'){group.views.mugshot.normal=[...group.normal];group.views.mugshot.shiny=[...group.normal];}
  validateArtCandidate(project,group);studioData(project).groups.push(group);actor.spriteGroupId=group.id;return group;
 }
 
@@ -95,7 +97,7 @@ export function npcWorkshop(api){
   const placed=api.project().maps.flatMap(m=>m.markers.filter(n=>n.npc?.actorId===id).map(n=>({m,n})));
   const available=()=>!!(npcArtGroup(api.project(),actor)?.views.overworld||actor.native);
   const status=()=>available()?'Appearance linked':'Choose an overworld appearance first';
-  api.modal('NPC Workshop · '+actor.name,`<p><b>1. Identity & artwork</b> · <span id="nwAppearanceStatus">${status()}</span></p><div class="studio-actions"><button id="nwAppearance" type="button">Edit character & sprites</button><button id="nwMix" type="button">NPC Creator · swap heads & bodies</button></div><h3>Sprite set</h3><p class="hint-line">Each page opens in Sprite Workshop. Trainer front and backsprite are optional artwork and export with the sprite group; they are not automatically applied to the ROM. To change a native battle portrait, use the native team editor below. For supported native overworld placement, use one static frame or nine standing/walking frames.</p><div id="nwArt"></div>
+  api.modal('NPC Workshop · '+actor.name,`<p><b>1. Identity & artwork</b> · <span id="nwAppearanceStatus">${status()}</span></p><div class="studio-actions"><button id="nwAppearance" type="button">Edit character & sprites</button><button id="nwMix" type="button">NPC Creator · swap heads & bodies</button></div><h3>Sprite set</h3><p class="hint-line">Each page opens in Sprite Workshop. Trainer front, backsprite and dialogue mugshot are optional artwork and export with the sprite group; they are not automatically applied to the ROM. To change a native battle portrait, use the native team editor below. For supported native overworld placement, use one static frame or nine standing/walking frames.</p><div id="nwArt"></div>
   <p><b>2. Role</b></p><label>Character type<select id="nwKind"><option value="npc">Ordinary NPC</option><option value="trainer">Trainer</option></select></label><div id="nwTrainer" hidden><p>Teams refer to existing native trainer slots. Editing a slot also affects every original trainer using it. New native slots and arbitrary AI behaviour are not allocated here.</p>
   <label>Default trainer ID<input id="nwFallback" type="number" min="1" max="65535" value="${esc(String(p.fallback||''))}"></label><button id="nwEditTeam" type="button">Edit native default team, items & portrait</button><label>Battle intro<textarea id="nwIntro">${esc(p.intro)}</textarea></label><label>Defeat dialogue<textarea id="nwDefeat">${esc(p.defeat)}</textarea></label>
   <h3>Conditional teams (first match wins)</h3><p>Use an existing project variable/option or flag to select a separate native team. A custom difficulty or starter choice must first be recorded as project state. Original ROM starter flags are not inferred.</p><div id="nwVariants"></div><button id="nwAdd" type="button">＋ Add conditional team</button>

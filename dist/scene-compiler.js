@@ -1,3 +1,4 @@
+import {rejectNativeMugshot} from './dialogue-mugshot.js';
 import {nativeMovementIssues} from './native-movement-bridge.js';
 import {nativeFlagSource,nativeFlagNumber} from './native-flag-bridge.js';
 import {nativeTrainerId,nativeTrainerLocalId,nativeTrainerFlagSource} from './native-trainer-bridge.js';
@@ -44,7 +45,7 @@ export function sceneSource(n,context={}){
     code.push('goto '+fail,pass+':');
   }
   function actions(steps,depth=0){if(depth>8)throw Error('Keep branching within eight levels.');for(const s of steps||[]){
-    if(s.type==='say')say(valueText(s),s);
+    if(s.type==='say'){rejectNativeMugshot(s.mugshot);say(valueText(s),s);}
     else if(s.type==='respawn'){if(gameProfile?.sourceSha256!==STOCK_FIRE_RED_SHA||!Number.isInteger(s.healId)||s.healId<1||s.healId>20)throw Error('Respawn checkpoints need the verified FireRed healing-location adapter.');code.push('setrespawn '+s.healId);}
     else if(s.type==='wait')code.push('pause '+s.frames);
     else if(s.type==='flag')code.push(...questWriteSource(questRuntime,slot(s.flagId),s.value!==false,'@scene_conflict'));

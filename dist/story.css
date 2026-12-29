@@ -37,3 +37,5 @@
 
 .native-dialogue-composer [data-dialogue-status]{display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset}
 .native-dialogue-composer .native-dialogue-layout-warning{font-weight:650;color:var(--danger,#9e3243)}
+
+.dialogue-preview.dialogue-with-mugshot{display:flex;align-items:flex-end;gap:.6rem}.dialogue-with-mugshot.right{flex-direction:row-reverse}.dialogue-with-mugshot img{width:64px;height:64px;object-fit:contain;image-rendering:pixelated;flex:none}.dialogue-with-mugshot div{min-width:0;flex:1;overflow-wrap:anywhere}
