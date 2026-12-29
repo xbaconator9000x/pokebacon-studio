@@ -114,3 +114,5 @@ CORE.push('./manual-img/yellow-scene-native-cutscene.gif','./manual-img/yellow-s
 CORE.push('./manual-img/opening-8bpp-practice-queued.png','./manual-img/title-8bpp-practice-queued.png','./manual-img/side-warp-practice-select.png','./manual-img/side-warp-practice-queued.png','./manual-img/side-warp-practice-review.png');
 
 CORE.push('./manual-img/source-native-ground-mat-practice-01-mat.png','./manual-img/source-native-ground-mat-practice-02-ground.png');
+
+CORE.push('./manual-img/dialogue-layout-practice-01-warning.png','./manual-img/dialogue-layout-practice-02-fitted.png');

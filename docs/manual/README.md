@@ -34,6 +34,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
 - **Part 5. Source, playtest and export**
   - [Source projects and building on the phone](#source-build)
   - [Replace a source song with your own music](#source-music-practice)
+  - [Fit dialogue to the actual native text box](#source-dialogue-layout)
   - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
   - [Yellow Heart & Soul: change a Pokémon’s cry](#yellow-cry)
   - [Yellow Heart & Soul: extend the tall grass by one tile](#yellow-grass)
@@ -496,7 +497,7 @@ Events are what make a map alive: people to talk to, things to trigger, shops, p
 2. Choose what it is: an NPC, a trigger, a sign, a shop, an interactive object. Start from a preset if one fits.
 3. Write the dialogue. Add movement paths if the NPC walks.
 4. Add conditions using flags and counters so the event only happens at the right time, or only once.
-5. Preview it in the playtester.
+5. Preview it in the playtester. For a quick check without a ROM, open More map tools → Quick play check and walk onto the trigger, or face the tile and press A. A · Scroll line keeps the previous second line visible; A · Next page opens a new box. Check subsequent actions too.
 
 ![Event tools](../../dist/manual-img/script-tools.gif)
 *Visual scenes, quest templates and the event editor.*
@@ -944,6 +945,38 @@ _Capture: Studio v4.80.0 · unreleased source music path fix, actual phone-size 
 > Replacing one slot does not automatically change other scenes or alternate sound systems. Check which song your scene actually calls.
 >
 > The screenshots show a small synthetic source exercise, not a playable game.
+
+## Fit dialogue to the actual native text box
+<a id="source-dialogue-layout"></a>
+
+You can fit quite a lot of text on a line in a GBA game, but not every letter is the same width. Studio can check the actual font and box for reviewed source projects. It now checks every page even if you are looking at a different page in the preview.
+
+
+### Find and correct the overflow
+
+1. Open Engine & source, attach a supported source ZIP, then Tools → Source dialogue. Select the map and the existing dialogue you want to edit. The original event, movement and conditions are kept.
+2. Type your text. Enter or New line starts another line; New page starts a separate box; Scroll line continues a two-line box. If the source font is reviewed, Studio compares each line to the native width, keeping room for the arrow.
+3. A warning identifies the page and line even if you are previewing another page. Shorten the text or tap Auto-fit lines, which explicitly refits the lines while keeping page breaks. If it cannot size a game-text token safely, it tells you rather than guessing.
+
+![A line on the second page is too wide](../../dist/manual-img/dialogue-layout-practice-01-warning.png)
+*The preview is still showing the first box, but the warning identifies page 2, line 1. This is intentionally oversized practice text.*
+
+_Capture: Studio v4.80.0 · unreleased dialogue layout update; actual phone-size composer cropped to synthetic practice text_
+
+
+### Preview and queue the corrected text
+
+4. Use Next or Scroll line to inspect each preview step, then Queue dialogue. A known overflowing edit is refused rather than saved, but an untouched original stays intact. Review & build and export, rebuild, then check the dialogue in the actual game.
+
+![Use Auto-fit lines for a readable message](../../dist/manual-img/dialogue-layout-practice-02-fitted.png)
+*The new page remains separate. Scroll line keeps a longer message moving inside the two-line box.*
+
+_Capture: Studio v4.80.0 · unreleased dialogue layout update; actual phone-size composer cropped to synthetic practice text_
+
+
+> The 208-pixel example uses a reviewed source font and box. Other games or source profiles may have different dimensions, and dynamic text without a reviewed width remains unmeasured.
+>
+> The screenshots are cropped to the real composer and show only made-up practice text.
 
 ## Yellow Heart & Soul: import source and change Oak’s intro Pokémon
 <a id="yellow-intro"></a>

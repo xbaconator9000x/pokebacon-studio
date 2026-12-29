@@ -9,3 +9,14 @@ test('two-way portals preserve exact endpoints and one-way exits stay one-way',(
 test('world grids resize by row and survive history and project validation',()=>{const p=newProject(),m=p.maps[0];setMovement(m,2,2,{mode:'walk'});paintWall(m,3,3,wall);p.wallStyles=[wall];const before=snapshot(p);resizeMap(p,m.id,12,10);assert.equal(m.movement[2*12+2].mode,'walk');assert.equal(m.wallCells[3*12+3].styleId,'w');restore(p,before);assert.equal(p.maps[0].wallCells[3*32+3].styleId,'w');validateProject(p,[{id:'art'}]);});
 test('dialogue uses native line scrolling within each paragraph and rejects empty text',()=>{const s=wrapDialogue('A small sign with a much longer message that needs several lines and pages.\n\nAnother paragraph.');for(const page of s.split('\\p')){const lines=page.split(/\\[nl]/);assert.ok(lines.length>=1);assert.ok(lines.every(s=>s.length<=28));}assert.throws(()=>wrapDialogue(''),/Write/);const compiled=compileScript('end\n@text:\n= '+wrapDialogue('It costs $50. Keep $5!')+'$'),text=compiled.bytes.slice(compiled.labels['@text']);assert.equal(text.filter(n=>n===183).length,2,'Dollar signs remain visible font characters');assert.equal(text.filter(n=>n===255).length,1,'Only one text terminator');});
 test('custom wall and gate templates share artwork across projects and library backups',async()=>{const art=id=>({id,name:id,width:64,height:128,tileSize:16,data:'data:image/png;base64,AAAA'}),lib=new SharedLibrary();await lib.save('wallStyles',wall,()=>undefined,[art('art')]);const gate={id:'gate',name:'Gate',w:3,h:3,closedAssetId:'closed',openAssetId:'open'};await lib.save('gateStyles',gate,()=>undefined,[art('closed'),art('open')]);const p=newProject();lib.attach(p,'wallStyles',wall);lib.attach(p,'gateStyles',gate);validateProject(p);const reopened=new SharedLibrary();reopened.load(lib.export());assert.equal(reopened.list('wallStyles',newProject())[0].id,'w');assert.equal(reopened.list('gateStyles',newProject())[0].id,'gate');});
+
+import {authoredDialoguePreview} from '../dist/world-model.js';
+test('quick play dialogue advances visible two-line windows and starts new boxes',()=>{
+ const text='First line.\nSecond line.\nThird line.\n\nNew box. It costs $5.';
+ assert.deepEqual(authoredDialoguePreview(text),[
+  {text:'First line.\nSecond line.',next:'Scroll line'},
+  {text:'Second line.\nThird line.',next:'Next page'},
+  {text:'New box. It costs $5.',next:'End'}
+ ]);
+ assert.equal(wrapDialogue(text),'First line.\\nSecond line.\\lThird line.\\pNew box. It costs \\$5.');
+});

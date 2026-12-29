@@ -34,3 +34,6 @@
 .native-dialogue-preview{position:relative;box-sizing:border-box;min-height:5.8rem;max-height:11rem;overflow:auto;padding:.7rem 1.4rem .7rem .8rem;color:#293245;background:#fffdf4;border:4px double #445c7c;border-radius:.5rem;box-shadow:0 0 0 2px #c2d7e8 inset;font:600 1rem/1.35 monospace;text-shadow:1px 1px #c2c4d0}
 .native-dialogue-preview [data-dialogue-page]{white-space:pre-wrap;overflow-wrap:anywhere}
 .native-dialogue-preview [data-dialogue-arrow]{position:absolute;bottom:.18rem;right:.38rem;color:#9e3243}
+
+.native-dialogue-composer [data-dialogue-status]{display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset}
+.native-dialogue-composer .native-dialogue-layout-warning{font-weight:650;color:var(--danger,#9e3243)}

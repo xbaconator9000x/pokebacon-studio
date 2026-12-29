@@ -61,3 +61,24 @@ test('auto-fit refuses unsafe effects, unknown bounds, glyphs, and unsupported s
  assert.throws(()=>fitFieldDialogue('Aa ☃',m),/No reviewed native width/);
  files.delete('src/fonts.c');assert.equal(readFieldDialogueMetrics(files),null);
 });
+
+import {inspectFieldDialogueLayout,assertFieldDialogueLayout} from '../dist/native-dialogue-composer.js';
+test('source field dialogue checks later pages and scroll steps in native pixels without rewrapping',()=>{
+ const metrics=readFieldDialogueMetrics(reviewedFixture()),wide='W'.repeat(40);
+ const raw='Aa\\nAa\\lAa\\p'+wide+'\\nAa\\nAa';
+ const result=inspectFieldDialogueLayout(raw,metrics);
+ assert.deepEqual(result.issues.map(({page,line,kind,width})=>({page,line,kind,width})),[{page:2,line:1,kind:'width',width:240},{page:2,line:3,kind:'lines',width:undefined}]);
+ assert.throws(()=>assertFieldDialogueLayout(raw,metrics),/Page 2, line 1: 240\/208 native pixels/);
+ assert.equal(assertFieldDialogueLayout('Aa\\nAa\\lAa\\pAa',metrics).issues.length,0);
+ assert.equal(inspectFieldDialogueLayout('Aa\\nAa\\lAa\\nAa',null).issues[0].kind,'lines');
+ assert.equal(inspectFieldDialogueLayout('Aa\\p'+wide,null).metricsAvailable,false);
+});
+test('unknown dynamic text and advanced commands are clearly unmeasured, not silently shortened',()=>{
+ const metrics=readFieldDialogueMetrics(reviewedFixture());
+ const source='Aa {STR_VAR_1}\\pAa \\xfc\\x01';
+ const result=inspectFieldDialogueLayout(source,metrics);
+ assert.equal(result.issues.length,0);assert.equal(result.unknown.length,2);
+ assert.match(result.unknown[0].message,/cannot size/);assert.match(result.unknown[1].message,/Advanced text effect/);
+ assert.deepEqual(assertFieldDialogueLayout('Aa {STR_VAR_1}',metrics,{'{STR_VAR_1}':96}).unknown,[]);
+ assert.equal(visualDialogueText(dialogueRuns(source)),source);
+});
