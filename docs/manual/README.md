@@ -2712,9 +2712,9 @@ _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic 
 _Capture: Studio v4.80.0 · unreleased R192 title controls; actual phone-size synthetic exercise_
 
 
-### Make a seamless title transition (v4.80.0 unreleased R199)
+### Make a seamless title transition (v4.81.0 development draft R202)
 
-8. When the opening storyboard ends on the same visual frame as the interactive title, version 2 Title.json can also contain seamless:true with carryTitleMusic:true. This removes the title’s redundant white fade; it does not change the Start confirmation or add music. The title still uses its own supplied graphics. Only enable this when you have matched the final storyboard and title artwork; otherwise keep the normal fade. After import, Features lists Seamless title · no entry white fade. Rebuild and check both normal playback and early skip.
+8. When the opening storyboard ends on the same visual frame as the interactive title, version 2 Title.json can also contain seamless:true with carryTitleMusic:true. Queue both the version 2 storyboard and title packs together. Studio checks the final full 8bpp background, map, palettes, six correctly positioned open portrait pieces, white backdrop and matching native title music cue. A mismatch stops export rather than silently falling back. Matching packs stage the title blink frames and inactive background map, then switch at VBlank without inserting a white frame. The Start cry is unchanged; early skip retains the safe normal setup. Features lists Seamless title · no entry white fade. Rebuild and check the uninterrupted final-frame transition, blinks, early skip, Start and Continue in a test copy.
 
 
 > The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.

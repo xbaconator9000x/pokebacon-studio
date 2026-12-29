@@ -78,3 +78,9 @@ test('pre-title voice/effects must finish before title music; older post-title c
  const f=fixture(m);f.set('voice.wav',writeWAV({rate:10512,pcm:new Uint8Array(5000)}));assert.equal(nativeIntroFromFiles(f,20).voiceCue.frame,3);
  m.titleCue.frame=12;const bad=fixture(m);bad.set('voice.wav',f.get('voice.wav'));assert.throws(()=>nativeIntroFromFiles(bad,20),/non-overlap/);
 });
+
+test('orphan or altered seamless VBlank source marker fails closed at whole-project export validation',async()=>{
+ const {validateNativeIntroMusic}=await import('../dist/source-native-intro.js');
+ assert.throws(()=>validateNativeIntroMusic(new Map([['src/intro_hns.c',sourceBytes('extern void PBPrepareNativeTitleHandoff(void);')]]),'pokeemerald',{}),/both matching opening and title/);
+ assert.throws(()=>validateNativeIntroMusic(new Map([['src/title_screen.c',sourceBytes('/* POKEBACON_TITLE_VBLANK_HANDOFF */')]]),'pokeemerald',{}),/both matching opening and title/);
+});
