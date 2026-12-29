@@ -68,3 +68,9 @@ test('8bpp title keeps 256-color background separate from four-bit portrait and 
  r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90})));r.get('Title.gbapal')[399]=128;assert.throws(()=>nativeTitleFromFiles(r),/BGR555/);
  r.get('Title.gbapal')[399]=0;r.set('Title.4bpp',new Uint8Array(32));assert.throws(()=>nativeTitleFromFiles(r),/one title BG/);
 });
+
+test('8bpp title pack can explicitly select reviewed native PCM title slot without changing v1 packs',()=>{
+ const r=files();r.delete('Title.4bpp');r.set('Title.8bpp',new Uint8Array(64));r.set('Title.gbapal',new Uint8Array(512));r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90,musicPCM:true})));
+ const p=nativeTitleFromFiles(r);assert.equal(p.musicPCM,true);assert.doesNotThrow(()=>validateNativeTitle({nativeTitle:p}));
+ r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90,musicPCM:false})));assert.throws(()=>nativeTitleFromFiles(r),/explicitly true/);
+});

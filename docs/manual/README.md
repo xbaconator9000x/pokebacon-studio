@@ -2460,12 +2460,18 @@ _Capture: Studio v4.79.3 · R178-based unreleased layered opening draft, actual 
 
 ### Rebuild and test the opening
 
-5. Boot a test copy. The original copyright and any existing expansion splash appear first, then the selected storyboard, then the game’s title. Check the actual native pixels and timing, check that A, START or SELECT skip the animation, and that Continue still loads a backup of your save. An optional storyboard cue can play a cry already in the game at a specified frame. It does not import music, sound files, video or executable scripts.
+5. Boot a test copy. The original copyright and any existing expansion splash appear first, then the selected storyboard, then the game’s title. Check the actual native pixels and timing, check that A, START or SELECT skip the animation, and that Continue still loads a backup of your save. An optional storyboard cue can play a cry already in the game at a specified frame. The graphics pack does not import sound files, video or executable scripts.
 
 ![Queue an 8bpp storyboard with an existing cry](../../dist/manual-img/opening-8bpp-practice-queued.png)
 *The practice cue is at frame 1, or 0.05 seconds into the sequence.*
 
 _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic exercise_
+
+
+### Optional native music timing (v4.80.0 unreleased R189)
+
+6. To time music you own or have permission to use, first import the native song through Music and bind it to the reviewed Heart & Soul slot. In a version 2 opening manifest, use logoCue {frame, slot: MUS_RG_GAME_FREAK} for the optional logo sound and musicCue {frame, slot: MUS_HG_INTRO} for the opening. Frames start at 0. For example, in a synthetic storyboard I can start the logo at frame 0 and the opening at frame 20 (one second later). The logo must start before the opening.
+7. Import and queue the storyboard, then inspect the frame listed in Features. Review & build refuses the cue until the matching imported native song is bound. Rebuild and test normal playback, early skip and title transition. Omit the optional cue fields to keep the original audio behaviour.
 
 
 > Keep your original source and save backups. Use the separate native title tool to customise the interactive title. This is an animation storyboard, not an audio editor.
@@ -2496,12 +2502,17 @@ _Capture: Studio v4.79.3 · R175-based unreleased native title draft, actual pho
 ### Rebuild and test the title
 
 4. Open Review & build. If this is the only change you have made, you should see just src/title_screen.c listed. Export the source ZIP and rebuild it using the correct build target for your game.
-5. Boot a test copy of your game. Check the title graphics at native resolution, check that A and START both take you to the normal menu, and that you can Continue from a backup of your existing save. The opening cinematic and the existing native title audio selection have not been changed. This tool does not import sound, videos or executable scripts.
+5. Boot a test copy of your game. Check the title graphics at native resolution, check that A and START both take you to the normal menu, and that you can Continue from a backup of your existing save. Unless you opt in to the native title music slot, the original audio selection remains unchanged. The graphics pack itself does not import sound, videos or executable scripts.
 
 ![Queue an 8bpp title](../../dist/manual-img/title-8bpp-practice-queued.png)
 *Both the separate opening and title packs are queued in this synthetic exercise.*
 
 _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic exercise_
+
+
+### Optional native title music (v4.80.0 unreleased R189)
+
+6. For an 8bpp version 2 title pack, add musicPCM: true to Title.json only if you have imported and bound a compatible native song to the reviewed title slot in Music. Leave the field out to preserve the original title audio selection. Review & build verifies the exact source playback profile and refuses a missing song binding. It does not change the global GBS setting or the separate Start cry.
 
 
 > The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.

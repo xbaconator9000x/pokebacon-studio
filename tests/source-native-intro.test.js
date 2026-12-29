@@ -44,3 +44,18 @@ test('8bpp storyboard reserves matte and refuses a mixed BG layer; existing cry 
  m.assets.push({...m.assets[1],id:'Foreground'});m.frames[0].ops.push(['Foreground',0,0,0]);assert.throws(()=>nativeIntroFromFiles(build(),2),/only BG layer/);
  m.frames[0].ops.pop();m.cue.species='SPECIES_X;system';assert.throws(()=>nativeIntroFromFiles(build(),2),/Invalid optional existing cry cue/);
 });
+
+test('explicit native opening/logo music cues preserve graphics-only compatibility and reject invalid slots',()=>{
+ const m=structuredClone(manifest);m.musicCue={frame:1,slot:'MUS_HG_INTRO'};m.logoCue={frame:0,slot:'MUS_RG_GAME_FREAK'};
+ const p=nativeIntroFromFiles(fixture(m),2);assert.deepEqual(p.musicCue,m.musicCue);assert.deepEqual(p.logoCue,m.logoCue);
+ const prefix=nativeIntroFromFiles(fixture(m),1);assert.equal(prefix.musicCue,undefined);assert.deepEqual(prefix.logoCue,m.logoCue);
+ m.logoCue.frame=1;assert.throws(()=>nativeIntroFromFiles(fixture(m),2),/Invalid logo music cue/);
+ m.logoCue.frame=0;m.musicCue.slot='MUS_HG_TITLE';assert.throws(()=>nativeIntroFromFiles(fixture(m),2),/Invalid opening music cue/);
+});
+test('native timed song requires actual reviewed source/slot and export after music bindings',async()=>{
+ const {validateNativeIntroMusic}=await import('../dist/source-native-intro.js');
+ assert.doesNotThrow(()=>validateNativeIntroMusic(new Map(),'pokeemerald',{}));
+ assert.throws(()=>validateNativeIntroMusic(new Map(),'pokeemerald',{nativeIntro:{musicCue:{frame:0,slot:'MUS_HG_INTRO'}}}),/reviewed H&S song constants/);
+ const exportCode=readFileSync(new URL('../dist/gba-source-project.js',import.meta.url),'utf8');
+ assert.match(exportCode,/validateNativeIntroMusic\(files,engine,s\)/);assert(exportCode.indexOf('installSourceMusic(files,engine')<exportCode.indexOf('validateNativeIntroMusic(files,engine,s)'));
+});

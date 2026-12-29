@@ -111,8 +111,9 @@ function profile(files,engine){
 export const inspectNativeTitle=(files,engine)=>profile(files,engine);
 export function validateNativeTitle(settings){
  const p=settings.nativeTitle;if(p===undefined)return;
- if(!p||![1,2].includes(p.version)||!Object.keys(p).every(k=>['version','label','bg','map','bgPal','objPal','frames',...(p.version===2?['portraitY']:[])].includes(k))||typeof p.label!=='string'||p.label.length>100||!Array.isArray(p.frames)||p.frames.length!==3)throw Error('Invalid native title pack.');
+ if(!p||![1,2].includes(p.version)||!Object.keys(p).every(k=>['version','label','bg','map','bgPal','objPal','frames',...(p.version===2?['portraitY','musicPCM']:[])].includes(k))||typeof p.label!=='string'||p.label.length>100||!Array.isArray(p.frames)||p.frames.length!==3)throw Error('Invalid native title pack.');
  const tileBytes=p.version===2?64:32;
+ if(p.musicPCM!==undefined&&p.musicPCM!==true)throw Error('Title PCM music must be explicitly true or omitted.');
  if(p.version===2&&(!Number.isInteger(p.portraitY)||p.portraitY<0||p.portraitY>96))throw Error('8bpp title portrait Y must be 0–96.');
  const bg=bytes(p.bg),map=bytes(p.map,2048),bgPal=bytes(p.bgPal,p.version===2?512:32),objPal=bytes(p.objPal,32);if(bg.length%tileBytes||bg.length<tileBytes||bg.length>tileBytes*512||bg.slice(0,tileBytes).some(Boolean))throw Error('Title BG requires a blank first tile and 1–512 indexed tiles.');
  for(let i=0;i<map.length;i+=2){const entry=map[i]|(map[i+1]<<8);if(entry>=0x1000||(entry&1023)>=bg.length/tileBytes)throw Error('Title tilemap references an unavailable tile or palette bank.');}
@@ -129,8 +130,8 @@ export function nativeTitleFromFiles(entries,label='Title pack'){
  const get=n=>{const b=entries.get(n);if(!(b instanceof Uint8Array))throw Error('Missing title pack file: '+n);return hex(b);};
  const b=companion?'Addon/BG/':'',root=companion?'R16/':'';
  const metadata=wide?JSON.parse(sourceText(entries.get('Title.json')||new Uint8Array())):null;
- if(wide&&(!metadata||metadata.version!==2||!Object.keys(metadata).every(k=>['version','portraitY'].includes(k))))throw Error('Invalid 8bpp title manifest.');
- const p={version:wide?2:1,label:String(label).slice(0,100),...(wide?{portraitY:metadata.portraitY}:{}),bg:get(wide?'Title.8bpp':b+'Title.4bpp'),map:get(b+'Title.map'),bgPal:get(b+'Title.gbapal'),objPal:get(companion?root+'Pikachu.gbapal':'Portrait.gbapal'),frames:Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>get(companion?root+'Objects/Menu'+f+'-'+i+'.4bpp':'Frame'+f+'-'+i+'.4bpp')))};
+ if(wide&&(!metadata||metadata.version!==2||!Object.keys(metadata).every(k=>['version','portraitY','musicPCM'].includes(k))))throw Error('Invalid 8bpp title manifest.');
+ const p={version:wide?2:1,label:String(label).slice(0,100),...(wide?{portraitY:metadata.portraitY,...(metadata.musicPCM!==undefined?{musicPCM:metadata.musicPCM}:{})}:{}),bg:get(wide?'Title.8bpp':b+'Title.4bpp'),map:get(b+'Title.map'),bgPal:get(b+'Title.gbapal'),objPal:get(companion?root+'Pikachu.gbapal':'Portrait.gbapal'),frames:Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>get(companion?root+'Objects/Menu'+f+'-'+i+'.4bpp':'Frame'+f+'-'+i+'.4bpp')))};
  validateNativeTitle({nativeTitle:p});return p;
 }
 const array=(name,hexstr)=>'static const u16 '+name+'[] = {\n'+Array.from(bytes(hexstr)).reduce((a,n,i)=>{if(!(i&1))a.push('0x'+hexstr.slice(2*i+2,2*i+4)+hexstr.slice(2*i,2*i+2));return a;},[]).map((n,i)=>n+(i%12===11?',\n':', ')).join('')+'\n};\n';
@@ -165,7 +166,7 @@ static void PBTitlePose(u32 frame)
     }
 }
 static void PBTitleMain(void)
-{
+{${p.musicPCM?'\n    if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))\n        m4aSongNumStop(MUS_HG_TITLE, FALSE);':''}
     if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))
     {
         FadeOutBGM(4);
@@ -237,7 +238,7 @@ static void PBInitNativeTitle(void)
     EnableInterrupts(INTR_FLAG_VBLANK);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_BG0_ON | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
     // Preserve the imported engine's title music selection; no pack audio loaded.
-    m4aSongNumStart(MUS_HG_TITLE, FlagGet(FLAG_SYS_GBS_ENABLED));
+    m4aSongNumStart(MUS_HG_TITLE, ${p.musicPCM?'FALSE':'FlagGet(FLAG_SYS_GBS_ENABLED)'});
     SetMainCallback2(PBTitleMain);
 }
 #endif
@@ -252,7 +253,7 @@ function importedPack(owned){
  };
  const wide=owned.includes('BGCNT_SCREENBASE(31) | BGCNT_256COLOR');
  const y=wide?owned.match(/static const u16 y\[\] = \{(\d+), /):null;
- const p={version:wide?2:1,label:'Imported title',...(wide?{portraitY:y?Number(y[1]):-1}:{}),bg:read('sPBTitleBg'),map:read('sPBTitleMap'),bgPal:read('sPBTitleBgPal'),objPal:read('sPBTitleObjPal'),frames:Array.from({length:3},(_,i)=>{const raw=read('sPBTitleFrame'+i);let at=0;return sizes.map(n=>{const part=raw.slice(at,at+n*2);at+=n*2;return part;});})};
+ const p={version:wide?2:1,label:'Imported title',...(wide?{portraitY:y?Number(y[1]):-1,...(owned.includes('m4aSongNumStart(MUS_HG_TITLE, FALSE);')?{musicPCM:true}:{})}:{}),bg:read('sPBTitleBg'),map:read('sPBTitleMap'),bgPal:read('sPBTitleBgPal'),objPal:read('sPBTitleObjPal'),frames:Array.from({length:3},(_,i)=>{const raw=read('sPBTitleFrame'+i);let at=0;return sizes.map(n=>{const part=raw.slice(at,at+n*2);at+=n*2;return part;});})};
  validateNativeTitle({nativeTitle:p}); return p;
 }
 export function applyNativeTitle(original,files,engine,settings){
