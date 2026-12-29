@@ -33,6 +33,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Music](#music)
 - **Part 5. Source, playtest and export**
   - [Source projects and building on the phone](#source-build)
+  - [Replace a source song with your own music](#source-music-practice)
   - [Yellow Heart & Soul: import source and change Oak’s intro Pokémon](#yellow-intro)
   - [Yellow Heart & Soul: change a Pokémon’s cry](#yellow-cry)
   - [Yellow Heart & Soul: extend the tall grass by one tile](#yellow-grass)
@@ -896,6 +897,51 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 > The Android app can only download the compiler and starter builds, and only from the published page.
 >
 > Create expanded FireRed ROM (same screen) makes a separate ROM from a clean FireRed USA 1.0 with the Expanded FireRed pack. Start a new game for its save layout.
+
+## Replace a source song with your own music
+<a id="source-music-practice"></a>
+
+If you’ve made a track in Music Studio, you can replace an existing song in a supported source project without manually editing all the notes and instruments.
+
+**Why it works this way.** Different projects build their music from different folders. Studio checks the source Makefile so the new music actually gets included when you build the game.
+
+
+### Import a track
+
+1. Import your source ZIP under Engine & source. Make or import a track in Music Studio using your own music or music you have permission to use. For this example I’ve imported a simple practice music pack.
+
+![Import your music](../../dist/manual-img/source-music-practice-01-library.png)
+*I’ve imported a basic practice track into Music Studio.*
+
+_Capture: Studio v4.80.0 · unreleased source music path fix, actual phone-size synthetic practice project_
+
+
+### Choose the source song to replace
+
+2. Go back to Engine & source, open Tools and select Music. Choose your Music Studio track and the source song it should replace. Check the reviewed source output path, then tap Bind song.
+
+![Bind the track](../../dist/manual-img/source-music-practice-02-bind.png)
+*Select the track and the source song you want to replace. The reviewed output directory is listed.*
+
+_Capture: Studio v4.80.0 · unreleased source music path fix, actual phone-size synthetic practice project_
+
+
+### Review, export and playtest
+
+3. Open Review & build. Check the song table change and the new assembly file. In this example the new file is asm/mus_studio_0.s. Some supported projects use sound/songs/ instead. Export source project ZIP to keep the edited source.
+4. Rebuild using the toolchain supported by your project, then playtest the actual scene or map that uses the song. A compiled track is not the same as checking how it sounds in the game.
+
+![Review your edits](../../dist/manual-img/source-music-practice-03-review.png)
+*The existing song table is modified and a new assembly file is added.*
+
+_Capture: Studio v4.80.0 · unreleased source music path fix, actual phone-size synthetic practice project_
+
+
+> If Studio cannot verify the assembly folder, it won’t bind the song. This is to avoid exporting a track that your source build silently ignores.
+>
+> Replacing one slot does not automatically change other scenes or alternate sound systems. Check which song your scene actually calls.
+>
+> The screenshots show a small synthetic source exercise, not a playable game.
 
 ## Yellow Heart & Soul: import source and change Oak’s intro Pokémon
 <a id="yellow-intro"></a>
