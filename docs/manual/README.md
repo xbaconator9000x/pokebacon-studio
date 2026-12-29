@@ -241,6 +241,16 @@ Looking right and behaving right are separate. A tree can look fine and still le
 _Capture: Studio v4.74.6 · refreshed manual capture_
 
 
+### Read the actual movement overlay
+
+6. Open Walking rules and Show movement overlay. Ordinary ground with empty upper artwork is green. Actual foreground cover is solid purple; an explicit Walk behind rule without covering artwork is shown with a purple outline. Opacity changes how the colours blend with the art, not the walking rule.
+
+![Actual movement overlay colour meanings](../../dist/manual-img/movement-overlay-practice-colours.png)
+*In this synthetic row, solid purple means occupied foreground cover, green with a purple outline means the Walk behind rule is selected but no foreground pixels cover the actor. Cyan P is a reflective puddle and red is blocked.*
+
+_Capture: Studio v4.80.0 · unreleased R196 movement overlay coverage update; actual phone-size synthetic exercise_
+
+
 ### Raised path example: keep the movement planes separate
 
 Lower path · elevation 3, collision 0 for the walkable ground. Upper path · elevation 4, collision 0 for the walkable deck. These are example plane IDs, not universal bridge values.
@@ -252,7 +262,7 @@ Use the native bridge behaviour and background priority appropriate to the actua
 
 > Imported ROM maps keep their own layers and movement data. If a layout cannot be decoded safely, Studio shows it as a planning map instead of flattening it.
 >
-> For a tree canopy, choose Walk behind and keep Native collision at 0 (passable), Elevation on the same walking plane as the adjacent ground (often 3), and Native behaviour at 0 for ordinary terrain. Native priority Normal · middle + top describes the source background order, not the walking plane. Under Visual layers, Ground stays below the player; set the canopy’s detail or overhead artwork to Foreground to draw above the player. Leave the trunk blocked. Changing the walking rule alone does not change the artwork.
+> For a tree canopy, choose Walk behind and keep Native collision at 0 (passable), Elevation on the same walking plane as the adjacent ground (often 3), and Native behaviour at 0 for ordinary terrain. Native priority Normal · middle + top describes the source background order, not the walking plane. Under Visual layers, Ground stays below the player; set the canopy’s detail or overhead artwork to Foreground to draw above the player. Leave the trunk blocked. Changing the walking rule alone does not change the artwork. In Rules, green is ordinary walkable, solid purple is passable with actual covering artwork, red is blocked, gold is encounter grass. A purple outline marks an explicit Walk behind rule without actual covering artwork. A native upper layer with no visible pixels stays green; different brightness can simply be the translucent overlay over different artwork. These colours do not change native priority, collision or export.
 >
 > Check collision with the playtester before exporting. A map-only project is an editable design, not proof of native ROM changes.
 

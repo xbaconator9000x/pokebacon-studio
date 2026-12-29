@@ -18,12 +18,12 @@ export const SURFACE_VISUALS={
  33:{name:'Sand · footprints',color:'#9b6b35',icon:'F'}
 };
 export function surfaceVisual(rule){return SURFACE_VISUALS[rule.behavior]||null;}
-export function movementVisual(rule,{water=false}={}){
+export function movementVisual(rule,{water=false,foregroundCovered=false}={}){
  const ledge=Object.entries({0x3b:'south',0x3a:'north',0x39:'west',0x38:'east'}).find(([id])=>Number(id)===rule.behavior)?.[1];
  if(rule.mode?.startsWith('ledge_'))return MOVEMENT_VISUALS[rule.mode]||MOVEMENT_VISUALS.block;
  if(ledge)return MOVEMENT_VISUALS['ledge_'+ledge];
  if(rule.collision)return MOVEMENT_VISUALS.block;
- if(rule.mode==='behind'||rule.behind)return MOVEMENT_VISUALS.behind;
+ if(foregroundCovered)return MOVEMENT_VISUALS.behind;
  if(surfaceVisual(rule))return surfaceVisual(rule);
  if(rule.mode==='water'||rule.behavior===16||water)return MOVEMENT_VISUALS.water;
  if([2,3].includes(rule.behavior))return MOVEMENT_VISUALS.grass;
