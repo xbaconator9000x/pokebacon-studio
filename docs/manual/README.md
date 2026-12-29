@@ -40,6 +40,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: fix layers and keep exits working](#yellow-layer-warp)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
+  - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Playtesting](#playtest)
@@ -1589,9 +1590,63 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 
 
-> This is deliberately restricted to independently reviewed source thresholds with an adjacent native south exit. Studio refuses an ambiguous return path, dormant doors, scripted gates and unverified shared layouts instead of blindly changing other maps.
+> This is deliberately restricted to independently reviewed source thresholds with an adjacent native south exit. Studio refuses an ambiguous return path, dormant doors, scripted gates and unverified shared layouts instead of blindly changing other maps. See the next chapter for the separate reviewed shared-layout workflow.
 >
 > The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
+
+## Review a South exit that is shared between maps
+<a id="yellow-shared-exit"></a>
+
+Some rooms in a game use the same underlying map layout. When I edit one tile on a shared layout, it will change every room that uses it. I want to know which rooms I’m editing before I make that change.
+
+**Why it works this way.** Each room still has its own warp events. Even if the door mats look identical, one might be an ordinary floor or lead somewhere different. Studio checks every affected map, its own return warp and approach before giving you the option to repair the shared tile.
+
+
+### Review and confirm the shared owners
+
+1. Open Engine & source → Tools → Source maps. Select your room and Show source graphics. Open Rules, choose South exit / warp and select the suspect door mat.
+2. If the layout has multiple owners, review the list of affected rooms. Studio shows each room’s own destination and reciprocal return coordinates. A shared repair is refused if those paths can’t be verified for every room.
+3. Confirm the listed owners and queue the shared South exit. If you have more than one physical tile to repair, select the next one and confirm the owners again. Queue map changes once you’re satisfied.
+
+![Inspect every map owner](../../dist/manual-img/yellow-shared-exit-01.png)
+*This synthetic example has two separate rooms sharing one map layout. The repair button is disabled.*
+
+_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+
+![Confirm the shared layout](../../dist/manual-img/yellow-shared-exit-02.png)
+*Read each destination and return route before confirming.*
+
+_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+
+
+### Queue the physical cells once
+
+4. If you select another room using this layout, use the existing queued layout link instead of trying to create a separate copy. Other edits to the shared or return layouts must be exported separately.
+
+![Queue each affected cell](../../dist/manual-img/yellow-shared-exit-03.png)
+*The second physical cell needs its own confirmation.*
+
+_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+
+![The same layout in another room](../../dist/manual-img/yellow-shared-exit-04.png)
+*Open the existing queued layout rather than editing another copy.*
+
+_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+
+
+### Review, export and test
+
+5. Open Review & build, check the source changes and export a separate source ZIP. Build it and manually test every affected exit and its original return.
+
+![Review the exact changes](../../dist/manual-img/yellow-shared-exit-05.png)
+*The synthetic example changes three source files.*
+
+_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+
+
+> These are actual Studio screenshots using a synthetic two-room source fixture, not a Yellow Heart & Soul gameplay test. In the actual game source, four physical cells affecting sixteen declared thresholds passed the source-only review. Each must still be verified in the native game.
+>
+> If even one owner has no warp, an incompatible layout or a scripted gate, do not use the shared repair. It is better to preserve a room’s intended behaviour than to blindly change every room with matching artwork.
 
 ## Yellow Heart & Soul: give the parcel and Pokégear to the player
 <a id="yellow-elm-parcel"></a>
