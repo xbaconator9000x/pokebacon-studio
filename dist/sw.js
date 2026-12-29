@@ -132,3 +132,5 @@ CORE.push('./manual-img/berry-garden-practice-queued.png');
 CORE.push('./movement-overlay.js');
 
 CORE.push('./manual-img/movement-overlay-practice-colours.png');
+
+CORE.push('./palette-optimiser.js');

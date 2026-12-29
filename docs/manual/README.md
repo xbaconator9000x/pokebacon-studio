@@ -13,6 +13,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Layers, walking rules and collision](#layers-collision)
   - [Paint, erase and pick from a specific layer](#edit-map-layers)
   - [Fix a map palette warning](#map-palette-repair)
+  - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
   - [Connecting maps, doors and gates](#connections)
@@ -320,7 +321,7 @@ _Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-s
 ### Merge colours and check your work
 
 3. Tap Merge chosen colours. Check the new map preview and palette count. Repeat as needed, undo a merge you don’t like, or Reset map colours to return to the original artwork.
-4. Tap Apply to map. The change is saved in your editable project and can be undone in the main editor. It applies to matching colours in this map, not the original asset or other maps. Export a backup, then compile and review the ROM as usual.
+4. Tap Apply to map. The change is saved in your editable project and can be undone in the main editor. It applies to matching colours in this map, not the original asset or other maps. Export a backup. With an attached native ROM or source, the portable colour repair is preview-only; use the reviewed native palette tools for the actual game.
 
 ![Review the new palette count](../../dist/manual-img/palette-repair-03-merged.png)
 *The remaining over-colour count is zero. Tap Apply to map to save the change.*
@@ -341,6 +342,28 @@ _Capture: Studio v4.80.0 · unreleased R191 palette clarity update; actual phone
 > The live counter is an estimate from the flattened artwork. If it says Recalculating… after an edit or Undo, wait for the updated result. All 57 visible GBA map colours means 57 distinct shades; Palettes 10/13 means an estimated ten banks (each up to 15 opaque colours plus transparency), not 57 divided by 15. Colours can be reused across banks depending on which shades appear together in each 8×8 subtile. Two colour replacements means two map-only merges. A game that draws those tiles on separate planes may fit even when the preview flags them. The actual ROM compile checks its own layers, shared tilesets and other limits.
 >
 > The counts are for visible pixels in the full export composite, including layers switched off in the editor. Layer checkboxes only change visibility; select a layer to edit it. Unused assets in the library do not count until placed. Covered pixels are not counted. If a colour is used on a layer covered by another tile or object, it can still change when merged. The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
+
+## Reduce the number of map palette banks
+<a id="map-palette-bank-optimiser"></a>
+
+The number of individual colours isn’t the same as the number of palettes. I check how the colours are grouped first, because a better grouping may fit the same artwork without losing a colour.
+
+
+### Try lossless grouping first (v4.80.0 unreleased R198)
+
+1. Tap the map palette counter, then expand Reduce palette banks. Choose Find fewer banks. Studio tries a bounded alternative grouping of the same 8×8 subtile colours. It may find a smaller estimate with no pixel changes. Try again to search further. If it can’t, that does not prove a smaller grouping is impossible.
+2. Choose a group under Inspect estimated groups. The swatches show that group’s opaque shades and the cyan outlines identify the 8×8 subtiles assigned to it. Red still marks over-colour subtiles. This is an estimate, not a native bank index assignment.
+
+
+### Preview a small colour replacement
+
+3. If you still need to reduce the estimate, tap Suggest near colours. Studio checks a bounded selection of similar GBA shades. Each proposed replacement shows estimated banks before and after, affected visible pixels and subtile count. Choose a proposal to preview it.
+4. Check the actual recomputed preview. Undo merge to reject it or try another proposal. Apply to map saves only the map-local colour replacement in your portable project; the original shared artwork and transparency stay intact. The main editor can Undo/Redo the applied change.
+
+
+> The estimate includes the export composite even when a layer is hidden, not unused library assets or reference images. Covered artwork with the same colour can still change when a map-only replacement is applied.
+>
+> The lossless alternative is a temporary grouping estimate, not an automatic rewrite to the game’s shared palette banks. With a native source or matching ROM attached, colour replacements are preview-only. Actual native export checks its own layers and palette indices.
 
 ## Stamps, brushes and the asset library
 <a id="objects-brushes"></a>

@@ -69,6 +69,7 @@ jobs:
           node scripts/test-sprite-rotation-browser.mjs
           node scripts/test-sprite-selection-browser.mjs
           node scripts/test-relative-palette-browser.mjs
+          node scripts/test-palette-optimiser-browser.mjs
           node scripts/test-app-appearance-browser.mjs
           node scripts/test-viewport-more-browser.mjs
           node scripts/test-npc-workshop-browser.mjs

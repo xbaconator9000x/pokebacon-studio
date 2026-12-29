@@ -219,3 +219,5 @@ dialog{overflow:hidden;max-height:calc(100dvh - 24px)}dialog form{display:flex;f
 
 /* Long and duplicate names remain left-aligned with a real ellipsis. */
 .sprite-mobile-top>.sprite-mobile-title{display:block!important;text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.bank-swatch-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:4px 0}.bank-swatch-row i{width:17px;height:17px;display:inline-block;border:1px solid var(--muted,#777);border-radius:3px;flex:none}.palette-bank-proposal{display:flex;align-items:center;gap:7px;width:100%;text-align:left;margin:4px 0}.palette-bank-proposal small{display:block;font-size:.75em}.palette-bank-proposal .bank-swatch-row{flex:none}#paletteBankPanel{margin:6px 0}#paletteBankPanel summary{cursor:pointer;font-weight:bold}
