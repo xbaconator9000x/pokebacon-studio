@@ -1971,6 +1971,12 @@ _Capture: Studio v4.80.0 · unreleased R183 native ground and mat update, actual
 _Capture: Studio v4.80.0 · unreleased R183 native ground and mat update, actual phone-size synthetic exercise_
 
 
+### Keep an invisible exit on ordinary ground (v4.80.0 unreleased R186)
+
+6. To blend an existing invisible outside threshold into grass or ordinary ground, leave the warp event alone. Open Map event additions → Match ground under an invisible side exit. Choose the existing outdoor warp index and ordinary native ground metatile with the same drawing layer. Tap Match invisible exit ground.
+7. Studio makes a separate native tile with the selected ground artwork and keeps the east/west behaviour, elevation, collision and reciprocal destination. Queue map additions and export. Walk through both exit directions and check nearby ground. This is reviewed for the FRLG-style outdoor source bank, and refuses unsupported or unpaired exits.
+
+
 > A filled mat centre and cap must be valid native metatiles within the same bank. The tool refuses incompatible art, occupied cells or an unsafe approach.
 >
 > These screenshots show a synthetic practice source, not a playable game. Test your own rebuilt game before relying on the new route.

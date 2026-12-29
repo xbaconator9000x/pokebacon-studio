@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {sourceMetatileFixture} from '../scripts/synthetic-source-metatile-banks.mjs';
-import {applySourceDirectionalWarpPair,applySourceGroundDecoration,sourceMapWalkingCatalogue,sourceSouthExitCloneCandidate,sourceMapView,applySourceLayerClones,snapshotSourceMapEdit,applySourceMapEdits} from '../dist/decomp-project.js';
+import {applySourceDirectionalWarpPair,applySourceGroundDecoration,applySourceInvisibleWarpGround,sourceMapWalkingCatalogue,sourceSouthExitCloneCandidate,sourceMapView,applySourceLayerClones,snapshotSourceMapEdit,applySourceMapEdits} from '../dist/decomp-project.js';
 const t='data/tilesets/primary/synthetic/metatiles.bin',a='data/tilesets/primary/synthetic/metatile_attributes.bin',q='data/tilesets/secondary/synthetic/metatiles.bin',r='data/tilesets/secondary/synthetic/metatile_attributes.bin',bp='data/layouts/EarlyTown/map.bin',dest='data/layouts/EmeraldTown/map.bin',src='data/maps/EarlyTown/map.json',dst='data/maps/EmeraldTown/map.json',lp='data/layouts/layouts.json';
 const enc=s=>new TextEncoder().encode(s),str=b=>new TextDecoder().decode(b),u16=a=>Uint8Array.from(a.flatMap(x=>[x&255,x>>8])),json=(f,p,fn)=>{const j=JSON.parse(str(f.get(p)));fn(j);f.set(p,enc(JSON.stringify(j)));};
 function fixture(){
@@ -90,4 +90,15 @@ test('two-cell mat appends an upper exit with same native destination, caps its 
  assert.deepEqual(out.get(q).slice(0,art.length),art);assert.deepEqual([...out.get(q).slice(-24,-16)],[31,0,79,0,15,8,63,8]);assert.deepEqual([...out.get(q).slice(-8)],[15,0,63,0,31,0,79,0]);
  assert.deepEqual(out.get(bp),u16([0x3001,0x3285,0x3001,0x3284]));assert.equal(sourceMapWalkingCatalogue(out,'EarlyTown').get(644).behavior,0x62);assert.equal(sourceMapWalkingCatalogue(out,'EarlyTown').get(645).behavior,0x62);assert.deepEqual(out.get(dst),f.get(dst));
  json(f,src,j=>{j.object_events=[{x:1,y:0}]});assert.throws(()=>applySourceDirectionalWarpPair(f,request),/occupies the upper mat/);
+});
+
+test('invisible arrow restyles only selected native ground, preserves exact reciprocal event and all previous art',()=>{
+ const f=directionFixture(),primary=f.get(t);new DataView(primary.buffer).setUint16(16,0x101,true);const beforePrimary=primary.slice();
+ const linked=applySourceDirectionalWarpPair(f,pair),before=linked.get(q2).slice(),events=linked.get(dst).slice();
+ const out=applySourceInvisibleWarpGround(linked,{map:'EmeraldTown',index:0,ground:1});
+ assert.deepEqual(out.get(t),beforePrimary);assert.deepEqual(out.get(dst),events);assert.deepEqual(out.get(src),linked.get(src));
+ assert.deepEqual(out.get(q2).slice(0,before.length),before);assert.equal(new DataView(out.get(q2).buffer).getUint16(before.length,true),0x101);
+ assert.equal(sourceMapWalkingCatalogue(out,'EmeraldTown').get(644).behavior,0x63);assert.equal(new DataView(out.get(dest).buffer).getUint16(0,true),0x3284);
+ assert.throws(()=>applySourceInvisibleWarpGround(linked,{map:'EarlyTown',index:0,ground:1}),/same drawing layer|undecorated/);
+ assert.throws(()=>applySourceInvisibleWarpGround(linked,{map:'EmeraldTown',index:0,ground:643}),/ordinary ground/);
 });

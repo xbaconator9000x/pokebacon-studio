@@ -1257,6 +1257,32 @@ export function applySourceGroundDecoration(files,q){
  if(slot<0){slot=ground.count;const tiles=new Uint8Array(ground.tiles.length+16),attrs=new Uint8Array(ground.attributes.length+4);tiles.set(ground.tiles);tiles.set(art,ground.tiles.length);attrs.set(ground.attributes);new DataView(attrs.buffer).setUint32(ground.attributes.length,attr,true);next.set(ground.tilePath,tiles);next.set(ground.attrPath,attrs);}
  const blocks=m.blocks.slice();blocks[at]=(b&0xfc00)|(ground.offset+slot);next.set(m.blockdata,writeLayoutBlocks(next,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));return next;
 }
+// Restyle an existing invisible native arrow warp with ordinary supplied-map
+// ground artwork; keep the warp's event, behavior, elevation and collision.
+export function applySourceInvisibleWarpGround(files,q){
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,q.map,index),w=m.doc.parsed.warp_events?.[q.index];
+ if(!w||m.owners.length!==1||m.doc.parsed.shared_events_map||m.doc.parsed.shared_scripts_map||!int(w.x,0,m.width-1)||!int(w.y,0,m.height-1))mapError('Choose an existing independently owned directional warp.');
+ const at=w.y*m.width+w.x,b=m.blocks[at],id=blockMetatile(b),cat=sourceMapWalkingCatalogue(files,q.map),behavior=cat.get(id)?.behavior,layout=index.layouts.get(m.layout);
+ if(![0x62,0x63].includes(behavior)||blockCollision(b)!==0||!(w.elevation===0||w.elevation===blockElevation(b)))mapError('Choose an existing walkable east or west arrow warp.');
+ if(layout.layout_version!=='frlg'||mixedBankVariant(fileText(files,index.paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''))!=='hns-emerald'||m.secondaryTileset==='gTileset_Lab_Frlg')mapError('This invisible arrow ground tool is reviewed for the FRLG outdoor source bank.');
+ const targetNames=index.names.filter(n=>mapDocument(files,n,index).j.id===w.dest_map);
+ if(targetNames.length!==1||targetNames[0]===q.map||!/^\d+$/.test(String(w.dest_warp_id)))mapError('The arrow destination is ambiguous.');
+ const target=readCanonicalMap(files,targetNames[0],index),back=target.doc.parsed.warp_events?.[Number(w.dest_warp_id)];
+ if(!back||back.dest_map!==m.id||String(back.dest_warp_id)!==String(q.index)||!int(back.x,0,target.width-1)||!int(back.y,0,target.height-1)||sourceMapWalkingCatalogue(files,target.name).get(blockMetatile(target.blocks[back.y*target.width+back.x]))?.behavior!==(behavior===0x62?0x63:0x62))mapError('The destination must retain the opposite reciprocal native arrow warp.');
+ const dir=behavior===0x62?1:-1,ahead=w.x+dir,behind=w.x-dir;
+ if(ahead>=0&&ahead<m.width&&blockCollision(m.blocks[w.y*m.width+ahead])===0||behind<0||behind>=m.width||blockCollision(m.blocks[w.y*m.width+behind])!==0||blockElevation(m.blocks[w.y*m.width+behind])!==blockElevation(b))mapError('The native arrow must keep its blocked exit and open approach.');
+ if(!int(q.ground,0,1023)||cat.get(q.ground)?.behavior!==0||cat.get(q.ground)?.layer!==cat.get(id)?.layer)mapError('Choose ordinary ground with the same drawing layer.');
+ const bank=sourceLayerBank(files,q.map,id,true),src=sourceLayerBank(files,q.map,q.ground,true,false,true);
+ if(bank.kind!=='secondary'||bank.width!==4||src.width!==4)mapError('The arrow must have an independently appendable native secondary bank.');
+ const old=bank.tiles.subarray((id-bank.offset)*16,(id-bank.offset+1)*16),art=src.tiles.slice((q.ground-src.offset)*16,(q.ground-src.offset+1)*16);
+ const plain=v=>{const a=new DataView(v.buffer,v.byteOffset,v.byteLength);return [8,10,12,14].every(o=>(a.getUint16(o,true)&0x3ff)===0);};
+ if(!plain(old)||!plain(art))mapError('This tool changes only undecorated invisible exits and ordinary ground.');
+ const vals=new DataView(bank.attributes.buffer,bank.attributes.byteOffset,bank.attributes.byteLength),attr=vals.getUint32((id-bank.offset)*4,true);
+ let slot=-1;for(let j=0;j<bank.count;j++)if(vals.getUint32(j*4,true)===attr&&sameArray(bank.tiles.subarray(j*16,j*16+16),art)){slot=j;break;}
+ const next=new Map(files);
+ if(slot<0){if(bank.count>=bank.capacity)mapError('No unused native metatile slot.');slot=bank.count;const tiles=new Uint8Array(bank.tiles.length+16),attrs=new Uint8Array(bank.attributes.length+4);tiles.set(bank.tiles);tiles.set(art,bank.tiles.length);attrs.set(bank.attributes);new DataView(attrs.buffer).setUint32(bank.attributes.length,attr,true);next.set(bank.tilePath,tiles);next.set(bank.attrPath,attrs);}
+ const blocks=m.blocks.slice();blocks[at]=(b&0xfc00)|(bank.offset+slot);next.set(m.blockdata,writeLayoutBlocks(next,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));return next;
+}
 export function sourceLayerCloneCandidate(files,name,id,layer){
  if(!pathName(name)||!int(id,0,1023)||!int(layer,0,2))mapError('Choose a native tile and supported drawing layer.');
  return sourceVariantCandidate(files,name,id,{layer});
