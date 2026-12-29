@@ -11,6 +11,8 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
 - **Part 2. Build the world**
   - [The Map editor, tool by tool](#map-basics)
   - [Layers, walking rules and collision](#layers-collision)
+  - [Paint, erase and pick from a specific layer](#edit-map-layers)
+  - [Fix a map palette warning](#map-palette-repair)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
   - [Connecting maps, doors and gates](#connections)
@@ -228,6 +230,71 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 > Imported ROM maps keep their own layers and movement data. If a layout cannot be decoded safely, Studio shows it as a planning map instead of flattening it.
 >
 > Check collision with the playtester before exporting.
+
+## Paint, erase and pick from a specific layer
+<a id="edit-map-layers"></a>
+
+If a flower sits on top of your ground, you shouldn’t have to delete the ground to get rid of the flower. Pick the layer you actually want to edit first.
+
+
+### Choose the layer before editing
+
+1. Tap the active layer button at the bottom of the map (it might say Ground), or open Layers. Tap Details to select that layer. The number next to each layer shows how many painted tiles it contains.
+2. Tap Erase under Editing Details, then tap or drag over the tiles you want to remove. Ground, Objects and Overhead stay as they are. Use Paint to add details, or Pick to sample a Details tile even if another layer covers it.
+
+![Details layer editing controls](../../dist/manual-img/layer-editing-details.png)
+*Choose Details. Paint, Erase and Pick are for that layer only.*
+
+_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+
+
+### Erase walls and other objects separately
+
+3. A stamped house is not a painted Details tile. Select it as an object instead. Connected fences and walls are also separate: scroll down in Layers to Fences & walls, tap Erase walls, then tap or drag along the fence.
+4. Use Undo if you take out the wrong thing. Erasing a connected wall also removes its automatic collision; check that it is now walkable if that is what you intended.
+
+![Separate fence and wall controls](../../dist/manual-img/layer-editing-walls.png)
+*Connected walls and fences have their own eraser.*
+
+_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+
+
+## Fix a map palette warning
+<a id="map-palette-repair"></a>
+
+A GBA graphics tile is 8×8 pixels, even though the map editor works in 16×16 blocks. Each of those little tiles has 15 visible colours plus transparency. Sometimes putting a fence on grass makes the combined artwork use one colour too many.
+
+
+### Find which tile is over the limit
+
+1. Tap the palette counter at the top of the map. If it says a tile is over, the repair window shows its actual map coordinates and marks the small 8×8 graphics tile in red.
+2. Under Inspect colours, choose one of the flagged subtiles. You can also look at all the colours on your map. Tap the colour you want to remove, and then the colour you want to keep. I recommend choosing two very similar shades.
+
+![Palette warning on a map](../../dist/manual-img/palette-repair-01-warning.png)
+*Tap the red palette counter to find the problem, rather than guessing which tile it is.*
+
+_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+
+![Select two actual colours](../../dist/manual-img/palette-repair-02-swatches.png)
+*Choose the affected subtile, tap the colour you want to get rid of, then the one you want to keep. The magnified subtile makes it easier to see both.*
+
+_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+
+
+### Merge colours and check your work
+
+3. Tap Merge chosen colours. Check the new map preview and palette count. Repeat as needed, undo a merge you don’t like, or Reset map colours to return to the original artwork.
+4. Tap Apply to map. The change is saved in your editable project and can be undone in the main editor. It applies to matching colours in this map, not the original asset or other maps. Export a backup, then compile and review the ROM as usual.
+
+![Review the new palette count](../../dist/manual-img/palette-repair-03-merged.png)
+*The remaining over-colour count is zero. Tap Apply to map to save the change.*
+
+_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+
+
+> The live counter is an estimate from the flattened artwork. A game that draws those tiles on separate planes may fit even when the preview flags them. The actual ROM compile checks its own layers, shared tilesets and other limits.
+>
+> The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
 
 ## Stamps, brushes and the asset library
 <a id="objects-brushes"></a>

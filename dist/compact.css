@@ -54,3 +54,22 @@ dialog .smart-actions button,dialog .smart-panel-actions button{min-height:38px;
 .dex-list small,.dex-pick small{opacity:.7;font-size:11px}
 .dex-btns{display:flex;gap:3px}.dex-btns button{min-height:28px!important;min-width:30px;padding:0 6px!important}
 .dex-pick{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0}.dex-pick button{min-height:34px!important;text-align:left;font-size:12px!important;padding:3px 8px!important}
+#app .mapbar button.palette-meter{min-width:0;min-height:30px;height:32px;cursor:pointer;text-align:left;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#app .mapbar button.palette-meter[data-state=over],#app .mapbar button.palette-meter[data-state=over-colours]{border-color:var(--danger,#ef7777);background:#7a2a2a;color:#fff}
+#app .mapbar button.palette-meter[data-state=tight]{background:#6b5a1a;color:#fff}
+.palette-repair-preview{display:flex;justify-content:center;align-items:center;gap:10px;background:var(--surface);padding:6px;margin:8px 0;border-radius:8px}
+.palette-repair-preview canvas{image-rendering:pixelated;max-width:100%;height:auto;object-fit:contain}
+.palette-repair-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(65px,1fr));gap:5px;margin:8px 0;max-height:230px;overflow:auto}
+.palette-repair-swatches button{display:grid;justify-items:center;gap:2px;min-width:0;padding:4px;min-height:48px;border:2px solid transparent}
+.palette-repair-swatches button i{height:26px;width:100%;border:1px solid #888;border-radius:4px}
+.palette-repair-swatches button small{font-size:10px;line-height:1.2}
+.palette-repair-swatches button[data-selected=from]{border-color:#ee7070}.palette-repair-swatches button[data-selected=to]{border-color:#5cbf89}
+.palette-repair-selection{font-weight:600;font-size:13px}
+#paletteRepairStatus{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:7px 8px;margin:6px 0;font-weight:700}
+@media(max-width:360px){#app .mapbar button.palette-meter[data-state=over],#app .mapbar button.palette-meter[data-state=over-colours]{display:block;max-width:24vw}}
+
+#paletteRepairZoom{width:64px;height:64px;outline:2px solid #ff4658;flex:none}
+
+.palette-meter-short{display:none}
+@media(max-width:700px){#app .mapbar button.palette-meter{display:flex;align-items:center;justify-content:flex-start;font-size:10px;padding:3px 7px;max-width:36vw} .palette-meter-wide{display:none}.palette-meter-short{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media(max-width:360px){#app .mapbar button.palette-meter[data-state=over],#app .mapbar button.palette-meter[data-state=over-colours]{display:flex;max-width:29vw}}

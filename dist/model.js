@@ -1,3 +1,4 @@
+import {validatePaletteMerges} from './palette-meter.js';
 import {validateHexStudio} from './native-hex-workspace.js';
 import{validateNativeEventSuppressions}from'./native-event-suppression.js';
 import{validateWarpRemovals}from'./warp-removal.js';
@@ -151,6 +152,7 @@ export function validateProject(p, catalog = []) {
   let cells = 0;
   for (const m of p.maps) {
     if (!m || typeof m.id !== 'string' || ids.has(m.id) || typeof m.name !== 'string' || !Number.isInteger(m.width) || !Number.isInteger(m.height) || m.width < 1 || m.height < 1 || m.width > LIMIT || m.height > LIMIT) fail('A map has an invalid name, size, or ID.'); ids.add(m.id);
+    validatePaletteMerges(m.paletteMerges);
     if(m.rom?.sourceCells&&(!Array.isArray(m.rom.sourceCells)||m.rom.sourceCells.length!==m.width*m.height||m.rom.sourceCells.some(i=>i!==null&&(!Number.isInteger(i)||i<0||i>=(m.rom.originalBlocks?.length||0)))))fail('The retained ROM tile grid is invalid.');
     if(m.rom?.cropOffset&&![m.rom.cropOffset.x,m.rom.cropOffset.y].every(Number.isInteger))fail('The ROM crop origin is invalid.');
     cells += m.width * m.height; if (cells > 400000) fail('This project is too large for the phone editor.');

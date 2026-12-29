@@ -21,3 +21,19 @@ test('many distinct tiles exceed the palette limit', () => {
   const wide = img(8 * 40, 8, (x, y) => { const t = Math.floor(x / 8), k = (y * 8 + x % 8) % 15; return [(t * 40 + k * 3) % 256, (t * 7 + k * 17) % 256, (k * 29 + t) % 256, 255]; });
   assert.ok(measurePalettes(wide, 320, 8).palettes > 13);
 });
+
+import {analysePalettes,gbaColour,gbaHex,mergePaletteColours,recolourMapPixels,validatePaletteMerges} from '../dist/palette-meter.js';
+import {newProject,validateProject} from '../dist/model.js';
+import {captureEdit,finishEdit,applyEdit} from '../dist/edit-history.js';
+test('preview exposes exact native-rounded 8×8 swatches and locations',()=>{
+ const p=img(16,8,(x,y)=>[x<8?0:(x%8)*32,y*32,0,255]);const result=analysePalettes(p,16,8);
+ assert.deepEqual(result.over.map(t=>[t.x,t.y,t.colours]),[[1,0,64]]);assert.equal(result.over[0].values.length,64);
+ assert.equal(gbaColour(7,7,7),1|1<<5|1<<10);assert.equal(gbaHex(24276),'#a5b5bd');
+});
+test('merges are explicit, persistent, undoable, map-local and never affect transparent pixels',()=>{
+ const a=gbaColour(164,180,189),b=gbaColour(139,156,164),c=gbaColour(16,24,32),merges=mergePaletteColours([],a,b);
+ const p=new Uint8ClampedArray([164,180,189,255,139,156,164,255,164,180,189,0,164,180,189,127]);
+ assert.equal(recolourMapPixels(p,merges),1);assert.deepEqual([...p],[140,156,165,255,139,156,164,255,164,180,189,0,164,180,189,127]);
+ const chain=mergePaletteColours(merges,b,c);assert.deepEqual(new Map(chain),new Map([[a,c],[b,c]]));assert.throws(()=>validatePaletteMerges([[a,b],[b,a]]),/retained/);
+ const project=newProject('Test');const map=project.maps[0];const before=captureEdit(project);map.paletteMerges=merges;const edit=finishEdit(project,before);validateProject(structuredClone(project));applyEdit(project,edit);assert.equal(map.paletteMerges,undefined);applyEdit(project,edit,true);assert.deepEqual(map.paletteMerges,merges);
+});
