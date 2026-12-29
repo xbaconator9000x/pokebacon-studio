@@ -520,7 +520,11 @@ export function sourceMapWalkingCatalogue(files,name){
    records.set(id,{id,raw,behavior,label:labels.get(behavior)||null,grass:knownGrass&&behavior===2&&(encounter===null||encounter===1),encounter,layer:(raw&b.layerMask)>>>(width===4?29:12),variantMask:(b.behaviorMask|b.encounterMask)>>>0,kind:b.kind,art:Array.from(b.tiles.subarray(i*16,i*16+16)).join(',')});
   }
  }
- if(!records.size)mapError('No reviewed native metatile walking attributes.');return records;
+ if(!records.size)mapError('No reviewed native metatile walking attributes.');
+ // Emerald-family soil is native only when the real runtime and named constant agree.
+ const berryDefs=nativeBehaviorLabels(files,paths,'RSE '),berryRuntime=files.get('src/metatile_behavior.c'),supportsBerry=berryDefs.some(x=>x.name==='MB_BERRY_TREE_SOIL'&&x.value===0xa0)&&berryRuntime&&/MetatileBehavior_IsBerryTreeSoil\s*\([^)]*\)\s*\{[\s\S]{0,150}MB_BERRY_TREE_SOIL/.test(dec.decode(berryRuntime));
+ if(supportsBerry)for(const r of records.values()){r.berrySupported=true;r.berrySoil=r.behavior===0xa0&&!r.encounter;}
+ return records;
 }
 // A conservative per-map review warns about normal/unknown declared warp
 // cells without assuming that locked doors, arrival tiles and decorative
@@ -549,6 +553,13 @@ export function paintSourceWalkingRule(view,block,original,rule,records){
   const old=records.get(blockMetatile(original));
   if(!old||old.art!==current.art)mapError('Imported rule belongs to different artwork. Restore that tile separately.');
   return original;
+ }
+ if(rule==='berry'){
+  if(!current.berrySupported||![0,0xa0].includes(current.behavior)||current.encounter||blockElevation(block)!==3)mapError('Choose ordinary ground on a verified native berry-soil engine.');
+  if(current.berrySoil)return (block&~0xc00)|0x400;
+  const next=[...records.values()].find(r=>r.berrySoil&&r.kind===current.kind&&r.art===current.art&&r.variantMask===current.variantMask&&((r.raw&~r.variantMask)>>>0)===((current.raw&~current.variantMask)>>>0));
+  if(!next||!allowedMapIds(view).includes(next.id))mapError('No reviewed Berry soil variant with identical artwork. Choose native soil from the tile palette or use the reviewed source berry tool. A berry-tree event and persistent slot are separate.');
+  return (block&0xf000)|0x400|next.id;
  }
  if(rule!=='grass')mapError('Walking rule is not supported by this source profile.');
  if(current.grass)return block&~0xc00;
@@ -1287,11 +1298,23 @@ export function sourceLayerCloneCandidate(files,name,id,layer){
  if(!pathName(name)||!int(id,0,1023)||!int(layer,0,2))mapError('Choose a native tile and supported drawing layer.');
  return sourceVariantCandidate(files,name,id,{layer});
 }
+
+// Native soil art can be copied into unused bank space. No shared record is
+// changed and only an ordinary independently owned outdoor cell is eligible.
+export function sourceBerrySoilCandidate(files,name,at){
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index),j=m.doc.parsed;
+ if(!int(at,0,m.blocks.length-1)||m.owners.length!==1||!['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE'].includes(j.map_type)||j.shared_events_map||j.shared_scripts_map)mapError('Choose independently owned outdoor source ground.');
+ const x=at%m.width,y=Math.floor(at/m.width),block=m.blocks[at],r=sourceMapWalkingCatalogue(files,name).get(blockMetatile(block));
+ if(!r?.berrySupported||![0,0xa0].includes(r.behavior)||r.encounter||blockElevation(block)!==3)mapError('Choose ordinary ground on a verified native berry-soil engine.');
+ if(['warp_events','coord_events','bg_events'].some(k=>(j[k]||[]).some(e=>e.x===x&&e.y===y))||(j.object_events||[]).some(e=>e.x===x&&e.y===y&&e.movement_type!=='MOVEMENT_TYPE_BERRY_TREE_GROWTH'))mapError('An existing non-berry event owns this tile.');
+ const v=sourceVariantCandidate(files,name,blockMetatile(block),{behaviorKind:'berry-soil',soilAt:at,soilBlock:block});
+ return {...v,block};
+}
 // Local warp variants never add events, change destinations, or rewrite a
 // shared bank. Both endpoint records are verified before a selected cell
 // can be changed; the entrance variant additionally binds every cell even
 // when it reuses one already allocated native metatile.
-function sourceWarpRuleValue(kind){if(kind==='south-exit')return 0x65;if(kind==='nonanimated-door')return 0x60;mapError('Unsupported native warp rule.');}
+function sourceWarpRuleValue(kind){if(kind==='berry-soil')return 0xa0;if(kind==='south-exit')return 0x65;if(kind==='nonanimated-door')return 0x60;mapError('Unsupported native warp rule.');}
 function sourceBankBehavior(files,name,id){
  const bank=sourceLayerBank(files,name,id),at=(id-bank.offset)*bank.width,v=new DataView(bank.attributes.buffer,bank.attributes.byteOffset,bank.attributes.byteLength);
  return bank.width===4?v.getUint32(at,true)&0x1ff:v.getUint16(at,true)&0xff;
@@ -1420,13 +1443,13 @@ export function validateSourceLayerClones(s){
  const rules=s?.sourceDoorwayRuleEdits;if(rules!==undefined){if(!Array.isArray(rules)||rules.length>128)mapError('Too many pending doorway bindings.');const seen=new Set();for(const r of rules){if(!r||!(Object.keys(r).sort().join(',')==='at,block,name,newId,warpIdentity'||r.kind==='south-exit-cross'&&Object.keys(r).sort().join(',')==='at,block,kind,name,newId,warpIdentity'||r.kind==='south-exit-shared-cross'&&Object.keys(r).sort().join(',')==='at,block,kind,name,newId,sharedOwners,warpIdentity'&&validSharedSouthOwners(r.sharedOwners,r.name))||!pathName(r.name)||!int(r.at,0,CELLS_MAX-1)||!int(r.block,0,65535)||!int(r.newId,0,1023)||!int(r.warpIdentity,0,0xffffffff)||seen.has(r.name+':'+r.at))mapError('Invalid saved non-animated doorway binding.');seen.add(r.name+':'+r.at);}}
  const edits=s?.sourceLayerClones;if(edits===undefined)return;
  if(!Array.isArray(edits)||edits.length>128)mapError('Too many pending safe layer copies; export this batch first.');
- for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!(int(e.layer,0,2)&&e.behaviorKind===undefined||['south-exit','nonanimated-door'].includes(e.behaviorKind)&&e.layer===undefined&&int(e.warpAt,0,CELLS_MAX-1)&&int(e.warpIdentity,0,0xffffffff))||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(e.sharedOwners!==undefined&&(!e.crossBank||!validSharedSouthOwners(e.sharedOwners,e.name)))mapError('Invalid shared South exit ownership binding.');if(e.crossBank){if(e.crossBank!==true||e.behaviorKind!=='south-exit'||!['sourceTilesCrc','sourceAttrsCrc','sourceOwnerIdentity','targetOwnerIdentity'].every(k=>int(e[k],0,0xffffffff)))mapError('Invalid cross-bank source binding.');safeRelative(e.sourceTilePath);safeRelative(e.sourceAttrPath);if(e.sourceTilePath===e.tilePath||e.sourceAttrPath===e.attrPath)mapError('Cross-bank source and destination must be separate.');}if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath||e.crossBank&&(x.tilePath===e.sourceTilePath||x.attrPath===e.sourceAttrPath)))mapError('Export raw BVD replacements and safe layer copies separately.');}
+ for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!(int(e.layer,0,2)&&e.behaviorKind===undefined||e.behaviorKind==='berry-soil'&&e.layer===undefined&&int(e.soilAt,0,CELLS_MAX-1)&&int(e.soilBlock,0,65535)||['south-exit','nonanimated-door'].includes(e.behaviorKind)&&e.layer===undefined&&int(e.warpAt,0,CELLS_MAX-1)&&int(e.warpIdentity,0,0xffffffff))||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(e.sharedOwners!==undefined&&(!e.crossBank||!validSharedSouthOwners(e.sharedOwners,e.name)))mapError('Invalid shared South exit ownership binding.');if(e.crossBank){if(e.crossBank!==true||e.behaviorKind!=='south-exit'||!['sourceTilesCrc','sourceAttrsCrc','sourceOwnerIdentity','targetOwnerIdentity'].every(k=>int(e[k],0,0xffffffff)))mapError('Invalid cross-bank source binding.');safeRelative(e.sourceTilePath);safeRelative(e.sourceAttrPath);if(e.sourceTilePath===e.tilePath||e.sourceAttrPath===e.attrPath)mapError('Cross-bank source and destination must be separate.');}if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath||e.crossBank&&(x.tilePath===e.sourceTilePath||x.attrPath===e.sourceAttrPath)))mapError('Export raw BVD replacements and safe layer copies separately.');}
 }
 export function applySourceLayerClones(files,s){
  validateSourceLayerClones(s);if(!s.sourceLayerClones?.length)return files;
  const next=new Map(files);
  for(const e of s.sourceLayerClones){
-  const result=e.behaviorKind==='south-exit'?(e.sharedOwners?sourceSharedSouthExitCloneCandidate(next,e.name,e.warpAt):sourceSouthExitCloneCandidate(next,e.name,e.warpAt)):e.behaviorKind==='nonanimated-door'?sourceNonAnimatedDoorwayCloneCandidate(next,e.name,e.warpAt):sourceLayerCloneCandidate(next,e.name,e.id,e.layer);if(!result.edit||Object.keys(result.edit).some(k=>result.edit[k]!==e[k])||Object.keys(e).length!==Object.keys(result.edit).length)mapError('Original source bank or layer-copy identity changed. Reattach and review.');
+  const result=e.behaviorKind==='berry-soil'?sourceBerrySoilCandidate(next,e.name,e.soilAt):e.behaviorKind==='south-exit'?(e.sharedOwners?sourceSharedSouthExitCloneCandidate(next,e.name,e.warpAt):sourceSouthExitCloneCandidate(next,e.name,e.warpAt)):e.behaviorKind==='nonanimated-door'?sourceNonAnimatedDoorwayCloneCandidate(next,e.name,e.warpAt):sourceLayerCloneCandidate(next,e.name,e.id,e.layer);if(!result.edit||Object.keys(result.edit).some(k=>result.edit[k]!==e[k])||Object.keys(e).length!==Object.keys(result.edit).length)mapError('Original source bank or layer-copy identity changed. Reattach and review.');
   const original=sourceLayerBank(next,e.name,e.id,!!e.crossBank,!!e.sharedOwners),b=e.crossBank?sourceLayerBank(next,e.name,e.newId-1,true,!!e.sharedOwners):original,local=e.id-original.offset,tiles=new Uint8Array(b.tiles.length+16),attrs=new Uint8Array(b.attributes.length+b.width);tiles.set(b.tiles);tiles.set(original.tiles.subarray(local*16,local*16+16),b.tiles.length);attrs.set(b.attributes);
   const d=new DataView(original.attributes.buffer,original.attributes.byteOffset,original.attributes.byteLength),v=new DataView(attrs.buffer),behavior=e.behaviorKind!==undefined,shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),raw=b.width===4?d.getUint32(local*4,true):d.getUint16(local*2,true),after=((raw&~mask)|((behavior?sourceWarpRuleValue(e.behaviorKind):e.layer)<<shift))>>>0;
   if(b.width===4)v.setUint32(b.attributes.length,after,true);else v.setUint16(b.attributes.length,after,true);next.set(b.tilePath,tiles);next.set(b.attrPath,attrs);

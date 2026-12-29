@@ -50,6 +50,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
   - [Make an existing door work as a side exit](#source-side-warp)
   - [Plant a native berry garden](#source-native-berry-garden)
+  - [Mark berry soil and add persistent planting plots](#berry-soil-and-persistent-plots)
   - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
   - [Match ground under decorations and make a two-tile side mat](#source-native-ground-mat)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
@@ -2084,6 +2085,33 @@ _Capture: Studio v4.80.0 · unreleased R185 berry garden tool proof; actual phon
 > This is not a generic binary-ROM berry editor. Studio refuses unsupported source signatures, shared layout conflicts, occupied tiles, reused tree IDs and initialization flags. It does not expand the native save structure.
 >
 > In the reviewed native proof, all four trees began mature on a fresh New Game and gave 5 Oran, 6 Cheri, 6 Pecha and 6 Chesto berries in the tested ordinary save. They all replanted and preserved growth and bag counts through Save and cold Continue. The actual phone source export matched the twelve compiled source inputs byte-for-byte. The integrated R194 source export pipeline and a fresh controlled actual mobile attachment, queue and export also match those same twelve inputs exactly; the guide screenshot is from the original R185 mobile witness.
+
+## Mark berry soil and add persistent planting plots
+<a id="berry-soil-and-persistent-plots"></a>
+
+Painting a brown tile doesn’t make it a berry garden. There are two parts: a native soil tile that the player can interact with from beside it, and a berry tree event with a persistent slot that the game saves.
+
+
+### Mark soil in a portable map (v4.80.0 unreleased R201)
+
+1. In the portable map editor, open More → Rules and choose Berry soil. Paint the intended cells. The brown B overlay marks a blocked plot: collision 1, elevation 3, native behaviour 160 (0xA0). It does not add an event, plant a berry or allocate a save slot. You can Undo/Redo the portable rule.
+
+
+### Review native soil and event ownership
+
+2. In a compatible reviewed Emerald-family source, open Engine & source → Source maps. Choose the outdoor map, Show source graphics, then Rules → Berry soil. Studio checks the native soil constant and actual runtime. It refuses unknown engines and stock FireRed/LeafGreen planting. Select an ordinary ground cell at elevation 3 with no non-berry event on it.
+3. Studio either reuses an identical-art native soil tile or appends a separate native metatile with the soil behaviour. It preserves the shared original artwork and attributes. Check the blocked plot and open walking approach, queue the source changes, then add the actual berry-tree event and persistent ID using the supported source workflow. A raw ROM export cannot create this native planting system from a portable Berry soil marker.
+
+
+### Expand the exact reviewed persistent garden
+
+4. For the separately reviewed expansion of the existing PikaYellow Pallet garden, attach the exact matching reviewed source ZIP and use Tools → Map event additions → Import a reviewed native map conversion / berry garden expansion. Select the reviewed V2 plan and queue. It extends the existing four persistent plots to twelve and enables a fixed, reviewed native manual planting workflow for those sites. This is not an arbitrary map garden or runtime-code importer.
+5. Open Review & build, review the source changes and export. Rebuild with the correct external source target. Verify that plots are blocked, can be interacted with from the open approach, and that planting, harvesting, replanting, Save and cold Continue preserve the correct plots. Check time-based growth separately.
+
+
+> The reviewed V2 model export matched all thirteen compiler inputs byte-for-byte, including a fixed guarded save/runtime extension. The native twelve-site harvest, replant and cold recovery were verified before the RTC timing correction; the final RTC clock branch has focused source tests, but timed growth in the final native build remains unverified. Do not treat the portable B marker as proof of persistent planting or growth.
+>
+> Keep the original portable project and source archive. V2 is restricted to the matching reviewed PikaYellow profile and existing garden state; it cannot be applied to arbitrary games or maps.
 
 ## Bring an edited portable map into reviewed source
 <a id="source-reviewed-native-map-conversion"></a>

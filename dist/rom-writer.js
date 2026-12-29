@@ -247,6 +247,9 @@ export async function findPackedPointerSites(reader,progress=()=>{}){
  for(let at=512;at+5<=reader.size;at++)if(reader.bytes[at]===0xb2||reader.bytes[at]===0xb3)packedPointerSites.add(at+1);
  return allocationGraph.notices.some(n=>/limit reached|cancelled/i.test(n.message))?null:packedPointerSites;
 }
+export function assertNoPortableBerrySoilInBinary(project,sourceId){
+ if(project.maps.some(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)&&m.movement?.some(r=>r?.mode==='berry')))throw Error('Berry soil is a portable planning rule. The reviewed source berry tool is required; raw ROM planting export is not supported. No ROM was written.');
+}
 export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],staticArtwork=false,gateRedrawSpecial=null,rasterTimeline=null,allowUnboundMaps=false,progress=()=>{}}={}){
  validatePortableSpeciesProject(project);
  if(!supportsCapability(adapterForRomEngine(reader.engine),'romExport'))throw Error('This ROM has no verified map adapter. JSON edits were retained; no ROM was written.');
@@ -254,6 +257,7 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  if(project.romRefresh?.status==='blocked')throw Error('Resolve the ROM refresh conflicts before compiling. The authored project has not been overwritten.');
  for(const m of project.maps){const bad=assemblyFindings(m).find(f=>f.severity==='error');if(bad)throw Error(m.name+': '+bad.message);}
  if(!sourceId||typeof renderMap!=='function')throw Error('Reopen the original ROM before exporting.');
+ assertNoPortableBerrySoilInBinary(project,sourceId);
  const omitted=project.maps.filter(m=>!m.rom||m.rom.isCopy||m.rom.sourceId!==sourceId&&!(m.rom.generated&&!m.rom.sourceId));if(omitted.length&&!allowUnboundMaps)throw Error(omitted.length+' project maps have no binding to this ROM. Bind/refresh them, or explicitly allow exporting only the linked maps. No map was silently omitted.');
  if(!project.developer?.enabled)project={...project,maps:project.maps.map(m=>({...m,markers:m.markers.filter(n=>!n.runtime?.debugOnly)}))};
  assertNativeSceneExportReady(project,project.maps.filter(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)));
