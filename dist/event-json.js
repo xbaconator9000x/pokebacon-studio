@@ -1,3 +1,4 @@
+import {validateMugshot} from './dialogue-mugshot.js';
 // Portable authored events. Never import native script pointers, patch metadata,
 // ROM-local object identities, raw native flags or save owner/slot assignments.
 import {inBounds,uid} from './model.js';
@@ -47,6 +48,7 @@ function makeChecker(project,map,flagRef,{exporting=false}={}){
  };
  const dest=(v,w)=>{const out=fields(v,{mapId:resolveMap,x:num(0,127),y:num(0,127)},w);if(!inBounds(project.maps.find(m=>m.id===out.mapId),out.x,out.y))fail(w+' is outside the map.');return out;};
  const actor=(v,w)=>{if(v==='player')return v;const k=markerRef(v,w);if(!map.markers.some(n=>n.id===k&&(n.npc||n.rom?.type==='npc')))fail(w+' needs a placed NPC; self/NPC appearance is not in this format.');return k;};
+ const mugshot=opt((v,w)=>{const out=fields(v,{groupId:id,frame:num(0,4),side:choice('left','right')},w);validateMugshot(project,out);return out;});
  const stock=(v,w,scene)=>array(v,1,50,w).map(i=>typeof i==='string'&&scene?itemRef(i,w):integer(i,1,4095,w));
  const hmShape={effect:choice('flash','strength','rocksmash','cut'),targetId:opt(fieldRef),requireHM:opt(bool)};
  const condition=(c,w,scene)=>{
@@ -83,7 +85,7 @@ function makeChecker(project,map,flagRef,{exporting=false}={}){
    if(!scene&&type==='quest')shape={questId:flagRef,value:bool};
    if(scene){
     if(type==='move')shape=null;
-    if(type==='say')shape={text:opt(text),dialogueId:opt(dialogueRef),fit:opt(bool),scroll:opt(bool),messageType:opt(choice(4,6))};
+    if(type==='say')shape={text:opt(text),mugshot,dialogueId:opt(dialogueRef),fit:opt(bool),scroll:opt(bool),messageType:opt(choice(4,6))};
     if(type==='choice')shape={text:opt(text),dialogueId:opt(dialogueRef),yes:branch,no:branch};
     if(type==='answers')shape={text:opt(text),dialogueId:opt(dialogueRef),allowCancel:opt(bool),cancel:opt(branch),choices:(v,w)=>array(v,2,4,w).map((c,i)=>({...fields(c,{id:opt(id),label:(v,w)=>str(v,1,24,w),steps:branch},w+' '+(i+1)),id:exporting?(c.id||uid()):uid()}))};
     if(type==='if')shape={conditions,then:branch,else:branch};
@@ -100,7 +102,7 @@ function makeChecker(project,map,flagRef,{exporting=false}={}){
     if(['stop','abort'].includes(type))shape={};
    }
    if(!shape)fail(at+': unsupported or ROM-specific action '+type+'.');
-   const out=fields(s,{type:choice(type),...(scene?{id:opt(id)}:{}),...shape},at);
+   const out=fields(s,{type:choice(type),...(scene?{id:opt(id)}:{}),...shape,...(type==='say'?{mugshot}: {})},at);
    if(scene)out.id=exporting?(out.id||uid()):uid();
    if(['say','choice','answers'].includes(type)&&!out.text&&!out.dialogueId)fail(at+' needs dialogue.');
    if(type==='if'&&!out.conditions.length)fail(at+' needs at least one condition.');
@@ -176,7 +178,7 @@ export function planEventImport(project,source,{mapId,x,y}){
   }
  }
  if(runtime.action==='scene'){
-  const issues=sceneIssues(n,staged,map,{native:true});if(issues.length)fail(issues[0].path+': '+issues[0].message);
+  const issues=sceneIssues(n,staged,map,{native:true,allowPreviewMugshots:true});if(issues.length)fail(issues[0].path+': '+issues[0].message);
   prepareScene(staged,n);
  }else{
   if(runtime.once){const q=addQuestFlag(staged,'Once: '+n.title);runtime.onceFlag=q.id;}

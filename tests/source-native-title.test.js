@@ -59,3 +59,55 @@ test('title cry UI and source export reuse existing WAV after cry edits',()=>{
  const ui=readFileSync(new URL('../dist/source-ui.js',import.meta.url),'utf8');
  assert.match(ui,/sourceNativeTitleSoundQueue/);assert.match(ui,/sourceNativeTitleSoundReset/);
 });
+
+test('8bpp title keeps 256-color background separate from four-bit portrait and bounds placement',()=>{
+ const r=files();r.delete('Title.4bpp');r.set('Title.8bpp',new Uint8Array(128));r.set('Title.gbapal',new Uint8Array(512));r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90})));
+ r.get('Title.8bpp')[64]=199;r.get('Title.map')[0]=1;
+ const p=nativeTitleFromFiles(r);assert.equal(p.version,2);assert.equal(p.portraitY,90);assert.equal(p.bgPal.length,1024);
+ r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:97})));assert.throws(()=>nativeTitleFromFiles(r),/portrait Y/);
+ r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90})));r.get('Title.gbapal')[399]=128;assert.throws(()=>nativeTitleFromFiles(r),/BGR555/);
+ r.get('Title.gbapal')[399]=0;r.set('Title.4bpp',new Uint8Array(32));assert.throws(()=>nativeTitleFromFiles(r),/one title BG/);
+});
+
+test('8bpp title pack can explicitly select reviewed native PCM title slot without changing v1 packs',()=>{
+ const r=files();r.delete('Title.4bpp');r.set('Title.8bpp',new Uint8Array(64));r.set('Title.gbapal',new Uint8Array(512));r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90,musicPCM:true})));
+ const p=nativeTitleFromFiles(r);assert.equal(p.musicPCM,true);assert.doesNotThrow(()=>validateNativeTitle({nativeTitle:p}));
+ r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90,musicPCM:false})));assert.throws(()=>nativeTitleFromFiles(r),/explicitly true/);
+});
+
+test('8bpp title blink schedule is optional, bounded and preserves exact portrait bytes',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));const blink={cycle:1374,starts:[179,597,717,956,1195]};f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,blink})));const p=nativeTitleFromFiles(f);assert.deepEqual(p.blink,blink);assert.equal(p.frames.length,3);
+ for(const bad of [{cycle:0,starts:[1]},{cycle:120,starts:[30,35]},{cycle:100,starts:[99]},{cycle:300,starts:[40,30]},{cycle:300,starts:[30.5]}])assert.throws(()=>validateNativeTitle({nativeTitle:{...p,blink:bad}}),/blink timing/);
+});
+test('native title cry layer reads older exports without forcibly changing them, new transform adds local BGM duck',async()=>{
+ const {transformTitleSound,stripTitleSound}=await import('../dist/source-native-title.js');
+ const a='static void UpdateLegendaryMarkingColor(u8);\n',start='    if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))\n    {\n        FadeOutBGM(4);\n        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);\n        SetMainCallback2(CB2_GoToMainMenu);\n    }',finish='static void CB2_GoToMainMenu(void)\n{\n    if (!UpdatePaletteFade())\n        SetMainCallback2(CB2_InitMainMenu);\n}';const input=a+start+'\n'+finish;
+ const old=transformTitleSound(input,'SPECIES_EXAMPLE',false),current=transformTitleSound(input,'SPECIES_EXAMPLE');assert(!old.includes('m4aMPlayVolumeControl'));assert.equal(current.split('m4aMPlayVolumeControl').length-1,2);assert.deepEqual(stripTitleSound(old),{code:input,species:'SPECIES_EXAMPLE'});assert.deepEqual(stripTitleSound(current),{code:input,species:'SPECIES_EXAMPLE'});
+});
+
+test('explicit title confirmation duck flag is separate from graphics timing and UI reports it',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:80,confirmDuck:true})));const p=nativeTitleFromFiles(f);assert.equal(p.confirmDuck,true);assert.equal(p.blink,undefined);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,confirmDuck:'true'}}),/boolean/);
+ const ui=readFileSync(new URL('../dist/source-ui.js',import.meta.url),'utf8');assert.match(ui,/Blink times:/);assert.match(ui,/Music ducks during title confirmation cry/);assert.match(ui,/confirmDuck:true/);
+});
+
+
+test('explicit PCM slot and blink/duck controls compose without stopping music before duck',async()=>{
+ const {renderNativeTitleBlock}=await import('../dist/source-native-title.js');
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));
+ const blink={cycle:1380,starts:[180,600]};f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:80,musicPCM:true,confirmDuck:true,blink})));
+ const p=nativeTitleFromFiles(f);assert.deepEqual(p.blink,blink);assert.equal(p.musicPCM,true);assert.equal(p.confirmDuck,true);const duck=renderNativeTitleBlock(p),plain=renderNativeTitleBlock({...p,confirmDuck:false});
+ for(const code of [duck,plain]){assert.match(code,/m4aSongNumStart\(MUS_HG_TITLE, FALSE\)/);assert.match(code,/PBTitleBlinkFrame\(sPBTitleTimer\)/);}
+ assert.doesNotMatch(duck,/m4aSongNumStop\(MUS_HG_TITLE, FALSE\)/);assert.match(plain,/m4aSongNumStop\(MUS_HG_TITLE, FALSE\)/);
+});
+
+test('title song continuation requires explicit v2 carry flag',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,carryTitleMusic:true})));const p=nativeTitleFromFiles(f);assert.equal(p.carryTitleMusic,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:'yes'}}),/explicitly true/);
+});
+
+test('earlier separate native title PCM start remains accepted and never silently combines with carry',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,musicPCM:true})));const p=nativeTitleFromFiles(f);assert.equal(p.musicPCM,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:true}}),/cannot combine/);
+});
+
+test('seamless native title is explicit and requires reviewed title music carry',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,carryTitleMusic:true,seamless:true})));const p=nativeTitleFromFiles(f);assert.equal(p.seamless,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:undefined}}),/Seamless title/);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,seamless:false}}),/Seamless title/);assert.match(readFileSync(new URL('../dist/source-ui.js',import.meta.url),'utf8'),/s.nativeTitle\?s.nativeTitle.seamless:nativeTitle.titleSeamless/);
+});

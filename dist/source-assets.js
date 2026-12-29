@@ -9,4 +9,40 @@ export function sourceSpriteBytes(g,role,path,original,{shiny=false}={}){sourceP
 export function readRawSourceSprite(bytes,pal,{width,height,frames=1,compressed=false,paletteCompressed=false}={}){if(![width,height].every(n=>Number.isInteger(n)&&n>=8&&n<=128&&n%8===0)||!Number.isInteger(frames)||frames<1||frames>64)throw Error('Use 8–128 pixel dimensions and 1–64 frames.');const raw=compressed?decompressSpriteLZ(bytes,0):bytes,p=paletteCompressed?decompressSpriteLZ(pal,0):pal,size=width*height/2;if(raw.length!==size*frames||p.length!==32)throw Error('Source dimensions or palette size do not match.');return{width,height,frames:Array.from({length:frames},(_,i)=>Array.from(decodeSprite4bpp(raw.subarray(i*size,(i+1)*size),width,height))),palette:decodeSpritePalette(p)};}
 export function musicAssembly(asset,symbol){if(!/^[A-Za-z_]\w*$/.test(symbol))throw Error('Invalid song symbol.');validateMusicAsset(asset);const b=from64(asset.bytes),v=new DataView(b.buffer),ptrs=new Set(asset.pointers),offsets=new Set([asset.header,...asset.pointers,...asset.pointers.map(at=>v.getUint32(at,true))]),label=n=>n===asset.header?symbol:'.L'+symbol+'_'+n,lines=['@ Portable MP2K song with referenced instruments and samples.','.section .rodata','.balign 4','.global '+symbol,'.type '+symbol+', %object'];for(let at=0;at<b.length;){if(offsets.has(at))lines.push(label(at)+':');if(ptrs.has(at)){lines.push(' .4byte '+label(v.getUint32(at,true)));at+=4;}else{const start=at;at++;while(at<b.length&&at-start<16&&!offsets.has(at))at++;lines.push(' .byte '+Array.from(b.subarray(start,at),n=>'0x'+n.toString(16).padStart(2,'0')).join(', '));}}return lines.join('\n')+'\n';}
 export function sourceSongSlots(files,engine){if(['cfru','shiny'].includes(engine)){const text=sourceText(files.get('include/constants/songs.h')||new Uint8Array()),seen=new Set(),rows=[];for(const m of text.matchAll(/^\s*#define\s+((?:MUS|BGM)_\w+)\s+(0x[\da-fA-F]+|\d+)\b/gm)){const id=Number(m[2]);if(id>=0&&id<65536&&!seen.has(id)){seen.add(id);rows.push({id:String(id),symbol:m[1],label:m[1]+' · '+id});}}return rows;}const path=['sound/song_table.inc','sound/song_table.s'].find(p=>files.has(p));if(!path)return[];const rows=[];sourceText(files.get(path)).split('\n').forEach((line,i)=>{const m=line.match(/^\s*song\s+(\w+)\s*,/);if(m&&/^(mus_|song_)/.test(m[1])&&!/dummy/.test(m[1]))rows.push({id:path+':'+i,path,line:i,symbol:m[1],label:m[1]});});return rows;}
-export function installSourceMusic(files,engine,track,slotId,index=0,{songLimit}={}){const slot=sourceSongSlots(files,engine).find(s=>s.id===slotId),cfru=['cfru','shiny'].includes(engine);if(!slot)throw Error('Choose an existing source song slot.');if(cfru&&(!Number.isInteger(songLimit)||Number(slotId)>=songLimit))throw Error('Reopen the target ROM to verify this song slot. CFRU source export does not expand song tables.');let number=index,symbol,path;do{symbol='mus_studio_'+number++;path=(cfru?'assembly/':'sound/songs/')+symbol+'.s';}while(files.has(path));const out=new Map(files);out.set(path,sourceBytes(musicAssembly(track.asset,symbol)));if(cfru){if(!files.has('songs'))throw Error('CFRU songs insertion list missing.');const lines=sourceText(files.get('songs')).split('\n'),matches=[];let depth=0;lines.forEach((line,i)=>{if(/^\s*#\s*if/.test(line))depth++;if(/^\s*#\s*endif/.test(line))depth--;const m=line.match(/^\s*(0x[\da-fA-F]+|\d+)\s+(\S+)/);if(m&&Number(m[1])===Number(slotId))matches.push({i,depth});});if(matches.length>1||matches.some(m=>m.depth))throw Error('Conditional or duplicate song insertion rows; edit source first.');if(matches.length)lines[matches[0].i]=slotId+' '+symbol;else lines.push(slotId+' '+symbol);out.set('songs',sourceBytes(lines.join('\n')));}else{const lines=sourceText(files.get(slot.path)).split('\n');lines[slot.line]=lines[slot.line].replace(/(\bsong\s+)\w+/,(_,head)=>head+symbol);out.set(slot.path,sourceBytes(lines.join('\n')));}return{files:out,path,symbol,slot};}
+// A generated sequence must be in a directory the source build actually
+// assembles and links. H&S / Emerald Expansion discovers asm/*.s, not
+// sound/songs/*.s. Accept only verifiable static Makefile declarations.
+export function sourceMusicOutputDirectory(files,engine){
+ if(['cfru','shiny'].includes(engine))return 'assembly/';
+ const mk=sourceText(files.get('Makefile')||new Uint8Array()).replace(/\\\r?\n/g,' ').replace(/^[ \t]*#.*$/gm,'');
+ const declarations=new Map(),duplicate=new Set();
+ for(const m of mk.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)[ \t]*[:?+]?=[ \t]*([^#\r\n]+)$/gm)){
+  if(declarations.has(m[1]))duplicate.add(m[1]);else declarations.set(m[1],m[2].trim());
+ }
+ const plain=(v,seen=new Set())=>{
+  if(seen.has(v)||duplicate.has(v))return null;const raw=declarations.get(v);if(!raw)return null;seen.add(v);
+  const expanded=raw.replace(/\$\(([A-Za-z_]\w*)\)/g,(_,k)=>plain(k,new Set(seen))??'!');return /^[a-zA-Z0-9_./-]+$/.test(expanded)?expanded:null;
+ };
+ const linked=(sources)=>{
+  if(duplicate.has(sources))return false;
+  for(const [obj,v] of declarations){
+   if(duplicate.has(obj)||!obj.endsWith('OBJS'))continue;const pat=new RegExp('^\\$\\(patsubst\\s+[^,]+/%\\.s,[^,]+/%\\.o,\\s*\\$\\('+sources+'\\)\\)$');const sameDir='$('.concat(sources,':.s=.o)');if(!pat.test(v)&&v!==sameDir)continue;
+   if([...declarations].some(([name,expr])=>/^OBJS(?:_REL)?$/.test(name)&&!duplicate.has(name)&&expr.includes('$('+obj+')')))return true;
+  }return false;
+ };
+ // Preserve the established sound/songs output on projects that explicitly
+ // include and link a direct *.s wildcard there (literal or simple variable).
+ for(const [key,value] of declarations){
+  if(!linked(key))continue;const m=value.match(/^\$\(wildcard\s+([^\s]+)\/\*\.s\)$/);if(!m)continue;
+  const ref=m[1].match(/^\$\(([A-Za-z_]\w*)\)$/),dir=ref?plain(ref[1]):m[1];if(dir==='sound/songs'){
+   const esc=m[1].replace(/[.*+?^${}()|[\\\]\\]/g,'\\$&');
+   if(new RegExp('^\\S+/%\\.o:[ \\t]*'+esc+'/%\\.s[ \\t]*\\r?\\n\\t\\$\\(AS\\)(?:\\s|$)','m').test(mk))return 'sound/songs/';
+  }
+ }
+ // Reviewed pret-style native assembler source path, including H&S and
+ // Emerald Expansion; exact source/object/link rule must all be present.
+ if(plain('ASM_SUBDIR')==='asm'&&declarations.get('ASM_SRCS')==='$(wildcard $(ASM_SUBDIR)/*.s)'&&declarations.get('ASM_OBJS')==='$(patsubst $(ASM_SUBDIR)/%.s,$(ASM_BUILDDIR)/%.o,$(ASM_SRCS))'&&linked('ASM_SRCS')&&
+ /^\$\(ASM_BUILDDIR\)\/%\.o:[ \t]*\$\(ASM_SUBDIR\)\/%\.s[ \t]*\r?\n\t\$\(AS\)(?:\s|$)/m.test(mk))return 'asm/';
+ throw Error('The attached source Makefile has no reviewed song assembly build path. This music replacement cannot be exported safely.');
+}
+export function installSourceMusic(files,engine,track,slotId,index=0,{songLimit}={}){const slot=sourceSongSlots(files,engine).find(s=>s.id===slotId),cfru=['cfru','shiny'].includes(engine);if(!slot)throw Error('Choose an existing source song slot.');if(cfru&&(!Number.isInteger(songLimit)||Number(slotId)>=songLimit))throw Error('Reopen the target ROM to verify this song slot. CFRU source export does not expand song tables.');const directory=sourceMusicOutputDirectory(files,engine);let number=index,symbol,path;do{symbol='mus_studio_'+number++;path=directory+symbol+'.s';}while(files.has(path)||sourceSongSlots(files,engine).some(row=>row.symbol===symbol)||[...files.keys()].some(p=>p.endsWith('/'+symbol+'.s')||p.endsWith('/'+symbol+'.mid')));const out=new Map(files);out.set(path,sourceBytes(musicAssembly(track.asset,symbol)));if(cfru){if(!files.has('songs'))throw Error('CFRU songs insertion list missing.');const lines=sourceText(files.get('songs')).split('\n'),matches=[];let depth=0;lines.forEach((line,i)=>{if(/^\s*#\s*if/.test(line))depth++;if(/^\s*#\s*endif/.test(line))depth--;const m=line.match(/^\s*(0x[\da-fA-F]+|\d+)\s+(\S+)/);if(m&&Number(m[1])===Number(slotId))matches.push({i,depth});});if(matches.length>1||matches.some(m=>m.depth))throw Error('Conditional or duplicate song insertion rows; edit source first.');if(matches.length)lines[matches[0].i]=slotId+' '+symbol;else lines.push(slotId+' '+symbol);out.set('songs',sourceBytes(lines.join('\n')));}else{const lines=sourceText(files.get(slot.path)).split('\n');lines[slot.line]=lines[slot.line].replace(/(\bsong\s+)\w+/,(_,head)=>head+symbol);out.set(slot.path,sourceBytes(lines.join('\n')));}return{files:out,path,symbol,slot};}

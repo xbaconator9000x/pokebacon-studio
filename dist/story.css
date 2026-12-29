@@ -34,3 +34,15 @@
 .native-dialogue-preview{position:relative;box-sizing:border-box;min-height:5.8rem;max-height:11rem;overflow:auto;padding:.7rem 1.4rem .7rem .8rem;color:#293245;background:#fffdf4;border:4px double #445c7c;border-radius:.5rem;box-shadow:0 0 0 2px #c2d7e8 inset;font:600 1rem/1.35 monospace;text-shadow:1px 1px #c2c4d0}
 .native-dialogue-preview [data-dialogue-page]{white-space:pre-wrap;overflow-wrap:anywhere}
 .native-dialogue-preview [data-dialogue-arrow]{position:absolute;bottom:.18rem;right:.38rem;color:#9e3243}
+
+.native-dialogue-composer [data-dialogue-status]{display:block;white-space:normal;overflow:visible;-webkit-line-clamp:unset}
+.native-dialogue-composer .native-dialogue-layout-warning{font-weight:650;color:var(--danger,#9e3243)}
+
+.dialogue-preview.dialogue-with-mugshot{display:flex;align-items:flex-end;gap:.6rem}.dialogue-with-mugshot.right{flex-direction:row-reverse}.dialogue-with-mugshot img{width:64px;height:64px;object-fit:contain;image-rendering:pixelated;flex:none}.dialogue-with-mugshot div{min-width:0;flex:1;overflow-wrap:anywhere}
+
+/* The reviewed native source portrait uses the 240×160 field, above the
+ * dialogue box. Keep that spatial preview separate from generic scene cards. */
+#sourceNativeMugshot .dialogue-preview{box-sizing:border-box;display:block;position:relative;width:240px;max-width:100%;aspect-ratio:3/2;margin:.6rem auto;background:#e1e8e2;border:1px solid #a0a9a5;border-radius:2px;overflow:hidden;padding:0}
+#sourceNativeMugshot .dialogue-preview img{position:absolute;width:26.6667%;height:40%;top:25%;left:3.3333%;object-fit:contain}
+#sourceNativeMugshot .dialogue-preview.right img{left:auto;right:3.3333%}
+#sourceNativeMugshot .dialogue-preview>div{position:absolute;box-sizing:border-box;left:0;right:0;bottom:0;height:30%;padding:4px 5px;background:#fffdf4;color:#293245;border:3px double #445c7c;font:500 11px/1.25 monospace;white-space:pre-wrap;overflow:auto}

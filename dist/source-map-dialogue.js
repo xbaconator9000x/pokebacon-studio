@@ -1,3 +1,4 @@
+import {readFieldDialogueMetrics,assertFieldDialogueLayout} from './native-dialogue-composer.js';
 import {movementMacroProfile,normalizeMovementStructure} from './source-map-movement-parser.js';
 import {crc32} from './zip.js';
 
@@ -12,7 +13,11 @@ const profiles=[
  {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:11580,crc:0xbbe52848},
  // Reviewed combined-campaign scene structure after the catching tutorial and neighbour-house integration.
  {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:16739,crc:0x2b9e2234},
- {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:49262,crc:0xcd52056}
+ {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:49262,crc:0xcd52056},
+ // Exact post-pasture/catch sequence source: all 99 dialogue labels and
+ // their preprocessed bytes verified against the retained native build.
+ {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:17861,crc:0x50c5f4d8},
+ {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:55052,crc:0x66e6bd37}
 ];
 const profileFor=path=>profiles.find(p=>p.path===path);
 const text=(files,path)=>files.has(path)?dec.decode(files.get(path)):'';
@@ -73,7 +78,7 @@ export function queueSourceDialogueEdit(settings,files,engine,path,label,raw){
  if(!row)throw Error('This native dialogue block is not reviewed.');
  validateDialogueText(raw,text(files,CHARMAP));
  const edits=(settings.sourceDialogueEdits||[]).filter(r=>r.path!==path||r.label!==label);
- if(raw!==row.text)edits.push({path,label,original:row.text,text:raw});
+ if(raw!==row.text){assertFieldDialogueLayout(raw,readFieldDialogueMetrics(files));edits.push({path,label,original:row.text,text:raw});}
  validateSourceDialogueEdits({sourceDialogueEdits:edits});return edits;
 }
 export function applySourceDialogueEdits(original,files,engine,settings){
@@ -89,6 +94,7 @@ export function applySourceDialogueEdits(original,files,engine,settings){
    const r=p.rows.find(x=>x.label===edit.label),now=live.rows.find(x=>x.label===edit.label);
    if(!r||!now||r.text!==edit.original||now.text!==edit.original)throw Error('Original dialogue differs: '+edit.label);
    validateDialogueText(edit.text,text(files,CHARMAP));
+   assertFieldDialogueLayout(edit.text,readFieldDialogueMetrics(files));
    replacements.push({...now,replacement:'\t.string "'+edit.text+'$"\n'});
   }
   let updated=text(files,p.path);
