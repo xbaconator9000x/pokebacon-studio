@@ -241,9 +241,20 @@ Looking right and behaving right are separate. A tree can look fine and still le
 _Capture: Studio v4.74.6 · refreshed manual capture_
 
 
+### Raised path example: keep the movement planes separate
+
+Lower path · elevation 3, collision 0 for the walkable ground. Upper path · elevation 4, collision 0 for the walkable deck. These are example plane IDs, not universal bridge values.
+
+Stairs or ramp transition · elevation 0 allows the movement plane to change. A compatible shared crossing · elevation 15 preserves the player’s previous plane; entering underneath does not allow the player to leave on the upper path. Match the adjoining tiles and block unintended routes.
+
+Use the native bridge behaviour and background priority appropriate to the actual source engine: the deck must appear in front when you are below it and behind the player when you are on it. Native priority alone is not movement; elevation alone is not drawing. This is how the native rules are intended to work, not a verified universal new-bridge authoring workflow in Studio. Test both directions, transitions and the actual rebuilt game. For further reference: Porymap collision documentation (https://huderlem.github.io/porymap/manual/editing-map-collisions.html).
+
+
 > Imported ROM maps keep their own layers and movement data. If a layout cannot be decoded safely, Studio shows it as a planning map instead of flattening it.
 >
-> Check collision with the playtester before exporting.
+> For a tree canopy, choose Walk behind and keep Native collision at 0 (passable), Elevation on the same walking plane as the adjacent ground (often 3), and Native behaviour at 0 for ordinary terrain. Native priority Normal · middle + top describes the source background order, not the walking plane. Under Visual layers, Ground stays below the player; set the canopy’s detail or overhead artwork to Foreground to draw above the player. Leave the trunk blocked. Changing the walking rule alone does not change the artwork.
+>
+> Check collision with the playtester before exporting. A map-only project is an editable design, not proof of native ROM changes.
 
 ## Paint, erase and pick from a specific layer
 <a id="edit-map-layers"></a>
@@ -2028,7 +2039,7 @@ _Capture: Studio v4.80.0 · unreleased R185 berry garden tool proof; actual phon
 
 > This is not a generic binary-ROM berry editor. Studio refuses unsupported source signatures, shared layout conflicts, occupied tiles, reused tree IDs and initialization flags. It does not expand the native save structure.
 >
-> In the reviewed native proof, all four trees began mature on a fresh New Game and gave 5 Oran, 6 Cheri, 6 Pecha and 6 Chesto berries in the tested ordinary save. They all replanted and preserved growth and bag counts through Save and cold Continue. The actual phone source export matched the twelve compiled source inputs byte-for-byte. The integrated R194 source export pipeline also matches those same inputs exactly; the guide screenshot is from the original R185 mobile witness.
+> In the reviewed native proof, all four trees began mature on a fresh New Game and gave 5 Oran, 6 Cheri, 6 Pecha and 6 Chesto berries in the tested ordinary save. They all replanted and preserved growth and bag counts through Save and cold Continue. The actual phone source export matched the twelve compiled source inputs byte-for-byte. The integrated R194 source export pipeline and a fresh controlled actual mobile attachment, queue and export also match those same twelve inputs exactly; the guide screenshot is from the original R185 mobile witness.
 
 ## Match ground under decorations and make a two-tile side mat
 <a id="source-native-ground-mat"></a>
