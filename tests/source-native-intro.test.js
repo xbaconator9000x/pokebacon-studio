@@ -71,3 +71,10 @@ test('native title descent cue and distinct declared WAV are bounded, no concurr
  x=structuredClone(m);x.titleCue.slot='MUS_TITLE';assert.throws(()=>nativeIntroFromFiles(bad(x),5),/Invalid title music cue/);
  assert.throws(()=>validateNativeIntroMusic(new Map(),'pokeemerald',{nativeIntro:{titleCue:{frame:2,slot:'MUS_HG_TITLE'}}}),/compatible title graphics pack/);
 });
+
+test('pre-title voice/effects must finish before title music; older post-title cue still allowed',async()=>{
+ const {writeWAV}=await import('../dist/pcm-sample.js');
+ const m=structuredClone(manifest);m.frames=Array.from({length:20},()=>structuredClone(manifest.frames[0]));m.musicCue={frame:0,slot:'MUS_HG_INTRO'};m.titleCue={frame:15,slot:'MUS_HG_TITLE'};m.voiceCue={frame:3,file:'voice.wav'};
+ const f=fixture(m);f.set('voice.wav',writeWAV({rate:10512,pcm:new Uint8Array(5000)}));assert.equal(nativeIntroFromFiles(f,20).voiceCue.frame,3);
+ m.titleCue.frame=12;const bad=fixture(m);bad.set('voice.wav',f.get('voice.wav'));assert.throws(()=>nativeIntroFromFiles(bad,20),/non-overlap/);
+});

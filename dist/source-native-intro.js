@@ -69,7 +69,7 @@ function validate(p){
  if(p.musicCue!==undefined&&(!p.musicCue||!Object.keys(p.musicCue).every(k=>['frame','slot'].includes(k))||!fit(p.musicCue.frame,0,p.frames.length-1)||p.musicCue.slot!=='MUS_HG_INTRO'))throw Error('Invalid opening music cue; choose the reviewed native opening slot.');
  if(p.logoCue!==undefined&&(!p.logoCue||!Object.keys(p.logoCue).every(k=>['frame','slot'].includes(k))||!fit(p.logoCue.frame,0,p.frames.length-1)||p.logoCue.slot!=='MUS_RG_GAME_FREAK'||(p.musicCue&&p.logoCue.frame>=p.musicCue.frame)))throw Error('Invalid logo music cue.');
  if(p.titleCue!==undefined&&(!p.titleCue||!Object.keys(p.titleCue).every(k=>['frame','slot'].includes(k))||!fit(p.titleCue.frame,0,p.frames.length-1)||p.titleCue.slot!=='MUS_HG_TITLE'||!p.musicCue||p.titleCue.frame<=p.musicCue.frame))throw Error('Title music cue requires the reviewed title slot after opening music.');
- if(p.voiceCue!==undefined){const v=p.voiceCue;if(!v||!Object.keys(v).every(k=>['frame','rate','pcm'].includes(k))||!fit(v.frame,0,p.frames.length-1)||v.rate!==10512||!p.titleCue||v.frame<=p.titleCue.frame||p.cue||bytes(v.pcm).length>31536)throw Error('Distinct badge voice requires a bounded mono PCM sample after title music and no concurrent species cry.');}
+ if(p.voiceCue!==undefined){const v=p.voiceCue;if(!v||!Object.keys(v).every(k=>['frame','rate','pcm'].includes(k))||!fit(v.frame,0,p.frames.length-1)||v.rate!==10512||!p.titleCue||v.frame===p.titleCue.frame||p.cue||bytes(v.pcm).length>31536||(v.frame<p.titleCue.frame&&v.frame+Math.ceil(bytes(v.pcm).length*20/v.rate)+1>p.titleCue.frame))throw Error('Distinct voice/effects require bounded mono PCM, non-overlap before title music, or a cue after title music, and no concurrent species cry.');}
 
  const assets=new Map();let total=0;
  for(const a of p.assets){
@@ -216,7 +216,7 @@ static void PBV2VoiceStop(void)
 }
 static void PBV2VoiceStart(void)
 {
-    m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 32);
+    ${voiceCue.frame<titleCue.frame?'':'m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 32);'}
     SetPokemonCryVolume(CRY_VOLUME);
     SetPokemonCryPanpot(0);
     SetPokemonCryPitch(15360);
@@ -307,12 +307,12 @@ static void PBV2Main(void)
         sPBV2MusicStarted = TRUE;${logoCue?'\n        if (sPBV2LogoStarted) m4aSongNumStop(MUS_RG_GAME_FREAK, FALSE);':''}
         m4aSongNumStart(MUS_HG_INTRO, FALSE);
     }
-    `:''}${titleCue?`if (!sPBV2TitleStarted && sPBV2Displayed >= ${titleCue.frame} && !(gMPlayInfo_BGM.status & MUSICPLAYER_STATUS_TRACK))
+    `:''}${titleCue?`if (!sPBV2TitleStarted && sPBV2Displayed >= ${titleCue.frame} && !(gMPlayInfo_BGM.status & MUSICPLAYER_STATUS_TRACK)${voiceCue&&voiceCue.frame<titleCue.frame?' && !sPBV2VoicePlayer':''})
     {
         sPBV2TitleStarted = TRUE;
         m4aSongNumStart(MUS_HG_TITLE, FALSE);
     }
-    `:''}${voiceCue?`if (!sPBV2VoiceStarted && sPBV2Displayed == ${voiceCue.frame} && sPBV2TitleStarted)
+    `:''}${voiceCue?`if (!sPBV2VoiceStarted && sPBV2Displayed == ${voiceCue.frame} ${voiceCue.frame<titleCue.frame?' && !(gMPlayInfo_BGM.status & MUSICPLAYER_STATUS_TRACK)':' && sPBV2TitleStarted'})
     {
         sPBV2VoiceStarted = TRUE;
         PBV2VoiceStart();

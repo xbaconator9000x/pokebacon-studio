@@ -2618,6 +2618,11 @@ _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic 
 _Capture: Studio v4.80.0 · unreleased R193 distinct voice and title cue update; actual phone-size synthetic exercise_
 
 
+### Optional pre-title effect (v4.80.0 unreleased R199)
+
+10. If a separate voice or effect belongs before the title music, choose a voiceCue frame after the opening song has finished, leave enough time for the entire WAV plus one storyboard frame before titleCue, and keep the same mono 10512 Hz limit. The storyboard runs at 20 frames per second. Studio refuses timing that overlaps the declared title cue. The native runtime does not start a pre-title voice while the opening song is still active; check the actual track end and play the rebuilt sequence. The old post-title voice option still ducks the title music.
+
+
 > Keep your original source and save backups. Use the separate native title tool to customise the interactive title. This is an animation storyboard, not an audio editor.
 
 ## Changing the native title screen
@@ -2667,6 +2672,11 @@ _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic 
 *The blink times are shown in seconds, and Studio confirms that an existing title cry will lower the music.*
 
 _Capture: Studio v4.80.0 · unreleased R192 title controls; actual phone-size synthetic exercise_
+
+
+### Make a seamless title transition (v4.80.0 unreleased R199)
+
+8. When the opening storyboard ends on the same visual frame as the interactive title, version 2 Title.json can also contain seamless:true with carryTitleMusic:true. This removes the title’s redundant white fade; it does not change the Start confirmation or add music. The title still uses its own supplied graphics. Only enable this when you have matched the final storyboard and title artwork; otherwise keep the normal fade. After import, Features lists Seamless title · no entry white fade. Rebuild and check both normal playback and early skip.
 
 
 > The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.

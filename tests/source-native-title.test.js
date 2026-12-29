@@ -107,3 +107,7 @@ test('title song continuation requires explicit v2 carry flag',()=>{
 test('earlier separate native title PCM start remains accepted and never silently combines with carry',()=>{
  const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,musicPCM:true})));const p=nativeTitleFromFiles(f);assert.equal(p.musicPCM,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:true}}),/cannot combine/);
 });
+
+test('seamless native title is explicit and requires reviewed title music carry',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,carryTitleMusic:true,seamless:true})));const p=nativeTitleFromFiles(f);assert.equal(p.seamless,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:undefined}}),/Seamless title/);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,seamless:false}}),/Seamless title/);assert.match(readFileSync(new URL('../dist/source-ui.js',import.meta.url),'utf8'),/s.nativeTitle\?s.nativeTitle.seamless:nativeTitle.titleSeamless/);
+});
