@@ -48,6 +48,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Making the regional Pokédex follow the current region](#yellow-regional-dex)
+  - [Make the summary number match your regional Pokédex](#yellow-regional-summary)
   - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
@@ -2162,6 +2163,56 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R173 Yellow source, actua
 > This setting is only for the HGSS Pokédex UI. Other systems such as the professor's Dex rating, trade restrictions and critical captures still use the native rules. National mode is separate and the existing flags remain unchanged.
 >
 > Keep a backup of the original source and the editable project. An exported source ZIP has a new attachment identity; to return to the original setting, uncheck it or undo before exporting. The exact reviewed source can also be reimported and switched off.
+
+## Make the summary number match your regional Pokédex
+<a id="yellow-regional-summary"></a>
+
+If you’re making a hack that spans several regions, check what the number on the Pokémon summary screen says. Our regional Dex correctly listed Pikachu at #026 in Kanto, but the summary still used Johto’s #022. This is a separate bit of game UI.
+
+
+### Enable the two compatible displays
+
+1. Open Engine & source, attach your reviewed Heart & Soul source ZIP and open Features. Search for Regional Pokédex follows the map. Make sure it is enabled. If you imported the updated source from the previous chapter, it should already be ticked.
+2. Search for Pokémon summary number follows the map and tick the box. This does not change your Pokémon’s identity, the available species, or the Seen and Caught flags. If you disable the regional Dex option, disable this one too.
+
+![Find the summary setting](../../dist/manual-img/yellow-regional-summary-01-imported.png)
+*The imported source already has the regional Pokédex setting enabled. The summary option is separate.*
+
+_Capture: Studio v4.79.3 · R175 summary number development draft, actual phone-size Yellow source_
+
+![Enable matching numbers](../../dist/manual-img/yellow-regional-summary-02-queued.png)
+*Tick Pokémon summary number follows the map.*
+
+_Capture: Studio v4.79.3 · R175 summary number development draft, actual phone-size Yellow source_
+
+
+### Review the change before rebuilding
+
+3. Open Review & build. If this was your only change since importing the updated regional Dex source, you should see just src/pokemon_summary_screen.c in the list. Export the source ZIP and rebuild using your project’s correct target.
+4. Open a Pokémon’s summary and compare the number to its entry in the regional Pokédex. Pokémon outside this region’s Dex keep the original question marks. Eggs and National mode retain the original behaviour. Test this in the actual game before publishing. The mobile export and isolated ARM compilation passed.
+
+![Review your source change](../../dist/manual-img/yellow-regional-summary-03-review.png)
+*Only the summary screen source file changes when the regional Dex option was already enabled.*
+
+_Capture: Studio v4.79.3 · R175 summary number development draft, actual phone-size Yellow source_
+
+
+### Compare both screens in-game
+
+5. On our genuine Pewter Center save, I compared Pikachu and Caterpie across both screens. Pikachu displayed No026 and Caterpie No010 on both screens, with the original party, bag, Seen and Own totals and progression flags unchanged. This is actual Kanto gameplay; Johto, Hoenn and National-mode logic passed compiled tests, but still need separate native gameplay checks.
+
+![Pikachu’s summary number](../../dist/manual-img/yellow-regional-summary-native-pikachu.png)
+*Actual R175 native summary in Pewter, Pikachu No026.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R175 Yellow source, actual LCD_
+
+![Matching Kanto Pokédex entry](../../dist/manual-img/yellow-regional-summary-native-dex.png)
+*The same Pikachu has #026 in the native Kanto regional Dex.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R175 Yellow source, actual LCD_
+
+
+> These settings change visual Dex information, not the capture rules, Pokédex flags, evolution conditions or the professor’s original rating. Keep your original source and save backups.
 
 ## Building a Pokémon pasture beside Oak’s Lab
 <a id="yellow-oaks-pasture"></a>

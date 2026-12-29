@@ -61,3 +61,31 @@ test('source feature included in offline core and applied by real feature workfl
  assert.match(source,/applyRegionalDexOption\(applySourceGameplayOptions/);
  assert.match(source,/!isRegionalDexOption\(r\.id\)/);
 });
+
+test('summary UI transformation is scoped to the portrait number and reverses exactly',async()=>{
+ const {regionalSummaryPatchEdits,transformRegionalSummaryText}=await import('../dist/source-regional-dex.js');
+ const anchors=regionalSummaryPatchEdits();let input=anchors.map(([a])=>a).join('\n');
+ const output=transformRegionalSummaryText(input,true);
+ assert.equal(transformRegionalSummaryText(output,false),input);
+ assert.match(output,/if \(!IS_HNS \|\| IsNationalPokedexEnabled\(\)\)/);
+ assert.match(output,/return SpeciesToPokedexNum\(species\)/);
+ assert.match(output,/SpeciesToNationalPokedexNum\(species\)/);
+ for(const region of ['KANTO','HOENN','JOHTO'])assert.match(output,new RegExp(region+'_DEX_COUNT - 1'));
+ assert.match(output,/return number <= limit \? number : 0/);
+ assert.equal(count(output,'GetDisplayedSummaryDexNumber(summary->species)'),1);
+ assert.throws(()=>transformRegionalSummaryText(input.replace(anchors[0][0],'other include'),true),/anchors changed/);
+ assert.throws(()=>transformRegionalSummaryText(input+'\n'+anchors[0][0],true),/anchors changed/);
+ assert.throws(()=>transformRegionalSummaryText(input,false),/anchors changed/);
+});
+
+test('summary option is explicitly recognized and fails closed without reviewed source',()=>{
+ const sid='src/pokemon_summary_screen.c::POKEBACON_MAP_SUMMARY_DEX_UI';
+ assert(isRegionalDexOption(sid));
+ const files=new Map([['src/pokemon_summary_screen.c',sourceBytes('not a reviewed source')]]);
+ assert.deepEqual(regionalDexOptions(files,'pokeemerald'),[]);
+ assert.equal(applyRegionalDexOption(files,'pokeemerald',{}),files);
+ assert.throws(()=>applyRegionalDexOption(files,'pokeemerald',{[sid]:true}),/reviewed/);
+ assert.throws(()=>applyRegionalDexOption(files,'pokeemerald',{[sid]:1}),/Invalid/);
+ const source=readFileSync(new URL('../dist/source-features.js',import.meta.url),'utf8');
+ assert.match(source,/POKEBACON_MAP_SUMMARY_DEX_UI:\['POKEBACON_MAP_REGIONAL_DEX_UI'\]/);
+});

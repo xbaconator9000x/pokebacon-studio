@@ -5,6 +5,26 @@ import {crc32} from './zip.js';
 const PATH='src/pokedex_plus_hgss.c';
 const ID=PATH+'::POKEBACON_MAP_REGIONAL_DEX_UI';
 const BASE=0x738de29b, ENABLED=0x5a61923a;
+const SUMMARY_PATH='src/pokemon_summary_screen.c';
+const SUMMARY_ID=SUMMARY_PATH+'::POKEBACON_MAP_SUMMARY_DEX_UI';
+const SUMMARY_BASE=0xa19beb9b, SUMMARY_ENABLED=0xfc769e9a;
+const summaryEdits=[
+ [
+  "#include \"region_map.h\"",
+  "#include \"region_map.h\"\n#include \"regions.h\"",
+  1
+ ],
+ [
+  "static void PrintNotEggInfo(void)\n{",
+  "// PokeBacon: only the visible regional portrait number follows the map.\n// National-mode numbering, egg display, capture and save semantics are native.\nstatic u16 GetDisplayedSummaryDexNumber(u16 species)\n{\n    if (!IS_HNS || IsNationalPokedexEnabled())\n        return SpeciesToPokedexNum(species);\n\n    enum NationalDexOrder national = SpeciesToNationalPokedexNum(species);\n    u32 number, limit;\n    if (!national || national > NATIONAL_DEX_COUNT)\n        return 0;\n    switch (GetCurrentRegion())\n    {\n    case REGION_KANTO:\n        number = NationalToKantoOrder(national);\n        limit = KANTO_DEX_COUNT - 1;\n        break;\n    case REGION_HOENN:\n        number = NationalToHoennOrder(national);\n        limit = HOENN_DEX_COUNT - 1;\n        break;\n    default: // Johto fallback, matching the reviewed regional Pok\u00e9dex UI.\n        number = NationalToJohtoOrder(national);\n        limit = JOHTO_DEX_COUNT - 1;\n        break;\n    }\n    return number <= limit ? number : 0;\n}\n\nstatic void PrintNotEggInfo(void)\n{",
+  1
+ ],
+ [
+  "u16 dexNum = SpeciesToPokedexNum(summary->species);",
+  "u16 dexNum = GetDisplayedSummaryDexNumber(summary->species);",
+  1
+ ]
+];
 const EXPECTED={
  'include/regions.h':{GetCurrentRegion:0x244724db,GetRegionForSectionId:0x911ec3c9},
  'src/pokemon.c':{NationalToKantoOrder:0xdfec9978,NationalToHoennOrder:0xc1428d24,NationalToJohtoOrder:0xe970a654,KantoToNationalOrder:0x966ffef2,HoennToNationalOrder:0x885d5cdf,JohtoToNationalOrder:0xa7b47c93,NationalToRegionalOrder:0x45bf94d2,NationalToObtainableOrder:0xedcc2ff2},
@@ -172,23 +192,67 @@ function readProfile(files,engine){
  try{if(fingerprint(transformRegionalDexText(code,!value))!==(value?BASE:ENABLED))return null;}catch{return null;}
  return {original,code,value};
 }
+export const regionalSummaryPatchEdits=()=>summaryEdits.map(e=>[...e]);
+export function transformRegionalSummaryText(code,enabled){
+ const list=enabled?summaryEdits:summaryEdits.slice().reverse();
+ for(const [old,next,count] of list){
+  const a=enabled?old:next,b=enabled?next:old;
+  if(code.split(a).length!==count+1)throw Error('The reviewed summary source anchors changed.');
+  code=code.replaceAll(a,()=>b);
+ }
+ return code;
+}
+function readSummaryProfile(files,engine,dex){
+ if(!dex||!files.has(SUMMARY_PATH))return null;
+ // The global helpers remain native, but verify the exact semantics that
+ // this UI delegates in National mode and species-to-national conversion.
+ const pokemon=text(files,'src/pokemon.c');
+ for(const [name,hash] of Object.entries({SpeciesToPokedexNum:0xc013640c,SpeciesToNationalPokedexNum:0x40ca03c9})){
+  const matches=[...pokemon.matchAll(new RegExp('^[^\\n]+\\b'+name+'\\([^\\n]*\\)\\n\\{[\\s\\S]*?^\\}','gm'))];
+  if(matches.length!==1||fingerprint(matches[0][0])!==hash)return null;
+ }
+ const original=sourceText(files.get(SUMMARY_PATH)),code=normalized(original),hash=fingerprint(code);
+ if(hash!==SUMMARY_BASE&&hash!==SUMMARY_ENABLED)return null;
+ const value=hash===SUMMARY_ENABLED;
+ try{if(fingerprint(transformRegionalSummaryText(code,!value))!==(value?SUMMARY_BASE:SUMMARY_ENABLED))return null;}catch{return null;}
+ return {original,code,value};
+}
 export function regionalDexOptions(files,engine){
  const a=readProfile(files,engine);
- return a?[{id:ID,path:PATH,name:'POKEBACON_MAP_REGIONAL_DEX_UI',label:'Regional Pokédex follows the map',category:'Interface',
+ const rows=a?[{id:ID,path:PATH,name:'POKEBACON_MAP_REGIONAL_DEX_UI',label:'Regional Pokédex follows the map',category:'Interface',
  description:'HGSS Pokédex UI only. Uses the current map’s Kanto, Johto or Hoenn roster. National mode unchanged.',
  details:'Reviewed Heart & Soul source profile. Regional list, numbering, seen/owned totals, sorting, search and heading follow the current map. Regions without their own table use Johto. Cross-evolutions, professor ratings, trades, capture rules and save flags stay unchanged. Rebuild to apply.',
  type:'boolean',value:a.value,locked:false}]:[];
+ const summary=readSummaryProfile(files,engine,a);
+ if(summary) rows.push({id:SUMMARY_ID,path:SUMMARY_PATH,name:'POKEBACON_MAP_SUMMARY_DEX_UI',label:'Pokémon summary number follows the map',category:'Interface',
+ description:'Matches the map-aware regional Pokédex number; requires Regional Pokédex follows the map.',
+ details:'Reviewed Heart & Soul summary UI only. Kanto, Johto and Hoenn use their existing regional order, with Johto fallback. A species absent from the local roster displays the native question marks. National mode and eggs remain unchanged; rebuild to apply.',
+ type:'boolean',value:summary.value,locked:false});
+ return rows;
 }
-export const isRegionalDexOption=id=>id===ID;
+export const isRegionalDexOption=id=>id===ID||id===SUMMARY_ID;
 export function applyRegionalDexOption(files,engine,changes={}){
- if(!Object.hasOwn(changes,ID))return files;
- if(typeof changes[ID]!=='boolean')throw Error('Invalid regional Pokédex setting.');
+ const hasDex=Object.hasOwn(changes,ID),hasSummary=Object.hasOwn(changes,SUMMARY_ID);
+ if(!hasDex&&!hasSummary)return files;
+ if((hasDex&&typeof changes[ID]!=='boolean')||(hasSummary&&typeof changes[SUMMARY_ID]!=='boolean'))throw Error('Invalid regional Pokédex setting.');
  const a=readProfile(files,engine);
  if(!a)throw Error('Regional Pokédex requires the reviewed Heart & Soul HGSS source profile.');
- if(a.value===changes[ID])return files;
- const changed=transformRegionalDexText(a.code,changes[ID]);
- if(fingerprint(changed)!==(changes[ID]?ENABLED:BASE))throw Error('Unexpected regional Pokédex output.');
+ const s=readSummaryProfile(files,engine,a);
+ if(hasSummary&&!s)throw Error('Summary regional numbering requires the reviewed Heart & Soul summary source profile.');
+ if(hasDex&&!changes[ID]&&!s&&text(files,SUMMARY_PATH).includes('GetDisplayedSummaryDexNumber'))throw Error('Disable the map-aware summary feature in its reviewed source before disabling the regional Pokédex.');
+ const dexValue=hasDex?changes[ID]:a.value,summaryValue=hasSummary?changes[SUMMARY_ID]:s?.value;
+ if(summaryValue&&!dexValue)throw Error('Pokémon summary number follows the map requires Regional Pokédex follows the map.');
+ if(a.value===dexValue&&(!s||s.value===summaryValue))return files;
  const out=new Map(files);
- out.set(PATH,sourceBytes(a.original.includes('\r\n')?changed.replaceAll('\n','\r\n'):changed));
+ if(a.value!==dexValue){
+  const changed=transformRegionalDexText(a.code,dexValue);
+  if(fingerprint(changed)!==(dexValue?ENABLED:BASE))throw Error('Unexpected regional Pokédex output.');
+  out.set(PATH,sourceBytes(a.original.includes('\r\n')?changed.replaceAll('\n','\r\n'):changed));
+ }
+ if(s&&s.value!==summaryValue){
+  const changed=transformRegionalSummaryText(s.code,summaryValue);
+  if(fingerprint(changed)!==(summaryValue?SUMMARY_ENABLED:SUMMARY_BASE))throw Error('Unexpected regional summary output.');
+  out.set(SUMMARY_PATH,sourceBytes(s.original.includes('\r\n')?changed.replaceAll('\n','\r\n'):changed));
+ }
  return out;
 }
