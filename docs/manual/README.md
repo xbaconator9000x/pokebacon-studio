@@ -522,7 +522,7 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 ## Draw a character’s dialogue mugshots
 <a id="dialogue-mugshots"></a>
 
-Your character’s dialogue mugshot has a separate sprite page to the trainer battle art. Draw your own expressions, then choose which one appears beside each line of dialogue. This is an editable project and quick-preview feature at the moment; it is not yet supported in a playable ROM.
+Your character’s dialogue mugshot has a separate sprite page to the trainer battle art. Draw your own expressions, then choose which one appears beside each line of dialogue. Use the regular event and scene tools to preview your artwork. For playable source changes, there is also a separate, limited native dialogue tool for two reviewed Heart & Soul-derived campaign dialogue calls.
 
 
 ### Draw the artwork and choose your speaker
@@ -547,7 +547,18 @@ _Capture: Studio v4.80.0 · unreleased mugshot workspace draft, actual phone-siz
 _Capture: Studio v4.80.0 · unreleased mugshot workspace draft, actual phone-size cropped synthetic practice art_
 
 
-> The native engine still needs a reviewed dialogue-mugshot adapter. Studio refuses to compile a playable ROM containing a mugshot action instead of silently dropping it. The existing trainer front and backsprite roles are unchanged.
+### Export reviewed native source dialogue
+
+5. For a supported source project, open Engine & source → Source dialogue. Choose the reviewed map and dialogue call. Expand Speaker mugshot · optional, select the character, expression and side, and queue dialogue. The native option only appears for the two exact reviewed calls.
+6. Open Review & build and export the source ZIP. Rebuild with the correct target and walk through the dialogue in-game. The artwork should appear above the dialogue box and clear after acknowledgement. Keep the original source ZIP and editable Studio project for further edits. If you reattach the generated source, its already-installed mugshot code is preserved, but the original reviewed source is required to change those generated wrappers.
+
+![Preview the native field placement](../../dist/manual-img/source-native-mugshot-practice.png)
+*The practice portrait is shown in the left corner of the 240 × 160 field, above its dialogue box. The actual overworld is omitted.*
+
+_Capture: Studio v4.80.0 · unreleased R187 reviewed native dialogue tool, actual phone-size layout with synthetic practice portrait and text_
+
+
+> Native proof: left and right portraits rendered and cleared in the two reviewed default dialogue calls in the Heart & Soul-derived PikaYellow source. The actual sprite editor export matched all six native-tested source inputs byte-for-byte, including the indexed artwork. Generic scenes, arbitrary call sites, other source versions and raw ROMs still refuse mugshot compilation. Unexpected script interruption has not been separately native-tested. The existing trainer front and backsprite roles are unchanged.
 
 ## Game maker
 <a id="game-maker"></a>
