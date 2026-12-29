@@ -49,6 +49,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
   - [Make an existing door work as a side exit](#source-side-warp)
   - [Plant a native berry garden](#source-native-berry-garden)
+  - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
   - [Match ground under decorations and make a two-tile side mat](#source-native-ground-mat)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
@@ -2050,6 +2051,29 @@ _Capture: Studio v4.80.0 · unreleased R185 berry garden tool proof; actual phon
 > This is not a generic binary-ROM berry editor. Studio refuses unsupported source signatures, shared layout conflicts, occupied tiles, reused tree IDs and initialization flags. It does not expand the native save structure.
 >
 > In the reviewed native proof, all four trees began mature on a fresh New Game and gave 5 Oran, 6 Cheri, 6 Pecha and 6 Chesto berries in the tested ordinary save. They all replanted and preserved growth and bag counts through Save and cold Continue. The actual phone source export matched the twelve compiled source inputs byte-for-byte. The integrated R194 source export pipeline and a fresh controlled actual mobile attachment, queue and export also match those same twelve inputs exactly; the guide screenshot is from the original R185 mobile witness.
+
+## Bring an edited portable map into reviewed source
+<a id="source-reviewed-native-map-conversion"></a>
+
+An editable map JSON is a visual project. Editing it does not automatically change the game’s native art banks, map grid or event bindings. Keep your original artwork and matching source separate.
+
+
+### Keep the portable map and native source separate
+
+1. Open Projects → Import project and choose your editable map JSON. Edit the art, object positions and walking rules as usual. Check each roaming character’s entire movement range, not just its starting tile. Export and keep the edited project JSON.
+2. A separately reviewed native conversion plan translates the visual edits into compatible native tiles, palettes, map cells and event positions. This draft supports only a reviewed early-Kanto Pallet source bank; it cannot convert arbitrary maps or raw ROMs automatically.
+
+
+### Review and export the native conversion (v4.80.0 unreleased R197)
+
+3. Attach the matching source ZIP (including previously exported changes). In Engine & source → Tools → Map event additions, open Import a reviewed native map conversion. Choose the reviewed plan JSON and tap Review and add map conversion.
+4. Review the changed cells and moved characters, tap Queue map additions, then Review & build. Export the source ZIP and rebuild with the correct external source toolchain. Keep the original source and editable project.
+5. Play through the edited map in the rebuilt game. Check the walking rules, character movement, doors, and saved state. Save normally and cold Continue.
+
+
+> Studio checks the original source fingerprints, append-only graphical and metatile data, used palettes, exact event cells and allowed roaming ranges. The art is decoded and reviewed again after reopening before export. A stale or incompatible plan is refused, rather than changing shared original map banks silently.
+>
+> A previously reviewed conversion passed actual phone export and native Save/cold checks; its seven source outputs also match the integrated R197 export model byte-for-byte. The current combined browser cold-export retest remains pending.
 
 ## Match ground under decorations and make a two-tile side mat
 <a id="source-native-ground-mat"></a>
