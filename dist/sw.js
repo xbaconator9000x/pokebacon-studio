@@ -110,3 +110,5 @@ CORE.push('./manual-img/yellow-scene-09-cutscene-sequence.png','./manual-img/yel
 CORE.push('./manual-img/yellow-scene-19-lab-sequence.png','./manual-img/yellow-scene-20-lab-queued.png','./manual-img/yellow-scene-25-pallet-encounter-map.png','./manual-img/yellow-scene-26-rare-pikachu-setup.png','./manual-img/yellow-scene-27-rare-pikachu-queued.png','./manual-img/yellow-scene-28-rare-pikachu-review.png');
 
 CORE.push('./manual-img/yellow-scene-native-cutscene.gif','./manual-img/yellow-scene-native-eevee-interception.gif','./manual-img/yellow-scene-native-pikachu-gift.gif','./manual-img/yellow-scene-native-lab-ready.png','./manual-img/yellow-scene-native-cold-lab.png','./manual-img/yellow-scene-native-eevee-first-battle.png','./manual-img/yellow-scene-native-save-complete.png','./manual-img/yellow-scene-native-intro.png');
+
+CORE.push('./manual-img/opening-8bpp-practice-queued.png','./manual-img/title-8bpp-practice-queued.png','./manual-img/side-warp-practice-select.png','./manual-img/side-warp-practice-queued.png','./manual-img/side-warp-practice-review.png');

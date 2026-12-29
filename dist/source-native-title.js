@@ -85,7 +85,7 @@ export function stripTitleSound(code){
 }
 
 const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
-function bytes(s,len){if(typeof s!=='string'||s.length%2||s.length>32768||!/^([0-9a-f]{2})+$/.test(s)||len!==undefined&&s.length!==len*2)throw Error('Invalid title pack bytes.');return Uint8Array.from(s.match(/../g),x=>parseInt(x,16));}
+function bytes(s,len){if(typeof s!=='string'||s.length%2||s.length>65536||!/^([0-9a-f]{2})+$/.test(s)||len!==undefined&&s.length!==len*2)throw Error('Invalid title pack bytes.');return Uint8Array.from(s.match(/../g),x=>parseInt(x,16));}
 function profile(files,engine){
  if(engine!=='pokeemerald'||!files.has(PATH)||!files.has('include/constants/global.h')||!files.has('Makefile'))return null;
  const flags=sourceText(files.get('include/constants/global.h')).replaceAll('\r\n','\n'),mk=sourceText(files.get('Makefile'));
@@ -111,10 +111,12 @@ function profile(files,engine){
 export const inspectNativeTitle=(files,engine)=>profile(files,engine);
 export function validateNativeTitle(settings){
  const p=settings.nativeTitle;if(p===undefined)return;
- if(!p||p.version!==1||!Object.keys(p).every(k=>['version','label','bg','map','bgPal','objPal','frames'].includes(k))||typeof p.label!=='string'||p.label.length>100||!Array.isArray(p.frames)||p.frames.length!==3)throw Error('Invalid native title pack.');
- const bg=bytes(p.bg),map=bytes(p.map,2048),bgPal=bytes(p.bgPal,32),objPal=bytes(p.objPal,32);if(bg.length%32||bg.length<32||bg.length>16384||bg.slice(0,32).some(Boolean))throw Error('Title BG requires a blank first tile and 1–512 4bpp tiles.');
- for(let i=0;i<map.length;i+=2){const entry=map[i]|(map[i+1]<<8);if(entry>=0x1000||(entry&1023)>=bg.length/32)throw Error('Title tilemap references an unavailable tile or palette bank.');}
- for(const pal of [bgPal,objPal])for(let i=1;i<pal.length;i+=2)if(pal[i]&128)throw Error('Title palettes must contain 16 BGR555 colours.');
+ if(!p||![1,2].includes(p.version)||!Object.keys(p).every(k=>['version','label','bg','map','bgPal','objPal','frames',...(p.version===2?['portraitY']:[])].includes(k))||typeof p.label!=='string'||p.label.length>100||!Array.isArray(p.frames)||p.frames.length!==3)throw Error('Invalid native title pack.');
+ const tileBytes=p.version===2?64:32;
+ if(p.version===2&&(!Number.isInteger(p.portraitY)||p.portraitY<0||p.portraitY>96))throw Error('8bpp title portrait Y must be 0–96.');
+ const bg=bytes(p.bg),map=bytes(p.map,2048),bgPal=bytes(p.bgPal,p.version===2?512:32),objPal=bytes(p.objPal,32);if(bg.length%tileBytes||bg.length<tileBytes||bg.length>tileBytes*512||bg.slice(0,tileBytes).some(Boolean))throw Error('Title BG requires a blank first tile and 1–512 indexed tiles.');
+ for(let i=0;i<map.length;i+=2){const entry=map[i]|(map[i+1]<<8);if(entry>=0x1000||(entry&1023)>=bg.length/tileBytes)throw Error('Title tilemap references an unavailable tile or palette bank.');}
+ for(const pal of [bgPal,objPal])for(let i=1;i<pal.length;i+=2)if(pal[i]&128)throw Error('Title palettes must contain valid BGR555 colours.');
  for(const frame of p.frames){if(!Array.isArray(frame)||frame.length!==6)throw Error('Each title portrait needs six object parts.');frame.forEach((part,i)=>bytes(part,sizes[i]));}
 }
 // Generic canonical pack: Title.4bpp, Title.map, Title.gbapal,
@@ -122,10 +124,13 @@ export function validateNativeTitle(settings){
 // assets may also be imported directly from a layered R16 companion ZIP.
 // No scripts, audio, video or executable content from the archive is used.
 export function nativeTitleFromFiles(entries,label='Title pack'){
- const companion=entries.has('Addon/BG/Title.4bpp');
+ const companion=entries.has('Addon/BG/Title.4bpp'),wide=entries.has('Title.8bpp');
+ if(wide&&(companion||entries.has('Title.4bpp')))throw Error('Choose one title BG format.');
  const get=n=>{const b=entries.get(n);if(!(b instanceof Uint8Array))throw Error('Missing title pack file: '+n);return hex(b);};
  const b=companion?'Addon/BG/':'',root=companion?'R16/':'';
- const p={version:1,label:String(label).slice(0,100),bg:get(b+'Title.4bpp'),map:get(b+'Title.map'),bgPal:get(b+'Title.gbapal'),objPal:get(companion?root+'Pikachu.gbapal':'Portrait.gbapal'),frames:Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>get(companion?root+'Objects/Menu'+f+'-'+i+'.4bpp':'Frame'+f+'-'+i+'.4bpp')))};
+ const metadata=wide?JSON.parse(sourceText(entries.get('Title.json')||new Uint8Array())):null;
+ if(wide&&(!metadata||metadata.version!==2||!Object.keys(metadata).every(k=>['version','portraitY'].includes(k))))throw Error('Invalid 8bpp title manifest.');
+ const p={version:wide?2:1,label:String(label).slice(0,100),...(wide?{portraitY:metadata.portraitY}:{}),bg:get(wide?'Title.8bpp':b+'Title.4bpp'),map:get(b+'Title.map'),bgPal:get(b+'Title.gbapal'),objPal:get(companion?root+'Pikachu.gbapal':'Portrait.gbapal'),frames:Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>get(companion?root+'Objects/Menu'+f+'-'+i+'.4bpp':'Frame'+f+'-'+i+'.4bpp')))};
  validateNativeTitle({nativeTitle:p});return p;
 }
 const array=(name,hexstr)=>'static const u16 '+name+'[] = {\n'+Array.from(bytes(hexstr)).reduce((a,n,i)=>{if(!(i&1))a.push('0x'+hexstr.slice(2*i+2,2*i+4)+hexstr.slice(2*i,2*i+2));return a;},[]).map((n,i)=>n+(i%12===11?',\n':', ')).join('')+'\n};\n';
@@ -141,7 +146,7 @@ static void PBTitleVBlank(void)
 static void PBTitlePose(u32 frame)
 {
     static const u16 x[] = {56, 120, 56, 88, 120, 152};
-    static const u16 y[] = {82, 82, 146, 146, 146, 146};
+    static const u16 y[] = {${p.version===2?[p.portraitY,p.portraitY,...Array(4).fill(p.portraitY+64)].join(', '):'82, 82, 146, 146, 146, 146'}};
     static const u16 tiles[] = {0, 64, 128, 136, 144, 152};
     for (u32 i = 0; i < 6; i++)
     {
@@ -204,7 +209,7 @@ static void PBInitNativeTitle(void)
     SetGpuReg(REG_OFFSET_BLDY, 0);
     SetGpuReg(REG_OFFSET_BG0HOFS, 0);
     SetGpuReg(REG_OFFSET_BG0VOFS, 0);
-    SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(1) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(31) | BGCNT_16COLOR | BGCNT_TXT256x256);
+    SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(1) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(31) | ${p.version===2?'BGCNT_256COLOR':'BGCNT_16COLOR'} | BGCNT_TXT256x256);
     ScanlineEffect_Stop();
     ResetTasks();
     ResetSpriteData();
@@ -217,7 +222,7 @@ static void PBInitNativeTitle(void)
     DmaCopy16(3, sPBTitleFrame0, (void *)OBJ_VRAM0, sizeof(sPBTitleFrame0));
     DmaCopy16(3, sPBTitleFrame1, (void *)(OBJ_VRAM0 + sizeof(sPBTitleFrame0)), sizeof(sPBTitleFrame1));
     DmaCopy16(3, sPBTitleFrame2, (void *)(OBJ_VRAM0 + 2 * sizeof(sPBTitleFrame0)), sizeof(sPBTitleFrame2));
-    LoadPalette(sPBTitleBgPal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+    LoadPalette(sPBTitleBgPal, BG_PLTT_ID(0), ${p.version===2?'sizeof(sPBTitleBgPal)':'PLTT_SIZE_4BPP'});
     LoadPalette(sPBTitleObjPal, OBJ_PLTT_ID(0), PLTT_SIZE_4BPP);
     // Transparent BG tile zero is the white title backdrop.
     const u16 white = RGB_WHITE;
@@ -245,7 +250,9 @@ function importedPack(owned){
   const words=m[1].match(/0x[0-9a-f]{4}/g)||[];
   return words.map(w=>w.slice(4,6)+w.slice(2,4)).join('');
  };
- const p={version:1,label:'Imported title',bg:read('sPBTitleBg'),map:read('sPBTitleMap'),bgPal:read('sPBTitleBgPal'),objPal:read('sPBTitleObjPal'),frames:Array.from({length:3},(_,i)=>{const raw=read('sPBTitleFrame'+i);let at=0;return sizes.map(n=>{const part=raw.slice(at,at+n*2);at+=n*2;return part;});})};
+ const wide=owned.includes('BGCNT_SCREENBASE(31) | BGCNT_256COLOR');
+ const y=wide?owned.match(/static const u16 y\[\] = \{(\d+), /):null;
+ const p={version:wide?2:1,label:'Imported title',...(wide?{portraitY:y?Number(y[1]):-1}:{}),bg:read('sPBTitleBg'),map:read('sPBTitleMap'),bgPal:read('sPBTitleBgPal'),objPal:read('sPBTitleObjPal'),frames:Array.from({length:3},(_,i)=>{const raw=read('sPBTitleFrame'+i);let at=0;return sizes.map(n=>{const part=raw.slice(at,at+n*2);at+=n*2;return part;});})};
  validateNativeTitle({nativeTitle:p}); return p;
 }
 export function applyNativeTitle(original,files,engine,settings){
@@ -277,7 +284,7 @@ function soundApisReviewed(files){
  return true;
 }
 const titleCryLabel=s=>s.slice(8).toLowerCase().replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
-function titleSoundChoices(files,engine){
+export function titleSoundChoices(files,engine){
  const rows=inspectSourceCries(files,engine);if(!rows)return [];
  const bySpecies=new Map(),ambiguous=new Set();
  for(const row of rows)for(const species of row.aliases){
@@ -285,6 +292,14 @@ function titleSoundChoices(files,engine){
   if(bySpecies.has(species))ambiguous.add(species);else bySpecies.set(species,{species,label:titleCryLabel(species),row});
  }
  return [...bySpecies.values()].filter(c=>!ambiguous.has(c.species)).sort((a,b)=>a.label.localeCompare(b.label));
+}
+export function reviewNativeCryCue(files,engine,species){
+ if(!speciesOK(species)||!soundApisReviewed(files))throw Error('Existing cry cue requires the reviewed native sound source.');
+ const choice=titleSoundChoices(files,engine).find(c=>c.species===species);
+ if(!choice)throw Error('Selected existing cry slot is unavailable.');
+ const sample=sourceCrySample(files,choice.row);
+ if(!sample.pcm.length||sample.pcm.length/sample.rate>3)throw Error('Select an existing cry of at most 3 seconds.');
+ return choice;
 }
 export function inspectNativeTitleSound(files,engine){
  const p=profile(files,engine);if(!p||!soundApisReviewed(files))return null;

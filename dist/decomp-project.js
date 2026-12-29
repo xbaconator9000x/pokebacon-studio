@@ -1159,6 +1159,56 @@ function sourceVariantCandidate(files,name,id,change){
  if(b.count>=b.capacity)mapError('No unused end-of-bank space for a new tile.');
  return {id:b.offset+b.count,edit:{name,id,...change,newId:b.offset+b.count,label:b.label,tilePath:b.tilePath,attrPath:b.attrPath,tilesCrc:crc32(b.tiles),attrsCrc:crc32(b.attributes)}};
 }
+// Paired horizontal native warp thresholds: binding and art without changing
+// event IDs, routing, collision, elevation, border or existing bank records.
+export function applySourceDirectionalWarpPair(files,pair){
+ const index=sourceMapIndex(files),ends=[pair.east,pair.west],info=[];
+ if(!ends.every(e=>e&&pathName(e.map)&&int(e.index,0,254))||ends[0].map===ends[1].map)mapError('Choose two existing directional warp events on different maps.');
+ for(let i=0;i<2;i++){
+  const e=ends[i],m=readCanonicalMap(files,e.map,index),w=m.doc.parsed.warp_events?.[e.index],cat=sourceMapWalkingCatalogue(files,e.map);
+  if(!w||!int(w.x,0,m.width-1)||!int(w.y,0,m.height-1)||!int(w.elevation,0,15)||m.owners.length!==1||m.doc.parsed.shared_events_map||m.doc.parsed.shared_scripts_map)mapError('Choose an independently owned ordinary native warp.');
+  const at=w.y*m.width+w.x,b=m.blocks[at],id=blockMetatile(b),r=cat.get(id),dir=i?-1:1,behavior=i?0x63:0x62;
+  if(!r||r.behavior!==0||blockCollision(b)!==0||!(w.elevation===0||w.elevation===blockElevation(b)))mapError('Directional warp needs an ordinary walkable threshold at the event elevation.');
+  const ahead=w.x+dir,behind=w.x-dir;
+  if(ahead>=0&&ahead<m.width&&blockCollision(m.blocks[w.y*m.width+ahead])===0)mapError('Directional warp must face a blocked wall or its map edge.');
+  if(behind<0||behind>=m.width||blockCollision(m.blocks[w.y*m.width+behind])!==0||blockElevation(m.blocks[w.y*m.width+behind])!==blockElevation(b))mapError('Directional warp requires an open same-elevation approach.');
+  const events=m.doc.parsed;
+  const close=q=>q.y===w.y&&(q.x===w.x||q.x===behind);
+  if((events.warp_events||[]).filter(q=>close(q)).length!==1||['coord_events','object_events','bg_events'].some(k=>(events[k]||[]).some(close)))mapError('Another event occupies the selected warp or its approach.');
+  if((events.object_events||[]).some(q=>typeof q.movement_type==='string'&&q.movement_type.includes('WANDER')&&Math.abs(w.y-q.y)<=Number(q.movement_range_y||0)&&[w.x,behind].some(x=>Math.abs(x-q.x)<=Number(q.movement_range_x||0))))mapError('A roaming NPC can occupy the directional warp or its approach.');
+  for(const path of [index.paths.maps+'/'+e.map+'/scripts.inc','data/pikayellow/maps/'+e.map+'/scripts.inc']){
+    const script=files.get(path);if(script&&new RegExp('^\\s*setmetatile\\s+'+w.x+'\\s*,\\s*'+w.y+'\\s*,','m').test(dec.decode(script)))mapError('A scripted tile mutation owns this threshold.');
+  }
+  const layout=index.layouts.get(m.layout),defs=fileText(files,index.paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),mixed=mixedBankVariant(defs);
+  const cross=mixed==='hns-emerald'&&layout.layout_version==='frlg'&&m.secondaryTileset!=='gTileset_Lab_Frlg';
+  const bank=sourceLayerBank(files,e.map,id,cross),a=new DataView(bank.attributes.buffer,bank.attributes.byteOffset,bank.attributes.byteLength),local=id-bank.offset,raw=bank.width===4?a.getUint32(local*4,true):a.getUint16(local*2,true),mask=bank.width===4?0x1ff:0xff;
+  const declared=bank.width===4?fileText(files,'include/constants/metatile_behaviors_frlg.h'):fileText(files,'include/constants/metatile_behaviors.h'),name=i?'WEST':'EAST';
+  if(bank.width===4&&!new RegExp('^\\s*#define\\s+MB_FRLG_'+name+'_ARROW_WARP\\s+0x'+behavior.toString(16)+'\\b','im').test(declared)||bank.width===2&&!nativeBehaviorLabels(files,index.paths,'RSE ').some(v=>v.value===behavior&&v.name==='MB_'+name+'_ARROW_WARP'))mapError('Directional warp behavior is not declared for this native profile.');
+  const art=bank.tiles.slice(local*16,local*16+16);
+  if(e.matCap!==undefined){
+   if(!int(e.matCap,bank.offset,bank.offset+bank.count-1)||cat.get(e.matCap)?.behavior!==0x65)mapError('Choose a native south mat cap from the same metatile bank.');
+   const cap=new DataView(bank.tiles.buffer,bank.tiles.byteOffset+(e.matCap-bank.offset)*16,16),overlay=new DataView(art.buffer,art.byteOffset,16);
+   if(cap.getUint16(8,true)!==0||cap.getUint16(12,true)!==0||!cap.getUint16(10,true)||!cap.getUint16(14,true)||[8,10,12,14].some(o=>overlay.getUint16(o,true)!==0))mapError('Choose a left mat cap and an undecorated ordinary floor.');
+   const top=cap.getUint16(10,true);overlay.setUint16(i?8:10,i?top^0x400:top,true);overlay.setUint16(i?12:14,(i?top^0x400:top)^0x800,true);
+  }
+  // Mat is a floor decoration, not an occluding wall. Native covered layer puts its red overlay on BG2, below walking sprites.
+  const layerMask=bank.width===4?0x60000000:0xf000,layerShift=bank.width===4?29:12;
+  const after=((raw&~(mask|(e.matCap!==undefined?layerMask:0)))|behavior|(e.matCap!==undefined?1<<layerShift:0))>>>0;let slot=-1;
+  for(let j=0;j<bank.count;j++)if((bank.width===4?a.getUint32(j*4,true):a.getUint16(j*2,true))===after&&sameArray(bank.tiles.subarray(j*16,j*16+16),art)){slot=j;break;}
+  if(slot===-1&&bank.count>=bank.capacity)mapError('No unused end-of-bank space for a directional threshold.');
+  info.push({e,m,w,at,b,bank,art,after,slot});
+ }
+ const [x,y]=info;
+ if(x.w.dest_map!==y.m.id||String(x.w.dest_warp_id)!==String(y.e.index)||y.w.dest_map!==x.m.id||String(y.w.dest_warp_id)!==String(x.e.index))mapError('Both selected native warp events must be exact reciprocal destinations.');
+ if(x.bank.tilePath===y.bank.tilePath||x.bank.attrPath===y.bank.attrPath)mapError('Shared endpoint banks must be reviewed separately.');
+ const next=new Map(files);
+ for(const {m,at,b,bank,art,after,slot} of info){
+  const id=bank.offset+(slot<0?bank.count:slot);
+  if(slot<0){const tiles=new Uint8Array(bank.tiles.length+16),attrs=new Uint8Array(bank.attributes.length+bank.width),v=new DataView(attrs.buffer);tiles.set(bank.tiles);tiles.set(art,bank.tiles.length);attrs.set(bank.attributes);if(bank.width===4)v.setUint32(bank.attributes.length,after,true);else v.setUint16(bank.attributes.length,after,true);next.set(bank.tilePath,tiles);next.set(bank.attrPath,attrs);}
+  const blocks=m.blocks.slice();blocks[at]=(b&0xfc00)|id;next.set(m.blockdata,writeLayoutBlocks(files,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));
+ }
+ return next;
+}
 export function sourceLayerCloneCandidate(files,name,id,layer){
  if(!pathName(name)||!int(id,0,1023)||!int(layer,0,2))mapError('Choose a native tile and supported drawing layer.');
  return sourceVariantCandidate(files,name,id,{layer});

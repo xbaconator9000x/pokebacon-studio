@@ -59,3 +59,12 @@ test('title cry UI and source export reuse existing WAV after cry edits',()=>{
  const ui=readFileSync(new URL('../dist/source-ui.js',import.meta.url),'utf8');
  assert.match(ui,/sourceNativeTitleSoundQueue/);assert.match(ui,/sourceNativeTitleSoundReset/);
 });
+
+test('8bpp title keeps 256-color background separate from four-bit portrait and bounds placement',()=>{
+ const r=files();r.delete('Title.4bpp');r.set('Title.8bpp',new Uint8Array(128));r.set('Title.gbapal',new Uint8Array(512));r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90})));
+ r.get('Title.8bpp')[64]=199;r.get('Title.map')[0]=1;
+ const p=nativeTitleFromFiles(r);assert.equal(p.version,2);assert.equal(p.portraitY,90);assert.equal(p.bgPal.length,1024);
+ r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:97})));assert.throws(()=>nativeTitleFromFiles(r),/portrait Y/);
+ r.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90})));r.get('Title.gbapal')[399]=128;assert.throws(()=>nativeTitleFromFiles(r),/BGR555/);
+ r.get('Title.gbapal')[399]=0;r.set('Title.4bpp',new Uint8Array(32));assert.throws(()=>nativeTitleFromFiles(r),/one title BG/);
+});

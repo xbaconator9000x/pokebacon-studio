@@ -44,6 +44,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: refine both sides of Oak’s cutscene](#yellow-oak-facing)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
+  - [Make an existing door work as a side exit](#source-side-warp)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
@@ -1834,6 +1835,48 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 >
 > The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
 
+## Make an existing door work as a side exit
+<a id="source-side-warp"></a>
+
+If you want to walk out of the side of a building, moving the existing warp alone isn’t enough. The tile needs the correct direction, and you need to make sure the return path actually works.
+
+
+### Prepare and find the direction tool
+
+1. Open Engine & source and attach the reviewed source ZIP. In Source maps, choose the existing warp event on each map and move it to the side threshold. Keep each original destination and warp index. Check the path is clear and the approach tile is at the same elevation, then queue the maps.
+2. Open Tools → Map event additions → East / west side exit pair. Choose the east-facing map and existing warp index, then choose the west-facing map and its existing index. The pair has to be reciprocal.
+
+![Find the side exit tool](../../dist/manual-img/side-warp-practice-select.png)
+*In Map event additions, open East / west side exit pair.*
+
+_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+
+
+### Specify the two ends and queue them
+
+3. If you want a visible mat, enter the native metatile ID of a matching left cap from a south-facing mat in the same bank. In this practice source I used ID 641. Leave the other cap empty to keep its existing art. The app makes a separate metatile rather than changing the original wherever it is used.
+4. Tap Add directional warp rule and Queue map additions. Open Review & build and check the map grid and bank changes. Export the source ZIP and rebuild using the correct target.
+
+![Select and queue the existing pair](../../dist/manual-img/side-warp-practice-queued.png)
+*Select each map and existing warp index. The practice east-facing endpoint has a mat cap, and the west-facing endpoint keeps the existing art.*
+
+_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+
+
+### Review and test the route
+
+5. Walk through the actual side exit from both directions, revisit the map, and check that other doors and the surrounding walls still work. Don’t use a regular pond or water tile as a walking rule. The example screenshots are from a synthetic source exercise, not a playable game.
+
+![Review the map and bank changes](../../dist/manual-img/side-warp-practice-review.png)
+*Two map grids and their secondary metatile and attribute banks are changed in this example.*
+
+_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+
+
+> Use Source maps for the layout and collision first. The side exit tool is a native rule for an existing pair, not a replacement for map editing.
+>
+> If you get a warning about the approach or original warp, check the map first. Don’t force the export.
+
 ## Review a South exit that is shared between maps
 <a id="yellow-shared-exit"></a>
 
@@ -2273,7 +2316,7 @@ If you want to change the opening cinematic, you can import a storyboard made up
 ### Choose the storyboard and frame count
 
 1. Open Engine & source, attach a reviewed Heart & Soul source ZIP and open Features. Find Native opening · storyboard.
-2. Choose your storyboard graphics ZIP. Open Pack format and limits for the manifest fields. The storyboard is made of 4bpp background tiles and native-sized objects, using 16-colour BGR555 palette banks. Draw operations specify the order, position and flip of each asset. You can use a foreground layer, a clipped or repeating scrolling background, and set the letterbox and solid colours for each frame.
+2. Choose your storyboard graphics ZIP. Open Pack format and limits for the manifest fields. Use 4bpp background tiles and native-sized objects with 16-colour BGR555 palette banks. Version 2 also supports an 8bpp background with a 256-colour palette; keep the background modes separate and use the reserved matte colour. Objects remain 4bpp. Draw operations specify the order, position and flip of each asset. You can use a foreground layer, a clipped or repeating scrolling background, and set the letterbox and solid colours for each frame.
 3. Choose the number of frames to play, from 1 to 540. The animation runs at 20 frames per second, so 540 frames is 27 seconds. My small practice storyboard has just four frames, so I have entered 4. Studio checks each frame’s actual hardware resource requirements, rather than trying to squeeze every asset into the same tile or palette memory at once.
 4. Tap Import & queue opening. Head to Review & build. If this was your only source change you should see just src/intro_hns.c. Export the source ZIP and rebuild using your correct build target. You can Undo or Redo in your session, or Restore imported opening to go back to the attached source. An older queued prefix remains unchanged until you choose to import a new storyboard.
 
@@ -2290,7 +2333,12 @@ _Capture: Studio v4.79.3 · R178-based unreleased layered opening draft, actual 
 
 ### Rebuild and test the opening
 
-5. Boot a test copy. The original copyright and any existing expansion splash appear first, then the selected storyboard, then the game’s title. Check the actual native pixels and timing, check that A, START or SELECT skip the animation, and that Continue still loads a backup of your save. This tool imports graphics and timing only. It does not import or create video, audio or executable scripts.
+5. Boot a test copy. The original copyright and any existing expansion splash appear first, then the selected storyboard, then the game’s title. Check the actual native pixels and timing, check that A, START or SELECT skip the animation, and that Continue still loads a backup of your save. An optional storyboard cue can play a cry already in the game at a specified frame. It does not import music, sound files, video or executable scripts.
+
+![Queue an 8bpp storyboard with an existing cry](../../dist/manual-img/opening-8bpp-practice-queued.png)
+*The practice cue is at frame 1, or 0.05 seconds into the sequence.*
+
+_Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic exercise_
 
 
 > Keep your original source and save backups. Use the separate native title tool to customise the interactive title. This is an animation storyboard, not an audio editor.
@@ -2304,7 +2352,7 @@ Your title screen is a separate thing from the opening cinematic. You can change
 ### Choose and queue the graphics
 
 1. Open Engine & source, attach a reviewed Heart & Soul source ZIP and open Features. Find Native title screen · graphics pack. This is only available when the native title source is a reviewed match.
-2. Choose your title graphics ZIP. The Pack format dropdown explains the filenames and dimensions. The background uses 4bpp tiles, a 32 × 32 tile map and one 16-colour BGR555 palette. The first tile must be blank. The portrait uses a separate palette, three frames of six 1D objects (two 64 × 64 and four 32 × 16 sprites), and a fixed position on the 240 × 160 screen. The backdrop behind transparent background tiles is white.
+2. Choose your title graphics ZIP. The Pack format dropdown explains the filenames and dimensions. The original pack uses 4bpp tiles, a 32 × 32 tile map and one 16-colour BGR555 palette. The version 2 pack can instead use an 8bpp background with a 256-colour BGR555 palette and a reviewed portrait position. The first tile must be blank. The portrait uses a separate palette, three frames of six 1D objects (two 64 × 64 and four 32 × 16 sprites), and a fixed position on the 240 × 160 screen. The backdrop behind transparent background tiles is white.
 3. Tap Import & queue title. If your data is not compatible, Studio tells you why instead of trying to guess how to convert it. You can Undo or Redo in your session, or choose Restore imported title to go back to the title in your attached source.
 
 ![Find the native title importer](../../dist/manual-img/title-practice-01-import.png)
@@ -2322,6 +2370,11 @@ _Capture: Studio v4.79.3 · R175-based unreleased native title draft, actual pho
 
 4. Open Review & build. If this is the only change you have made, you should see just src/title_screen.c listed. Export the source ZIP and rebuild it using the correct build target for your game.
 5. Boot a test copy of your game. Check the title graphics at native resolution, check that A and START both take you to the normal menu, and that you can Continue from a backup of your existing save. The opening cinematic and the existing native title audio selection have not been changed. This tool does not import sound, videos or executable scripts.
+
+![Queue an 8bpp title](../../dist/manual-img/title-8bpp-practice-queued.png)
+*Both the separate opening and title packs are queued in this synthetic exercise.*
+
+_Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic exercise_
 
 
 > The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.

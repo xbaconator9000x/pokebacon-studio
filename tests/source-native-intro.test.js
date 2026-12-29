@@ -34,3 +34,13 @@ test('unsupported source fails closed only when explicit intro queued',()=>{
 test('real source UI, validated export, and offline cache include both native intro generation versions',()=>{
  for(const [f,re] of [['source-ui.js',/sourceNativeIntroImport/],['source-ui.js',/Storyboard frames \(1–540\)/],['source-ui.js',/sourceAttachmentScopeCurrent\(api,scope\)/],['gba-source-project.js',/validateNativeIntro\(s\)/],['gba-source-project.js',/applyNativeIntro\(original,files,engine,s\)/],['sw.js',/'\.\/source-native-intro\.js'/],['sw.js',/'\.\/source-native-intro-prefix\.js'/]])assert.match(readFileSync(new URL('../dist/'+f,import.meta.url),'utf8'),re);
 });
+
+test('8bpp storyboard reserves matte and refuses a mixed BG layer; existing cry cue is explicit and bounded',()=>{
+ const m=structuredClone(manifest);m.version=2;m.assets[1].bpp=8;m.cue={frame:1,species:'SPECIES_EXAMPLE'};
+ const build=()=>{const r=fixture(m);r.set('bg.4bpp',new Uint8Array(128));r.set('bg.gbapal',new Uint8Array(512));r.get('bg.4bpp')[64]=199;r.get('bg.map')[0]=1;return r;};
+ const p=nativeIntroFromFiles(build(),2);assert.equal(p.assets[0].bpp,8);assert.deepEqual(p.cue,m.cue);
+ assert.equal(nativeIntroFromFiles(build(),1).cue,undefined);
+ const b=build();b.get('bg.4bpp')[64]=241;assert.throws(()=>nativeIntroFromFiles(b,2),/reserves index 241/);
+ m.assets.push({...m.assets[1],id:'Foreground'});m.frames[0].ops.push(['Foreground',0,0,0]);assert.throws(()=>nativeIntroFromFiles(build(),2),/only BG layer/);
+ m.frames[0].ops.pop();m.cue.species='SPECIES_X;system';assert.throws(()=>nativeIntroFromFiles(build(),2),/Invalid optional existing cry cue/);
+});

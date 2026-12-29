@@ -1,4 +1,5 @@
 import {sourceBytes,sourceText} from './source-archive.js';
+import {reviewNativeCryCue} from './source-native-title.js';
 import {inspectNativeIntro as legacyInspect,validateNativeIntro as legacyValidate,applyNativeIntro as legacyApply} from './source-native-intro-prefix.js';
 const PATH='src/intro_hns.c',ANCHOR='void CB2_SetUpIntroHns(void)\n{',ENTRY='\n    PBInitNativeIntroV2();\n    return;\n';
 const BEGIN='/* POKEBACON_NATIVE_INTRO_V2_BEGIN */\n',END='/* POKEBACON_NATIVE_INTRO_V2_END */\n';
@@ -51,20 +52,24 @@ function checkFrame(f,assets){
  }
  if(objects.length>48)throw Error('Too many intro objects.');
  let objBytes=0;const pals=new Set();for(const id of used){const a=assets.get(id);objBytes+=a.tiles.length/2;pals.add(a.pal);}
+ const wide=back&&assets.get(back.id).bpp===8;
+ if((front&&assets.get(front.id).bpp===8)||(wide&&front))throw Error('An 8bpp background must be the only BG layer in its frame.');
  const bgBytes=[back,front].filter(Boolean).reduce((n,b)=>n+assets.get(b.id).tiles.length/2+2048,0);
  if(objBytes>32768||pals.size>16||objBytes+bgBytes>24576)throw Error('This frame exceeds reviewed native VRAM/palette upload budget.');
- return {back,front,objects,used:[...used]};
+ return {back,front,objects,used:[...used],wide};
 }
 function validate(p){
- if(!p||p.version!==2||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames'].includes(k))||!Array.isArray(p.assets)||p.assets.length>128||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native storyboard.');
+ if(!p||p.version!==2||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames','cue'].includes(k))||!Array.isArray(p.assets)||p.assets.length>128||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native storyboard.');
+ if(p.cue!==undefined&&(!p.cue||!Object.keys(p.cue).every(k=>['frame','species'].includes(k))||!fit(p.cue.frame,0,p.frames.length-1)||typeof p.cue.species!=='string'||!/^SPECIES_[A-Z0-9_]+$/.test(p.cue.species)||p.cue.species.length>90))throw Error('Invalid optional existing cry cue.');
  const assets=new Map();let total=0;
  for(const a of p.assets){
-  if(!a||!idOK(a.id)||assets.has(a.id)||!Object.keys(a).every(k=>['id','kind','width','height','tiles','pal','map'].includes(k)))throw Error('Invalid or duplicate storyboard asset.');
-  const data=bytes(a.tiles),pal=bytes(a.pal,32);total+=data.length+pal.length;for(let i=1;i<pal.length;i+=2)if(pal[i]&128)throw Error('Intro palettes must be BGR555.');
+  if(!a||!idOK(a.id)||assets.has(a.id)||!Object.keys(a).every(k=>['id','kind','width','height','tiles','pal','map','bpp'].includes(k)))throw Error('Invalid or duplicate storyboard asset.');
+  if(a.bpp!==undefined&&(a.kind!=='bg'||a.bpp!==8))throw Error('Only background assets may declare 8bpp.');
+  const unit=a.bpp===8?64:32,data=bytes(a.tiles),pal=bytes(a.pal,a.bpp===8?512:32);total+=data.length+pal.length;for(let i=1;i<pal.length;i+=2)if(pal[i]&128)throw Error('Intro palettes must be BGR555.');
   if(a.kind==='bg'){
-   if(!fit(a.width,8,256)||!fit(a.height,8,256)||a.width%8||a.height%8||data.length%32||data.length>16384||data.slice(0,32).some(Boolean))throw Error('Background requires 4bpp tiles and blank tile zero with a width and height up to 256.');
+   if(!fit(a.width,8,256)||!fit(a.height,8,256)||a.width%8||a.height%8||data.length%unit||data.length>16384||data.slice(0,unit).some(Boolean)||(a.bpp===8&&data.includes(241)))throw Error('Background requires indexed tiles, blank tile zero, width and height up to 256; 8bpp reserves index 241 for the matte.');
    const m=bytes(a.map,2048);total+=m.length;
-   for(let i=0;i<m.length;i+=2){const e=m[i]|m[i+1]<<8,t=i/2;if(e>=0x1000||(e&1023)>=data.length/32||((t%32>=a.width/8||Math.floor(t/32)>=a.height/8)&&(e&1023)!==0))throw Error('Background map references an unavailable tile, palette or nonblank padding.');}
+   for(let i=0;i<m.length;i+=2){const e=m[i]|m[i+1]<<8,t=i/2;if(e>=0x1000||(e&1023)>=data.length/unit||((t%32>=a.width/8||Math.floor(t/32)>=a.height/8)&&(e&1023)!==0))throw Error('Background map references an unavailable tile, palette or nonblank padding.');}
   }else if(a.kind==='obj'){
    if(a.map!==undefined||!legalSizes.has(a.width+'x'+a.height)||data.length!==a.width*a.height/2)throw Error('Storyboard object must use a supported GBA 4bpp hardware sprite size.');
   }else throw Error('Unknown storyboard asset kind.');
@@ -100,7 +105,7 @@ export function nativeIntroFromFiles(files,count,label='Intro graphics'){
    }else throw Error('Unsupported layered storyboard asset: '+id);
   }else{
    const d=defs.get(id);if(!d||![d.tiles,d.pal,...(d.kind==='bg'?[d.map]:[])].every(pathOK))throw Error('Unknown or unsafe storyboard asset.');
-   a={id,kind:d.kind,width:d.width,height:d.height,tiles:get(files,d.tiles),pal:get(files,d.pal),...(d.kind==='bg'?{map:get(files,d.map)}:{})};
+   a={id,kind:d.kind,width:d.width,height:d.height,...(d.bpp!==undefined?{bpp:d.bpp}:{}),tiles:get(files,d.tiles),pal:get(files,d.pal),...(d.kind==='bg'?{map:get(files,d.map)}:{})};
   }
   assets.set(id,a);
  }
@@ -125,12 +130,14 @@ export function nativeIntroFromFiles(files,count,label='Intro graphics'){
   if(companion&&f.scene==='fade'&&i>=410&&i<424){bars=true;matte=WHITE;outside=rgb(255,255,Math.round(217+38*(i-410)/14));}
   return {bars,matte,outside,ops};
  });
- const p={version:2,label:String(label).slice(0,100),assets:[...assets.values()],frames};validate(p);return p;
+ const cue=!companion?raw.cue:undefined;
+ if(cue!==undefined&&(!cue||!Object.keys(cue).every(k=>['frame','species'].includes(k))||!fit(cue.frame,0,rows.length-1)||typeof cue.species!=='string'||!/^SPECIES_[A-Z0-9_]+$/.test(cue.species)||cue.species.length>90))throw Error('Invalid optional existing cry cue.');
+ const p={version:2,label:String(label).slice(0,100),assets:[...assets.values()],frames,...(cue!==undefined&&cue.frame<count?{cue}:{})};validate(p);return p;
 }
 const array=(name,str)=>'static const u16 '+name+'[] = {\n'+Array.from(bytes(str)).reduce((a,n,i)=>{if(!(i&1))a.push('0x'+str.slice(2*i+2,2*i+4)+str.slice(2*i,2*i+2));return a;},[]).map((n,i)=>n+(i%12===11?',\n':', ')).join('')+'\n};\n';
-const maps=(a,bank)=>{const b=bytes(a.map);return hex(b.map((n,i)=>i%2?n|(bank<<4):n));};
+const maps=(a,bank)=>{const b=bytes(a.map);return hex(b.map((n,i)=>i%2&&a.bpp!==8?n|(bank<<4):n));};
 function block(input){
- const p={...input,label:'Imported storyboard'},model=validate(p),ids=new Map(p.assets.map((a,i)=>[a.id,i]));
+ const p={...input,label:'Imported storyboard'},model=validate(p),ids=new Map(p.assets.map((a,i)=>[a.id,i])),wide=p.assets.some(a=>a.bpp===8),cue=p.cue;
  let data='';const refs=[];
  for(let i=0;i<p.assets.length;i++){
   const a=p.assets[i],n='sPBV2Asset'+i;data+=array(n+'Tiles',a.tiles)+array(n+'Pal',a.pal);
@@ -155,7 +162,7 @@ function block(input){
    oams.push([(y&255)|(shape<<14),(x&511)|(flip<<12)|(size<<14),placed.tile|(1<<10)|(placed.bank<<12),0]);
   }
   const b=m.back,g=m.front;
-  frames.push([start,oams.length-start,plan,b?ids.get(b.id):255,g?ids.get(g.id):255,b?(-b.x)&511:0,b?(-b.y)&511:0,g?(-g.x)&511:0,g?(-g.y)&511:0,f.matte,f.outside,(f.bars?1:0)|(b?.repeat?2:0)]);
+  frames.push([start,oams.length-start,plan,b?ids.get(b.id):255,g?ids.get(g.id):255,b?(-b.x)&511:0,b?(-b.y)&511:0,g?(-g.x)&511:0,g?(-g.y)&511:0,f.matte,f.outside,(f.bars?1:0)|(b?.repeat?2:0)|(m.wide?4:0)]);
  }
  const row=(arr,n)=>arr.length?arr.map(x=>'    {'+x.join(', ')+'},').join('\n'):'    {'+Array(n).fill(0).join(', ')+'},';
  return BEGIN+'/* PB_INTRO_MANIFEST '+JSON.stringify(p)+' */\n'+data+`
@@ -176,7 +183,7 @@ static const u16 sPBV2Frames[][12] = {
 `+row(frames,12)+`
 };
 static u16 sPBV2Frame, sPBV2Displayed, sPBV2Plan, sPBV2Back, sPBV2Front;
-static u32 sPBV2Phase;
+static u32 sPBV2Phase;${cue?'\n#include "pokemon.h"\n#include "constants/species.h"\nstatic bool8 sPBV2CuePlayed, sPBV2CueStarted;':''}
 static void PBV2Draw(void)
 {
     const u16 *f = sPBV2Frames[sPBV2Frame];
@@ -197,7 +204,7 @@ static void PBV2Draw(void)
         const struct PBV2Asset *a = &sPBV2Assets[f[3]];
         DmaCopy16(3, a->tiles, (void *)BG_CHAR_ADDR(0), a->bytes);
         DmaCopy16(3, a->map0, (void *)BG_SCREEN_ADDR(28), BG_SCREEN_SIZE);
-        LoadPalette(a->pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+        LoadPalette(a->pal, BG_PLTT_ID(0), ${wide?'(f[11] & 4) ? 512 : PLTT_SIZE_4BPP':'PLTT_SIZE_4BPP'});${wide?'\n        if (f[11] & 4) sPBV2Front = 65535;':''}
         sPBV2Back = f[3];
     }
     if (f[4] != 255 && sPBV2Front != f[4])
@@ -214,7 +221,7 @@ static void PBV2Draw(void)
     if (f[1])
         CpuCopy16(sPBV2Objects[f[0]], gMain.oamBuffer, f[1] * 8);
     SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0) | BGCNT_CHARBASE(1) | BGCNT_SCREENBASE(24) | BGCNT_16COLOR | BGCNT_TXT512x512);
-    SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(28) | BGCNT_16COLOR | ((f[11] & 2) ? BGCNT_TXT256x256 : BGCNT_TXT512x512));
+    SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(28) | ${wide?'((f[11] & 4) ? BGCNT_256COLOR : BGCNT_16COLOR)':'BGCNT_16COLOR'} | ((f[11] & 2) ? BGCNT_TXT256x256 : BGCNT_TXT512x512));
     SetGpuReg(REG_OFFSET_BG0HOFS, f[7]); SetGpuReg(REG_OFFSET_BG0VOFS, f[8]);
     SetGpuReg(REG_OFFSET_BG1HOFS, f[5]); SetGpuReg(REG_OFFSET_BG1VOFS, f[6]);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_BG2_ON | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP
@@ -231,7 +238,7 @@ static void PBV2VBlank(void)
     TransferPlttBuffer();
 }
 static void PBV2End(void)
-{
+{${cue?'\n    if (sPBV2CueStarted) StopCryAndClearCrySongs();':''}
     SetVBlankCallback(NULL);
     SetHBlankCallback(NULL);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_FORCED_BLANK);
@@ -244,7 +251,16 @@ static void PBV2Main(void)
         PBV2End();
         return;
     }
-    sPBV2Phase += 20 * 280896;
+    ${cue?`if (!sPBV2CuePlayed && sPBV2Displayed == ${cue.frame})
+    {
+        sPBV2CuePlayed = TRUE;
+        if (IsSpeciesEnabled(${cue.species}) && GetCryIdBySpecies(${cue.species}) != CRY_NONE)
+        {
+            PlayCry_NormalNoDucking(${cue.species}, 0, CRY_VOLUME, CRY_PRIORITY_NORMAL);
+            sPBV2CueStarted = TRUE;
+        }
+    }
+    `:''}sPBV2Phase += 20 * 280896;
     if (sPBV2Phase >= 16777216)
     {
         sPBV2Phase -= 16777216;
@@ -285,7 +301,7 @@ static void PBInitNativeIntroV2(void)
     DmaFill16(3, 0xF000, (void *)BG_SCREEN_ADDR(23), BG_SCREEN_SIZE);
     gMain.oamLoadDisabled = FALSE;
     sPBV2Frame = 0; sPBV2Phase = 0; sPBV2Displayed = 65535;
-    sPBV2Plan = 65535; sPBV2Back = 65535; sPBV2Front = 65535;
+    sPBV2Plan = 65535; sPBV2Back = 65535; sPBV2Front = 65535;${cue?'\n    sPBV2CuePlayed = FALSE; sPBV2CueStarted = FALSE;':''}
     PBV2Draw();
     LoadOam();
     TransferPlttBuffer();
@@ -299,7 +315,14 @@ export function applyNativeIntro(original,files,engine,settings){
  if(settings.nativeIntro===undefined)return files;
  if(settings.nativeIntro.version===1)return legacyApply(original,files,engine,settings);
  validateNativeIntro(settings);
+ validateNativeIntroCue(original,files,engine,settings);
  const prior=profile(original,engine),current=profile(files,engine);
  if(!prior||!current||prior.code!==current.code||original.get(PATH).length!==files.get(PATH).length||!original.get(PATH).every((v,i)=>files.get(PATH)[i]===v))throw Error('Native storyboard requires reviewed Heart & Soul source without concurrent intro edits.');
  const out=new Map(files);out.set(PATH,sourceBytes(prior.code.replace(ANCHOR,block(settings.nativeIntro)+ANCHOR+ENTRY)));return out;
+}
+
+export function validateNativeIntroCue(original,files,engine,settings){
+ const cue=settings.nativeIntro?.cue;if(!cue)return;
+ const a=reviewNativeCryCue(original,engine,cue.species),b=reviewNativeCryCue(files,engine,cue.species);
+ if(a.row.cry!==b.row.cry||a.row.path!==b.row.path)throw Error('Selected intro cry slot has changed.');
 }
