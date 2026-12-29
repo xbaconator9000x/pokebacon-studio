@@ -2552,6 +2552,16 @@ _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic 
 6. For an 8bpp version 2 title pack, add musicPCM: true to Title.json only if you have imported and bound a compatible native song to the reviewed title slot in Music. Leave the field out to preserve the original title audio selection. Review & build verifies the exact source playback profile and refuses a missing song binding. It does not change the global GBS setting or the separate Start cry.
 
 
+### Blink and confirmation controls (v4.80.0 unreleased R192)
+
+7. To vary how often your title portrait blinks, add blink: {starts:[180,600],cycle:1380} to version 2 Title.json. These are VBlank frame numbers, so 180 and 600 are approximately 3 and 10 seconds into the repeat. The three frames are open, intermediate and closed. The starts must be ordered with safe gaps. Optional confirmDuck:true lowers the music briefly for an already configured reviewed title cry; queue and export that cry first if needed. With an explicit PCM music selection and duck enabled, Studio must not stop the music before the cry. Omit blink for the default repeating frame cycle. Omit confirmDuck to retain the imported cry behaviour. Review the resulting times, export, then test the blink loop, A/Start and menu transition in game.
+
+![Review queued blink and music duck controls](../../dist/manual-img/title-controls-practice-queued.png)
+*The blink times are shown in seconds, and Studio confirms that an existing title cry will lower the music.*
+
+_Capture: Studio v4.80.0 · unreleased R192 title controls; actual phone-size synthetic exercise_
+
+
 > The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.
 
 ## Playing a Pokémon cry when you press Start
