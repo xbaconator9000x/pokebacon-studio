@@ -4,8 +4,8 @@ Last snapshot: 2026-12-29. Change is since the previous snapshot. History is in 
 
 | | Now | Change |
 | --- | --- | --- |
-| APK downloads, all releases | 606 |  (+20) |
-| APK downloads, latest release (v4.81.0) | 5 |  (-9) |
+| APK downloads, all releases | 625 |  (+39) |
+| APK downloads, latest release (v4.83.1) | 7 |  (-7) |
 | Stars | 14 |  (0) |
 | Forks | 0 |  (0) |
 | Open issues | 66 |  (-15) |
