@@ -50,6 +50,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
   - [Make an existing door work as a side exit](#source-side-warp)
   - [Plant a native berry garden](#source-native-berry-garden)
+  - [Mark berry soil in a map](#berry-soil-rules)
   - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
   - [Match ground under decorations and make a two-tile side mat](#source-native-ground-mat)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
@@ -2084,6 +2085,25 @@ _Capture: Studio v4.80.0 · unreleased R185 berry garden tool proof; actual phon
 > This is not a generic binary-ROM berry editor. Studio refuses unsupported source signatures, shared layout conflicts, occupied tiles, reused tree IDs and initialization flags. It does not expand the native save structure.
 >
 > In the reviewed native proof, all four trees began mature on a fresh New Game and gave 5 Oran, 6 Cheri, 6 Pecha and 6 Chesto berries in the tested ordinary save. They all replanted and preserved growth and bag counts through Save and cold Continue. The actual phone source export matched the twelve compiled source inputs byte-for-byte. The integrated R194 source export pipeline and a fresh controlled actual mobile attachment, queue and export also match those same twelve inputs exactly; the guide screenshot is from the original R185 mobile witness.
+
+## Mark berry soil in a map
+<a id="berry-soil-rules"></a>
+
+Painting a brown tile doesn’t make a berry garden. A native soil tile and a berry-tree event with a persistent planting slot are separate things.
+
+
+### Mark soil using Rules (v4.81.0)
+
+1. In the portable Map editor, open More → Rules and choose Berry soil. Paint the intended cells. The brown B overlay marks a blocked plot: collision 1, elevation 3, native behaviour 160 (0xA0). It does not add an event, plant a berry or allocate a save slot. Undo/Redo works like other map edits.
+
+
+### Check the reviewed native source soil and event
+
+2. For a compatible reviewed Emerald-family source, open Engine & source → Source maps. Choose the outdoor map, Show source graphics, then Rules → Berry soil. The source checks the native soil constant and runtime. Stock FireRed/LeafGreen planting and unsupported engine profiles are refused. Select an ordinary ground cell at elevation 3 without a non-berry event.
+3. Studio reuses an identical-art native soil tile or appends a separate metatile with the soil behaviour. It preserves the shared original artwork and attributes. Queue the map changes and add the actual berry-tree event and persistent ID using the separately reviewed source planting workflow where supported. See the native berry garden chapter for its limited reviewed profile. Raw ROM export cannot turn a portable Berry soil marker into a native planting system.
+
+
+> The soil rule by itself is not a working berry event. The new persistent garden expansion and clock behaviour are not part of this release. Keep your original editable map and source backup.
 
 ## Bring an edited portable map into reviewed source
 <a id="source-reviewed-native-map-conversion"></a>

@@ -7,7 +7,7 @@ export function validateInterior(t,assetIds){
   for(const k of LAYERS){if(!Array.isArray(t.layers?.[k])||t.layers[k].length!==t.width*t.height)throw Error('An interior template has an incomplete tile layer.');for(const c of t.layers[k])if(c&&(!assetIds.has(c.a)||![c.sx,c.sy,c.size].every(Number.isFinite)||c.sx<0||c.sy<0||c.size<1||c.size>128))throw Error('An interior template has missing artwork.');}
   if(!Array.isArray(t.objects||[])||(t.objects||[]).length>5000)throw Error('An interior has too many furniture objects.');
   for(const o of t.objects||[])if(!assetIds.has(o.assetId)||![o.x,o.y,o.w,o.h,o.sx,o.sy,o.sw,o.sh].every(Number.isFinite)||o.w<=0||o.h<=0||o.sw<=0||o.sh<=0)throw Error('An interior furniture object has invalid artwork.');
-  if(t.movement&&(!Array.isArray(t.movement)||t.movement.length!==t.width*t.height||t.movement.some(r=>r&&!['original','walk','block','behind','water','ledge_south','ledge_north','ledge_west','ledge_east'].includes(r.mode))))throw Error('An interior has invalid walking rules.');
+  if(t.movement&&(!Array.isArray(t.movement)||t.movement.length!==t.width*t.height||t.movement.some(r=>r&&!['original','walk','block','behind','water','berry','ledge_south','ledge_north','ledge_west','ledge_east'].includes(r.mode))))throw Error('An interior has invalid walking rules.');
   return t;
 }
 export function mapFromInterior(t,name=t.name){

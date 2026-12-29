@@ -1,5 +1,6 @@
 // One palette for rule controls, icons and the movement overlay.
 export const MOVEMENT_VISUALS={
+ berry:{name:'Berry soil · plantable plot',color:'#ad613c',icon:'B'},
  grass:{name:'Encounter grass',color:'#a58b00',icon:'♧'},
  original:{name:'Keep ROM rule',color:'#687a89',icon:'≋'},
  walk:{name:'Walkable',color:'#23945f',icon:'✓'},
@@ -22,6 +23,7 @@ export function movementVisual(rule,{water=false,foregroundCovered=false}={}){
  const ledge=Object.entries({0x3b:'south',0x3a:'north',0x39:'west',0x38:'east'}).find(([id])=>Number(id)===rule.behavior)?.[1];
  if(rule.mode?.startsWith('ledge_'))return MOVEMENT_VISUALS[rule.mode]||MOVEMENT_VISUALS.block;
  if(ledge)return MOVEMENT_VISUALS['ledge_'+ledge];
+ if(rule.mode==='berry'||rule.berrySoil)return MOVEMENT_VISUALS.berry;
  if(rule.collision)return MOVEMENT_VISUALS.block;
  if(foregroundCovered)return MOVEMENT_VISUALS.behind;
  if(surfaceVisual(rule))return surfaceVisual(rule);

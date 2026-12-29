@@ -80,6 +80,7 @@ jobs:
           node scripts/test-source-attachment-recovery-mobile.mjs
           node scripts/test-exact-frame-strip-browser.mjs
           node scripts/test-source-assigned-metatiles-browser.mjs
+          node scripts/test-berry-soil-browser.mjs
           node scripts/test-source-line-mobile.mjs
           node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-source-map-draft-mobile.mjs
