@@ -1609,14 +1609,14 @@ Some rooms in a game use the same underlying map layout. When I edit one tile on
 3. Confirm the listed owners and queue the shared South exit. If you have more than one physical tile to repair, select the next one and confirm the owners again. Queue map changes once you’re satisfied.
 
 ![Inspect every map owner](../../dist/manual-img/yellow-shared-exit-01.png)
-*This synthetic example has two separate rooms sharing one map layout. The repair button is disabled.*
+*Pewter House 1, Pewter House 2 and Route 2 House share this layout. The repair button is disabled.*
 
-_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+_Capture: Studio v4.79.3 · unreleased R166 draft, actual Yellow Heart & Soul source_
 
 ![Confirm the shared layout](../../dist/manual-img/yellow-shared-exit-02.png)
-*Read each destination and return route before confirming.*
+*Check each owner’s separate destination and return route before confirming.*
 
-_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+_Capture: Studio v4.79.3 · unreleased R166 draft, actual Yellow Heart & Soul source_
 
 
 ### Queue the physical cells once
@@ -1624,27 +1624,42 @@ _Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic
 4. If you select another room using this layout, use the existing queued layout link instead of trying to create a separate copy. Other edits to the shared or return layouts must be exported separately.
 
 ![Queue each affected cell](../../dist/manual-img/yellow-shared-exit-03.png)
-*The second physical cell needs its own confirmation.*
+*The Lavender house layout has five owners. Each physical cell needs its own confirmation.*
 
-_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+_Capture: Studio v4.79.3 · unreleased R166 draft, actual Yellow Heart & Soul source_
 
-![The same layout in another room](../../dist/manual-img/yellow-shared-exit-04.png)
-*Open the existing queued layout rather than editing another copy.*
+![Queue the reviewed physical cells](../../dist/manual-img/yellow-shared-exit-04.png)
+*Both side tiles have the correct exit behaviour.*
 
-_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+_Capture: Studio v4.79.3 · unreleased R166 draft, actual Yellow Heart & Soul source_
 
 
-### Review, export and test
+### Review and export
 
-5. Open Review & build, check the source changes and export a separate source ZIP. Build it and manually test every affected exit and its original return.
+5. Open Review & build, check the source changes and export a separate source ZIP.
 
 ![Review the exact changes](../../dist/manual-img/yellow-shared-exit-05.png)
-*The synthetic example changes three source files.*
+*Only two map binaries changed, each shared by its listed owners.*
 
-_Capture: Studio v4.79.3 · unreleased R165-derived shared-exit draft; synthetic map fixture_
+_Capture: Studio v4.79.3 · unreleased R166 draft, actual Yellow Heart & Soul source_
 
 
-> These are actual Studio screenshots using a synthetic two-room source fixture, not a Yellow Heart & Soul gameplay test. In the actual game source, four physical cells affecting sixteen declared thresholds passed the source-only review. Each must still be verified in the native game.
+### Check the exit and return in game
+
+6. Build it and manually test every affected exit and its original return.
+
+![The repaired exit in Pewter](../../dist/manual-img/yellow-shared-exit-06.png)
+*The player leaves through the left mat and arrives at the original door.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R166 source, isolated QA start, actual LCD_
+
+![Enter the same house again](../../dist/manual-img/yellow-shared-exit-07.png)
+*The original reciprocal doorway still works.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R166 source, isolated QA start, actual LCD_
+
+
+> These are actual Studio screenshots from the Yellow Heart & Soul project. Four physical cells changed across eight rooms (sixteen exit positions), with 37,189 other source entries unchanged. Each of the sixteen exits and its reciprocal return worked through normal controller input in the native engine after an isolated development starting position. This verifies the doorway mechanics, not the story progression to these towns.
 >
 > If even one owner has no warp, an incompatible layout or a scripted gate, do not use the shared repair. It is better to preserve a room’s intended behaviour than to blindly change every room with matching artwork.
 
