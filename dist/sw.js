@@ -112,3 +112,5 @@ CORE.push('./manual-img/yellow-scene-19-lab-sequence.png','./manual-img/yellow-s
 CORE.push('./manual-img/yellow-scene-native-cutscene.gif','./manual-img/yellow-scene-native-eevee-interception.gif','./manual-img/yellow-scene-native-pikachu-gift.gif','./manual-img/yellow-scene-native-lab-ready.png','./manual-img/yellow-scene-native-cold-lab.png','./manual-img/yellow-scene-native-eevee-first-battle.png','./manual-img/yellow-scene-native-save-complete.png','./manual-img/yellow-scene-native-intro.png');
 
 CORE.push('./manual-img/opening-8bpp-practice-queued.png','./manual-img/title-8bpp-practice-queued.png','./manual-img/side-warp-practice-select.png','./manual-img/side-warp-practice-queued.png','./manual-img/side-warp-practice-review.png');
+
+CORE.push('./manual-img/source-native-ground-mat-practice-01-mat.png','./manual-img/source-native-ground-mat-practice-02-ground.png');

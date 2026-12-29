@@ -45,6 +45,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
   - [Make an existing door work as a side exit](#source-side-warp)
+  - [Match ground under decorations and make a two-tile side mat](#source-native-ground-mat)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
@@ -1876,6 +1877,39 @@ _Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthet
 > Use Source maps for the layout and collision first. The side exit tool is a native rule for an existing pair, not a replacement for map editing.
 >
 > If you get a warning about the approach or original warp, check the map first. Don’t force the export.
+
+## Match ground under decorations and make a two-tile side mat
+<a id="source-native-ground-mat"></a>
+
+Sometimes a native fence or tree has the wrong bit of ground baked in underneath it. You don’t need to repaint the whole decoration. And if the side exit looks like half a doormat, you can use the existing filled mat art to make a proper two-tile entrance.
+
+
+### Build a complete side mat
+
+1. Use Source maps to prepare the existing reciprocal east and west warp events as in the previous chapter. Keep the original destination and index. The other half of the two-tile mat needs a clear walkable approach at the same elevation.
+2. Open Map event additions → East / west side exit pair. Choose the existing warp index, matching left cap and filled centre from the same native mat bank. In this synthetic project those IDs are 641 and 643. Tick Two-cell vertical mat, if you want both halves to work. Tap Add directional warp rule. The extra warp leads to the same destination and return stays on the original cell.
+
+![Choose a complete vertical mat](../../dist/manual-img/source-native-ground-mat-practice-01-mat.png)
+*I selected the matching cap and centre from the practice bank and enabled Two-cell vertical mat. The return still goes to the original cell.*
+
+_Capture: Studio v4.80.0 · unreleased R183 native ground and mat update, actual phone-size synthetic exercise_
+
+
+### Match the decoration ground and export
+
+3. For a blocked fence or other native decoration with the wrong background, open Match ground under a native decoration. Choose its map and coordinate, and enter an ordinary native secondary ground tile. In the practice map I used 640. Tap Match native ground. Studio clones the decoration with the selected ground, keeping its upper art, collision, elevation and native layer. It does not edit the shared original.
+4. Tap Queue map additions, then Review & build. Check your map and tileset changes and export the source ZIP. Rebuild using your source project’s correct target.
+5. Walk from both halves of the side mat. Make sure the adjacent ordinary floor doesn’t warp and that the original return and front door still work. Check the re-grounded decoration is still blocked and that the object above it draws as expected. If you painted a puddle, check its native reflection and ripple separately.
+
+![Match native ground under an existing decoration](../../dist/manual-img/source-native-ground-mat-practice-02-ground.png)
+*Select the blocked decoration’s map and coordinate, then the ground metatile that should appear underneath it.*
+
+_Capture: Studio v4.80.0 · unreleased R183 native ground and mat update, actual phone-size synthetic exercise_
+
+
+> A filled mat centre and cap must be valid native metatiles within the same bank. The tool refuses incompatible art, occupied cells or an unsafe approach.
+>
+> These screenshots show a synthetic practice source, not a playable game. Test your own rebuilt game before relying on the new route.
 
 ## Review a South exit that is shared between maps
 <a id="yellow-shared-exit"></a>

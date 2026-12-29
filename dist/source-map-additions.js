@@ -1,7 +1,7 @@
 // Generic native source event authoring: append reciprocal warps, non-combat
 // Pokémon encounters, and edit bounded roaming on an existing object.
 import{sourceText,sourceBytes}from'./source-archive.js';
-import{sourceMapView,sourceMapWalkingCatalogue,applySourceDirectionalWarpPair,blockCollision,blockElevation,blockMetatile}from'./decomp-project.js';
+import{sourceMapView,sourceMapWalkingCatalogue,applySourceDirectionalWarpPair,applySourceGroundDecoration,blockCollision,blockElevation,blockMetatile}from'./decomp-project.js';
 const validName=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,95}$/.test(x),nat=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
 const getJSON=(f,p)=>JSON.parse(sourceText(f.get(p)));
 const mapPath=n=>'data/maps/'+n+'/map.json';
@@ -27,13 +27,15 @@ export function sourceMapAdditionsSupported(files,engine){
 export function sourceMapAdditionsSpecies(files){const t=sourceText(files.get('include/constants/species.h'));return [...new Set([...t.matchAll(/^\s*#define\s+SPECIES_([A-Z0-9_]+)\s+/gm)].map(m=>m[1]))].filter(n=>files.has('graphics/pokemon/'+n.toLowerCase()+'/overworld.png')||files.has('graphics/pokemon/'+n.toLowerCase()+'/overworld.4bpp')).sort();}
 export function validateSourceMapAdditions(s){const a=s.sourceMapAdditions;if(a===undefined)return;if(!a||a.version!==1||!['pairs','objects','roaming'].every(k=>Array.isArray(a[k])&&a[k].length<=64))throw Error('Invalid map additions.');
  const pt=p=>p&&validName(p.map)&&nat(p.x,0,511)&&nat(p.y,0,511);
- const ep=e=>e&&validName(e.map)&&nat(e.index,0,254)&&(e.matCap===undefined||nat(e.matCap,0,1023));
+ const ep=e=>e&&validName(e.map)&&nat(e.index,0,254)&&(e.matCap===undefined||nat(e.matCap,0,1023))&&(e.matCenter===undefined||nat(e.matCenter,0,1023)&&e.matCap!==undefined)&&(e.matSpan===undefined||e.matSpan===2&&e.matCenter!==undefined);
  if(a.directional!==undefined&&(!Array.isArray(a.directional)||a.directional.length>16||a.directional.some(p=>!ep(p?.east)||!ep(p?.west)||p.east.map===p.west.map)))throw Error('Invalid directional warp pair.');
+ if(a.decorations!==undefined&&(!Array.isArray(a.decorations)||a.decorations.length>64||a.decorations.some(q=>!pt(q)||!nat(q.ground,0,1023))||new Set(a.decorations.map(q=>q.map+':'+q.x+':'+q.y)).size!==a.decorations.length))throw Error('Invalid native ground decoration.');
  if(a.pairs.some(p=>!p||!pt(p.a)||!pt(p.b)||p.a.map===p.b.map)||a.objects.some(o=>!pt(o)||typeof o.species!=='string'||!/^[A-Z][A-Z0-9_]{0,95}$/.test(o.species)||!nat(o.rx,0,3)||!nat(o.ry,0,3)||!modes.includes(o.mode))||a.roaming.some(o=>!o||!validName(o.map)||!nat(o.index,0,254)||!nat(o.rx,0,3)||!nat(o.ry,0,3)||!modes.includes(o.mode)))throw Error('Invalid map addition fields.');
  if(new Set(a.roaming.map(o=>o.map+':'+o.index)).size!==a.roaming.length)throw Error('An NPC can only have one queued movement edit.');
 }
 const warpLabels=new Set(['MB_ANIMATED_DOOR','MB_NON_ANIMATED_DOOR','MB_SOUTH_ARROW_WARP','MB_NORTH_ARROW_WARP','MB_EAST_ARROW_WARP','MB_WEST_ARROW_WARP','MB_FRLG_WARP_DOOR','MB_WARP_DOOR','MB_DOOR']);
-export function applySourceMapAdditions(files,engine,s){validateSourceMapAdditions(s);const a=s.sourceMapAdditions;if(!a||!a.pairs.length&&!a.objects.length&&!a.roaming.length&&!a.directional?.length)return files;if(!sourceMapAdditionsSupported(files,engine))throw Error('This native engine has no reviewed seen-only source event capability.');
+export function applySourceMapAdditions(files,engine,s){validateSourceMapAdditions(s);const a=s.sourceMapAdditions;if(!a||!a.pairs.length&&!a.objects.length&&!a.roaming.length&&!a.directional?.length&&!a.decorations?.length)return files;if(!sourceMapAdditionsSupported(files,engine))throw Error('This native engine has no reviewed seen-only source event capability.');
+ for(const q of a.decorations||[])files=applySourceGroundDecoration(files,q);
  for(const p of a.directional||[])files=applySourceDirectionalWarpPair(files,p);
  const out=new Map(files), maps=new Map(),scripts=new Map(), species=new Set(sourceMapAdditionsSpecies(files));
  const map=n=>{if(!maps.has(n)){const p=mapPath(n),j=getJSON(files,p),v=sourceMapView(files,n);if(v.owners.length!==1||j.shared_events_map||j.shared_scripts_map||j.object_events_no_include)throw Error('Shared map events/layout require explicit external review.');for(const k of ['object_events','warp_events','coord_events','bg_events'])if(!Array.isArray(j[k])||j[k].some(q=>!q||!nat(q.x,0,v.width-1)||!nat(q.y,0,v.height-1)))throw Error('Unsupported source event table: '+k);maps.set(n,{j,v,p});}return maps.get(n);};

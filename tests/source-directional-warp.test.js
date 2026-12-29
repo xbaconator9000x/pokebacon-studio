@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {sourceMetatileFixture} from '../scripts/synthetic-source-metatile-banks.mjs';
-import {applySourceDirectionalWarpPair,sourceMapWalkingCatalogue,sourceSouthExitCloneCandidate,sourceMapView,applySourceLayerClones,snapshotSourceMapEdit,applySourceMapEdits} from '../dist/decomp-project.js';
+import {applySourceDirectionalWarpPair,applySourceGroundDecoration,sourceMapWalkingCatalogue,sourceSouthExitCloneCandidate,sourceMapView,applySourceLayerClones,snapshotSourceMapEdit,applySourceMapEdits} from '../dist/decomp-project.js';
 const t='data/tilesets/primary/synthetic/metatiles.bin',a='data/tilesets/primary/synthetic/metatile_attributes.bin',q='data/tilesets/secondary/synthetic/metatiles.bin',r='data/tilesets/secondary/synthetic/metatile_attributes.bin',bp='data/layouts/EarlyTown/map.bin',dest='data/layouts/EmeraldTown/map.bin',src='data/maps/EarlyTown/map.json',dst='data/maps/EmeraldTown/map.json',lp='data/layouts/layouts.json';
 const enc=s=>new TextEncoder().encode(s),str=b=>new TextDecoder().decode(b),u16=a=>Uint8Array.from(a.flatMap(x=>[x&255,x>>8])),json=(f,p,fn)=>{const j=JSON.parse(str(f.get(p)));fn(j);f.set(p,enc(JSON.stringify(j)));};
 function fixture(){
@@ -60,4 +60,34 @@ test('directional pair refuses wrong direction, missing reciprocal route, occupi
  f=directionFixture();json(f,src,j=>{j.object_events=[{x:0,y:0}]});assert.throws(()=>applySourceDirectionalWarpPair(f,pair),/occupies/);
  f=directionFixture();f.set(bp,u16([0x3401,0x3280,0x3001,0x3001]));assert.throws(()=>applySourceDirectionalWarpPair(f,pair),/open same-elevation/);
  f=directionFixture();assert.throws(()=>applySourceDirectionalWarpPair(f,{...pair,east:{...pair.east,matCap:642}}),/native south mat/);
+});
+
+test('full side mat uses native vertical border and matching fill; corner-only compatibility retained',()=>{
+ const f=directionFixture(),a=f.get(q),b=f.get(r),art=new Uint8Array(a.length+16),attrs=new Uint8Array(b.length+4);art.set(a);attrs.set(b);
+ const av=new DataView(art.buffer);av.setUint16(16*3+12,79,true);av.setUint16(16*3+14,0x44f,true);new DataView(attrs.buffer).setUint32(12,0x65,true);f.set(q,art);f.set(r,attrs);
+ const out=applySourceDirectionalWarpPair(f,{...pair,east:{...pair.east,matCenter:643}});
+ assert.deepEqual([...out.get(q).slice(-8)],[31,0,79,0,31,0,79,0]);assert.deepEqual(out.get(q).slice(0,art.length),art);
+ assert.throws(()=>applySourceDirectionalWarpPair(f,{...pair,east:{...pair.east,matCenter:642}}),/native south mat center/);
+});
+test('native ground base swap clones art without changing selected blocked decoration behavior or shared originals',()=>{
+ const f=directionFixture(),primary='data/tilesets/primary/synthetic/metatiles.bin',a=f.get(primary),v=new DataView(a.buffer);
+ for(let i=0;i<4;i++)v.setUint16(3*16+8+2*i,0x100+i,true);
+ // Ground in the secondary bank has no overlay. Selected primary art stays unchanged.
+ f.set(bp,u16([0x3403,0x3280,0x3001,0x3001]));const original=a.slice(),old=f.get(q).slice();
+ const out=applySourceGroundDecoration(f,{map:'EarlyTown',x:0,y:0,ground:640});
+ assert.deepEqual(out.get(primary),original);assert.deepEqual(out.get(q).slice(0,old.length),old);
+ assert.deepEqual([...out.get(q).slice(-8)],[0,1,1,1,2,1,3,1]);
+ assert.equal(new DataView(out.get(bp).buffer).getUint16(0,true)&0xfc00,0x3400);
+ assert.throws(()=>applySourceGroundDecoration(f,{map:'EarlyTown',x:0,y:1,ground:640}),/blocked native decoration/);
+});
+test('two-cell mat appends an upper exit with same native destination, caps its visible ends, and preserves canonical return',()=>{
+ const f=directionFixture(),a=f.get(q),b=f.get(r),art=new Uint8Array(a.length+16),attrs=new Uint8Array(b.length+4);art.set(a);attrs.set(b);
+ const av=new DataView(art.buffer);av.setUint16(16*3+8,63,true);av.setUint16(16*3+10,0x43f,true);av.setUint16(16*3+12,79,true);av.setUint16(16*3+14,0x44f,true);new DataView(attrs.buffer).setUint32(12,0x65,true);f.set(q,art);f.set(r,attrs);
+ f.set(bp,u16([0x3001,0x3280,0x3001,0x3280]));json(f,src,j=>{j.warp_events[0].y=1;});
+ const request={...pair,east:{...pair.east,matCenter:643,matSpan:2}};
+ const out=applySourceDirectionalWarpPair(f,request),after=JSON.parse(str(out.get(src))),before=JSON.parse(str(f.get(src)));
+ assert.deepEqual(after.warp_events,[...before.warp_events,{...before.warp_events[0],y:0}]);
+ assert.deepEqual(out.get(q).slice(0,art.length),art);assert.deepEqual([...out.get(q).slice(-24,-16)],[31,0,79,0,15,8,63,8]);assert.deepEqual([...out.get(q).slice(-8)],[15,0,63,0,31,0,79,0]);
+ assert.deepEqual(out.get(bp),u16([0x3001,0x3285,0x3001,0x3284]));assert.equal(sourceMapWalkingCatalogue(out,'EarlyTown').get(644).behavior,0x62);assert.equal(sourceMapWalkingCatalogue(out,'EarlyTown').get(645).behavior,0x62);assert.deepEqual(out.get(dst),f.get(dst));
+ json(f,src,j=>{j.object_events=[{x:1,y:0}]});assert.throws(()=>applySourceDirectionalWarpPair(f,request),/occupies the upper mat/);
 });
