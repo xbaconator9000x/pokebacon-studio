@@ -25,3 +25,37 @@ test('invalid source profile is rejected only if explicit title queued',()=>{
 test('native title included in real UI, source export, validation and offline cache',()=>{
  for(const [file,pattern] of [['source-ui.js',/sourceNativeTitleImport/],['source-ui.js',/sourceAttachmentScopeCurrent\(api,scope\)/],['gba-source-project.js',/validateNativeTitle\(s\)/],['gba-source-project.js',/applyNativeTitle\(original,files,engine,s\)/],['sw.js',/'\.\/source-native-title\.js'/]])assert.match(readFileSync(new URL('../dist/'+file,import.meta.url),'utf8'),pattern);
 });
+
+test('title cry layer touches only native accepted A/Start confirmation and waits for fade plus cry',async()=>{
+ const {titleSoundLayerBlock,transformTitleSound,stripTitleSound}=await import('../dist/source-native-title.js');
+ const a='static void UpdateLegendaryMarkingColor(u8);\n';
+ const start='    if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))\n    {\n        FadeOutBGM(4);\n        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);\n        SetMainCallback2(CB2_GoToMainMenu);\n    }';
+ const finish='static void CB2_GoToMainMenu(void)\n{\n    if (!UpdatePaletteFade())\n        SetMainCallback2(CB2_InitMainMenu);\n}';
+ for(const n of [1,2]){
+  const input=a+Array(n).fill(start).join('\n')+'\n'+finish,changed=transformTitleSound(input,'SPECIES_EXAMPLE');
+  assert.equal(changed.split('PBStartTitleCry();').length-1,n);
+  assert.equal(changed.split('PlayCry_NormalNoDucking(SPECIES_EXAMPLE, 0, CRY_VOLUME, CRY_PRIORITY_NORMAL);').length-1,1);
+  assert.match(changed,/bool8 fading = UpdatePaletteFade\(\);\n    bool8 waitingForCry = PBTitleCryWait\(\);\n    if \(!fading && !waitingForCry\)/);
+  assert.deepEqual(stripTitleSound(changed),{code:input,species:'SPECIES_EXAMPLE'});
+  assert.equal(stripTitleSound(changed.replace('sPBTitleCryTicks >= 240','sPBTitleCryTicks >= 241')),null);
+  assert.throws(()=>transformTitleSound(changed,'SPECIES_EXAMPLE'),/anchors changed/);
+ }
+ assert.match(titleSoundLayerBlock('SPECIES_EXAMPLE'),/GetCryIdBySpecies\(SPECIES_EXAMPLE\) == CRY_NONE/);
+ assert.match(titleSoundLayerBlock('SPECIES_EXAMPLE'),/sPBTitleCryPending/);
+ assert.throws(()=>titleSoundLayerBlock('SPECIES_X;evil'),/Invalid/);
+});
+test('title cry selection is optional, invalid or unreviewed source fails closed',async()=>{
+ const {validateNativeTitleSound,applyNativeTitleSound,inspectNativeTitleSound}=await import('../dist/source-native-title.js');
+ const raw=files();assert.doesNotThrow(()=>validateNativeTitleSound({}));assert.doesNotThrow(()=>validateNativeTitleSound({nativeTitleSound:null}));
+ assert.throws(()=>validateNativeTitleSound({nativeTitleSound:'Pikachu'}),/Invalid/);
+ assert.equal(inspectNativeTitleSound(raw,'pokeemerald'),null);
+ assert.equal(applyNativeTitleSound(raw,raw,'pokeemerald',{}),raw);
+ assert.throws(()=>applyNativeTitleSound(raw,raw,'pokeemerald',{nativeTitleSound:'SPECIES_EXAMPLE'}),/reviewed Heart & Soul/);
+});
+test('title cry UI and source export reuse existing WAV after cry edits',()=>{
+ const source=readFileSync(new URL('../dist/gba-source-project.js',import.meta.url),'utf8');
+ assert.match(source,/validateNativeTitleSound\(s\)/);
+ assert.match(source,/files=applySourceCryEdits\(original,files,s\);files=applyNativeTitleSound\(original,files,engine,s\)/);
+ const ui=readFileSync(new URL('../dist/source-ui.js',import.meta.url),'utf8');
+ assert.match(ui,/sourceNativeTitleSoundQueue/);assert.match(ui,/sourceNativeTitleSoundReset/);
+});

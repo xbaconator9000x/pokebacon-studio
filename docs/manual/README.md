@@ -51,6 +51,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Make the summary number match your regional Pokédex](#yellow-regional-summary)
   - [Importing an animated opening storyboard](#native-opening-prefix)
   - [Changing the native title screen](#native-title-graphics)
+  - [Playing a Pokémon cry when you press Start](#native-title-cry)
   - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
@@ -2277,6 +2278,37 @@ _Capture: Studio v4.79.3 · R175-based unreleased native title draft, actual pho
 
 
 > The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.
+
+## Playing a Pokémon cry when you press Start
+<a id="native-title-cry"></a>
+
+If you want your title screen to play a Pokémon cry when the player presses A or START, you can choose one that is already in your game. This is separate from the title graphics, opening storyboard and music.
+
+
+### Choose and queue the sound
+
+1. Open Engine & source, attach a reviewed Heart & Soul source ZIP and open Features. Find Title button cry · optional.
+2. Search for the Pokémon whose cry you want to use, then select it in Existing cry. If you have imported a replacement in the Cry Workshop, queue that change before selecting the title cry. The title setting uses the same cry slot.
+3. Tap Queue title cry. To remove a title cry that is present in the attached source, choose No cry and queue it. Restore imported sound reverses your pending title sound setting without changing the title graphics. Undo and Redo work too.
+
+![Find the title button cry setting](../../dist/manual-img/title-cry-practice-01-import.png)
+*The synthetic practice project has no title cry assigned.*
+
+_Capture: Studio v4.79.3 · R179-based unreleased title cry draft, actual phone-size synthetic practice project_
+
+![Choose and queue a cry](../../dist/manual-img/title-cry-practice-02-queued.png)
+*I have selected the example Pokémon in this practice project.*
+
+_Capture: Studio v4.79.3 · R179-based unreleased title cry draft, actual phone-size synthetic practice project_
+
+
+### Rebuild and check your title
+
+4. Open Review & build and export your source ZIP. If the title cry was your only source change, you should see just src/title_screen.c modified. Rebuild using your project’s correct target.
+5. Boot a test copy. Try A and START separately on the title, check that the clip plays once and that Continue opens normally. Skipping the opening is separate from accepting the title. The actual phone-size export, independent compile and wait-state tests have passed; native sound playback still needs verification.
+
+
+> Use a cry from your own imported source or one you have permission to use. This setting does not edit a waveform or change music. Keep a backup of your original source and save.
 
 ## Building a Pokémon pasture beside Oak’s Lab
 <a id="yellow-oaks-pasture"></a>
