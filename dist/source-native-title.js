@@ -109,15 +109,17 @@ function profile(files,engine){
   code=clean.replace(ANCHOR+ENTRY,ANCHOR);enabled=true;
  }
  if(crc32(sourceBytes(code))!==CRC||code.split(ANCHOR).length!==2)return null;
- return {code,enabled,titleCode:sound.code,soundSpecies:sound.species,soundDuck:Boolean(sound.species&&original.includes('m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 32);')),titleBlink:imported?.blink??null};
+ return {code,enabled,titleCode:sound.code,soundSpecies:sound.species,soundDuck:Boolean(sound.species&&original.includes('m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 32);')),titleBlink:imported?.blink??null,titleCarryMusic:imported?.carryTitleMusic===true,titleMusicPCM:imported?.musicPCM===true};
 }
 export const inspectNativeTitle=(files,engine)=>profile(files,engine);
 export function validateNativeTitle(settings){
  const p=settings.nativeTitle;if(p===undefined)return;
- if(!p||![1,2].includes(p.version)||!Object.keys(p).every(k=>['version','label','bg','map','bgPal','objPal','frames',...(p.version===2?['portraitY','musicPCM','blink','confirmDuck']:[])].includes(k))||typeof p.label!=='string'||p.label.length>100||!Array.isArray(p.frames)||p.frames.length!==3)throw Error('Invalid native title pack.');
+ if(!p||![1,2].includes(p.version)||!Object.keys(p).every(k=>['version','label','bg','map','bgPal','objPal','frames',...(p.version===2?['portraitY','blink','confirmDuck','carryTitleMusic','musicPCM']:[])].includes(k))||typeof p.label!=='string'||p.label.length>100||!Array.isArray(p.frames)||p.frames.length!==3)throw Error('Invalid native title pack.');
  const tileBytes=p.version===2?64:32;
  if(p.musicPCM!==undefined&&p.musicPCM!==true)throw Error('Title PCM music must be explicitly true or omitted.');
  if(p.version===2&&(!Number.isInteger(p.portraitY)||p.portraitY<0||p.portraitY>96))throw Error('8bpp title portrait Y must be 0–96.');
+ if(p.musicPCM&&p.carryTitleMusic)throw Error('Explicit title PCM start cannot combine with title carry.');
+ if(p.carryTitleMusic!==undefined&&p.carryTitleMusic!==true)throw Error('Title music carry must be explicitly true or omitted.');
  if(p.confirmDuck!==undefined&&typeof p.confirmDuck!=='boolean')throw Error('Title confirmation duck must be a boolean.');
  if(p.blink!==undefined){const b=p.blink;if(!b||!Object.keys(b).every(k=>['starts','cycle'].includes(k))||!Number.isInteger(b.cycle)||b.cycle<60||b.cycle>3600||!Array.isArray(b.starts)||b.starts.length<1||b.starts.length>24||b.starts.some((n,i)=>!Number.isInteger(n)||n<8||n+8>=b.cycle||(i>0&&n<b.starts[i-1]+16))||b.cycle-b.starts.at(-1)+b.starts[0]<16)throw Error('Title blink timing requires 1–24 ordered VBlank starts with safe gaps and a 60–3600 VBlank cycle.');}
  const bg=bytes(p.bg),map=bytes(p.map,2048),bgPal=bytes(p.bgPal,p.version===2?512:32),objPal=bytes(p.objPal,32);if(bg.length%tileBytes||bg.length<tileBytes||bg.length>tileBytes*512||bg.slice(0,tileBytes).some(Boolean))throw Error('Title BG requires a blank first tile and 1–512 indexed tiles.');
@@ -135,8 +137,8 @@ export function nativeTitleFromFiles(entries,label='Title pack'){
  const get=n=>{const b=entries.get(n);if(!(b instanceof Uint8Array))throw Error('Missing title pack file: '+n);return hex(b);};
  const b=companion?'Addon/BG/':'',root=companion?'R16/':'';
  const metadata=wide?JSON.parse(sourceText(entries.get('Title.json')||new Uint8Array())):null;
- if(wide&&(!metadata||metadata.version!==2||!Object.keys(metadata).every(k=>['version','portraitY','musicPCM','blink','confirmDuck'].includes(k))))throw Error('Invalid 8bpp title manifest.');
- const p={version:wide?2:1,label:String(label).slice(0,100),...(wide?{portraitY:metadata.portraitY,...(metadata.musicPCM!==undefined?{musicPCM:metadata.musicPCM}:{}),...(metadata.blink===undefined?{}:{blink:metadata.blink}),...(metadata.confirmDuck===undefined?{}:{confirmDuck:metadata.confirmDuck})}:{}),bg:get(wide?'Title.8bpp':b+'Title.4bpp'),map:get(b+'Title.map'),bgPal:get(b+'Title.gbapal'),objPal:get(companion?root+'Pikachu.gbapal':'Portrait.gbapal'),frames:Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>get(companion?root+'Objects/Menu'+f+'-'+i+'.4bpp':'Frame'+f+'-'+i+'.4bpp')))};
+ if(wide&&(!metadata||metadata.version!==2||!Object.keys(metadata).every(k=>['version','portraitY','blink','confirmDuck','carryTitleMusic','musicPCM'].includes(k))))throw Error('Invalid 8bpp title manifest.');
+ const p={version:wide?2:1,label:String(label).slice(0,100),...(wide?{portraitY:metadata.portraitY,...(metadata.blink===undefined?{}:{blink:metadata.blink}),...(metadata.confirmDuck===undefined?{}:{confirmDuck:metadata.confirmDuck}),...(metadata.carryTitleMusic===undefined?{}:{carryTitleMusic:metadata.carryTitleMusic}),...(metadata.musicPCM===undefined?{}:{musicPCM:metadata.musicPCM})}:{}),bg:get(wide?'Title.8bpp':b+'Title.4bpp'),map:get(b+'Title.map'),bgPal:get(b+'Title.gbapal'),objPal:get(companion?root+'Pikachu.gbapal':'Portrait.gbapal'),frames:Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>get(companion?root+'Objects/Menu'+f+'-'+i+'.4bpp':'Frame'+f+'-'+i+'.4bpp')))};
  validateNativeTitle({nativeTitle:p});return p;
 }
 const array=(name,hexstr)=>'static const u16 '+name+'[] = {\n'+Array.from(bytes(hexstr)).reduce((a,n,i)=>{if(!(i&1))a.push('0x'+hexstr.slice(2*i+2,2*i+4)+hexstr.slice(2*i,2*i+2));return a;},[]).map((n,i)=>n+(i%12===11?',\n':', ')).join('')+'\n};\n';
@@ -259,7 +261,7 @@ static void PBInitNativeTitle(void)
     EnableInterrupts(INTR_FLAG_VBLANK);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_BG0_ON | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
     // Preserve the imported engine's title music selection; no pack audio loaded.
-    m4aSongNumStart(MUS_HG_TITLE, ${p.musicPCM?'FALSE':'FlagGet(FLAG_SYS_GBS_ENABLED)'});
+    ${p.carryTitleMusic?'m4aSongNumStartOrChange(MUS_HG_TITLE, FALSE);':p.musicPCM?'m4aSongNumStart(MUS_HG_TITLE, FALSE);':'m4aSongNumStart(MUS_HG_TITLE, FlagGet(FLAG_SYS_GBS_ENABLED));'}
     SetMainCallback2(PBTitleMain);
 }
 #endif
@@ -276,7 +278,7 @@ function importedPack(owned){
  const y=wide?owned.match(/static const u16 y\[\] = \{(\d+), /):null;
  const confirmDuck=owned.match(/\/\* POKEBACON_TITLE_CONFIRM_DUCK (true|false) \*\//);
  const blink=owned.match(/\/\* POKEBACON_TITLE_BLINK (\d+) ([\d,]+) \*\//);
- const p={version:wide?2:1,label:'Imported title',...(wide?{portraitY:y?Number(y[1]):-1,...(owned.includes('m4aSongNumStart(MUS_HG_TITLE, FALSE);')?{musicPCM:true}:{}),...(blink?{blink:{cycle:Number(blink[1]),starts:blink[2].split(',').map(Number)}}:{}),...(confirmDuck?{confirmDuck:confirmDuck[1]==='true'}:{})}:{}),bg:read('sPBTitleBg'),map:read('sPBTitleMap'),bgPal:read('sPBTitleBgPal'),objPal:read('sPBTitleObjPal'),frames:Array.from({length:3},(_,i)=>{const raw=read('sPBTitleFrame'+i);let at=0;return sizes.map(n=>{const part=raw.slice(at,at+n*2);at+=n*2;return part;});})};
+ const p={version:wide?2:1,label:'Imported title',...(wide?{portraitY:y?Number(y[1]):-1,...(blink?{blink:{cycle:Number(blink[1]),starts:blink[2].split(',').map(Number)}}:{}),...(confirmDuck?{confirmDuck:confirmDuck[1]==='true'}:{}),...(owned.includes('m4aSongNumStartOrChange(MUS_HG_TITLE, FALSE);')?{carryTitleMusic:true}:{}),...(owned.includes('m4aSongNumStart(MUS_HG_TITLE, FALSE);')?{musicPCM:true}:{})}:{}),bg:read('sPBTitleBg'),map:read('sPBTitleMap'),bgPal:read('sPBTitleBgPal'),objPal:read('sPBTitleObjPal'),frames:Array.from({length:3},(_,i)=>{const raw=read('sPBTitleFrame'+i);let at=0;return sizes.map(n=>{const part=raw.slice(at,at+n*2);at+=n*2;return part;});})};
  validateNativeTitle({nativeTitle:p}); return p;
 }
 export function applyNativeTitle(original,files,engine,settings){

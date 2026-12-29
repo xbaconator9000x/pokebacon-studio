@@ -59,3 +59,15 @@ test('native timed song requires actual reviewed source/slot and export after mu
  const exportCode=readFileSync(new URL('../dist/gba-source-project.js',import.meta.url),'utf8');
  assert.match(exportCode,/validateNativeIntroMusic\(files,engine,s\)/);assert(exportCode.indexOf('installSourceMusic(files,engine')<exportCode.indexOf('validateNativeIntroMusic(files,engine,s)'));
 });
+
+test('native title descent cue and distinct declared WAV are bounded, no concurrent species cry',async()=>{
+ const {validateNativeIntroMusic}=await import('../dist/source-native-intro.js');
+ const {writeWAV}=await import('../dist/pcm-sample.js');const m=structuredClone(manifest);m.frames=Array.from({length:5},()=>structuredClone(manifest.frames[0]));m.musicCue={frame:0,slot:'MUS_HG_INTRO'};m.titleCue={frame:2,slot:'MUS_HG_TITLE'};m.voiceCue={frame:3,file:'voice.wav'};
+ const f=fixture(m);const pcm=Uint8Array.from([0,5,254,8,0]);f.set('voice.wav',writeWAV({rate:10512,pcm}));const p=nativeIntroFromFiles(f,5);assert.equal(p.voiceCue.rate,10512);assert.equal(p.voiceCue.pcm,'0005fe0800');assert.deepEqual(p.titleCue,m.titleCue);
+ const prefix=nativeIntroFromFiles(f,2);assert.equal(prefix.titleCue,undefined);assert.equal(prefix.voiceCue,undefined);
+ const bad=(value)=>{const x=fixture(value);x.set('voice.wav',f.get('voice.wav'));return x};let x=structuredClone(m);x.voiceCue.file='../voice.wav';assert.throws(()=>nativeIntroFromFiles(bad(x),5),/safe WAV/);
+ x=structuredClone(m);x.voiceCue.frame=2;assert.throws(()=>nativeIntroFromFiles(bad(x),5),/after title music/);
+ x=structuredClone(m);x.cue={frame:3,species:'SPECIES_EXAMPLE'};assert.throws(()=>nativeIntroFromFiles(bad(x),5),/no concurrent species cry/);
+ x=structuredClone(m);x.titleCue.slot='MUS_TITLE';assert.throws(()=>nativeIntroFromFiles(bad(x),5),/Invalid title music cue/);
+ assert.throws(()=>validateNativeIntroMusic(new Map(),'pokeemerald',{nativeIntro:{titleCue:{frame:2,slot:'MUS_HG_TITLE'}}}),/compatible title graphics pack/);
+});

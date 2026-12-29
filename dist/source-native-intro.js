@@ -1,6 +1,7 @@
 import {sourceBytes,sourceText} from './source-archive.js';
-import {reviewNativeCryCue} from './source-native-title.js';
+import {inspectNativeTitle,reviewNativeCryCue} from './source-native-title.js';
 import {crc32} from './zip.js';
+import {readWAV} from './pcm-sample.js';
 import {sourceMusicOutputDirectory,sourceSongSlots} from './source-assets.js';
 import {inspectNativeIntro as legacyInspect,validateNativeIntro as legacyValidate,applyNativeIntro as legacyApply} from './source-native-intro-prefix.js';
 const PATH='src/intro_hns.c',ANCHOR='void CB2_SetUpIntroHns(void)\n{',ENTRY='\n    PBInitNativeIntroV2();\n    return;\n';
@@ -63,10 +64,13 @@ function checkFrame(f,assets){
  return {back,front,objects,used:[...used],wide};
 }
 function validate(p){
- if(!p||p.version!==2||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames','cue','musicCue','logoCue'].includes(k))||!Array.isArray(p.assets)||p.assets.length>128||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native storyboard.');
+ if(!p||p.version!==2||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames','cue','musicCue','logoCue','titleCue','voiceCue'].includes(k))||!Array.isArray(p.assets)||p.assets.length>128||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native storyboard.');
  if(p.cue!==undefined&&(!p.cue||!Object.keys(p.cue).every(k=>['frame','species'].includes(k))||!fit(p.cue.frame,0,p.frames.length-1)||typeof p.cue.species!=='string'||!/^SPECIES_[A-Z0-9_]+$/.test(p.cue.species)||p.cue.species.length>90))throw Error('Invalid optional existing cry cue.');
  if(p.musicCue!==undefined&&(!p.musicCue||!Object.keys(p.musicCue).every(k=>['frame','slot'].includes(k))||!fit(p.musicCue.frame,0,p.frames.length-1)||p.musicCue.slot!=='MUS_HG_INTRO'))throw Error('Invalid opening music cue; choose the reviewed native opening slot.');
  if(p.logoCue!==undefined&&(!p.logoCue||!Object.keys(p.logoCue).every(k=>['frame','slot'].includes(k))||!fit(p.logoCue.frame,0,p.frames.length-1)||p.logoCue.slot!=='MUS_RG_GAME_FREAK'||(p.musicCue&&p.logoCue.frame>=p.musicCue.frame)))throw Error('Invalid logo music cue.');
+ if(p.titleCue!==undefined&&(!p.titleCue||!Object.keys(p.titleCue).every(k=>['frame','slot'].includes(k))||!fit(p.titleCue.frame,0,p.frames.length-1)||p.titleCue.slot!=='MUS_HG_TITLE'||!p.musicCue||p.titleCue.frame<=p.musicCue.frame))throw Error('Title music cue requires the reviewed title slot after opening music.');
+ if(p.voiceCue!==undefined){const v=p.voiceCue;if(!v||!Object.keys(v).every(k=>['frame','rate','pcm'].includes(k))||!fit(v.frame,0,p.frames.length-1)||v.rate!==10512||!p.titleCue||v.frame<=p.titleCue.frame||p.cue||bytes(v.pcm).length>31536)throw Error('Distinct badge voice requires a bounded mono PCM sample after title music and no concurrent species cry.');}
+
  const assets=new Map();let total=0;
  for(const a of p.assets){
   if(!a||!idOK(a.id)||assets.has(a.id)||!Object.keys(a).every(k=>['id','kind','width','height','tiles','pal','map','bpp'].includes(k)))throw Error('Invalid or duplicate storyboard asset.');
@@ -136,16 +140,19 @@ export function nativeIntroFromFiles(files,count,label='Intro graphics'){
   if(companion&&f.scene==='fade'&&i>=410&&i<424){bars=true;matte=WHITE;outside=rgb(255,255,Math.round(217+38*(i-410)/14));}
   return {bars,matte,outside,ops};
  });
- const cue=!companion?raw.cue:undefined,musicCue=!companion?raw.musicCue:undefined,logoCue=!companion?raw.logoCue:undefined;
+ const cue=!companion?raw.cue:undefined,musicCue=!companion?raw.musicCue:undefined,logoCue=!companion?raw.logoCue:undefined,titleCue=!companion?raw.titleCue:undefined,voiceCue=!companion?raw.voiceCue:undefined;
  if(logoCue!==undefined&&(!logoCue||!Object.keys(logoCue).every(k=>['frame','slot'].includes(k))||!fit(logoCue.frame,0,rows.length-1)||logoCue.slot!=='MUS_RG_GAME_FREAK'))throw Error('Invalid logo music cue.');
  if(musicCue!==undefined&&(!musicCue||!Object.keys(musicCue).every(k=>['frame','slot'].includes(k))||!fit(musicCue.frame,0,rows.length-1)||musicCue.slot!=='MUS_HG_INTRO'))throw Error('Invalid opening music cue.');
+ if(titleCue!==undefined&&(!titleCue||!Object.keys(titleCue).every(k=>['frame','slot'].includes(k))||!fit(titleCue.frame,0,rows.length-1)||titleCue.slot!=='MUS_HG_TITLE'||!musicCue||titleCue.frame<=musicCue.frame))throw Error('Invalid title music cue.');
  if(cue!==undefined&&(!cue||!Object.keys(cue).every(k=>['frame','species'].includes(k))||!fit(cue.frame,0,rows.length-1)||typeof cue.species!=='string'||!/^SPECIES_[A-Z0-9_]+$/.test(cue.species)||cue.species.length>90))throw Error('Invalid optional existing cry cue.');
- const p={version:2,label:String(label).slice(0,100),assets:[...assets.values()],frames,...(cue!==undefined&&cue.frame<count?{cue}:{}),...(musicCue!==undefined&&musicCue.frame<count?{musicCue}:{}),...(logoCue!==undefined&&logoCue.frame<count?{logoCue}:{})};validate(p);return p;
+ let declaredVoice;
+ if(voiceCue!==undefined){if(!voiceCue||!Object.keys(voiceCue).every(k=>['frame','file'].includes(k))||!fit(voiceCue.frame,0,rows.length-1)||!pathOK(voiceCue.file)||!voiceCue.file.toLowerCase().endsWith('.wav'))throw Error('Badge voice requires an explicit safe WAV file and frame.');if(voiceCue.frame<count){const wav=readWAV(files.get(voiceCue.file));declaredVoice={frame:voiceCue.frame,rate:wav.rate,pcm:hex(wav.pcm)};}}
+ const p={version:2,label:String(label).slice(0,100),assets:[...assets.values()],frames,...(cue!==undefined&&cue.frame<count?{cue}:{}),...(musicCue!==undefined&&musicCue.frame<count?{musicCue}:{}),...(logoCue!==undefined&&logoCue.frame<count?{logoCue}:{}),...(titleCue!==undefined&&titleCue.frame<count?{titleCue}:{}),...(declaredVoice?{voiceCue:declaredVoice}:{})};validate(p);return p;
 }
 const array=(name,str)=>'static const u16 '+name+'[] = {\n'+Array.from(bytes(str)).reduce((a,n,i)=>{if(!(i&1))a.push('0x'+str.slice(2*i+2,2*i+4)+str.slice(2*i,2*i+2));return a;},[]).map((n,i)=>n+(i%12===11?',\n':', ')).join('')+'\n};\n';
 const maps=(a,bank)=>{const b=bytes(a.map);return hex(b.map((n,i)=>i%2&&a.bpp!==8?n|(bank<<4):n));};
 function block(input){
- const p={...input,label:'Imported storyboard'},model=validate(p),ids=new Map(p.assets.map((a,i)=>[a.id,i])),wide=p.assets.some(a=>a.bpp===8),cue=p.cue,musicCue=p.musicCue,logoCue=p.logoCue;
+ const p={...input,label:'Imported storyboard'},model=validate(p),ids=new Map(p.assets.map((a,i)=>[a.id,i])),wide=p.assets.some(a=>a.bpp===8),cue=p.cue,musicCue=p.musicCue,logoCue=p.logoCue,titleCue=p.titleCue,voiceCue=p.voiceCue;
  let data='';const refs=[];
  for(let i=0;i<p.assets.length;i++){
   const a=p.assets[i],n='sPBV2Asset'+i;data+=array(n+'Tiles',a.tiles)+array(n+'Pal',a.pal);
@@ -191,7 +198,38 @@ static const u16 sPBV2Frames[][12] = {
 `+row(frames,12)+`
 };
 static u16 sPBV2Frame, sPBV2Displayed, sPBV2Plan, sPBV2Back, sPBV2Front;
-static u32 sPBV2Phase;${cue?'\n#include "pokemon.h"\n#include "constants/species.h"\nstatic bool8 sPBV2CuePlayed, sPBV2CueStarted;':''}${musicCue?'\nstatic bool8 sPBV2MusicStarted;':''}${logoCue?'\nstatic bool8 sPBV2LogoStarted;':''}
+static u32 sPBV2Phase;${cue?'\n#include "pokemon.h"\n#include "constants/species.h"\nstatic bool8 sPBV2CuePlayed, sPBV2CueStarted;':''}${musicCue?'\nstatic bool8 sPBV2MusicStarted;':''}${logoCue?'\nstatic bool8 sPBV2LogoStarted;':''}${titleCue?'\nstatic bool8 sPBV2TitleStarted;':''}${voiceCue?`\nstatic bool8 sPBV2VoiceStarted, sPBV2VoiceSeen;
+static u16 sPBV2VoiceTicks;
+static struct MusicPlayerInfo *sPBV2VoicePlayer;
+static const struct {u16 type, status; u32 freq, loopStart, size; s8 data[${bytes(voiceCue.pcm).length}];} sPBV2VoiceWave = {0, 0, ${voiceCue.rate*1024}, 0, ${bytes(voiceCue.pcm).length}, {
+${Array.from(bytes(voiceCue.pcm),x=>x<<24>>24).join(', ')}
+}};
+static const struct ToneData sPBV2VoiceTone = {0, 60, 0, 0, (struct WaveData *)&sPBV2VoiceWave, 255, 0, 255, 0};
+static void PBV2VoiceStop(void)
+{
+    if (sPBV2VoicePlayer)
+    {
+        m4aMPlayStop(sPBV2VoicePlayer);
+        sPBV2VoicePlayer = NULL;
+        m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 256);
+    }
+}
+static void PBV2VoiceStart(void)
+{
+    m4aMPlayVolumeControl(&gMPlayInfo_BGM, TRACKS_ALL, 32);
+    SetPokemonCryVolume(CRY_VOLUME);
+    SetPokemonCryPanpot(0);
+    SetPokemonCryPitch(15360);
+    SetPokemonCryLength(210);
+    SetPokemonCryProgress(0);
+    SetPokemonCryRelease(0);
+    SetPokemonCryChorus(0);
+    SetPokemonCryPriority(CRY_PRIORITY_NORMAL);
+    sPBV2VoicePlayer = SetPokemonCryTone((struct ToneData *)&sPBV2VoiceTone);
+    sPBV2VoiceTicks = 0;
+    sPBV2VoiceSeen = FALSE;
+}
+`:''}
 static void PBV2Draw(void)
 {
     const u16 *f = sPBV2Frames[sPBV2Frame];
@@ -246,7 +284,7 @@ static void PBV2VBlank(void)
     TransferPlttBuffer();
 }
 static void PBV2End(void)
-{${cue?'\n    if (sPBV2CueStarted) StopCryAndClearCrySongs();':''}${musicCue?'\n    if (sPBV2MusicStarted) m4aSongNumStop(MUS_HG_INTRO, FALSE);':''}${logoCue?'\n    if (sPBV2LogoStarted) m4aSongNumStop(MUS_RG_GAME_FREAK, FALSE);':''}
+{${cue?'\n    if (sPBV2CueStarted) StopCryAndClearCrySongs();':''}${musicCue?'\n    if (sPBV2MusicStarted'+(titleCue?' && !sPBV2TitleStarted':'')+') m4aSongNumStop(MUS_HG_INTRO, FALSE);':''}${voiceCue?'\n    PBV2VoiceStop();':''}${logoCue?'\n    if (sPBV2LogoStarted) m4aSongNumStop(MUS_RG_GAME_FREAK, FALSE);':''}
     SetVBlankCallback(NULL);
     SetHBlankCallback(NULL);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_FORCED_BLANK);
@@ -268,6 +306,26 @@ static void PBV2Main(void)
     {
         sPBV2MusicStarted = TRUE;${logoCue?'\n        if (sPBV2LogoStarted) m4aSongNumStop(MUS_RG_GAME_FREAK, FALSE);':''}
         m4aSongNumStart(MUS_HG_INTRO, FALSE);
+    }
+    `:''}${titleCue?`if (!sPBV2TitleStarted && sPBV2Displayed >= ${titleCue.frame} && !(gMPlayInfo_BGM.status & MUSICPLAYER_STATUS_TRACK))
+    {
+        sPBV2TitleStarted = TRUE;
+        m4aSongNumStart(MUS_HG_TITLE, FALSE);
+    }
+    `:''}${voiceCue?`if (!sPBV2VoiceStarted && sPBV2Displayed == ${voiceCue.frame} && sPBV2TitleStarted)
+    {
+        sPBV2VoiceStarted = TRUE;
+        PBV2VoiceStart();
+    }
+    if (sPBV2VoicePlayer)
+    {
+        sPBV2VoiceTicks++;
+        if (IsPokemonCryPlaying(sPBV2VoicePlayer))
+            sPBV2VoiceSeen = TRUE;
+        else if (sPBV2VoiceSeen || sPBV2VoiceTicks >= 8)
+            PBV2VoiceStop();
+        if (sPBV2VoiceTicks >= 180)
+            PBV2VoiceStop();
     }
     `:''}${cue?`if (!sPBV2CuePlayed && sPBV2Displayed == ${cue.frame})
     {
@@ -319,7 +377,7 @@ static void PBInitNativeIntroV2(void)
     DmaFill16(3, 0xF000, (void *)BG_SCREEN_ADDR(23), BG_SCREEN_SIZE);
     gMain.oamLoadDisabled = FALSE;
     sPBV2Frame = 0; sPBV2Phase = 0; sPBV2Displayed = 65535;
-    sPBV2Plan = 65535; sPBV2Back = 65535; sPBV2Front = 65535;${cue?'\n    sPBV2CuePlayed = FALSE; sPBV2CueStarted = FALSE;':''}${musicCue?'\n    sPBV2MusicStarted = FALSE;':''}${logoCue?'\n    sPBV2LogoStarted = FALSE;':''}
+    sPBV2Plan = 65535; sPBV2Back = 65535; sPBV2Front = 65535;${cue?'\n    sPBV2CuePlayed = FALSE; sPBV2CueStarted = FALSE;':''}${musicCue?'\n    sPBV2MusicStarted = FALSE;':''}${logoCue?'\n    sPBV2LogoStarted = FALSE;':''}${titleCue?'\n    sPBV2TitleStarted = FALSE;':''}${voiceCue?'\n    sPBV2VoiceStarted = FALSE; sPBV2VoiceSeen = FALSE; sPBV2VoiceTicks = 0; sPBV2VoicePlayer = NULL;':''}
     PBV2Draw();
     LoadOam();
     TransferPlttBuffer();
@@ -342,23 +400,34 @@ export function applyNativeIntro(original,files,engine,settings){
 }
 
 export function validateNativeIntroCue(original,files,engine,settings){
+ if(settings.nativeIntro?.voiceCue){reviewBadgeVoice(original,engine);reviewBadgeVoice(files,engine);}
  const cue=settings.nativeIntro?.cue;if(!cue)return;
  const a=reviewNativeCryCue(original,engine,cue.species),b=reviewNativeCryCue(files,engine,cue.species);
  if(a.row.cry!==b.row.cry||a.row.path!==b.row.path)throw Error('Selected intro cry slot has changed.');
 }
 
+function reviewBadgeVoice(files,engine){
+ if(engine!=='pokeemerald')throw Error('Badge voice requires reviewed native Heart & Soul source.');
+ const m=sourceText(files.get('src/m4a.c')||new Uint8Array()).replaceAll('\r\n','\n');
+ const pins={SetPokemonCryVolume:0x1609e0f9,SetPokemonCryPanpot:0x8a97c3e3,SetPokemonCryPitch:0x567523c3,SetPokemonCryLength:0x2bcc459e,SetPokemonCryProgress:0x9ead122c,SetPokemonCryRelease:0xfa5546b6,SetPokemonCryChorus:0x871330f1,SetPokemonCryPriority:0xf41df2ee,SetPokemonCryTone:0x58b82845,IsPokemonCryPlaying:0x952045f9,m4aMPlayStop:0x12151e8d,m4aMPlayVolumeControl:0xe5a17c68};
+ for(const [name,hash] of Object.entries(pins)){
+  const rows=[...m.matchAll(new RegExp('^[^\\n]+\\b'+name+'\\([^\\n]*\\)\\n\\{[\\s\\S]*?^\\}','gm'))];
+  if(rows.length!==1||crc32(sourceBytes(rows[0][0]))!==hash)throw Error('Badge voice requires reviewed native cry playback and temporary music controls.');
+ }
+}
 // The cue controls only the reviewed H&S native slots, never the global GBS flag.
 // A user must bind an imported song to the existing source slot first.
 export function validateNativeIntroMusic(files,engine,s){
- if(!s.nativeIntro?.musicCue&&!s.nativeIntro?.logoCue&&!s.nativeTitle?.musicPCM)return;
+ if(!s.nativeIntro?.musicCue&&!s.nativeIntro?.logoCue&&!s.nativeTitle?.musicPCM&&!s.nativeIntro?.titleCue&&!s.nativeTitle?.carryTitleMusic)return;
+ if(s.nativeIntro?.titleCue&&!s.nativeTitle?.carryTitleMusic&&!inspectNativeTitle(files,engine)?.titleCarryMusic)throw Error('Title descent music requires a compatible title graphics pack that carries the song into the title screen.');
  if(engine!=='pokeemerald'||!files.has('include/constants/songs.h')||crc32(sourceBytes(sourceText(files.get('include/constants/songs.h')).replaceAll('\r\n','\n')))!==0x4ba9a444)throw Error('Opening/title PCM cue requires the reviewed H&S song constants.');
  const m=sourceText(files.get('src/m4a.c')||new Uint8Array()).replaceAll('\r\n','\n');
- for(const [name,hash] of Object.entries({GetSong:0x7bb8c3fb,m4aSongNumStart:0x28f578d7,m4aSongNumStop:0x1f3ef954})){
+ for(const [name,hash] of Object.entries({GetSong:0x7bb8c3fb,m4aSongNumStart:0x28f578d7,m4aSongNumStop:0x1f3ef954,...(s.nativeIntro?.titleCue||s.nativeTitle?.carryTitleMusic?{m4aSongNumStartOrChange:0x690df45f}:{})})){
   const rows=[...m.matchAll(new RegExp('^[^\\n]+\\b'+name+'\\([^\\n]*\\)\\n\\{[\\s\\S]*?^\\}','gm'))];
   if(rows.length!==1||crc32(sourceBytes(rows[0][0]))!==hash)throw Error('Opening/title PCM cue requires reviewed native song playback.');
  }
  const slots=sourceSongSlots(files,engine),dir=sourceMusicOutputDirectory(files,engine);
- for(const [enabled,line,name] of [[s.nativeIntro?.logoCue,541,'logo'],[s.nativeIntro?.musicCue,569,'opening'],[s.nativeTitle?.musicPCM,570,'title']]){
+ for(const [enabled,line,name] of [[s.nativeIntro?.logoCue,541,'logo'],[s.nativeIntro?.musicCue,569,'opening'],[s.nativeTitle?.musicPCM||s.nativeIntro?.titleCue||s.nativeTitle?.carryTitleMusic,570,'title']]){
   if(!enabled)continue;const row=slots.find(r=>r.id==='sound/song_table.inc:'+line);
   if(!row||!/^mus_studio_\d+$/.test(row.symbol)||!files.has(dir+row.symbol+'.s'))throw Error('Bind an imported native song to the reviewed H&S '+name+' slot before exporting the PCM cue.');
  }

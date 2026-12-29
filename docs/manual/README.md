@@ -2511,6 +2511,17 @@ _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic 
 7. Import and queue the storyboard, then inspect the frame listed in Features. Review & build refuses the cue until the matching imported native song is bound. Rebuild and test normal playback, early skip and title transition. Omit the optional cue fields to keep the original audio behaviour.
 
 
+### Distinct voice and carried title song (v4.80.0 unreleased R193)
+
+8. For a separate opening voice and title confirmation cry, use version 2 storyboard.json with titleCue {frame:20,slot:MUS_HG_TITLE}, after the opening musicCue. Bind the title slot in Music and include carryTitleMusic:true in version 2 Title.json. This continues that same song when the title appears, rather than restarting it. Do not use musicPCM:true together with carryTitleMusic:true.
+9. Include voiceCue {frame:25,file:voice.wav} in the storyboard ZIP. This requires a local mono WAV at 10512 Hz, up to three seconds, after the title music cue. Use audio you own or have permission to use. It is separate from the species cry chosen for A or Start; do not include the older cue field as well. Queue both packs, review the exact source changes and test timing, early skip, title transition and A/Start. The actual preview below uses a synthetic test click, not a Pokémon cry.
+
+![Queue separate opening and title cues](../../dist/manual-img/distinct-cues-practice-queued.png)
+*The practice opening starts music at frame 0, changes to the title song at 20, and uses a distinct 0.100-second local click at 25; the title carries the song.*
+
+_Capture: Studio v4.80.0 · unreleased R193 distinct voice and title cue update; actual phone-size synthetic exercise_
+
+
 > Keep your original source and save backups. Use the separate native title tool to customise the interactive title. This is an animation storyboard, not an audio editor.
 
 ## Changing the native title screen
@@ -2549,7 +2560,7 @@ _Capture: Studio v4.80.0 · unreleased 8bpp update, actual phone-size synthetic 
 
 ### Optional native title music (v4.80.0 unreleased R189)
 
-6. For an 8bpp version 2 title pack, add musicPCM: true to Title.json only if you have imported and bound a compatible native song to the reviewed title slot in Music. Leave the field out to preserve the original title audio selection. Review & build verifies the exact source playback profile and refuses a missing song binding. It does not change the global GBS setting or the separate Start cry.
+6. For an 8bpp version 2 title pack, add musicPCM: true to Title.json only if you have imported and bound a compatible native song to the reviewed title slot in Music. Alternatively, use carryTitleMusic:true with the distinct opening titleCue to continue that already-bound song. Never set both carryTitleMusic and musicPCM. Leave both out to preserve the original title audio selection. Review & build verifies the exact source playback profile and refuses a missing song binding. It does not change the global GBS setting or the separate Start cry.
 
 
 ### Blink and confirmation controls (v4.80.0 unreleased R192)

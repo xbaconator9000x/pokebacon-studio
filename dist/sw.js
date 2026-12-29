@@ -124,3 +124,5 @@ CORE.push('./manual-img/dialogue-mugshot-practice-01-preview.png','./manual-img/
 CORE.push('./manual-img/palette-status-practice-pending.png');
 
 CORE.push('./manual-img/title-controls-practice-queued.png');
+
+CORE.push('./manual-img/distinct-cues-practice-queued.png');

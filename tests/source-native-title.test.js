@@ -99,3 +99,11 @@ test('explicit PCM slot and blink/duck controls compose without stopping music b
  for(const code of [duck,plain]){assert.match(code,/m4aSongNumStart\(MUS_HG_TITLE, FALSE\)/);assert.match(code,/PBTitleBlinkFrame\(sPBTitleTimer\)/);}
  assert.doesNotMatch(duck,/m4aSongNumStop\(MUS_HG_TITLE, FALSE\)/);assert.match(plain,/m4aSongNumStop\(MUS_HG_TITLE, FALSE\)/);
 });
+
+test('title song continuation requires explicit v2 carry flag',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,carryTitleMusic:true})));const p=nativeTitleFromFiles(f);assert.equal(p.carryTitleMusic,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:'yes'}}),/explicitly true/);
+});
+
+test('earlier separate native title PCM start remains accepted and never silently combines with carry',()=>{
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,musicPCM:true})));const p=nativeTitleFromFiles(f);assert.equal(p.musicPCM,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:true}}),/cannot combine/);
+});
