@@ -14,6 +14,7 @@ const GROUPS=[
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[
   ['maps','Source maps','Edit source maps, tiles, events and connections'],
+  ['mapAdditions','Map event additions','Add paired doors, roaming Pokémon and NPC movement'],
   ['sourceDialogue','Source dialogue','Edit native map dialogue and preview text boxes'],
   ['sourceMovements','Source movements','Edit reviewed native actor movement sequences'],
   ['sourceCatch','Catching demonstration','Configure a reviewed scripted trainer capture scene'],

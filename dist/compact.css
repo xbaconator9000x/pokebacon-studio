@@ -73,3 +73,5 @@ dialog .smart-actions button,dialog .smart-panel-actions button{min-height:38px;
 .palette-meter-short{display:none}
 @media(max-width:700px){#app .mapbar button.palette-meter{display:flex;align-items:center;justify-content:flex-start;font-size:10px;padding:3px 7px;max-width:36vw} .palette-meter-wide{display:none}.palette-meter-short{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 @media(max-width:360px){#app .mapbar button.palette-meter[data-state=over],#app .mapbar button.palette-meter[data-state=over-colours]{display:flex;max-width:29vw}}
+
+.palette-repair-swatches{grid-template-columns:repeat(auto-fill,minmax(78px,1fr));max-height:260px}.palette-repair-swatches .palette-swatch-count{font-variant-numeric:tabular-nums;color:var(--muted,var(--ink));white-space:nowrap;line-height:1.2}.palette-repair-swatches button{min-height:74px}

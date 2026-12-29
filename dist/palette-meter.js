@@ -8,15 +8,15 @@ export const gbaHex=c=>'#'+gbaRGB(c).map(v=>v.toString(16).padStart(2,'0')).join
 export function tileColourSets(pixels, width, height) {
   const sets = [], over = [], frequency=new Map(), tiles=[];
   for (let ty = 0; ty + 8 <= height; ty += 8) for (let tx = 0; tx + 8 <= width; tx += 8) {
-    const s = new Set();
+    const s = new Set(), local=new Map();
     for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
       const i = ((ty + y) * width + tx + x) * 4;
       if (pixels[i + 3] < 128) continue;
-      const c=gbaColour(pixels[i],pixels[i+1],pixels[i+2]);s.add(c);frequency.set(c,(frequency.get(c)||0)+1);
+      const c=gbaColour(pixels[i],pixels[i+1],pixels[i+2]);s.add(c);local.set(c,(local.get(c)||0)+1);frequency.set(c,(frequency.get(c)||0)+1);
     }
     if (!s.size) continue;
     const tile={x:tx/8,y:ty/8,colours:s.size,values:[...s].sort((a,b)=>a-b)};tiles.push(tile);
-    if (s.size > 15) over.push(tile); else sets.push(s);
+    if (s.size > 15) over.push({...tile,frequency:local}); else sets.push(s);
   }
   return { sets, over, frequency, tiles };
 }
@@ -24,6 +24,13 @@ export function analysePalettes(pixels,width,height,{limit=13,budgetMs=400}={}){
   const {sets,over,frequency,tiles}=tileColourSets(pixels,width,height);
   const palettes=sets.length?packColourSets(sets,{limit,budgetMs}):[];
   return {palettes:palettes.length,limit,tilesOver15:over.length,state:over.length?'over-colours':palettes.length>limit?'over':palettes.length>=limit-1?'tight':'ok',over,frequency,tiles,paletteBanks:palettes.map(s=>[...s])};
+}
+// Rank by whole-map visible usage first, since the merge is map-wide. Local
+// usage breaks ties for the selected offending tile. These are visible pixels,
+// not hidden source artwork, which can still carry that same colour.
+export function paletteSwatchUsage(analysis,tile=null){
+ const rows=(tile?tile.values:[...analysis.frequency.keys()]).map(colour=>({colour,mapPixels:analysis.frequency.get(colour)||0,tilePixels:tile?tile.frequency.get(colour)||0:null}));
+ return rows.sort((a,b)=>a.mapPixels-b.mapPixels||(a.tilePixels??0)-(b.tilePixels??0)||a.colour-b.colour);
 }
 export function measurePalettes(pixels,width,height,options){const {palettes,limit,tilesOver15,state}=analysePalettes(pixels,width,height,options);return {palettes,limit,tilesOver15,state};}
 export function meterLabel(r) {

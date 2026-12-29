@@ -22,7 +22,7 @@ test('many distinct tiles exceed the palette limit', () => {
   assert.ok(measurePalettes(wide, 320, 8).palettes > 13);
 });
 
-import {analysePalettes,gbaColour,gbaHex,mergePaletteColours,recolourMapPixels,validatePaletteMerges} from '../dist/palette-meter.js';
+import {analysePalettes,gbaColour,gbaHex,mergePaletteColours,recolourMapPixels,validatePaletteMerges,paletteSwatchUsage} from '../dist/palette-meter.js';
 import {newProject,validateProject} from '../dist/model.js';
 import {captureEdit,finishEdit,applyEdit} from '../dist/edit-history.js';
 test('preview exposes exact native-rounded 8×8 swatches and locations',()=>{
@@ -36,4 +36,10 @@ test('merges are explicit, persistent, undoable, map-local and never affect tran
  assert.equal(recolourMapPixels(p,merges),1);assert.deepEqual([...p],[140,156,165,255,139,156,164,255,164,180,189,0,164,180,189,127]);
  const chain=mergePaletteColours(merges,b,c);assert.deepEqual(new Map(chain),new Map([[a,c],[b,c]]));assert.throws(()=>validatePaletteMerges([[a,b],[b,a]]),/retained/);
  const project=newProject('Test');const map=project.maps[0];const before=captureEdit(project);map.paletteMerges=merges;const edit=finishEdit(project,before);validateProject(structuredClone(project));applyEdit(project,edit);assert.equal(map.paletteMerges,undefined);applyEdit(project,edit,true);assert.deepEqual(map.paletteMerges,merges);
+});
+
+test('ranks rare map colours and reports exact local and visible map usage',()=>{
+ const p=img(16,8,(x,y)=>x<8?[x*32,y*32,0,255]:[0,0,0,255]);const r=analysePalettes(p,16,8),tile=r.over[0],rows=paletteSwatchUsage(r,tile);
+ assert.equal(rows.length,64);assert.equal(rows[0].mapPixels,1);assert.equal(rows[0].tilePixels,1);assert.deepEqual(rows.at(-1),{colour:0,mapPixels:65,tilePixels:1});
+ assert.equal(paletteSwatchUsage(r).at(-1).tilePixels,null);assert.equal([...tile.frequency.values()].reduce((a,b)=>a+b,0),64);
 });

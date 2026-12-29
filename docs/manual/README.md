@@ -47,6 +47,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
+  - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
 - **Part 6. When things go wrong, and one full walkthrough**
@@ -245,7 +246,7 @@ If a flower sits on top of your ground, you shouldn’t have to delete the groun
 ![Details layer editing controls](../../dist/manual-img/layer-editing-details.png)
 *Choose Details. Paint, Erase and Pick are for that layer only.*
 
-_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+_Capture: Studio v4.79.3 · unreleased layer controls, actual phone-size synthetic project_
 
 
 ### Erase walls and other objects separately
@@ -256,7 +257,7 @@ _Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual ph
 ![Separate fence and wall controls](../../dist/manual-img/layer-editing-walls.png)
 *Connected walls and fences have their own eraser.*
 
-_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+_Capture: Studio v4.79.3 · unreleased layer controls, actual phone-size synthetic project_
 
 
 ## Fix a map palette warning
@@ -268,17 +269,17 @@ A GBA graphics tile is 8×8 pixels, even though the map editor works in 16×16 b
 ### Find which tile is over the limit
 
 1. Tap the palette counter at the top of the map. If it says a tile is over, the repair window shows its actual map coordinates and marks the small 8×8 graphics tile in red.
-2. Under Inspect colours, choose one of the flagged subtiles. You can also look at all the colours on your map. Tap the colour you want to remove, and then the colour you want to keep. I recommend choosing two very similar shades.
+2. Under Inspect colours, choose one of the flagged subtiles. You can also look at all the colours on your map. The rarest colours on the map appear first. Each swatch shows how many visible pixels use that colour in the selected 8×8 tile and across the map. Tap the colour you want to remove, then the colour you want to keep. I recommend choosing two very similar shades, with the colour you’re removing being used sparingly.
 
 ![Palette warning on a map](../../dist/manual-img/palette-repair-01-warning.png)
 *Tap the red palette counter to find the problem, rather than guessing which tile it is.*
 
-_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+_Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-size synthetic project_
 
 ![Select two actual colours](../../dist/manual-img/palette-repair-02-swatches.png)
 *Choose the affected subtile, tap the colour you want to get rid of, then the one you want to keep. The magnified subtile makes it easier to see both.*
 
-_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+_Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-size synthetic project_
 
 
 ### Merge colours and check your work
@@ -289,12 +290,12 @@ _Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual ph
 ![Review the new palette count](../../dist/manual-img/palette-repair-03-merged.png)
 *The remaining over-colour count is zero. Tap Apply to map to save the change.*
 
-_Capture: Studio v4.79.3 · unreleased map palette and layer controls, actual phone-size synthetic project_
+_Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-size synthetic project_
 
 
 > The live counter is an estimate from the flattened artwork. A game that draws those tiles on separate planes may fit even when the preview flags them. The actual ROM compile checks its own layers, shared tilesets and other limits.
 >
-> The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
+> The counts are for visible pixels, not hidden artwork. If a colour is used on a layer covered by another tile or object, it can still change when merged. The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
 
 ## Stamps, brushes and the asset library
 <a id="objects-brushes"></a>
@@ -2091,6 +2092,122 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development
 > Actual phone-size Studio editing and source export have been verified. The native map generator retained all existing map and layout IDs and emitted a separate room with reciprocal warps. Both native gender paths have now been played using normal controller input. The signs, residents, player-specific greetings, starter dialogue and normal exits are confirmed. An ordinary Save inside Green’s house and cold Continue also preserved the resident, greeting, player party and bag, and allowed the original exit. The female save prompt was reached; her separate cold reload remains untested.
 >
 > Only the centre exit rug tile has an active native south-warp behaviour. The other rug tiles are ordinary floor, so we don’t register exits that can’t actually trigger.
+
+## Building a Pokémon pasture beside Oak’s Lab
+<a id="yellow-oaks-pasture"></a>
+
+This is a good example of using the map editor to build an area that looks nice, then using events to make it actually work in-game. The idea is to give Oak a fenced yard with a few of his Pokémon strolling about. We want the player to be able to walk around the enclosure through the Lab, but not to get a wild encounter or catch any of the Pokémon.
+
+**Why it works this way.** Map art and event behaviour are different things. This walkthrough uses normal Source maps tools for the layout and a general event-additions editor for the native door pair, non-combat Pokémon and NPC movement.
+
+
+### Plan and paint the pasture
+
+1. Head into Engine & source > Tools > Source maps and select PalletTown_Frlg. Tap Show source graphics. Red-tinted tiles are blocked; the untinted tiles are walkable. Our early Kanto town is 34 × 20 tiles after adding the neighbour house, so I’ve used the spare space to the east of the Lab without moving the houses or Route 1.
+2. The pasture has its own darker grass, native white fence tiles, a tree, shrubs, flowers and a small pond. Select a tile from the Source map palette, or use the eyedropper to pick a tile that’s already there. Click Paint. Tick Copy sampled collision and elevation too only if those rules should be copied as well, then tap where you want the tile. For a straight fence use Line, or paint its tiles individually. If you know the tile ID you can also select it in the visible cell controls below the map and apply it. Make sure to block the fence, tree, shrubs and pond via Rules > Walking rules > Block, and leave the grassy lanes walkable. It’s important that we don’t turn the pasture into encounter grass.
+
+![Open the map and plan your space](../../dist/manual-img/yellow-pasture-01-original.png)
+*PokéBacon Studio v4.79.3 development build (PR255 base 5314de3 + Map event additions), Android-sized mobile view.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+![Paint the grass, fence and landscaping](../../dist/manual-img/yellow-pasture-02-visual-fence-brush.png)
+*Studio v4.79.3 development build, actual eyedropper and native fence brush.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+
+### Build the second Lab entrance
+
+3. I extended the east wing using its existing roof and wall tiles, then added a second green doorway. The doorway is at X 20, Y 13 and its landing is inside the fence. The fence has no opening into the town. Leave Oak’s original door and path intact. Check the entire outline for gaps. Queue the map changes.
+4. Select PalletTown_ProfessorOaksLab_Frlg. Use its existing South exit carpet tile (metatile 824 / 0x338) and place a copy at X 11, Y 12. Keep collision 0 and elevation 3, matching the original carpet. Leave the original three exit tiles alone. Queue the map changes. Some other Lab graphic IDs are missing in the static preview, but this carpet has verified native warp behaviour.
+
+![Give the Lab a second entrance](../../dist/manual-img/yellow-pasture-02-pasture-art.png)
+*Studio v4.79.3 development build, complete actual canvas. Red tint shows collision; this is a source preview, not native gameplay.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+![Place a matching exit inside the Lab](../../dist/manual-img/yellow-pasture-03-lab-exit.png)
+*Studio v4.79.3 development build, actual Source maps editor. Existing missing graphic IDs are shown numerically.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+
+### Connect the door and add roaming Pokémon
+
+5. Open Tools > Map event additions > Link two new doors. For the first map, select PalletTown_Frlg and enter X 20, Y 13. For the return map select PalletTown_ProfessorOaksLab_Frlg and enter X 11, Y 12. Tap Add paired doors. Studio checks that both tiles use native doorway/warp rules and appends a reciprocal pair without renumbering the old warps.
+6. Under Add roaming Pokémon choose PalletTown_Frlg, choose the species, and enter the starting tile and how far it can move. For Bulbasaur I used (25,12), up and down, range X 0/Y 1. Charmander (23,14), Squirtle (28,13) and Tauros (27,15) use left and right, range X 1/Y 0. Tap Add Pokémon for each one. Keep the little movement lanes clear of the fence, water and other objects. This action plays the Pokémon’s native cry when you interact with it, and marks it as seen only when you have a Pokédex. There’s no battle or catch, and the player’s party is unchanged.
+
+![Link the two doors](../../dist/manual-img/yellow-pasture-04-pair-doors.png)
+*Studio v4.79.3 development build, actual paired-door authoring screen.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+![Add the Pokémon](../../dist/manual-img/yellow-pasture-05-add-mon.png)
+*Studio v4.79.3 development build, actual native Pokémon object setup.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+
+### Strolling resident and export
+
+7. Open Make existing NPC stroll. Pick PB_PalletNeighbourHouse_Frlg, object index 0 (the resident). Choose Up and down, range X 0/Y 1. This changes only their movement, not the sprite chosen from the player's gender or the greeting script. Tap Set NPC movement, then check the pending additions and Queue map additions.
+8. Tap Review & build and check the seven changed source files. Export source project ZIP. This particular combined PikaYellow campaign requires its reviewed custom build target outside the current mobile compiler. With the exported source built, play through the original starter and parcel events. Save a separate test copy.
+
+![Make the neighbour move about as well](../../dist/manual-img/yellow-pasture-06-neighbour-stroll.png)
+*Studio v4.79.3 development build, actual resident movement editor.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+![Review and export](../../dist/manual-img/yellow-pasture-08-build-review.png)
+*Studio v4.79.3 development build, actual reviewed source export workflow.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual Yellow source_
+
+
+### Check the pasture and Seen flags in-game
+
+9. Walk through the new Lab door and check the fence and pond block movement. Talk to each of the four roaming Pokémon. They make their own cries and increment Seen, not Caught, once you’ve received the Pokédex. The party and bag shouldn’t change. Before receiving the Pokédex, the same interaction plays the cry without adding a Seen flag.
+
+![Walk into the fenced pasture](../../dist/manual-img/yellow-pasture-native-pasture-entry.png)
+*The new Lab door leads to the enclosure, with Pokémon moving around inside.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
+
+![Check Seen rather than Caught](../../dist/manual-img/yellow-pasture-native-dex-seen.png)
+*The native Pokédex after talking to the four Pokémon. This development build still uses the original Johto header; the header is a separate outstanding issue.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
+
+
+### Check both doors and the save
+
+10. Return to the Lab through the new door, and check the existing front door still works. Save normally and reopen the game. Make sure the Seen entries persist.
+
+![Use the return door](../../dist/manual-img/yellow-pasture-native-lab-return.png)
+*Walk back through the new eastern doorway to the Lab.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
+
+
+### Test both character choices
+
+11. Finally, start a test game with each character choice. Green or Red should stroll around the new house, face you and say the appropriate greeting, without changing the existing starter event. These native test paths have been verified in R170.
+
+![Green moves about the house](../../dist/manual-img/yellow-pasture-native-green-stroll-later.png)
+*Actual native male-player path, with Green walking in her room.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
+
+![Red moves about the house](../../dist/manual-img/yellow-pasture-native-red-stroll-later.png)
+*Actual native female-player path, with Red walking in his room.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
+
+
+> Keep the enclosure accessible only through the Lab, and never mark the pasture as encounter grass. The Pokémon event marks Seen only after obtaining the Pokédex, not Caught, and preserves party and progression.
+>
+> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening.
 
 ## Playtesting
 <a id="playtest"></a>

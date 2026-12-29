@@ -78,6 +78,10 @@ try:
         page.locator("#paletteRepairTile").select_option("12,8")
         swatches=page.locator("#paletteRepairSwatches button")
         assert swatches.count()==16
+        usage=swatches.evaluate_all("bs=>bs.map(b=>[Number(b.dataset.mapPixels),Number(b.dataset.tilePixels),b.innerText])")
+        assert [x[0] for x in usage]==sorted(x[0] for x in usage)
+        assert sum(x[1] for x in usage)==64
+        assert all("Tile " in x[2] and "Map " in x[2] for x in usage)
         swatches.nth(14).click(); swatches.nth(15).click()
         page.locator("#paletteRepairMerge").click()
         assert "1 colour replacement" in page.locator("#paletteRepairStatus").inner_text()
