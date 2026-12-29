@@ -63,7 +63,9 @@ export function wallTile(style,mask){
 function rng(seed){return()=>{seed|=0;seed=seed+0x6d2b79f5|0;let x=Math.imul(seed^seed>>>15,1|seed);x^=x+Math.imul(x^x>>>7,61|x);return((x^x>>>14)>>>0)/4294967296;};}
 
 // Layout: returns a grid of 'o' (open), 'x' (blocked), 'w' (water), 'e' (exit) plus decoration points.
-export function planLayout(recipe,width,height,{seed=1,rocks=true,boulders=0}={}){
+export function planLayout(recipe,width,height,{seed=1,rocks=true,boulders=0,side='south'}={}){
+ if(!['south','north','east','west'].includes(side))throw Error('Choose an exit side.');
+ if(side!=='south'&&['room','tunnel','corridor','open'].includes(recipe)){const swap=side==='east'||side==='west',base=planLayout(recipe,swap?height:width,swap?width:height,{seed,rocks,boulders});return orient(base,side);}
  const W=width,H=height,g=Array.from({length:H},()=>Array(W).fill('x')),rand=rng(seed),exits=[];
  const t=2,cx=Math.floor(W/2);
  const carve=(x,y)=>{if(x>=0&&y>=0&&x<W&&y<H)g[y][x]='o';};
@@ -92,6 +94,17 @@ export function planLayout(recipe,width,height,{seed=1,rocks=true,boulders=0}={}
  return{grid:g,exits,rocks:rockPts,boulders:boulderPts,width:W,height:H};
 }
 
+// Turn a south-exit plan so its exit is on another wall (rotation keeps every wall edge valid).
+function orient(plan,side){
+ const{width:W,height:H}=plan;let map,w,h;
+ if(side==='north'){map=(x,y)=>[W-1-x,H-1-y];w=W;h=H;}
+ else if(side==='west'){map=(x,y)=>[H-1-y,x];w=H;h=W;}   // south -> west (clockwise)
+ else{map=(x,y)=>[y,W-1-x];w=H;h=W;}                       // south -> east (counter-clockwise)
+ const g=Array.from({length:h},()=>Array(w).fill('x'));
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const[nx,ny]=map(x,y);g[ny][nx]=plan.grid[y][x];}
+ const pt=p=>{const[x,y]=map(p.x,p.y);return{...p,x,y};};
+ return{grid:g,width:w,height:h,exits:plan.exits.map(e=>({...pt(e),side})),rocks:plan.rocks.map(pt),boulders:plan.boulders.map(pt)};
+}
 // Turn a plan into metatile ids and movement rules. words[] hold the full block word.
 export function paintPlan(plan,style){
  if(style.floor==null)throw Error('This tileset has no walkable floor to copy. Choose another style.');
@@ -121,14 +134,14 @@ export function readStyle(reader,style){
 }
 
 // Build the project map. Needs the open ROM reader, its source id and an image encoder.
-export async function generateNativeMap(project,reader,sourceId,{typeId='cave',recipe,styleKey,width=20,height=16,name,seed=1,flash=false,boulders=2,rocks=true,encodeAtlas}={}){
+export async function generateNativeMap(project,reader,sourceId,{typeId='cave',recipe,styleKey,width=20,height=16,name,seed=1,flash=false,boulders=2,rocks=true,side='south',encodeAtlas}={}){
  const type=TEMPLATE_TYPES.find(t=>t.id===typeId);if(!type)throw Error('Choose a map type.');
  const rec=recipe||type.recipes[0];if(!type.recipes.includes(rec))throw Error('This map type does not use that layout.');
  width=Math.round(width);height=Math.round(height);if(!(width>=6&&width<=128&&height>=6&&height<=128))throw Error('Choose a width and height between 6 and 128 tiles.');
  if(project.maps.length>=300)throw Error('This project has 300 maps. Start another project first.');
  if(project.maps.reduce((n,m)=>n+m.width*m.height,0)+width*height>400000)throw Error('This map would exceed the project tile limit.');
  const{styles}=listStyles(reader,type.romType),chosen=styles.find(s=>s.key===styleKey)||styles[0];if(!chosen)throw Error('This ROM has no maps to copy tiles from.');
- const style=readStyle(reader,chosen),plan=planLayout(rec,width,height,{seed,rocks,boulders:type.boulders?Math.max(0,Math.min(boulders,6)):0}),painted=paintPlan(plan,style);
+ const style=readStyle(reader,chosen),plan=planLayout(rec,width,height,{seed,rocks,side,boulders:type.boulders?Math.max(0,Math.min(boulders,6)):0}),painted=paintPlan(plan,style);
  const loaded=await importRomMaps(newProject(),reader,[chosen.maps[0].key],{sourceId,asNew:true,includeEvents:false,includeStory:false,encodeAtlas}),donor=loaded.project.maps[0],layerIds=donor.rom.layerAtlasIds;
  const map=newMap(name||type.label+' '+(project.maps.length+1),width,height);map.background='#000000';map.world={x:project.maps.length%4*280,y:Math.floor(project.maps.length/4)*240};
  const rom=structuredClone(donor.rom);for(const k of['key','originalBlocks'])delete rom[k];delete rom.sourceCells;
@@ -137,7 +150,7 @@ export async function generateNativeMap(project,reader,sourceId,{typeId='cave',r
  for(let i=0;i<width*height;i++){const id=painted.ids[i],attr=attrs[id]||0,lt=engine==='frlg'?(attr>>>29)&3:(attr>>>12)&15,tile={sx:id%16*16,sy:Math.floor(id/16)*16,size:16};
   for(let l=0;l<layerIds.length;l++)map.layers[['ground','details','overhead'][l]][i]=nativeRenderTile({a:layerIds[l],...tile},lt,l,layerIds.length);
   map.movement[i]=ruleFor(painted.words[i],attr,engine);}
- map.generator={type:'native-template',templateType:typeId,recipe:rec,styleKey:chosen.key,seed,exits:plan.exits,flash:!!flash};
+ map.generator={type:'native-template',templateType:typeId,recipe:rec,styleKey:chosen.key,seed,side,exits:plan.exits,flash:!!flash};
  if(flash)map.fieldSettings={...(map.fieldSettings||{}),dark:true};
  const placed=[];for(const p of plan.boulders){try{placed.push(addFieldObject(map,'strength',p.x,p.y,{}));}catch{}}
  map.notes='Template: '+type.label+' · '+RECIPE_NAMES[rec]+' · tiles from '+chosen.label+'.\nEvery tile is copied from the loaded game. Link the exit to your world, then export.'+(flash?'\nDark cave: the player needs Flash.':'')+(placed.length?'\n'+placed.length+' strength boulder'+(placed.length===1?'':'s')+' placed.':'');

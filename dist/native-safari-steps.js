@@ -4,6 +4,26 @@
 // initialization with an equivalent unsigned 16-bit value; no free space needed.
 const ROW = {id:'safari-steps', label:'Safari Zone step limit',unit:'steps',min:1,max:65535,
  description:'Number of steps granted on starting a new Safari game. Entrance dialogue and ball limits are unchanged; applies to new Safari visits.'};
+// FireRed US 1.0 only: the Start menu counter (0x806ee7c) hardcodes 600 for the maximum and prints
+// three digits. Replace its max/digit setup (8 bytes at 0x6eea8) with a jump to a 20 byte routine in
+// erased space that loads the real limit, and widen both numbers to fit it. Verified against a
+// stock BPRE 1.0 image; other releases keep the original (inaccurate above 999) display.
+const DISPLAY={'BPRE:0':{digits:0x6eea0,hook:0x6eea8,payload:0xf02000,back:0x806eeb1,orig:{digits:[0x03,0x23],hook:[0x96,0x21,0x89,0x00,0x01,0x22,0x03,0x23]}}};
+const count=v=>String(v).length;
+const sameBytes=(rom,at,b)=>b.every((n,i)=>rom[at+i]===n);
+const erasedAt=(rom,at,n)=>at+n<=rom.length&&rom.subarray(at,at+n).every(v=>v===255);
+function displayWrites(rom,v,def){return displayRaw(rom,v,def).filter(w=>!w.bytes.every((n,i)=>rom[w.address+i]===n));}
+function displayRaw(rom,v,def){
+ const d=DISPLAY[String.fromCharCode(...rom.subarray(0xac,0xb0))+':'+rom[0xbc]];if(!d)return[];
+ const o=d.orig,patchedHook=rom[d.hook]===0&&rom[d.hook+1]===0x4b&&rom[d.hook+2]===0x18&&rom[d.hook+3]===0x47;
+ if(rom[d.digits+1]!==0x23||!(patchedHook?true:sameBytes(rom,d.hook,o.hook)))return[];
+ if(v===def){const out=[];if(rom[d.digits]!==o.digits[0])out.push({address:d.digits,bytes:Uint8Array.from(o.digits.slice(0,1))});if(patchedHook)out.push({address:d.hook,bytes:Uint8Array.from(o.hook)},{address:d.payload,bytes:new Uint8Array(20).fill(255)});return out;}
+ if(!patchedHook&&!erasedAt(rom,d.payload,20))return[];
+ const n=Math.max(3,count(v)),w=new DataView(new ArrayBuffer(20)),b=new Uint8Array(w.buffer);
+ w.setUint16(0,0x4902,true);w.setUint16(2,0x4b03,true);w.setUint16(4,0x469c,true);w.setUint16(6,0x2201,true);w.setUint16(8,0x2300|n,true);w.setUint16(10,0x4760,true);w.setUint32(12,v,true);w.setUint32(16,d.back,true);
+ const ptr=new Uint8Array(8);ptr.set([0,0x4b,0x18,0x47]);new DataView(ptr.buffer).setUint32(4,0x8000001+d.payload,true);
+ return[{address:d.digits,bytes:Uint8Array.of(n)},{address:d.hook,bytes:ptr},{address:d.payload,bytes:b}];
+}
 const FR = '088001bc0047949903029699030200b5fff7e1ff04490020087003490020088001bc00470000949903029699030200b5fff7bfff002806d004490888013808800004002803d0002005e0969903020248';
 const RS = '088001bc0047088803020a88030200b5fff7dfff00f075f804490020087003490020088001bc00470000088803020a88030200b5fff7bbff002808d000f079f904490888013808800004002803d0002005e00a8803020248';
 const PROFILES={
@@ -36,9 +56,9 @@ export function safariStepWrites(rom,values){
  if(!Object.hasOwn(values||{},ROW.id))return out;
  const r=discover(rom);if(!r)throw Error('Safari Zone steps not supported: this ROM layout was not recognised.');
  const v=values[ROW.id];if(!Number.isInteger(v)||v<ROW.min||v>ROW.max)throw Error('Safari Zone step limit must be a whole number from 1 to 65535.');
- if(v===r.value)return out;
+ if(v===r.value)return displayWrites(rom,v,r.def);
  // Restore the original three instructions on resetting the vanilla value.
  const bytes=v===r.def?(r.def===600?Uint8Array.of(0x96,0x22,0x92,0,0x10,0x1c):Uint8Array.of(0xfa,0x22,0x52,0,0x10,0x1c)):
  Uint8Array.of(v>>>8,0x20,0x00,0x02,v&255,0x30);
- return [{address:r.at,bytes}];
+ return [{address:r.at,bytes},...displayWrites(rom,v,r.def)];
 }

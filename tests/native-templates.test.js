@@ -46,3 +46,11 @@ test('generates a native map from a loaded ROM without changing it',async()=>{
  assert.deepEqual(bytes,before);
 });
 test('every template type names its recipes',()=>{for(const t of TEMPLATE_TYPES)assert.ok(t.recipes.length&&t.label);});
+test('exit can be put on any wall and stays a single walkable gap in that wall',()=>{
+ const st=learnStyle([fakeCave()]);
+ for(const[side,test]of[['south',(e,w,h)=>e.y===h-1],['north',(e,w,h)=>e.y===0],['west',(e,w,h)=>e.x===0],['east',(e,w,h)=>e.x===w-1]]){
+  for(const recipe of['room','tunnel']){const pl=planLayout(recipe,22,14,{seed:5,boulders:1,side}),p=paintPlan(pl,st);
+   assert.equal(pl.width,22);assert.equal(pl.height,14);assert.equal(pl.exits.length,1);assert.ok(test(pl.exits[0],22,14),recipe+' '+side);assert.equal(pl.exits[0].side,side==='south'?'south':side);
+   assert.equal(p.words[pl.exits[0].y*22+pl.exits[0].x]>>>10&3,0);}
+ }
+});
