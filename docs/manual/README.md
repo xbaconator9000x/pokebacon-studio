@@ -52,6 +52,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Importing an animated opening storyboard](#native-opening-prefix)
   - [Changing the native title screen](#native-title-graphics)
   - [Playing a Pokémon cry when you press Start](#native-title-cry)
+  - [Scripting a battle with two NPCs](#native-scripted-pair-battle)
   - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
@@ -2309,6 +2310,54 @@ _Capture: Studio v4.79.3 · R179-based unreleased title cry draft, actual phone-
 
 
 > Use a cry from your own imported source or one you have permission to use. This setting does not edit a waveform or change music. Keep a backup of your original source and save.
+
+## Scripting a battle with two NPCs
+<a id="native-scripted-pair-battle"></a>
+
+For this example I want two NPCs to approach the player and start a trainer battle. The encounter should only happen after the player has received the fossil in Mt Moon. It should play once, and losing should not count as beating the trainers.
+
+**Why it works this way.** This is a reviewed PikaYellow source profile. The tool adds both native actor objects, dialogue, a trainer party and a victory flag in one go. It is not a general script builder for every game.
+
+
+### Attach the project and import the graphics
+
+1. Open Engine & source and attach the original reviewed PikaYellow source ZIP. Tap Tools, then Scripted pair battle under Maps & encounters. This option only appears for the reviewed map and source structure. The practice screenshots use synthetic data and artwork.
+2. Prepare the two native actor sprite sheets. They must each have 9 frames, 32 × 32 pixels per frame, stored as native 4bpp and paired with a 16-colour JASC palette. Put them in a ZIP with the expected names. For this profile those are Jessie/Jessie_source_9frames_32x32.4bpp and Jessie/Jessie_palette.pal, and the same structure using James. Import that ZIP using Actor ZIP. The editor shows each first frame.
+3. Import a separate 64 × 64 indexed PNG for the pair battle portrait. It needs at most 16 palette entries, with index 0 fully transparent and the other entries opaque. If you are combining two sprites, review or merge any extra colours in Sprite Workshop first.
+
+![Find Scripted pair battle](../../dist/manual-img/pair-practice-01-setup.png)
+*The practice source is synthetic and not a buildable game.*
+
+_Capture: Studio v4.79.3 · R180-based unreleased scripted pair battle draft, actual phone-size synthetic practice project_
+
+![Import both NPC sheets and the portrait](../../dist/manual-img/pair-practice-02-art.png)
+*These deliberately simple practice sprites show which pieces of art Studio needs.*
+
+_Capture: Studio v4.79.3 · R180-based unreleased scripted pair battle draft, actual phone-size synthetic practice project_
+
+
+### Edit the dialogue and queue the scene
+
+4. Choose each dialogue block from the dropdown. Type your lines, use New line or New page to add controls and Auto-fit to check how it fits. The battle defeat and retreat have separate dialogue blocks. The reviewed party in this example is a single battle: Ekans, Meowth and Koffing at level 14.
+5. Tap Queue paired encounter. If you make a mistake, undo the queued change, discard unqueued edits or Restore original encounter state without losing the other edits in your project. Open Review & build, check the 19 changed files and export the source ZIP. The PikaYellow campaign has a custom build target (BUILD=pikayellow, CURATED_DEX=1) which requires reviewed external build tools.
+
+![Edit the scripted dialogue](../../dist/manual-img/pair-practice-03-dialogue.png)
+*Select the dialogue dropdown, change the text and Auto-fit if you need to.*
+
+_Capture: Studio v4.79.3 · R180-based unreleased scripted pair battle draft, actual phone-size synthetic practice project_
+
+![Review the source export](../../dist/manual-img/pair-practice-04-review.png)
+*Check the list of changed files before exporting.*
+
+_Capture: Studio v4.79.3 · R180-based unreleased scripted pair battle draft, actual phone-size synthetic practice project_
+
+
+### Test the full encounter
+
+6. Build your game with the appropriate source toolchain and keep a separate test save. Play through the original fossil quest, then walk through each of the two exit approach tiles (3,6 and 4,6). Check that both actors appear and approach you, that the portrait is displayed properly and that their three Pokémon are correct. Losing should give you a normal whiteout and allow a retry. Winning should remove both actors, preserve the fossil and prevent another battle. Save and cold reload, walk through both trigger cells again, and verify that the normal exit still works.
+
+
+> The synthetic practice archive is for learning the editor, not a game or ROM. Native testing in the actual Yellow development candidate verified loss, retry from a cold save, both trigger tiles, victory, removing the actors, no repeat after saving and reloading, and the normal cave exit. The public screenshots contain synthetic practice artwork only.
 
 ## Building a Pokémon pasture beside Oak’s Lab
 <a id="yellow-oaks-pasture"></a>

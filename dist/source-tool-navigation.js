@@ -19,6 +19,7 @@ const GROUPS=[
   ['sourceMovements','Source movements','Edit reviewed native actor movement sequences'],
   ['sourceCatch','Catching demonstration','Configure a reviewed scripted trainer capture scene'],
   ['sourceYellowLab','Lab arrival & starter','Stage and author the single-ball starter and first rival scene'],
+  ['sourcePairedBattle','Scripted pair battle','Create a reviewed two-actor native trainer encounter'],
   ['sourceYellowParcel','Viridian parcel & Pokégear','Author the native Elm parcel handoff, phone and departure'],
   ['sourceNeighbour','Neighbour house','Add an independent house for the unchosen Kanto hero'],
   ['sourceWild','Encounters','Choose map, method, species, levels and percentages'],
