@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
+  - [Use a credited community mugshot reference](#community-mugshot-references)
   - [Game maker](#game-maker)
   - [Story workspace and quests](#story-flow)
   - [Interface designer and Bag](#interface)
@@ -571,6 +572,32 @@ _Capture: Studio v4.80.0 · unreleased R188 authored native dialogue NPC, actual
 
 
 > Native proof: left and right portraits rendered and cleared in the two reviewed default dialogue calls in the Heart & Soul-derived PikaYellow source. The actual sprite editor export matched all six native-tested source inputs byte-for-byte, including the indexed artwork. New repeatable authored talk NPCs are additionally supported only on the two reviewed native maps. Actual native left/right/plain dialogue, B acknowledgement, repeat and normal house warp were tested. Generic visual scenes, other source versions, arbitrary scripts and raw ROMs still refuse mugshot compilation. Unexpected external script interruption has not been separately native-tested. The existing trainer front and backsprite roles are unchanged.
+
+## Use a credited community mugshot reference
+<a id="community-mugshot-references"></a>
+
+If I want to start from community mugshot art rather than draw a character from scratch, Studio has a searchable source-reference catalogue. These are links and reported credits, not preloaded artwork. Studio does not download the images.
+
+
+### Find and verify the source reference
+
+1. Open Sprite Workshop, choose the character and the Dialogue mugshot expression you want to edit. Open File, then Community mugshot references. Search by character or contributor, or filter by generation and image-link versus credit-only sources. Each named character has one canonical reference.
+2. Select a name and read the source credit, permission and availability. Some older image links could not be checked, and some credits are uncertain or disputed. Open the source post or original image reference yourself if you want to check it. Credit-only entries link to the named source but do not guess which anonymous image is theirs. Collections are listed separately.
+
+![Check the source and reported credit](../../dist/manual-img/community-mugshot-practice-source.png)
+*The source card explicitly identifies the uncertain individual artist, link verification and permission caveat. Use only a local PNG you have permission to use.*
+
+_Capture: Studio v4.80.0 · unreleased R190 community source references, actual phone-size source-credit view; no artwork fetched_
+
+
+### Import your own local PNG and keep its credit
+
+3. After checking the source and permission, select your own local 64 × 64 PNG. Studio checks the actual pixels, not the source thread’s format claim. If the image has a solid background, choose its exact colour to make transparent, or keep the existing transparency. The palette must fit up to 15 opaque colours plus transparency. Semi-transparent edges or too many colours need fixing in the normal sprite tools first.
+4. Confirm that you checked the local file and permission, then tap Import local PNG. This replaces the selected expression’s layers, not the other expressions. The preview reports the colour count and preserves colours already used by the other expressions and their editor layers. Use Undo or Redo as usual.
+5. Use Frame source credit to copy the recorded attribution. Edits keep the source reference. The editable project and sprite-group ZIP preserve the per-expression credit; the group ZIP includes a mugshot-source-credits.txt note, and source ZIP export includes a visible credit note as well. This does not grant permission to redistribute artwork.
+
+
+> No third-party artwork is bundled, fetched or automatically cached. Link availability, original artist and palette suitability were not individually verified during the index audit. Do not treat a source link as a licence to redistribute.
 
 ## Game maker
 <a id="game-maker"></a>
@@ -2710,7 +2737,7 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
 
 > Keep the enclosure accessible only through the Lab, and never mark the pasture as encounter grass. The Pokémon event marks Seen only after obtaining the Pokédex, not Caught, and preserves party and progression.
 >
-> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening.
+> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Make an existing door work as a side exit and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
 
 ## Playtesting
 <a id="playtest"></a>
