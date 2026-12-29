@@ -2131,7 +2131,7 @@ _Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual ph
 ### Export and test the actual Pokédex
 
 4. Head to Review & build. With just this feature selected, you should see one modified file (src/pokedex_plus_hgss.c). Export source project ZIP. The combined PikaYellow campaign needs the reviewed PikaYellow target, not the standard Emerald or Heart & Soul target. Follow the build instructions in the review panel.
-5. Once built, load a backup of your save in an emulator. Open the regional Dex in Kanto, then again in Johto and (if your campaign supports it) Hoenn. Compare the heading, the list and numbers of Pokémon you've actually seen or caught. Check sorting and search, including an area where you haven't seen any local species, and switch back to National mode without losing registered Pokémon. The source export and isolated ARM compile were verified; full rebuilt ROM gameplay still needs testing.
+5. Once built, load a backup of your save in an emulator. Open the regional Dex in Kanto, then again in Johto and (if your campaign supports it) Hoenn. Compare the heading, the list and numbers of Pokémon you've actually seen or caught. Check sorting and search, including an area where you haven't seen any local species, and switch back to National mode without losing registered Pokémon. The source export and isolated ARM compile were verified, and the actual rebuilt Yellow ROM was played using a genuine Kanto save. Johto and Hoenn mapping logic passed independent compiled tests, but those regions and National mode still need same-campaign native gameplay verification.
 
 ![Review the changed source file](../../dist/manual-img/yellow-region-dex-04-review.png)
 *Studio v4.79.3 · R172-based regional Dex development draft, actual source review.*
@@ -2142,6 +2142,21 @@ _Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual ph
 *Studio v4.79.3 · R172-based regional Dex development draft, actual export button.*
 
 _Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual phone-size Yellow source_
+
+
+### Check the native result
+
+6. Here is the actual Kanto result in Viridian Forest: the heading is KANTO, Seen is 6, Own is 2, and alphabetical search returned the six genuine seen Pokémon with their correct regional numbers. An ordinary save followed by a cold Continue retained the same numbers, party, bag and progression flags.
+
+![Check the regional heading and counts](../../dist/manual-img/yellow-region-dex-native-kanto.png)
+*Actual R173 native Kanto Pokédex: six seen and two owned, on the genuine Viridian Forest save.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R173 Yellow source, actual LCD_
+
+![Check alphabetical search and numbering](../../dist/manual-img/yellow-region-dex-native-alpha.png)
+*Alphabetical results retain their regional Pokédex numbers, including Caterpie #010 and Pikachu #026 in this curated game.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R173 Yellow source, actual LCD_
 
 
 > This setting is only for the HGSS Pokédex UI. Other systems such as the professor's Dex rating, trade restrictions and critical captures still use the native rules. National mode is separate and the existing flags remain unchanged.
@@ -2230,7 +2245,7 @@ _Capture: Studio v4.79.3 · unreleased R167-derived map event additions, actual 
 _Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
 
 ![Check Seen rather than Caught](../../dist/manual-img/yellow-pasture-native-dex-seen.png)
-*The native Pokédex after talking to the four Pokémon. This development build still uses the original Johto header; the header is a separate outstanding issue.*
+*The native Pokédex after talking to the four Pokémon. This early R170 development build still uses the original Johto header; see the later R173 regional Pokédex chapter for the corrected native Kanto result.*
 
 _Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
 
