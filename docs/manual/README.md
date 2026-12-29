@@ -2109,7 +2109,7 @@ Painting a brown tile doesn’t make it a berry garden. There are two parts: a n
 5. Open Review & build, review the source changes and export. Rebuild with the correct external source target. Verify that plots are blocked, can be interacted with from the open approach, and that planting, harvesting, replanting, Save and cold Continue preserve the correct plots. Check time-based growth separately.
 
 
-> The reviewed V2 model export matched all thirteen compiler inputs byte-for-byte, including a fixed guarded save/runtime extension. The native twelve-site harvest, replant and cold recovery were verified before the RTC timing correction; the final RTC clock branch has focused source tests, but timed growth in the final native build remains unverified. Do not treat the portable B marker as proof of persistent planting or growth.
+> The reviewed V2 model export matched all thirteen compiler inputs byte-for-byte, including a fixed guarded save/runtime extension. The reviewed native twelve-site harvest, replant and cold recovery were verified. A fresh game initialised the clock and all twelve plots. In the final clock-enabled native build, an ordinary old save migrated without reset or historical growth credit; a planted Cheri berry reached maturity after 7 minutes 24 seconds of actual elapsed RTC time and cold Continue, while seven empty plots, bag and save data were preserved. This evidence applies to the reviewed Yellow-derived source profile only. Do not treat the portable B marker as proof of persistent planting or growth.
 >
 > Keep the original portable project and source archive. V2 is restricted to the matching reviewed PikaYellow profile and existing garden state; it cannot be applied to arbitrary games or maps.
 
