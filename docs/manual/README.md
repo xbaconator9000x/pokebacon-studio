@@ -351,7 +351,7 @@ The number of individual colours isn’t the same as the number of palettes. I c
 
 ### Try lossless grouping first (v4.80.0 unreleased R198)
 
-1. Tap the map palette counter, then expand Reduce palette banks. Choose Find fewer banks. Studio tries a bounded alternative grouping of the same 8×8 subtile colours. It may find a smaller estimate with no pixel changes. Try again to search further. If it can’t, that does not prove a smaller grouping is impossible.
+1. Tap the map palette counter. The map preview stays above the controls. Expand Reduce palette banks. Choose Find fewer banks. Studio tries a bounded alternative grouping of the same 8×8 subtile colours. It may find a smaller estimate with no pixel changes. Try again to search further. If it can’t, that does not prove a smaller grouping is impossible.
 2. Choose a group under Inspect estimated groups. The swatches show that group’s opaque shades and the cyan outlines identify the 8×8 subtiles assigned to it. Red still marks over-colour subtiles. This is an estimate, not a native bank index assignment.
 
 

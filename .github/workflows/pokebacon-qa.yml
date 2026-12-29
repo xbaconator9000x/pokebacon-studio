@@ -84,6 +84,13 @@ jobs:
           node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-source-map-draft-mobile.mjs
           node scripts/test-engine-settings-browser.mjs
+      - name: Keep synthetic palette guide screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: palette-guide-synthetic-screenshots
+          path: ${{ runner.temp }}/pokebacon-mobile-screens/palette-bank-*.png
+          if-no-files-found: ignore
       - name: Keep mobile acceptance screenshots
         if: always()
         uses: actions/upload-artifact@v4
