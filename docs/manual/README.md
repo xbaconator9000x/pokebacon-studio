@@ -49,6 +49,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Making the regional Pokédex follow the current region](#yellow-regional-dex)
   - [Make the summary number match your regional Pokédex](#yellow-regional-summary)
+  - [Importing an animated opening prefix](#native-opening-prefix)
   - [Changing the native title screen](#native-title-graphics)
   - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
@@ -2214,6 +2215,37 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R175 Yellow source, actua
 
 
 > These settings change visual Dex information, not the capture rules, Pokédex flags, evolution conditions or the professor’s original rating. Keep your original source and save backups.
+
+## Importing an animated opening prefix
+<a id="native-opening-prefix"></a>
+
+If you want to change the first part of the opening cinematic, you can import a storyboard made up of actual GBA graphics, instead of importing a video. This first version of the tool supports a short opening sequence; it does not yet support the whole cinematic.
+
+
+### Choose the storyboard and prefix length
+
+1. Open Engine & source, attach a reviewed Heart & Soul source ZIP and open Features. Find Native opening · storyboard prefix.
+2. Choose your storyboard graphics ZIP. Open Pack format and limits for the manifest fields. The storyboard is made up of 4bpp tiles, a fixed 240 × 160 background, native-sized objects and 16-colour BGR555 palette banks. Each frame describes which assets to draw, in what order and position, and whether to clip the scene to the letterbox.
+3. Choose the number of frames to play, from 1 to 180. The animation runs at 20 frames per second. My small practice storyboard has just four frames, so I have entered 4. More complex later scenes with multiple or scrolling background layers are not yet supported.
+4. Tap Import & queue prefix. Head to Review & build. If this was your only source change you should see just src/intro_hns.c. Export the source ZIP and rebuild using your correct build target. You can Undo or Redo in your session, or Restore imported opening to go back to the attached source.
+
+![Find the opening storyboard importer](../../dist/manual-img/opening-practice-01-import.png)
+*Here I am using a synthetic practice source project.*
+
+_Capture: Studio v4.79.3 · R177-based unreleased opening prefix draft, actual phone-size synthetic practice project_
+
+![Queue a four-frame practice sequence](../../dist/manual-img/opening-practice-02-queued.png)
+*Set the number of frames to play, and tap Import & queue prefix.*
+
+_Capture: Studio v4.79.3 · R177-based unreleased opening prefix draft, actual phone-size synthetic practice project_
+
+
+### Rebuild and test the opening
+
+5. Boot a test copy. The original copyright and any existing expansion splash appear first, then the chosen storyboard prefix, then the game’s title. Check that A, START or SELECT skip the prefix, and that Continue still loads a backup of your save. This tool imports graphics and timing only; it does not import or create video, audio or executable scripts.
+
+
+> Keep your original source and save backups. This is a prefix, not the complete cinematic. It opens the existing title after the selected frames; use the separate native title tool to customise that screen.
 
 ## Changing the native title screen
 <a id="native-title-graphics"></a>
