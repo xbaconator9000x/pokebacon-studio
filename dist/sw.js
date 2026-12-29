@@ -27,7 +27,7 @@ CORE.push('./manual-img/yellow-r153-native-red-visits-green.gif','./manual-img/y
 CORE.push('./manual-img/yellow-r153-native-elm.gif','./manual-img/yellow-r153-native-elm-call.png','./manual-img/yellow-r153-native-oak-parcel.png','./manual-img/yellow-r153-native-oak-cold.png');
 CORE.push('./manual-img/yellow-r153-native-cinnabar-research.png','./manual-img/yellow-r153-native-cinnabar-return.png');
 CORE.push('./manual-img/palette-repair-01-warning.png','./manual-img/palette-repair-02-swatches.png','./manual-img/palette-repair-03-merged.png','./manual-img/layer-editing-details.png','./manual-img/layer-editing-walls.png');
-CORE.push('./manual-img/yellow-pasture-01-original.png','./manual-img/yellow-pasture-02-pasture-art.png','./manual-img/yellow-pasture-02-visual-fence-brush.png','./manual-img/yellow-pasture-03-lab-exit.png','./manual-img/yellow-pasture-04-pair-doors.png','./manual-img/yellow-pasture-05-add-mon.png','./manual-img/yellow-pasture-06-neighbour-stroll.png','./manual-img/yellow-pasture-08-build-review.png','./manual-img/yellow-pasture-native-dex-seen.png','./manual-img/yellow-pasture-native-green-stroll-later.png','./manual-img/yellow-pasture-native-lab-return.png','./manual-img/yellow-pasture-native-pasture-entry.png','./manual-img/yellow-pasture-native-red-stroll-later.png','./source-map-additions-ui.js','./source-map-additions.js');
+CORE.push('./manual-img/yellow-pasture-01-original.png','./manual-img/yellow-pasture-02-pasture-art.png','./manual-img/yellow-pasture-02-visual-fence-brush.png','./manual-img/yellow-pasture-03-lab-exit.png','./manual-img/yellow-pasture-04-pair-doors.png','./manual-img/yellow-pasture-05-add-mon.png','./manual-img/yellow-pasture-06-neighbour-stroll.png','./manual-img/yellow-pasture-08-build-review.png','./manual-img/yellow-pasture-native-dex-seen.png','./manual-img/yellow-pasture-native-green-stroll-later.png','./manual-img/yellow-pasture-native-lab-return.png','./manual-img/yellow-pasture-native-pasture-entry.png','./manual-img/yellow-pasture-native-red-stroll-later.png','./source-map-additions-ui.js','./source-map-additions.js','./source-berry-patch.js');
 CORE.push('./manual-img/yellow-region-dex-01-find.png','./manual-img/yellow-region-dex-02-enabled.png','./manual-img/yellow-region-dex-03-scope.png','./manual-img/yellow-region-dex-04-review.png','./manual-img/yellow-region-dex-05-export.png');
 CORE.push('./manual-img/yellow-region-dex-native-kanto.png','./manual-img/yellow-region-dex-native-alpha.png');
 CORE.push('./manual-img/yellow-regional-summary-01-imported.png','./manual-img/yellow-regional-summary-02-queued.png','./manual-img/yellow-regional-summary-03-review.png');
@@ -126,3 +126,5 @@ CORE.push('./manual-img/palette-status-practice-pending.png');
 CORE.push('./manual-img/title-controls-practice-queued.png');
 
 CORE.push('./manual-img/distinct-cues-practice-queued.png');
+
+CORE.push('./manual-img/berry-garden-practice-queued.png');

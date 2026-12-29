@@ -48,6 +48,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
   - [Make an existing door work as a side exit](#source-side-warp)
+  - [Plant a native berry garden](#source-native-berry-garden)
   - [Match ground under decorations and make a two-tile side mat](#source-native-ground-mat)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
@@ -2001,6 +2002,33 @@ _Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthet
 > Use Source maps for the layout and collision first. The side exit tool is a native rule for an existing pair, not a replacement for map editing.
 >
 > If you get a warning about the approach or original warp, check the map first. Don’t force the export.
+
+## Plant a native berry garden
+<a id="source-native-berry-garden"></a>
+
+I wanted a small berry garden that acts like the real thing, rather than painted trees that look ready to pick but do nothing. Native berry IDs, growth and saved state matter. This tool currently supports the reviewed PikaYellow early-Kanto source only.
+
+
+### Choose the plot and the four berry types
+
+1. Open Engine & source, attach the complete reviewed source ZIP and use Tools → Source maps. Find six tiles across and two down with a clear walking approach below. The outer tiles are soil edges; the four inner tiles are the actual plants. A portable map JSON is useful for visual editing but cannot establish native berry IDs or growth state.
+2. Go to Tools → Map event additions → Plant a native berry garden. Choose the reviewed map, enter the X and Y of the first plant (not the left soil edge) and select the four distinct berry types. In this example I used (17,17), Oran, Cheri, Pecha and Chesto. Tap Add four berry trees. If Studio refuses the location, source or art bank, check the original map and source rather than forcing an ID.
+
+![Queue four native berry trees](../../dist/manual-img/berry-garden-practice-queued.png)
+*The berry garden uses the actual source map controls. The reviewed example uses Pallet Town (early Kanto), first plant (17,17), then Oran, Cheri, Pecha and Chesto.*
+
+_Capture: Studio v4.80.0 · unreleased R185 berry garden tool proof; actual phone-size source controls only, no native artwork_
+
+
+### Queue, build and check growth
+
+3. Review the pending addition and tap Queue map additions. Undo and Redo work like the other queued source edits. Open Review & build. This example changes twelve source files including the map, native tile bank, berry IDs, one initialization flag and growth graphics. Export source ZIP, preserving your original project. The reviewed combined campaign requires its native build target outside the current mobile compiler.
+4. In a fresh game, enter the map. The trees should begin mature. Walk up to each tree, face it and press A to collect berries. The existing berry system replants the tree, so don’t add a separate event to give berries again on each visit. Leave and return, then save and cold Continue to confirm that the planted growth states and acquired berries persist.
+
+
+> This is not a generic binary-ROM berry editor. Studio refuses unsupported source signatures, shared layout conflicts, occupied tiles, reused tree IDs and initialization flags. It does not expand the native save structure.
+>
+> In the reviewed native proof, all four trees began mature on a fresh New Game and gave 5 Oran, 6 Cheri, 6 Pecha and 6 Chesto berries in the tested ordinary save. They all replanted and preserved growth and bag counts through Save and cold Continue. The actual phone source export matched the twelve compiled source inputs byte-for-byte. The integrated R194 source export pipeline also matches those same inputs exactly; the guide screenshot is from the original R185 mobile witness.
 
 ## Match ground under decorations and make a two-tile side mat
 <a id="source-native-ground-mat"></a>
