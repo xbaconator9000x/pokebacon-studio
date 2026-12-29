@@ -43,3 +43,20 @@ test('ranks rare map colours and reports exact local and visible map usage',()=>
  assert.equal(rows.length,64);assert.equal(rows[0].mapPixels,1);assert.equal(rows[0].tilePixels,1);assert.deepEqual(rows.at(-1),{colour:0,mapPixels:65,tilePixels:1});
  assert.equal(paletteSwatchUsage(r).at(-1).tilePixels,null);assert.equal([...tile.frequency.values()].reduce((a,b)=>a+b,0),64);
 });
+
+test('visible swatch count excludes covered pixels but map-local merges recolour them when exposed',()=>{
+ const from=gbaColour(255,0,0),to=gbaColour(0,255,0),green=[0,255,0,255],red=[255,0,0,255],cover=[255,0,255,255];
+ // One visible red pixel and 64 red pixels fully covered by an opaque second tile.
+ const source=img(16,8,(x,y)=>x>=8||x===0&&y===0?red:green);
+ const original=source.slice();
+ const composite=(art,covered)=>img(16,8,(x,y)=>x>=8&&covered?cover:art.slice((y*16+x)*4,(y*16+x+1)*4));
+ const visible=analysePalettes(composite(source,true),16,8);
+ assert.equal(paletteSwatchUsage(visible).find(s=>s.colour===from).mapPixels,1);
+ const mapA=source.slice(),mapB=source.slice();
+ assert.equal(recolourMapPixels(mapA,mergePaletteColours([],from,to)),65);
+ assert.equal(analysePalettes(composite(mapA,true),16,8).frequency.get(from),undefined);
+ assert.equal(analysePalettes(composite(mapA,false),16,8).frequency.get(to),128);
+ assert.equal(analysePalettes(composite(mapB,false),16,8).frequency.get(from),65);
+ assert.deepEqual(source,original);
+ assert.deepEqual(mapB,original);
+});
