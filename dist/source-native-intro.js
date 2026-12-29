@@ -1,80 +1,103 @@
 import {sourceBytes,sourceText} from './source-archive.js';
-import {crc32} from './zip.js';
-const PATH='src/intro_hns.c',CRC=0x4582d777;
-const ANCHOR='void CB2_SetUpIntroHns(void)\n{',ENTRY='\n    PBInitNativeIntro();\n    return;\n';
-const BEGIN='/* POKEBACON_NATIVE_INTRO_BEGIN */\n',END='/* POKEBACON_NATIVE_INTRO_END */\n';
-export const NATIVE_INTRO_MAX=180;
-const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+import {inspectNativeIntro as legacyInspect,validateNativeIntro as legacyValidate,applyNativeIntro as legacyApply} from './source-native-intro-prefix.js';
+const PATH='src/intro_hns.c',ANCHOR='void CB2_SetUpIntroHns(void)\n{',ENTRY='\n    PBInitNativeIntroV2();\n    return;\n';
+const BEGIN='/* POKEBACON_NATIVE_INTRO_V2_BEGIN */\n',END='/* POKEBACON_NATIVE_INTRO_V2_END */\n';
+export const NATIVE_INTRO_MAX=540;
 const legalSizes=new Map(['8x8','16x16','32x32','64x64','16x8','32x8','32x16','64x32','8x16','8x32','16x32','32x64'].map((s,i)=>[s,[Math.floor(i/4),i%4]]));
+const idOK=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(s),fit=(n,a,b)=>Number.isInteger(n)&&n>=a&&n<=b;
+const pathOK=s=>typeof s==='string'&&s.length<=200&&!s.startsWith('/')&&!s.includes('\\')&&!s.split('/').some(x=>!x||x==='.'||x==='..');
+const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
 function bytes(s,len){if(typeof s!=='string'||s.length%2||s.length>65536||!/^([0-9a-f]{2})+$/.test(s)||len!==undefined&&s.length!==len*2)throw Error('Invalid intro asset bytes.');return Uint8Array.from(s.match(/../g),x=>parseInt(x,16));}
-const idOK=s=>typeof s==='string'&&/^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(s);
-const fit=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
+const rgb=(r,g,b)=>(r>>3)|((g>>3)<<5)|((b>>3)<<10),WHITE=32767,DARK=rgb(25,24,49);
 function profile(files,engine){
- if(engine!=='pokeemerald'||!files.has(PATH)||!files.has('include/constants/global.h')||!files.has('Makefile'))return null;
- const flags=sourceText(files.get('include/constants/global.h')).replaceAll('\r\n','\n'),mk=sourceText(files.get('Makefile'));
- if(!/#elif defined\(POKEMON_HNS\)\n[ \t]*#define GAME_VERSION \(VERSION_EMERALD\)\n[ \t]*#define IS_FRLG 0\n[ \t]*#define IS_HNS 1/.test(flags)||!mk.includes('POKEMON_HNS'))return null;
- let code=sourceText(files.get(PATH)).replaceAll('\r\n','\n'),enabled=false;
- if(code.includes(BEGIN)){
-  const start=code.indexOf(BEGIN),end=code.indexOf(END);
-  if(end<start||code.indexOf(BEGIN,start+BEGIN.length)!==-1||code.indexOf(END,end+END.length)!==-1)return null;
-  const owned=code.slice(start,end+END.length);
-  try{const m=owned.match(/^\/\* POKEBACON_NATIVE_INTRO_BEGIN \*\/\n\/\* PB_INTRO_MANIFEST ([^\n]+) \*\/\n/);if(!m||block(JSON.parse(m[1]))!==owned)return null;}catch{return null;}
-  const clean=code.slice(0,start)+code.slice(end+END.length);
-  if(clean.split(ANCHOR+ENTRY).length!==2)return null;
-  code=clean.replace(ANCHOR+ENTRY,ANCHOR);enabled=true;
- }
- if(crc32(sourceBytes(code))!==CRC||code.split(ANCHOR).length!==2)return null;
- return {code,enabled};
+ const legacy=legacyInspect(files,engine);if(legacy)return {...legacy,version:1};
+ if(engine!=='pokeemerald'||!files.has(PATH))return null;
+ const code=sourceText(files.get(PATH)).replaceAll('\r\n','\n'),start=code.indexOf(BEGIN),end=code.indexOf(END);
+ if(start<0||end<start||code.indexOf(BEGIN,start+BEGIN.length)!==-1||code.indexOf(END,end+END.length)!==-1)return null;
+ const owned=code.slice(start,end+END.length);
+ try{const m=owned.match(/^\/\* POKEBACON_NATIVE_INTRO_V2_BEGIN \*\/\n\/\* PB_INTRO_MANIFEST ([^\n]+) \*\/\n/);if(!m||block(JSON.parse(m[1]))!==owned)return null;}catch{return null;}
+ let clean=code.slice(0,start)+code.slice(end+END.length);
+ if(clean.split(ANCHOR+ENTRY).length!==2)return null;clean=clean.replace(ANCHOR+ENTRY,ANCHOR);
+ const stock=new Map(files);stock.set(PATH,sourceBytes(clean));const reviewed=legacyInspect(stock,engine);
+ return reviewed&&!reviewed.enabled?{code:clean,enabled:true,version:2}:null;
 }
 export const inspectNativeIntro=(files,engine)=>profile(files,engine);
-function validate(p){
- if(!p||p.version!==1||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames'].includes(k))||!Array.isArray(p.assets)||p.assets.length<1||p.assets.length>48||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native intro prefix.');
- const assets=new Map();let bg=0,objBytes=0;const palettes=new Set();
- for(const a of p.assets){
-  if(!a||!idOK(a.id)||assets.has(a.id)||!Object.keys(a).every(k=>['id','kind','width','height','tiles','pal','map'].includes(k)))throw Error('Invalid/duplicate intro asset.');
-  const data=bytes(a.tiles),pal=bytes(a.pal,32);for(let i=1;i<pal.length;i+=2)if(pal[i]&128)throw Error('Intro palettes must be BGR555.');
+function checkFrame(f,assets){
+ if(!f||typeof f.bars!=='boolean'||!fit(f.matte,0,32767)||!fit(f.outside,0,32767)||!Object.keys(f).every(k=>['bars','matte','outside','ops'].includes(k))||!Array.isArray(f.ops)||f.ops.length>48)throw Error('Invalid intro frame.');
+ const raw=f.ops;
+ for(const op of raw)if(!Array.isArray(op)||op.length!==4||!assets.has(op[0])||!fit(op[1],-512,512)||!fit(op[2],-512,512)||![0,1].includes(op[3]))throw Error('Invalid storyboard draw operation.');
+ let at=0,back=null,front=null;
+ const bgAt=i=>i<raw.length&&assets.get(raw[i][0]).kind==='bg';
+ function layer(op,repeat){
+  const a=assets.get(op[0]);if(op[3]||!fit(op[1],-256,256)||!fit(op[2],-256,256))throw Error('Unsupported background position or flip.');
+  return {id:op[0],x:op[1],y:op[2],repeat};
+ }
+ if(bgAt(0)){
+  const a=raw[0],b=raw[1];let repeated=false;
+  if(bgAt(1)&&a[0]===b[0]&&a[3]===0&&b[3]===0&&a[2]===0&&b[2]===0&&assets.get(a[0]).width===256&&assets.get(a[0]).height===256&&b[1]-a[1]===256&&fit(a[1],-256,0)){repeated=true;at=2;}
+  else at=1;
+  back=layer(a,repeated);
+ }
+ const objects=[];const scan=new Array(160).fill(0),used=new Set();
+ for(;at<raw.length;at++){
+  const op=raw[at],a=assets.get(op[0]),x=op[1],y=op[2];
   if(a.kind==='bg'){
-   if(++bg>1||a.width!==240||a.height!==160||data.length%32||data.length>16384||data.slice(0,32).some(Boolean))throw Error('This intro prefix supports one fixed 240 × 160 4bpp BG with blank tile zero.');
-   const map=bytes(a.map,2048);for(let i=0;i<map.length;i+=2){const e=map[i]|map[i+1]<<8;if(e>=0x1000||(e&1023)>=data.length/32)throw Error('Intro BG map references an unavailable tile or palette.');}
+   if(front||at!==raw.length-1)throw Error('Use at most one foreground background after your objects.');
+   front=layer(op,false);continue;
+  }
+  if(x+a.width<=0||x>=240||y+a.height<=0||y>=160)continue;
+  for(let row=Math.max(0,y);row<Math.min(160,y+a.height);row++)if((scan[row]+=a.width)>512)throw Error('Intro frame exceeds reviewed OBJ scanline budget.');
+  objects.push(op);used.add(op[0]);
+ }
+ if(objects.length>48)throw Error('Too many intro objects.');
+ let objBytes=0;const pals=new Set();for(const id of used){const a=assets.get(id);objBytes+=a.tiles.length/2;pals.add(a.pal);}
+ const bgBytes=[back,front].filter(Boolean).reduce((n,b)=>n+assets.get(b.id).tiles.length/2+2048,0);
+ if(objBytes>32768||pals.size>16||objBytes+bgBytes>24576)throw Error('This frame exceeds reviewed native VRAM/palette upload budget.');
+ return {back,front,objects,used:[...used]};
+}
+function validate(p){
+ if(!p||p.version!==2||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames'].includes(k))||!Array.isArray(p.assets)||p.assets.length>128||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native storyboard.');
+ const assets=new Map();let total=0;
+ for(const a of p.assets){
+  if(!a||!idOK(a.id)||assets.has(a.id)||!Object.keys(a).every(k=>['id','kind','width','height','tiles','pal','map'].includes(k)))throw Error('Invalid or duplicate storyboard asset.');
+  const data=bytes(a.tiles),pal=bytes(a.pal,32);total+=data.length+pal.length;for(let i=1;i<pal.length;i+=2)if(pal[i]&128)throw Error('Intro palettes must be BGR555.');
+  if(a.kind==='bg'){
+   if(!fit(a.width,8,256)||!fit(a.height,8,256)||a.width%8||a.height%8||data.length%32||data.length>16384||data.slice(0,32).some(Boolean))throw Error('Background requires 4bpp tiles and blank tile zero with a width and height up to 256.');
+   const m=bytes(a.map,2048);total+=m.length;
+   for(let i=0;i<m.length;i+=2){const e=m[i]|m[i+1]<<8,t=i/2;if(e>=0x1000||(e&1023)>=data.length/32||((t%32>=a.width/8||Math.floor(t/32)>=a.height/8)&&(e&1023)!==0))throw Error('Background map references an unavailable tile, palette or nonblank padding.');}
   }else if(a.kind==='obj'){
-   if(a.map!==undefined||!legalSizes.has(a.width+'x'+a.height)||data.length!==a.width*a.height/2)throw Error('Intro OBJ must be a supported GBA 4bpp hardware sprite size.');
-   objBytes+=data.length;palettes.add(a.pal);
-  }else throw Error('Unknown intro asset kind.');
+   if(a.map!==undefined||!legalSizes.has(a.width+'x'+a.height)||data.length!==a.width*a.height/2)throw Error('Storyboard object must use a supported GBA 4bpp hardware sprite size.');
+  }else throw Error('Unknown storyboard asset kind.');
+  if(total>512*1024)throw Error('Storyboard graphics exceed the reviewed data budget.');
   assets.set(a.id,a);
  }
- if(objBytes>32768||palettes.size>16)throw Error('Intro prefix exceeds OBJ tile memory or palette banks.');
- for(const f of p.frames){
-  if(!f||typeof f.bars!=='boolean'||!Object.keys(f).every(k=>['bars','ops'].includes(k))||!Array.isArray(f.ops)||f.ops.length>32)throw Error('Invalid intro frame.');
-  const scan=new Array(160).fill(0);let seenBg=false;
-  for(let i=0;i<f.ops.length;i++){
-   const op=f.ops[i];if(!Array.isArray(op)||op.length!==4||!assets.has(op[0])||!fit(op[1],-512,512)||!fit(op[2],-512,512)||![0,1].includes(op[3]))throw Error('Invalid storyboard draw operation.');
-   const a=assets.get(op[0]),x=op[1],y=op[2];if(a.kind==='bg'){
-    if(seenBg||i!==0||x!==0||y!==0||op[3])throw Error('This prefix supports only a fixed background behind objects.');seenBg=true;
-   }else if(x+a.width>0&&x<240){for(let row=Math.max(0,y);row<Math.min(160,y+a.height);row++)if((scan[row]+=a.width)>512)throw Error('Intro frame exceeds reviewed OBJ scanline budget.');}
-  }
- }
- return assets;
+ const frames=p.frames.map(f=>checkFrame(f,assets));return {assets,frames};
 }
-export function validateNativeIntro(settings){if(settings.nativeIntro!==undefined)validate(settings.nativeIntro);}
+export function validateNativeIntro(s){if(s.nativeIntro===undefined)return;if(s.nativeIntro.version===1)return legacyValidate(s);validate(s.nativeIntro);}
 const get=(files,n)=>{const b=files.get(n);if(!(b instanceof Uint8Array))throw Error('Missing storyboard asset: '+n);return hex(b);};
-const pathOK=s=>typeof s==='string'&&s.length<=200&&!s.startsWith('/')&&!s.includes('\\')&&!s.split('/').some(x=>!x||x==='.'||x==='..');
 export function nativeIntroFromFiles(files,count,label='Intro graphics'){
- if(!fit(count,1,NATIVE_INTRO_MAX))throw Error('Choose 1–180 storyboard frames.');
+ if(!fit(count,1,NATIVE_INTRO_MAX))throw Error('Choose 1–540 storyboard frames.');
  const companion=files.has('Addon/sequence.json'),raw=JSON.parse(sourceText(files.get(companion?'Addon/sequence.json':'storyboard.json')||new Uint8Array()));
  const rows=companion?raw:raw.frames;
- if(!Array.isArray(rows)||rows.length<count)throw Error('The storyboard is shorter than the requested prefix.');
+ if(!Array.isArray(rows)||rows.length<count)throw Error('The storyboard is shorter than the requested frame count.');
  const assets=new Map(),defs=companion?null:new Map(Array.isArray(raw.assets)?raw.assets.map(a=>[a.id,a]):[]);
- if(!companion&&(raw.version!==1||!Array.isArray(raw.assets)||defs.size!==raw.assets.length))throw Error('Invalid storyboard manifest.');
+ if(!companion&&(![1,2].includes(raw.version)||!Array.isArray(raw.assets)||defs.size!==raw.assets.length))throw Error('Invalid storyboard manifest.');
  function asset(id){
-  if(assets.has(id))return;
-  let a;
+  if(assets.has(id))return;let a;
   if(companion){
-   if(id==='Studio')a={id,kind:'bg',width:240,height:160,tiles:get(files,'Addon/BG/Studio.4bpp'),pal:get(files,'Addon/BG/Studio.gbapal'),map:get(files,'Addon/BG/Studio.map')};
-   else if(/^(Star|Glint[0-3]|Streak[01])$/.test(id)){
-    const w=id==='Star'?16:id.startsWith('Streak')?32:8,h=id==='Star'?16:8;
+   if(/^(Studio|Ocean|Sky|CloudBank|Bolt[0-2]|Credits|Wordmark|WithBubble)$/.test(id)){
+    const root='Addon/BG/'+id,square=/^(Ocean|Sky|CloudBank)$/.test(id);
+    a={id,kind:'bg',width:square?256:240,height:square?256:160,tiles:get(files,root+'.4bpp'),pal:get(files,root+'.gbapal'),map:get(files,root+'.map')};
+   }else if(/^(Star|Glint[0-3]|Streak[01]|SeaGlint|Foam[0-3]|Balloon[12])$/.test(id)){
+    const w=id==='Star'?16:id.startsWith('Streak')?32:/^(Foam|Balloon)/.test(id)?64:8,h=id==='Star'?16:id.startsWith('Foam')?32:id.startsWith('Balloon')?64:8;
     a={id,kind:'obj',width:w,height:h,tiles:get(files,'Addon/OBJ/'+id+'.4bpp'),pal:get(files,'Addon/OBJ/'+id+'.gbapal')};
-   }else if(/^(Ink[0-2]|Kick0|Red[0-2])$/.test(id))a={id,kind:'obj',width:64,height:64,tiles:get(files,'R16/Opening/'+id+'.4bpp'),pal:get(files,'R16/Opening/Opening.gbapal')};
-   else throw Error('The requested prefix includes a scene that this runner does not support: '+id);
+   }else if(/^(Ink[0-2]|Kick0|Red[0-2]|Run[0-2]|Burst[01]|Surf[01]|Balloon0)$/.test(id)){
+    const palette=id.startsWith('Surf')?'Surf':id.startsWith('Balloon')?'Balloon':'Opening';
+    a={id,kind:'obj',width:64,height:64,tiles:get(files,'R16/Opening/'+id+'.4bpp'),pal:get(files,'R16/Opening/'+palette+'.gbapal')};
+   }else if(/^(Charge[0-4]|Menu[0-2])_[0-5]$/.test(id)){
+    const [name,n]=id.split('_'),i=Number(n);
+    a={id,kind:'obj',width:i<2?64:32,height:i<2?64:16,tiles:get(files,'R16/Objects/'+name+'-'+i+'.4bpp'),pal:get(files,'R16/Pikachu.gbapal')};
+   }else throw Error('Unsupported layered storyboard asset: '+id);
   }else{
    const d=defs.get(id);if(!d||![d.tiles,d.pal,...(d.kind==='bg'?[d.map]:[])].every(pathOK))throw Error('Unknown or unsafe storyboard asset.');
    a={id,kind:d.kind,width:d.width,height:d.height,tiles:get(files,d.tiles),pal:get(files,d.pal),...(d.kind==='bg'?{map:get(files,d.map)}:{})};
@@ -86,80 +109,153 @@ export function nativeIntroFromFiles(files,count,label='Intro graphics'){
   const ops=[];
   for(const op of f.ops){
    if(!Array.isArray(op)||op.length!==4||!idOK(op[0])||!fit(op[1],-512,512)||!fit(op[2],-512,512)||![0,1].includes(op[3]))throw Error('Invalid storyboard operation at frame '+i);
-   if(companion&&op[0]==='Streak'){
-    const [id,x,y,flip]=op;for(let j=0;j<2;j++){const part='Streak'+(flip?1-j:j);asset(part);ops.push([part,x+j*32,y,flip]);}
-   }else{asset(op[0]);ops.push(op);}
+   const [id,x,y,flip]=op;
+   if(companion&&id==='Streak'){
+    for(let j=0;j<2;j++){const part='Streak'+(flip?1-j:j);asset(part);ops.push([part,x+j*32,y,flip]);}
+   }else if(companion&&/^(Charge[0-4]|Menu[0-2])$/.test(id)){
+    const parts=[[0,0,64],[64,0,64],[0,64,32],[32,64,32],[64,64,32],[96,64,32]];
+    parts.forEach(([px,py,w],j)=>{const part=id+'_'+j;asset(part);ops.push([part,x+(flip?128-px-w:px),y+py,flip]);});
+   }else{asset(id);ops.push(op);}
   }
-  return {bars:f.bars,ops};
+  let bars=f.bars,matte=f.matte??WHITE,outside=f.outside??(bars?DARK:matte);
+  // The approved companion's sequence JSON records operations but not the
+  // solid matte/fade colours. Decode its documented authored frame recipe,
+  // without executing its preview JavaScript or using any media.
+  if(companion&&f.scene==='burst'&&i>=401){matte=DARK;outside=DARK;}
+  if(companion&&f.scene==='fade'&&i>=410&&i<424){bars=true;matte=WHITE;outside=rgb(255,255,Math.round(217+38*(i-410)/14));}
+  return {bars,matte,outside,ops};
  });
- const p={version:1,label:String(label).slice(0,100),assets:[...assets.values()],frames};validate(p);return p;
+ const p={version:2,label:String(label).slice(0,100),assets:[...assets.values()],frames};validate(p);return p;
 }
 const array=(name,str)=>'static const u16 '+name+'[] = {\n'+Array.from(bytes(str)).reduce((a,n,i)=>{if(!(i&1))a.push('0x'+str.slice(2*i+2,2*i+4)+str.slice(2*i,2*i+2));return a;},[]).map((n,i)=>n+(i%12===11?',\n':', ')).join('')+'\n};\n';
+const maps=(a,bank)=>{const b=bytes(a.map);return hex(b.map((n,i)=>i%2?n|(bank<<4):n));};
 function block(input){
- const p={...input,label:'Imported intro'},assets=validate(p),objs=p.assets.filter(a=>a.kind==='obj'),bg=p.assets.find(a=>a.kind==='bg');
- const palettes=[...new Set(objs.map(a=>a.pal))],tileIndex=new Map();let tile=0;
- for(const a of objs){tileIndex.set(a.id,tile);tile+=a.tiles.length/64;}
- const oam=[],frames=[];
- for(const f of p.frames){
-  const start=oam.length;
-  for(const [id,x,y,flip] of f.ops.slice().reverse()){
-   const a=assets.get(id);if(a.kind!=='obj'||x+a.width<=0||x>=240||y+a.height<=0||y>=160)continue;
-   const [shape,size]=legalSizes.get(a.width+'x'+a.height);
-   oam.push([(y&255)|(shape<<14),(x&511)|(flip<<12)|(size<<14),tileIndex.get(id)|(palettes.indexOf(a.pal)<<12),0]);
-  }
-  frames.push([start,oam.length-start,(f.bars?1:0)|(f.ops.some(op=>assets.get(op[0]).kind==='bg')?2:0)]);
+ const p={...input,label:'Imported storyboard'},model=validate(p),ids=new Map(p.assets.map((a,i)=>[a.id,i]));
+ let data='';const refs=[];
+ for(let i=0;i<p.assets.length;i++){
+  const a=p.assets[i],n='sPBV2Asset'+i;data+=array(n+'Tiles',a.tiles)+array(n+'Pal',a.pal);
+  if(a.kind==='bg')data+=array(n+'Map0',maps(a,0))+array(n+'Map1',maps(a,1));
+  refs.push('{'+n+'Tiles, '+n+'Pal, '+(a.kind==='bg'?n+'Map0, '+n+'Map1':'NULL, NULL')+', sizeof('+n+'Tiles)}');
  }
- const data=[array('sPBIntroBg',bg?.tiles||'00'.repeat(32)),array('sPBIntroMap',bg?.map||'00'.repeat(2048)),array('sPBIntroBgPal',bg?.pal||'00'.repeat(32)),array('sPBIntroObj',objs.map(a=>a.tiles).join('')||'00'.repeat(32)),array('sPBIntroObjPal',palettes.join('')||'00'.repeat(32))].join('\n');
- return BEGIN+'/* PB_INTRO_MANIFEST '+JSON.stringify(p)+' */\n'+data+
- 'static const u16 sPBIntroObjects[][4] = {\n'+(oam.length?oam:[[0,0,0,0]]).map(x=>'    {'+x.join(', ')+'},').join('\n')+'\n};\n'+
- 'static const u16 sPBIntroFrames[][3] = {\n'+frames.map(x=>'    {'+x.join(', ')+'},').join('\n')+'\n};\n'+`
-static u16 sPBIntroFrame;
-static u32 sPBIntroPhase;
-static void PBIntroVBlank(void)
+ if(!refs.length)refs.push('{NULL, NULL, NULL, NULL, 0}');
+ const plans=[],planKeys=new Map(),uploads=[],oams=[],frames=[];
+ for(let i=0;i<p.frames.length;i++){
+  const f=p.frames[i],m=model.frames[i],key=m.used.join('|');let plan=planKeys.get(key);
+  if(plan===undefined){
+   const first=uploads.length,pals=new Map(),placements=new Map();let tile=0;
+   for(const id of m.used){
+    const a=model.assets.get(id);if(!pals.has(a.pal))pals.set(a.pal,pals.size);
+    placements.set(id,{tile,bank:pals.get(a.pal)});uploads.push([ids.get(id),tile,pals.get(a.pal)]);tile+=a.tiles.length/64;
+   }
+   plan=plans.length;plans.push({first,count:uploads.length-first,placements});planKeys.set(key,plan);
+  }
+  const start=oams.length,placements=plans[plan].placements;
+  for(const [id,x,y,flip] of m.objects.slice().reverse()){
+   const a=model.assets.get(id),[shape,size]=legalSizes.get(a.width+'x'+a.height),placed=placements.get(id);
+   oams.push([(y&255)|(shape<<14),(x&511)|(flip<<12)|(size<<14),placed.tile|(1<<10)|(placed.bank<<12),0]);
+  }
+  const b=m.back,g=m.front;
+  frames.push([start,oams.length-start,plan,b?ids.get(b.id):255,g?ids.get(g.id):255,b?(-b.x)&511:0,b?(-b.y)&511:0,g?(-g.x)&511:0,g?(-g.y)&511:0,f.matte,f.outside,(f.bars?1:0)|(b?.repeat?2:0)]);
+ }
+ const row=(arr,n)=>arr.length?arr.map(x=>'    {'+x.join(', ')+'},').join('\n'):'    {'+Array(n).fill(0).join(', ')+'},';
+ return BEGIN+'/* PB_INTRO_MANIFEST '+JSON.stringify(p)+' */\n'+data+`
+struct PBV2Asset { const u16 *tiles, *pal, *map0, *map1; u16 bytes; };
+static const struct PBV2Asset sPBV2Assets[] = {
+`+refs.map(r=>'    '+r+',').join('\n')+`
+};
+static const u16 sPBV2Uploads[][3] = {
+`+row(uploads,3)+`
+};
+static const u16 sPBV2Plans[][2] = {
+`+row(plans.map(p=>[p.first,p.count]),2)+`
+};
+static const u16 sPBV2Objects[][4] = {
+`+row(oams,4)+`
+};
+static const u16 sPBV2Frames[][12] = {
+`+row(frames,12)+`
+};
+static u16 sPBV2Frame, sPBV2Displayed, sPBV2Plan, sPBV2Back, sPBV2Front;
+static u32 sPBV2Phase;
+static void PBV2Draw(void)
 {
+    const u16 *f = sPBV2Frames[sPBV2Frame];
+    if (sPBV2Plan != f[2])
+    {
+        const u16 *plan = sPBV2Plans[f[2]];
+        for (u32 i = plan[0]; i < plan[0] + plan[1]; i++)
+        {
+            const u16 *u = sPBV2Uploads[i];
+            const struct PBV2Asset *a = &sPBV2Assets[u[0]];
+            DmaCopy16(3, a->tiles, (void *)(OBJ_VRAM0 + u[1] * 32), a->bytes);
+            LoadPalette(a->pal, OBJ_PLTT_ID(u[2]), PLTT_SIZE_4BPP);
+        }
+        sPBV2Plan = f[2];
+    }
+    if (f[3] != 255 && sPBV2Back != f[3])
+    {
+        const struct PBV2Asset *a = &sPBV2Assets[f[3]];
+        DmaCopy16(3, a->tiles, (void *)BG_CHAR_ADDR(0), a->bytes);
+        DmaCopy16(3, a->map0, (void *)BG_SCREEN_ADDR(28), BG_SCREEN_SIZE);
+        LoadPalette(a->pal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+        sPBV2Back = f[3];
+    }
+    if (f[4] != 255 && sPBV2Front != f[4])
+    {
+        const struct PBV2Asset *a = &sPBV2Assets[f[4]];
+        DmaCopy16(3, a->tiles, (void *)BG_CHAR_ADDR(1), a->bytes);
+        DmaCopy16(3, a->map1, (void *)BG_SCREEN_ADDR(24), BG_SCREEN_SIZE);
+        LoadPalette(a->pal, BG_PLTT_ID(1), PLTT_SIZE_4BPP);
+        sPBV2Front = f[4];
+    }
+    LoadPalette(&f[9], BG_PLTT_ID(15) + 1, sizeof(u16));
+    LoadPalette(&f[10], BG_PLTT_ID(0), sizeof(u16));
+    ResetOamRange(0, 128);
+    if (f[1])
+        CpuCopy16(sPBV2Objects[f[0]], gMain.oamBuffer, f[1] * 8);
+    SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(0) | BGCNT_CHARBASE(1) | BGCNT_SCREENBASE(24) | BGCNT_16COLOR | BGCNT_TXT512x512);
+    SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(28) | BGCNT_16COLOR | ((f[11] & 2) ? BGCNT_TXT256x256 : BGCNT_TXT512x512));
+    SetGpuReg(REG_OFFSET_BG0HOFS, f[7]); SetGpuReg(REG_OFFSET_BG0VOFS, f[8]);
+    SetGpuReg(REG_OFFSET_BG1HOFS, f[5]); SetGpuReg(REG_OFFSET_BG1VOFS, f[6]);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_BG2_ON | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP
+        | ((f[11] & 1) ? DISPCNT_WIN0_ON : 0)
+        | (f[3] != 255 ? DISPCNT_BG1_ON : 0)
+        | (f[4] != 255 ? DISPCNT_BG0_ON : 0));
+    sPBV2Displayed = sPBV2Frame;
+}
+static void PBV2VBlank(void)
+{
+    if (sPBV2Displayed != sPBV2Frame)
+        PBV2Draw();
     LoadOam();
     TransferPlttBuffer();
 }
-static void PBIntroDraw(void)
-{
-    const u16 *frame = sPBIntroFrames[sPBIntroFrame];
-    u16 backdrop = (frame[2] & 1) ? RGB(3,3,6) : RGB_WHITE;
-    LoadPalette(&backdrop, BG_PLTT_ID(0), sizeof(backdrop));
-    ResetOamRange(0, 128);
-    if (frame[1])
-        CpuCopy16(sPBIntroObjects[frame[0]], gMain.oamBuffer, frame[1] * 8);
-    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_BG1_ON | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP
-        | ((frame[2] & 1) ? DISPCNT_WIN0_ON : 0)
-        | ((frame[2] & 2) ? DISPCNT_BG0_ON : 0));
-}
-static void PBIntroEnd(void)
+static void PBV2End(void)
 {
     SetVBlankCallback(NULL);
     SetHBlankCallback(NULL);
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_FORCED_BLANK);
     SetMainCallback2(CB2_InitTitleScreen);
 }
-static void PBIntroMain(void)
+static void PBV2Main(void)
 {
     if (JOY_NEW(A_BUTTON | START_BUTTON | SELECT_BUTTON))
     {
-        PBIntroEnd();
+        PBV2End();
         return;
     }
-    // Exact 20 fps elapsed phase: 280896 master cycles per GBA frame.
-    sPBIntroPhase += 20 * 280896;
-    if (sPBIntroPhase >= 16777216)
+    sPBV2Phase += 20 * 280896;
+    if (sPBV2Phase >= 16777216)
     {
-        sPBIntroPhase -= 16777216;
-        if (++sPBIntroFrame >= ARRAY_COUNT(sPBIntroFrames))
+        sPBV2Phase -= 16777216;
+        if (++sPBV2Frame >= ARRAY_COUNT(sPBV2Frames))
         {
-            PBIntroEnd();
+            PBV2End();
             return;
         }
-        PBIntroDraw();
     }
 }
-static void PBInitNativeIntro(void)
+static void PBInitNativeIntroV2(void)
 {
     SetVBlankCallback(NULL);
     SetHBlankCallback(NULL);
@@ -173,45 +269,37 @@ static void PBInitNativeIntro(void)
     SetGpuReg(REG_OFFSET_BLDCNT, 0);
     SetGpuReg(REG_OFFSET_BLDALPHA, 0);
     SetGpuReg(REG_OFFSET_BLDY, 0);
-    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
-    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
-    SetGpuReg(REG_OFFSET_BG1HOFS, 0);
-    SetGpuReg(REG_OFFSET_BG1VOFS, 0);
-    SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(1) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(30) | BGCNT_16COLOR | BGCNT_TXT256x256);
-    SetGpuReg(REG_OFFSET_BG1CNT, BGCNT_PRIORITY(2) | BGCNT_CHARBASE(1) | BGCNT_SCREENBASE(31) | BGCNT_16COLOR | BGCNT_TXT256x256);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 0); SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG1HOFS, 0); SetGpuReg(REG_OFFSET_BG1VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2HOFS, 0); SetGpuReg(REG_OFFSET_BG2VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG2CNT, BGCNT_PRIORITY(3) | BGCNT_CHARBASE(2) | BGCNT_SCREENBASE(23) | BGCNT_16COLOR | BGCNT_TXT256x256);
     SetGpuReg(REG_OFFSET_WIN0H, WIN_RANGE(0, 240));
     SetGpuReg(REG_OFFSET_WIN0V, WIN_RANGE(32, 128));
-    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_OBJ);
+    SetGpuReg(REG_OFFSET_WININ, WININ_WIN0_BG0 | WININ_WIN0_BG1 | WININ_WIN0_BG2 | WININ_WIN0_OBJ);
     SetGpuReg(REG_OFFSET_WINOUT, 0);
     DmaFill16(3, 0, (void *)VRAM, VRAM_SIZE);
     DmaFill16(3, 0, (void *)PLTT, PLTT_SIZE);
-    DmaCopy16(3, sPBIntroBg, (void *)BG_CHAR_ADDR(0), sizeof(sPBIntroBg));
-    DmaCopy16(3, sPBIntroMap, (void *)BG_SCREEN_ADDR(30), sizeof(sPBIntroMap));
-    DmaCopy16(3, sPBIntroObj, (void *)OBJ_VRAM0, sizeof(sPBIntroObj));
-    // A separate opaque white BG underneath art/OBJ preserves the exact
-    // white centre while window-clipped pixels show the dark backdrop.
-    DmaFill16(3, 0x1111, (void *)BG_CHAR_ADDR(1), 32);
-    DmaFill16(3, 0xF000, (void *)BG_SCREEN_ADDR(31), BG_SCREEN_SIZE);
-    LoadPalette(sPBIntroBgPal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
-    const u16 white = RGB_WHITE;
-    LoadPalette(&white, BG_PLTT_ID(15) + 1, sizeof(white));
-    LoadPalette(sPBIntroObjPal, OBJ_PLTT_ID(0), sizeof(sPBIntroObjPal));
+    // Blank neighbouring screen blocks clip placed 512x512 BGs without wrapping
+    // into the visible screen. Repeated 256-wide BGs deliberately wrap.
+    DmaFill16(3, 0x1111, (void *)BG_CHAR_ADDR(2), 32);
+    DmaFill16(3, 0xF000, (void *)BG_SCREEN_ADDR(23), BG_SCREEN_SIZE);
     gMain.oamLoadDisabled = FALSE;
-    sPBIntroFrame = 0;
-    sPBIntroPhase = 0;
-    PBIntroDraw();
+    sPBV2Frame = 0; sPBV2Phase = 0; sPBV2Displayed = 65535;
+    sPBV2Plan = 65535; sPBV2Back = 65535; sPBV2Front = 65535;
+    PBV2Draw();
     LoadOam();
     TransferPlttBuffer();
-    SetVBlankCallback(PBIntroVBlank);
+    SetVBlankCallback(PBV2VBlank);
     EnableInterrupts(INTR_FLAG_VBLANK);
-    SetMainCallback2(PBIntroMain);
+    SetMainCallback2(PBV2Main);
 }
 `+END;
 }
 export function applyNativeIntro(original,files,engine,settings){
  if(settings.nativeIntro===undefined)return files;
+ if(settings.nativeIntro.version===1)return legacyApply(original,files,engine,settings);
  validateNativeIntro(settings);
  const prior=profile(original,engine),current=profile(files,engine);
- if(!prior||!current||prior.code!==current.code||original.get(PATH).length!==files.get(PATH).length||!original.get(PATH).every((v,i)=>files.get(PATH)[i]===v))throw Error('Native intro requires the reviewed Heart & Soul source without concurrent intro edits.');
+ if(!prior||!current||prior.code!==current.code||original.get(PATH).length!==files.get(PATH).length||!original.get(PATH).every((v,i)=>files.get(PATH)[i]===v))throw Error('Native storyboard requires reviewed Heart & Soul source without concurrent intro edits.');
  const out=new Map(files);out.set(PATH,sourceBytes(prior.code.replace(ANCHOR,block(settings.nativeIntro)+ANCHOR+ENTRY)));return out;
 }
