@@ -1,5 +1,5 @@
 import {sourceBytes,sourceText} from './source-archive.js';
-import {inspectNativeTitle,reviewNativeCryCue} from './source-native-title.js';
+import {inspectNativeTitle,reviewNativeCryCue,reviewNativeTitleHandoff} from './source-native-title.js';
 import {crc32} from './zip.js';
 import {readWAV} from './pcm-sample.js';
 import {sourceMusicOutputDirectory,sourceSongSlots} from './source-assets.js';
@@ -25,7 +25,7 @@ function profile(files,engine){
  if(clean.split(ANCHOR+ENTRY).length!==2)return null;clean=clean.replace(ANCHOR+ENTRY,ANCHOR);
  if(manifest.musicCue){if(clean.split(MUSIC_BOOT_OFF).length!==2)return null;clean=clean.replace(MUSIC_BOOT_OFF,MUSIC_BOOT_ON);}
  const stock=new Map(files);stock.set(PATH,sourceBytes(clean));const reviewed=legacyInspect(stock,engine);
- return reviewed&&!reviewed.enabled?{code:clean,enabled:true,version:2}:null;
+ return reviewed&&!reviewed.enabled?{code:clean,enabled:true,version:2,introPack:manifest}:null;
 }
 export const inspectNativeIntro=(files,engine)=>profile(files,engine);
 function checkFrame(f,assets){
@@ -64,11 +64,12 @@ function checkFrame(f,assets){
  return {back,front,objects,used:[...used],wide};
 }
 function validate(p){
- if(!p||p.version!==2||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames','cue','musicCue','logoCue','titleCue','voiceCue'].includes(k))||!Array.isArray(p.assets)||p.assets.length>128||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native storyboard.');
+ if(!p||p.version!==2||typeof p.label!=='string'||p.label.length>100||!Object.keys(p).every(k=>['version','label','assets','frames','cue','musicCue','logoCue','titleCue','voiceCue','handoffVBlank'].includes(k))||!Array.isArray(p.assets)||p.assets.length>128||!Array.isArray(p.frames)||!fit(p.frames.length,1,NATIVE_INTRO_MAX))throw Error('Invalid native storyboard.');
  if(p.cue!==undefined&&(!p.cue||!Object.keys(p.cue).every(k=>['frame','species'].includes(k))||!fit(p.cue.frame,0,p.frames.length-1)||typeof p.cue.species!=='string'||!/^SPECIES_[A-Z0-9_]+$/.test(p.cue.species)||p.cue.species.length>90))throw Error('Invalid optional existing cry cue.');
  if(p.musicCue!==undefined&&(!p.musicCue||!Object.keys(p.musicCue).every(k=>['frame','slot'].includes(k))||!fit(p.musicCue.frame,0,p.frames.length-1)||p.musicCue.slot!=='MUS_HG_INTRO'))throw Error('Invalid opening music cue; choose the reviewed native opening slot.');
  if(p.logoCue!==undefined&&(!p.logoCue||!Object.keys(p.logoCue).every(k=>['frame','slot'].includes(k))||!fit(p.logoCue.frame,0,p.frames.length-1)||p.logoCue.slot!=='MUS_RG_GAME_FREAK'||(p.musicCue&&p.logoCue.frame>=p.musicCue.frame)))throw Error('Invalid logo music cue.');
  if(p.titleCue!==undefined&&(!p.titleCue||!Object.keys(p.titleCue).every(k=>['frame','slot'].includes(k))||!fit(p.titleCue.frame,0,p.frames.length-1)||p.titleCue.slot!=='MUS_HG_TITLE'||!p.musicCue||p.titleCue.frame<=p.musicCue.frame))throw Error('Title music cue requires the reviewed title slot after opening music.');
+ if(p.handoffVBlank!==undefined&&(p.handoffVBlank!==true||!p.titleCue))throw Error('VBlank handoff requires a reviewed title music cue.');
  if(p.voiceCue!==undefined){const v=p.voiceCue;if(!v||!Object.keys(v).every(k=>['frame','rate','pcm'].includes(k))||!fit(v.frame,0,p.frames.length-1)||v.rate!==10512||!p.titleCue||v.frame===p.titleCue.frame||p.cue||bytes(v.pcm).length>31536||(v.frame<p.titleCue.frame&&v.frame+Math.ceil(bytes(v.pcm).length*20/v.rate)+1>p.titleCue.frame))throw Error('Distinct voice/effects require bounded mono PCM, non-overlap before title music, or a cue after title music, and no concurrent species cry.');}
 
  const assets=new Map();let total=0;
@@ -283,10 +284,15 @@ static void PBV2VBlank(void)
     LoadOam();
     TransferPlttBuffer();
 }
-static void PBV2End(void)
+${p.handoffVBlank?'extern void PBPrepareNativeTitleHandoff(void);\n':''}static void PBV2End(void)
 {${cue?'\n    if (sPBV2CueStarted) StopCryAndClearCrySongs();':''}${musicCue?'\n    if (sPBV2MusicStarted'+(titleCue?' && !sPBV2TitleStarted':'')+') m4aSongNumStop(MUS_HG_INTRO, FALSE);':''}${voiceCue?'\n    PBV2VoiceStop();':''}${logoCue?'\n    if (sPBV2LogoStarted) m4aSongNumStop(MUS_RG_GAME_FREAK, FALSE);':''}
     SetVBlankCallback(NULL);
-    SetHBlankCallback(NULL);
+    SetHBlankCallback(NULL);${p.handoffVBlank?`
+    if (sPBV2Frame >= ARRAY_COUNT(sPBV2Frames) && sPBV2Displayed == ARRAY_COUNT(sPBV2Frames) - 1)
+    {
+        PBPrepareNativeTitleHandoff();
+        return;
+    }`:''}
     SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_FORCED_BLANK);
     SetMainCallback2(CB2_InitTitleScreen);
 }
@@ -396,7 +402,12 @@ export function applyNativeIntro(original,files,engine,settings){
  if(!prior||!current||prior.code!==current.code||original.get(PATH).length!==files.get(PATH).length||!original.get(PATH).every((v,i)=>files.get(PATH)[i]===v))throw Error('Native storyboard requires reviewed Heart & Soul source without concurrent intro edits.');
  let code=prior.code;
  if(settings.nativeIntro.musicCue){if(code.split(MUSIC_BOOT_ON).length!==2)throw Error('Reviewed native opening music boot hook changed.');code=code.replace(MUSIC_BOOT_ON,MUSIC_BOOT_OFF);}
- const out=new Map(files);out.set(PATH,sourceBytes(code.replace(ANCHOR,block(settings.nativeIntro)+ANCHOR+ENTRY)));return out;
+ let effective=settings.nativeIntro;
+ const title=settings.nativeTitle??inspectNativeTitle(files,engine)?.titlePack;
+ if(title?.seamless&&(settings.nativeTitle||title.handoffVBlank)){
+  reviewNativeTitleHandoff(effective,title);effective={...effective,handoffVBlank:true};
+ }
+ const out=new Map(files);out.set(PATH,sourceBytes(code.replace(ANCHOR,block(effective)+ANCHOR+ENTRY)));return out;
 }
 
 export function validateNativeIntroCue(original,files,engine,settings){
@@ -418,6 +429,14 @@ function reviewBadgeVoice(files,engine){
 // The cue controls only the reviewed H&S native slots, never the global GBS flag.
 // A user must bind an imported song to the existing source slot first.
 export function validateNativeIntroMusic(files,engine,s){
+ const introHandoff=files.has(PATH)&&sourceText(files.get(PATH)).includes('extern void PBPrepareNativeTitleHandoff(void);');
+ const titleHandoff=files.has('src/title_screen.c')&&sourceText(files.get('src/title_screen.c')).includes('/* POKEBACON_TITLE_VBLANK_HANDOFF */');
+ if(introHandoff||titleHandoff){
+  const intro=inspectNativeIntro(files,engine)?.introPack,title=inspectNativeTitle(files,engine)?.titlePack;
+  if(!intro?.handoffVBlank||!title?.handoffVBlank)throw Error('Seamless VBlank handoff requires both matching opening and title source packs.');
+  reviewNativeTitleHandoff(intro,title);
+ }
+
  if(!s.nativeIntro?.musicCue&&!s.nativeIntro?.logoCue&&!s.nativeTitle?.musicPCM&&!s.nativeIntro?.titleCue&&!s.nativeTitle?.carryTitleMusic)return;
  if(s.nativeIntro?.titleCue&&!s.nativeTitle?.carryTitleMusic&&!inspectNativeTitle(files,engine)?.titleCarryMusic)throw Error('Title descent music requires a compatible title graphics pack that carries the song into the title screen.');
  if(engine!=='pokeemerald'||!files.has('include/constants/songs.h')||crc32(sourceBytes(sourceText(files.get('include/constants/songs.h')).replaceAll('\r\n','\n')))!==0x4ba9a444)throw Error('Opening/title PCM cue requires the reviewed H&S song constants.');

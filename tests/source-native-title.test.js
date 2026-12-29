@@ -111,3 +111,19 @@ test('earlier separate native title PCM start remains accepted and never silentl
 test('seamless native title is explicit and requires reviewed title music carry',()=>{
  const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:82,carryTitleMusic:true,seamless:true})));const p=nativeTitleFromFiles(f);assert.equal(p.seamless,true);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,carryTitleMusic:undefined}}),/Seamless title/);assert.throws(()=>validateNativeTitle({nativeTitle:{...p,seamless:false}}),/Seamless title/);assert.match(readFileSync(new URL('../dist/source-ui.js',import.meta.url),'utf8'),/s.nativeTitle\?s.nativeTitle.seamless:nativeTitle.titleSeamless/);
 });
+
+test('paired seamless title requires exact final BG, ordered open portrait and palette; stages only inactive video memory',async()=>{
+ const {reviewNativeTitleHandoff,renderNativeTitleBlock}=await import('../dist/source-native-title.js');
+ const f=files();f.delete('Title.4bpp');f.set('Title.8bpp',new Uint8Array(64));f.set('Title.gbapal',new Uint8Array(512));f.set('Title.json',new TextEncoder().encode(JSON.stringify({version:2,portraitY:90,carryTitleMusic:true,seamless:true})));
+ const t=nativeTitleFromFiles(f),assets=[{id:'Bg',kind:'bg',width:240,height:160,bpp:8,tiles:t.bg,map:t.map,pal:t.bgPal}],ops=[['Bg',0,0,0]];
+ for(let i=0;i<6;i++){const id='Obj'+i;assets.push({id,kind:'obj',width:i<2?64:32,height:i<2?64:16,tiles:t.frames[0][i],pal:t.objPal});ops.push([id,[56,120,56,88,120,152][i],i<2?90:154,0]);}
+ const intro={version:2,titleCue:{frame:0,slot:'MUS_HG_TITLE'},frames:[{bars:false,matte:32767,outside:32767,ops:[]},{bars:false,matte:32767,outside:32767,ops}],assets};
+ assert(reviewNativeTitleHandoff(intro,t));
+ for(const mutate of [x=>x.frames[1].ops[1][1]++,x=>x.assets[0].tiles+='00',x=>x.assets[2].pal='00',x=>x.frames[1].ops.reverse(),x=>x.frames[1].ops[3][0]='Obj1',x=>x.frames[1].bars=true]){
+  const bad=structuredClone(intro);mutate(bad);assert.throws(()=>reviewNativeTitleHandoff(bad,t),/matching final storyboard/);
+ }
+ const old=renderNativeTitleBlock(t),newCode=renderNativeTitleBlock({...t,handoffVBlank:true});
+ assert(!old.includes('PBPrepareNativeTitleHandoff'));const handoff=newCode.split('void PBPrepareNativeTitleHandoff(void)')[1].split('static void PBInitNativeTitle')[0];
+ assert.match(handoff,/BG_SCREEN_ADDR\(31\)/);assert.match(handoff,/sPBTitleFrame1/);assert.match(handoff,/sPBTitleFrame2/);assert(!handoff.includes('FORCED_BLANK'));assert(!handoff.includes('DmaFill'));assert(!handoff.includes('sPBTitleFrame0, (void *)OBJ_VRAM0'));
+ assert.throws(()=>validateNativeTitle({nativeTitle:{...t,seamless:undefined,handoffVBlank:true}}),/VBlank handoff/);
+});
