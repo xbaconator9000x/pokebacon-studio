@@ -120,3 +120,5 @@ CORE.push('./manual-img/dialogue-layout-practice-01-warning.png','./manual-img/d
 CORE.push('./dialogue-mugshot.js');
 
 CORE.push('./manual-img/dialogue-mugshot-practice-01-preview.png','./manual-img/dialogue-mugshot-practice-02-play.png','./manual-img/source-native-mugshot-practice.png','./manual-img/community-mugshot-practice-source.png','./manual-img/source-authored-npc-practice.png');
+
+CORE.push('./manual-img/palette-status-practice-pending.png');

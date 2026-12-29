@@ -305,9 +305,19 @@ _Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-s
 _Capture: Studio v4.79.3 · unreleased palette usage count draft, actual phone-size synthetic project_
 
 
-> The live counter is an estimate from the flattened artwork. A game that draws those tiles on separate planes may fit even when the preview flags them. The actual ROM compile checks its own layers, shared tilesets and other limits.
+### Wait for the updated estimate
+
+5. After making an edit or pressing Undo, wait for Recalculating… to finish. The new estimate is ready when the palette total reappears.
+
+![Updated palette estimate pending](../../dist/manual-img/palette-status-practice-pending.png)
+*After Undo, Recalculating… means the old total is no longer being shown.*
+
+_Capture: Studio v4.80.0 · unreleased R191 palette clarity update; actual phone-size synthetic exercise_
+
+
+> The live counter is an estimate from the flattened artwork. If it says Recalculating… after an edit or Undo, wait for the updated result. All 57 visible GBA map colours means 57 distinct shades; Palettes 10/13 means an estimated ten banks (each up to 15 opaque colours plus transparency), not 57 divided by 15. Colours can be reused across banks depending on which shades appear together in each 8×8 subtile. Two colour replacements means two map-only merges. A game that draws those tiles on separate planes may fit even when the preview flags them. The actual ROM compile checks its own layers, shared tilesets and other limits.
 >
-> The counts are for visible pixels, not hidden artwork. If a colour is used on a layer covered by another tile or object, it can still change when merged. The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
+> The counts are for visible pixels in the full export composite, including layers switched off in the editor. Layer checkboxes only change visibility; select a layer to edit it. Unused assets in the library do not count until placed. Covered pixels are not counted. If a colour is used on a layer covered by another tile or object, it can still change when merged. The preview excludes reference pictures and runtime characters. The colour merge never turns transparent pixels into solid pixels.
 
 ## Stamps, brushes and the asset library
 <a id="objects-brushes"></a>
