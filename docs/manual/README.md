@@ -47,6 +47,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
   - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
+  - [Making the regional Pokédex follow the current region](#yellow-regional-dex)
   - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
@@ -2092,6 +2093,60 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development
 > Actual phone-size Studio editing and source export have been verified. The native map generator retained all existing map and layout IDs and emitted a separate room with reciprocal warps. Both native gender paths have now been played using normal controller input. The signs, residents, player-specific greetings, starter dialogue and normal exits are confirmed. An ordinary Save inside Green’s house and cold Continue also preserved the resident, greeting, player party and bag, and allowed the original exit. The female save prompt was reached; her separate cold reload remains untested.
 >
 > Only the centre exit rug tile has an active native south-warp behaviour. The other rug tiles are ordinary floor, so we don’t register exits that can’t actually trigger.
+
+## Making the regional Pokédex follow the current region
+<a id="yellow-regional-dex"></a>
+
+If you’re building a game that spans more than one region, it’s worth checking what your Pokédex does when you move between them. Our Yellow Heart & Soul build used the Heart & Soul Johto Dex even though the player starts in Kanto. Changing the heading to Kanto would be easy enough, but you’d still have the wrong Pokémon and the wrong numbers. So let’s use the actual regional Dex tables instead.
+
+**Why it works this way.** This is a source feature for the reviewed Heart & Soul HGSS Pokédex. It changes the local list, numbers, seen and owned counts, sorting, search and heading using the region assigned to the current map. It does not change the Pokémon you can catch, evolution requirements, National mode, or other gameplay rules.
+
+
+### Find and enable the feature
+
+1. Import the source project via Engine & source, rather than importing the compiled ROM. Open Tools > Features. In Find a feature, search for Regional Pokédex follows the map. If you can't see the option, the imported source isn't one of the reviewed HGSS Pokédex profiles. Studio won't apply it to an unsupported source.
+2. Enable Regional Pokédex follows the map. The change is saved to the project queue. You can close the editor and use Undo or Redo if you change your mind. About this setting explains which systems it affects.
+
+![Find the regional Pokédex setting](../../dist/manual-img/yellow-region-dex-01-find.png)
+*PokéBacon Studio v4.79.3 · R172-based regional Dex development draft (584cdea + feature), actual mobile UI; cropped to the relevant controls.*
+
+_Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual phone-size Yellow source_
+
+![Enable the map-based regional list](../../dist/manual-img/yellow-region-dex-02-enabled.png)
+*Studio v4.79.3 · R172-based regional Dex development draft, actual queued setting.*
+
+_Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual phone-size Yellow source_
+
+
+### Check what it does
+
+3. The regional list now uses the imported game's own Kanto, Johto and Hoenn Dex tables. Those aren't necessarily the same as the original Game Boy lists. For example, our curated Yellow source includes 188 Kanto entries, with later evolutions where the source already supports them. It uses 282 Johto entries and 213 Hoenn entries according to the existing source conversion bounds. Other regions without a separate reviewed table keep the Johto list. This does not give the player the National Dex or add Pokémon to their Seen or Caught flags.
+
+![Check which parts of the Pokédex change](../../dist/manual-img/yellow-region-dex-03-scope.png)
+*Studio v4.79.3 · R172-based regional Dex development draft, actual expanded setting.*
+
+_Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual phone-size Yellow source_
+
+
+### Export and test the actual Pokédex
+
+4. Head to Review & build. With just this feature selected, you should see one modified file (src/pokedex_plus_hgss.c). Export source project ZIP. The combined PikaYellow campaign needs the reviewed PikaYellow target, not the standard Emerald or Heart & Soul target. Follow the build instructions in the review panel.
+5. Once built, load a backup of your save in an emulator. Open the regional Dex in Kanto, then again in Johto and (if your campaign supports it) Hoenn. Compare the heading, the list and numbers of Pokémon you've actually seen or caught. Check sorting and search, including an area where you haven't seen any local species, and switch back to National mode without losing registered Pokémon. The source export and isolated ARM compile were verified; full rebuilt ROM gameplay still needs testing.
+
+![Review the changed source file](../../dist/manual-img/yellow-region-dex-04-review.png)
+*Studio v4.79.3 · R172-based regional Dex development draft, actual source review.*
+
+_Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual phone-size Yellow source_
+
+![Export the source project](../../dist/manual-img/yellow-region-dex-05-export.png)
+*Studio v4.79.3 · R172-based regional Dex development draft, actual export button.*
+
+_Capture: Studio v4.79.3 · R172-based regional Dex development draft, actual phone-size Yellow source_
+
+
+> This setting is only for the HGSS Pokédex UI. Other systems such as the professor's Dex rating, trade restrictions and critical captures still use the native rules. National mode is separate and the existing flags remain unchanged.
+>
+> Keep a backup of the original source and the editable project. An exported source ZIP has a new attachment identity; to return to the original setting, uncheck it or undo before exporting. The exact reviewed source can also be reimported and switched off.
 
 ## Building a Pokémon pasture beside Oak’s Lab
 <a id="yellow-oaks-pasture"></a>
