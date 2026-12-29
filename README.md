@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.82.0** ([release notes](release-notes/v4.82.0.md))
+**Current release: 4.82.1** ([release notes](release-notes/v4.82.1.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,8 +47,9 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## What's new in 4.82.0
+## What's new in 4.82.1
 
+- Cave entrances for north, south, east and west walls in the Doors list. See the [release notes](release-notes/v4.82.1.md).
 - Map templates: make a cave, route, town, island and more from your loaded game's own tiles. See the [release notes](release-notes/v4.82.0.md).
 - Inspect and reduce estimated map palette banks with a lossless grouping search and a near-colour preview.
 - The Rules overlay distinguishes actual upper-layer artwork from empty native layers. Berry soil marks a blocked planting tile with the reviewed source rule; soil alone is not a persistent tree.
