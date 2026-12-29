@@ -49,6 +49,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Making the regional Pokédex follow the current region](#yellow-regional-dex)
   - [Make the summary number match your regional Pokédex](#yellow-regional-summary)
+  - [Changing the native title screen](#native-title-graphics)
   - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
@@ -2213,6 +2214,37 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R175 Yellow source, actua
 
 
 > These settings change visual Dex information, not the capture rules, Pokédex flags, evolution conditions or the professor’s original rating. Keep your original source and save backups.
+
+## Changing the native title screen
+<a id="native-title-graphics"></a>
+
+Your title screen is a separate thing from the opening cinematic. You can change the background and portrait graphics in a reviewed Heart & Soul source project without having to rebuild the entire cinematic.
+
+
+### Choose and queue the graphics
+
+1. Open Engine & source, attach a reviewed Heart & Soul source ZIP and open Features. Find Native title screen · graphics pack. This is only available when the native title source is a reviewed match.
+2. Choose your title graphics ZIP. The Pack format dropdown explains the filenames and dimensions. The background uses 4bpp tiles, a 32 × 32 tile map and one 16-colour BGR555 palette. The first tile must be blank. The portrait uses a separate palette, three frames of six 1D objects (two 64 × 64 and four 32 × 16 sprites), and a fixed position on the 240 × 160 screen. The backdrop behind transparent background tiles is white.
+3. Tap Import & queue title. If your data is not compatible, Studio tells you why instead of trying to guess how to convert it. You can Undo or Redo in your session, or choose Restore imported title to go back to the title in your attached source.
+
+![Find the native title importer](../../dist/manual-img/title-practice-01-import.png)
+*Here I am using a practice source project with no campaign artwork.*
+
+_Capture: Studio v4.79.3 · R175-based unreleased native title draft, actual phone-size synthetic practice project_
+
+![Queue the graphics](../../dist/manual-img/title-practice-02-queued.png)
+*Import & queue title checks the graphics and saves the change to your project.*
+
+_Capture: Studio v4.79.3 · R175-based unreleased native title draft, actual phone-size synthetic practice project_
+
+
+### Rebuild and test the title
+
+4. Open Review & build. If this is the only change you have made, you should see just src/title_screen.c listed. Export the source ZIP and rebuild it using the correct build target for your game.
+5. Boot a test copy of your game. Check the title graphics at native resolution, check that A and START both take you to the normal menu, and that you can Continue from a backup of your existing save. The opening cinematic and the existing native title audio selection have not been changed. This tool does not import sound, videos or executable scripts.
+
+
+> The title importer does not create your art for you. Use compatible assets you own or have permission to use, and keep the original source ZIP and a backup save. The screenshots show a synthetic practice project.
 
 ## Building a Pokémon pasture beside Oak’s Lab
 <a id="yellow-oaks-pasture"></a>

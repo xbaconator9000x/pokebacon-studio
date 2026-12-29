@@ -38,7 +38,46 @@ try{
  const page=await browser.newPage({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  const ready=async()=>{await page.waitForFunction(()=>globalThis.__recoveryQA&&document.querySelector('#loading')?.hidden,{},{timeout:60000});if(await page.locator('#closeDialog').isVisible())await page.locator('#closeDialog').click();await page.evaluate(()=>__recoveryQA.source().open('features'));};
- await page.goto('http://127.0.0.1:'+server.address().port,{waitUntil:'commit',timeout:60000});await ready();
+ const url='http://127.0.0.1:'+server.address().port;
+ const slowBoot=async navigate=>{
+  // Hold only the actual catalog request. A fresh page can finish loading
+  // its DOM long before the asynchronous project open has completed.
+  let started,release,continued;const waiting=new Promise(r=>{started=r;}),hold=new Promise(r=>{release=r;}),done=new Promise(r=>{continued=r;});
+  const pattern='**/assets/catalog.json';
+  await page.route(pattern,async route=>{started();await hold;try{await route.continue();}finally{continued();}});
+  const tested=new Set();
+  try{
+   await navigate();await waiting;assert.equal(await page.locator('#loading').isVisible(),true);
+   assert.equal(await page.locator('.topbar').evaluate(e=>e.inert),true);
+   for(const size of [{width:412,height:915},{width:915,height:412},{width:1280,height:720}]){
+    await page.setViewportSize(size);
+    for(const sel of ['#workspaceButton','#projectTitle','#exportButton','#menuButton','.topbar .brand']){
+     const box=await page.locator(sel).boundingBox();if(!box||!box.width||!box.height)continue;
+     tested.add(sel);await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+    }
+   }
+   for(const sel of ['#workspaceButton','#projectTitle','#exportButton','#menuButton'])assert.ok(tested.has(sel),'header control not exercised: '+sel);
+   assert.equal(await page.locator('#dialog').evaluate(e=>e.open),false);
+   assert.deepEqual(errors,[]);
+  }finally{release();await done;await page.unroute(pattern);await page.setViewportSize({width:412,height:915});}
+  await page.locator('#homeResume').waitFor({timeout:60000});
+  assert.equal(await page.locator('.topbar').evaluate(e=>e.inert),false);
+  await page.locator('#homeResume').click();
+  for(const [sel,title] of [['#menuButton','Projects'],['#exportButton','Export']]){
+   await page.locator(sel).click();assert.equal(await page.locator('#dialogTitle').innerText(),title);
+   await page.locator('#closeDialog').click();
+  }
+  await page.setViewportSize({width:1280,height:720});
+  await page.locator('#projectTitle').click();assert.equal(await page.locator('#dialogTitle').innerText(),'Project settings');
+  await page.locator('#closeDialog').click();
+  await page.setViewportSize({width:412,height:915});
+  // Public workspace navigation, not a test hook, after normal boot.
+  await page.locator('#workspaceButton').click();
+  await page.locator('[data-workspace="source"]').click();
+  console.log('PASS slow boot ignored premature header taps in portrait/landscape/desktop, then opened Source normally.');
+ };
+ await slowBoot(()=>page.goto(url,{waitUntil:'load',timeout:60000}));
+ await page.locator('#sourceZipInput').waitFor({state:'attached'});
  const importZip=async(buffer,name)=>page.locator('#sourceZipInput').setInputFiles({name,mimeType:'application/zip',buffer});
  const search=()=>page.locator('#sourceFeatureSearch').fill('Run indoors');
  const setting=()=>page.locator('.source-feature').filter({has:page.locator('b',{hasText:'Run indoors'})}).locator('input[type=checkbox]');
@@ -46,6 +85,11 @@ try{
  const initial=await page.evaluate(()=>__recoveryQA.project().sourceEngine);
  assert.equal(initial.features['include/config.h::CAN_RUN_IN_BUILDINGS'],false);
  await page.evaluate(()=>__recoveryQA.persist());
+ await page.locator('#closeDialog').click();
+ await slowBoot(()=>page.reload({waitUntil:'load',timeout:60000}));
+ await search();assert.equal(await setting().isChecked(),false);
+ assert.deepEqual(await page.evaluate(()=>__recoveryQA.project().sourceEngine),initial);
+ console.log('PASS slow cold boot retained queued source setting and exact attachment identity.');
  // Damage only this test browser's source manifest using real IndexedDB.
  await page.evaluate(async id=>new Promise((resolve,reject)=>{
   const tx=__recoveryQA.db().transaction('library','readwrite'),store=tx.objectStore('library'),req=store.get(id);

@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {nativeTitleFromFiles,validateNativeTitle,inspectNativeTitle,applyNativeTitle} from '../dist/source-native-title.js';
+const files=()=>new Map([['Title.4bpp',new Uint8Array(32)],['Title.map',new Uint8Array(2048)],['Title.gbapal',new Uint8Array(32)],['Portrait.gbapal',new Uint8Array(32)],...Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>['Frame'+f+'-'+i+'.4bpp',new Uint8Array(i<2?2048:256)])).flat()]);
+test('native title generic graphics pack has exactly the expected binary layout',()=>{
+ const p=nativeTitleFromFiles(files(),'Any title');assert.equal(p.label,'Any title');assert.equal(p.frames.length,3);assert.equal(p.frames[0].length,6);assert.equal(p.frames[0][0].length,4096);assert.equal(p.frames[0][2].length,512);assert.doesNotThrow(()=>validateNativeTitle({nativeTitle:p}));
+});
+test('invalid tile references, nonblank tile zero and invalid palettes refuse import',()=>{
+ const bad=files();bad.get('Title.map')[0]=1;assert.throws(()=>nativeTitleFromFiles(bad),/references/);
+ const nonblank=files();nonblank.get('Title.4bpp')[0]=1;assert.throws(()=>nativeTitleFromFiles(nonblank),/blank first tile/);
+ const palette=files();palette.get('Portrait.gbapal')[1]=128;assert.throws(()=>nativeTitleFromFiles(palette),/BGR555/);
+ const missing=files();missing.delete('Frame2-5.4bpp');assert.throws(()=>nativeTitleFromFiles(missing),/Missing title pack file/);
+ const wrong=files();wrong.set('Frame0-0.4bpp',new Uint8Array(32));assert.throws(()=>nativeTitleFromFiles(wrong),/Invalid title pack bytes/);
+});
+test('unrelated archive content ignored, no script, audio or extra file persisted',()=>{
+ const raw=files();const expected=nativeTitleFromFiles(raw);raw.set('intro.js',new Uint8Array([1]));raw.set('track.wav',new Uint8Array([1]));assert.deepEqual(nativeTitleFromFiles(raw),expected);
+});
+test('invalid source profile is rejected only if explicit title queued',()=>{
+ const raw=files(),p=nativeTitleFromFiles(raw);
+ assert.equal(inspectNativeTitle(raw,'pokeemerald'),null);
+ assert.equal(applyNativeTitle(raw,raw,'pokeemerald',{}),raw);
+ assert.throws(()=>applyNativeTitle(raw,raw,'pokeemerald',{nativeTitle:p}),/reviewed Heart & Soul/);
+});
+test('native title included in real UI, source export, validation and offline cache',()=>{
+ for(const [file,pattern] of [['source-ui.js',/sourceNativeTitleImport/],['source-ui.js',/sourceAttachmentScopeCurrent\(api,scope\)/],['gba-source-project.js',/validateNativeTitle\(s\)/],['gba-source-project.js',/applyNativeTitle\(original,files,engine,s\)/],['sw.js',/'\.\/source-native-title\.js'/]])assert.match(readFileSync(new URL('../dist/'+file,import.meta.url),'utf8'),pattern);
+});
