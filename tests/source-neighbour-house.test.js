@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {extendNeighbourLot,validateSourceNeighbourHouse,inspectSourceNeighbourHouse,defaultNeighbourDialogue,applySourceNeighbourHouse,neighbourHouseReport} from '../dist/source-neighbour-house.js';
+const arr=(w,h)=>new Uint8Array(w*h*2);
+const grid=(b,w)=>{const d=new DataView(b.buffer,b.byteOffset,b.byteLength);return{get:(x,y)=>d.getUint16((y*w+x)*2,true),set:(x,y,v)=>d.setUint16((y*w+x)*2,v,true)}};
+test('east extension preserves all original interior cells and moves exact solid edge without shifting north/south door coords',()=>{
+ const b=arr(24,20),old=grid(b,24);for(let y=0;y<20;y++)for(let x=0;x<24;x++)old.set(x,y,0x400+x+y*24);
+ const out=extendNeighbourLot(b),next=grid(out,34);assert.equal(out.length,1360);
+ for(let y=0;y<20;y++){for(let x=0;x<=20;x++)assert.equal(next.get(x,y),old.get(x,y));for(let x=22;x<24;x++)assert.equal(next.get(x+10,y),old.get(x,y));}
+ for(let y=3;y<=8;y++)for(let x=22;x<=31;x++)assert.equal(next.get(x,y),old.get(x-10,y));
+ for(let y=17;y<20;y++)for(let x=22;x<=31;x++)assert.equal(next.get(x,y),old.get(22+(x&1),y));
+ assert.throws(()=>extendNeighbourLot(new Uint8Array(4)),/24×20/);
+});
+test('unreviewed source or malformed saved selection rejects; unqueued export identity preserved',()=>{
+ const f=new Map();assert.equal(inspectSourceNeighbourHouse(f,'pokeemerald'),null);
+ assert.equal(applySourceNeighbourHouse(f,f,'pokeemerald',{}),f);
+ assert.throws(()=>validateSourceNeighbourHouse({sourceNeighbourHouse:{version:1,placement:'west',dialogue:{}}}),/Invalid/);
+});
+const root=process.env.PB_YELLOW_NATIVE;
+test('actual native map data: room append, same IDs, reciprocal door/exit, dynamic actor, safe route seams and exact unchanged files',{skip:!root},()=>{
+ const raw=fs.readFileSync(new URL('../dist/source-neighbour-house.js',import.meta.url),'utf8');
+ const paths=[...raw.matchAll(/'([^']+)'/g)].map(x=>x[1]).filter(p=>{try{return fs.statSync(root+'/'+p).isFile()}catch{return false}});
+ paths.push('src/fonts.c','src/menu.c','src/text.c','include/constants/global.h');
+ const original=new Map(paths.map(p=>[p,new Uint8Array(fs.readFileSync(root+'/'+p))]));
+ const profile=inspectSourceNeighbourHouse(original,'pokeemerald');assert.ok(profile);
+ const settings={sourceNeighbourHouse:{version:1,placement:'east',dialogue:defaultNeighbourDialogue(original)}};
+ const out=applySourceNeighbourHouse(original,original,'pokeemerald',settings);
+ const text=(f,p)=>new TextDecoder().decode(f.get(p)),j=(f,p)=>JSON.parse(text(f,p));
+ const base='data/maps/PalletTown_Frlg/map.json',newMap='data/maps/'+neighbourHouseReport.map+'/map.json';
+ const m=j(out,base),o=j(original,base),r=j(out,newMap);
+ assert.deepEqual(m.object_events,o.object_events);assert.deepEqual(m.coord_events,o.coord_events);assert.deepEqual(m.connections,o.connections);
+ assert.deepEqual(m.bg_events.slice(0,-1),o.bg_events);assert.deepEqual(m.warp_events.slice(0,-1),o.warp_events);
+ assert.equal(m.warp_events.at(-1).dest_map,r.id);assert.equal(r.warp_events[0].dest_map,m.id);assert.equal(r.warp_events[0].dest_warp_id,String(o.warp_events.length));
+ assert.equal(r.object_events[0].graphics_id,'OBJ_EVENT_GFX_VAR_0');assert.equal(r.object_events[0].flag,'0');assert.equal(r.object_events.length,1);
+ const oldLayouts=j(original,'data/layouts/layouts.json'),newLayouts=j(out,'data/layouts/layouts.json');
+ assert.equal(newLayouts.layouts.length,oldLayouts.layouts.length+1);
+ assert.deepEqual(newLayouts.layouts.slice(0,-1).map(v=>v.id==='LAYOUT_PALLET_TOWN'?{...v,width:24}:v),oldLayouts.layouts);
+ const oldGroups=j(original,'data/maps/map_groups.json'),newGroups=j(out,'data/maps/map_groups.json');
+ assert.deepEqual(newGroups.group_order,oldGroups.group_order);assert.deepEqual(newGroups.gMapGroup_IndoorPallet_Frlg.slice(0,-1),oldGroups.gMapGroup_IndoorPallet_Frlg);
+ assert.equal(newGroups.gMapGroup_IndoorPallet_Frlg.at(-1),r.name);
+ const script=text(out,'data/maps/'+r.name+'/scripts.inc');
+ assert.match(script,/checkplayergender\s+goto_if_eq VAR_RESULT, FEMALE, PBPalletNeighbour_RedGfx\s+setvar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_GREEN_NORMAL/);
+ assert.match(script,/setvar VAR_OBJ_GFX_ID_0, OBJ_EVENT_GFX_RED_NORMAL/);
+ assert.match(script,/checkplayergender\s+goto_if_eq VAR_RESULT, FEMALE, PBPalletNeighbour_SpeakRed\s+goto PBPalletNeighbour_SpeakGreen/);
+ assert.match(script,/checkplayergender\s+goto_if_eq VAR_RESULT, FEMALE, PBPalletNeighbour_SignRed/);
+ for(const [path,b]of original)if(!['data/maps/PalletTown_Frlg/map.json','data/layouts/PalletTown_Frlg/map.bin','data/maps/map_groups.json','data/layouts/layouts.json','include/pikayellow_map_gate.h','data/event_scripts.s'].includes(path))assert.equal(out.get(path),b);
+ const tiles=grid(out.get('data/layouts/PalletTown_Frlg/map.bin'),34);assert.equal(tiles.get(25,7),0x06a3);assert.equal(tiles.get(23,7),0x06ad);
+ for(let x=22;x<=33;x++)for(const y of [0,19])assert.ok((tiles.get(x,y)>>10)&3,'extension outer border is solid');
+ assert.ok((tiles.get(25,8)>>10&3)===0,'new door approach passable');
+ assert.throws(()=>applySourceNeighbourHouse(original,out,'pokeemerald',settings),/binding changed/);
+});

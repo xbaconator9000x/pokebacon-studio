@@ -46,3 +46,25 @@ export function checkHnSSet(group){
   if((group.shiny?.length||0)>16)out.push({role:'palette',fix:'The shiny palette can hold at most 16 colours.'});
   return out;
 }
+
+ // Split the decoded image without resizing or filtering. All poses share one
+ // index-0-transparent, GBA-normalised palette. An opaque black stays visible.
+ export function splitIndexedSpriteSheet(rgba,width,height,frameWidth,frameHeight,palette,order='row-major'){
+  if(![frameWidth,frameHeight].every(n=>Number.isInteger(n)&&n>=8&&n<=128&&n%8===0)||!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width%frameWidth||height%frameHeight||rgba?.length!==width*height*4)throw Error('Choose exact frame dimensions (multiples of 8, up to 128) that divide the image.');
+  const cols=width/frameWidth,rows=height/frameHeight,count=cols*rows;
+  if(count<2||count>64)throw Error('Choose a sheet containing 2–64 complete frames.');
+  if(!['row-major','column-major','reverse-row-major','reverse-column-major'].includes(order))throw Error('Choose a valid frame order.');
+  const indexed=indexRGBA(rgba,palette,{extract:true}),frames=Array.from({length:count},(_,i)=>{const p=order.startsWith('reverse-')?count-1-i:i,f=order.endsWith('column-major')?(p%rows)*cols+Math.floor(p/rows):p;return Array.from({length:frameWidth*frameHeight},(_,i)=>indexed.pixels[(Math.floor(f/cols)*frameHeight+Math.floor(i/frameWidth))*width+(f%cols)*frameWidth+i%frameWidth]);});
+  const distinct=new Set();for(let i=0;i<rgba.length;i+=4)if(rgba[i+3]>=128)distinct.add(quantColour('#'+Array.from(rgba.slice(i,i+3),n=>n.toString(16).padStart(2,'0')).join('')));
+  return {width:frameWidth,height:frameHeight,frames,palette:indexed.palette,colourCount:distinct.size};
+ }
+
+ // Character menu exposes optional battle art without altering ordinary NPCs.
+ export function ensureOptionalCharacterBack(project,id){
+  const studio=project.spriteStudio,g=studio?.groups.find(g=>g.id===id);
+  if(!g||g.kind!=='character'||g.portableSpecies)throw Error('Choose a custom character group.');
+  if(g.views.back)return g.views.back;
+  const [w,h,n]=VIEW_SIZES.back,back={width:w,height:h,frames:Array.from({length:n},()=>Array(w*h).fill(0))};
+  const next={...g,views:{...g.views,back}},candidate={...project,spriteStudio:{...studio,groups:studio.groups.map(x=>x===g?next:x)}};
+  validateSpriteStudio(candidate,new Set((project.assets||[]).map(a=>a.id)));g.views=next.views;return back;
+ }

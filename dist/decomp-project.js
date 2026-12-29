@@ -72,8 +72,8 @@ export function fillSourceMap(view, blocks, seed, replacement, {field='metatile'
  if(!Number.isSafeInteger(width)||!Number.isSafeInteger(height)||width<1||height<1||width*height!==view.blocks.length||
     blocks.length!==view.blocks.length||!Array.from(blocks).every(word)||!Number.isInteger(seed)||seed<0||seed>=blocks.length||
     !word(replacement)||mask===undefined||!['connected','all'].includes(region))throw Error('Invalid bounded source map fill.');
- const allowed=new Set(Array.from(view.blocks,blockMetatile));
- if((mask&0x3ff)&&!allowed.has(blockMetatile(replacement)))throw Error('Use only metatiles already present on this original layout.');
+ const allowed=new Set(allowedMapIds(view));
+ if((mask&0x3ff)&&!allowed.has(blockMetatile(replacement)))throw Error('Use only metatiles already present on this original layout or verified in the assigned source banks.');
  const original=blocks[seed]&mask,target=replacement&mask,next=Array.from(blocks);
  if(original===target)return {blocks:next,changed:0};
  let changed=0;
@@ -103,8 +103,8 @@ export function transformSourceRectangle(view,blocks,{x,y,width,height,operation
  // Non-square in-place rotation would leave holes; make that explicit
  // rather than inventing a fill, cropping, or overwriting adjacent cells.
  if(quarter&&width!==height)mapError('Quarter-turn rotation requires a square rectangle; use a half turn or a square.');
- const allowed=new Set(view.blocks.map(blockMetatile));
- if(operation==='move'&&(!word(fill)||!allowed.has(blockMetatile(fill))))mapError('Choose a valid fill cell already present on the original layout.');
+ const allowed=new Set(allowedMapIds(view));
+ if(operation==='move'&&(!word(fill)||!allowed.has(blockMetatile(fill))))mapError('Choose a valid fill cell already present on the original layout or verified in the assigned source banks.');
  const next=Array.from(blocks),snapshot=[];
  for(let sy=0;sy<height;sy++)for(let sx=0;sx<width;sx++){
   const v=blocks[(y+sy)*w+x+sx];if(!allowed.has(blockMetatile(v)))mapError('Rectangle contains an unsupported metatile.');snapshot.push(v);
@@ -331,7 +331,7 @@ function readCanonicalMap(files,name,index,checkOwners=true){
   if(!int(w,1,512)||!int(h,1,512)||w*h>CELLS_MAX)mapError('Unsupported map size.');
   const bytes=files.get(blockdata);if(!(bytes instanceof Uint8Array)||bytes.length!==2*w*h)mapError('Map.bin size differs from the layout.');
   const blocks=Array.from(readLayoutBlocks(files,{width:w,height:h,blockdata}));
-  const owners=[],documents=[],borderOwners=[];
+  const owners=[],documents=[],borderOwners=[],warpProtection=[],warpOwners=[];
   const bp=l.border_filepath,bw=l.border_width,bh=l.border_height;
   const bb=typeof bp==='string'&&bp.startsWith(index.paths.layoutFolder+'/')&&/\.bin$/i.test(bp)&&!bp.split('/').some(x=>!x||x==='.'||x==='..')&&!bp.includes('\\')?files.get(bp):null;
   const borderLayouts=[...index.layouts.values()].filter(x=>x.border_filepath===bp);
@@ -339,11 +339,11 @@ function readCanonicalMap(files,name,index,checkOwners=true){
   if(checkOwners){
     // Also consider layouts reusing the same blockdata path, not only layout IDs.
     const ids=new Set([...index.layouts.values()].filter(x=>x.blockdata_filepath===blockdata).map(x=>x.id));
-    for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout))owners.push(m);if(validBorder&&borderLayouts.some(x=>x.id===other.layout))borderOwners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
+    for(const m of index.names){const other=mapDocument(files,m,index).j;if(ids.has(other.layout)){owners.push(m);const ol=index.layouts.get(other.layout);const compatible=int(ol.width,1,512)&&int(ol.height,1,512)&&ol.width*ol.height===w*h;warpOwners.push({name:m,width:ol.width,height:ol.height,compatible});if(compatible&&Array.isArray(other.warp_events))for(const row of other.warp_events)if(row&&int(row.x,0,ol.width-1)&&int(row.y,0,ol.height-1))warpProtection.push({name:m,x:row.x,y:row.y,at:row.y*ol.width+row.x});}if(validBorder&&borderLayouts.some(x=>x.id===other.layout))borderOwners.push(m);if(Array.isArray(j.connections)&&j.connections.length)documents.push({name:m,j:other});}
   }
   const header=Object.fromEntries(MAP_HEADER_FLAGS.filter(k=>typeof j[k]==='boolean').map(k=>[k,j[k]]));
   const bg=index.paths.fieldmap==='include/global.fieldmap.h'&&j.bg_events?.length?sourceBackgroundCatalogue(files):null;const events=[];for(const list of EVENT_LISTS){if(!Array.isArray(j[list]))continue;j[list].forEach((e,i)=>{if(e&&int(e.x,0,w-1)&&int(e.y,0,h-1)&&JSON.stringify(e).length<=4096){const {properties,defaults}=eventProperties(list,e,bg);events.push({list,index:i,x:e.x,y:e.y,identity:JSON.stringify(e),properties,...(defaults.length?{defaulted:defaults}:{}),...(list==='warp_events'?{warp:{map:e.dest_map,index:e.dest_warp_id}}:{}),label:String(e.local_id??e.script??e.dest_map??e.graphics_id??(list==='bg_events'?(e.item??e.secret_base_id??e.type):list)).slice(0,100)});}});}
-  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,border:validBorder?{path:bp,width:bw,height:bh,owners:borderOwners,tilesets:[l.primary_tileset??null,l.secondary_tileset??null],blocks:Array.from(readLayoutBlocks(files,{width:bw,height:bh,blockdata:bp}))}:null,header,events,...(bg?{backgroundItemChoices:bg.choices}:{}),connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
+  return {name,id:j.id,layout:j.layout,width:w,height:h,blockdata,blocks,owners,warpProtection,warpOwners,border:validBorder?{path:bp,width:bw,height:bh,owners:borderOwners,tilesets:[l.primary_tileset??null,l.secondary_tileset??null],blocks:Array.from(readLayoutBlocks(files,{width:bw,height:bh,blockdata:bp}))}:null,header,events,...(bg?{backgroundItemChoices:bg.choices}:{}),connections:canonicalConnections(j,w,h,documents,index),doc,path,primaryTileset:l.primary_tileset,secondaryTileset:l.secondary_tileset,primarySplit:porymapSplit(files,index.paths)};
 }
 // Append a new ordinary NPC template at the end of the native object list.
 // mapjson assigns the local ID from the 1-based list index; never copy a
@@ -381,8 +381,185 @@ function appendObject(doc,row){
  const indent=doc.src.slice(a+1,b-1).match(/^(\r?\n[ \t]+)/)?.[1]??'';
  return {span:[position,position],raw:','+indent+row};
 }
+
+ // Metatile selection only needs verified binary geometry, not decoded behavior
+ // semantics. A mixed-engine project can use FRLG artwork under an Emerald
+ // engine with a 640 split; trust the project's own direct defines.
+ function mapMetatileChoices(files,m,index){
+  const fallback=[...new Set(m.blocks.map(blockMetatile))].sort((a,b)=>a-b);
+  const borderFallback=[...new Set([...fallback,...(m.border?.blocks||[]).map(blockMetatile)])].sort((a,b)=>a-b);
+  try{
+   const paths=index.paths,defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+   const split=porymapSplit(files,paths),totalKey=paths.cfg.get('ident/define_metatiles_total')||'NUM_METATILES_TOTAL',total=directDefine(defs,totalKey);
+   if(!int(split,1,1023)||!int(total,split+1,1024)||directDefine(defs,'NUM_TILES_PER_METATILE')!==8||paths.cfg.has('global_constant/'+totalKey)&&configInt(paths.cfg.get('global_constant/'+totalKey))!==total)throw Error('Unverified source metatile capacity.');
+   const header=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),src=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
+   const variant=mixedBankVariant(defs);
+   const boundaryFor=variant?mixedBankBoundary(files,paths,defs,'Metatiles',total,variant):()=>split;
+   const count=(label,secondary,boundary,layout)=>{
+    const bank=header.get(label);if(!bank||bank.secondary!==secondary)throw Error('Unverified assigned tileset.');
+    const path=bvdPath(src,bank.tiles,16),folder=palettePath(paths,secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
+    const bytes=files.get(path);if(!path.startsWith(folder+'/')||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length%16||bytes.length/16>(secondary?total-boundary:boundary))throw Error('Unverified metatile binary geometry.');
+    const attrs=[];for(const width of [16,32])try{const p=bvdPath(src,bank.attrs,width),a=files.get(p);if(p!==path&&p.startsWith(folder+'/')&&a instanceof Uint8Array&&[2,4].includes(a.length/(bytes.length/16)))attrs.push({path:p,width:a.length/(bytes.length/16)});}catch{}
+    if(attrs.length!==1||variant==='upc-frlg'&&attrs[0].width!==(layout.layout_version==='frlg'?4:2))throw Error('Unverified associated native metatile attributes.');
+    return bytes.length/16;
+   };
+   const layoutRange=l=>{
+    const boundary=boundaryFor(l);
+    if(!int(boundary,1,total-1))throw Error('Unverified mixed-engine layout version.');
+    const primary=count(l.primary_tileset,false,boundary,l),secondary=count(l.secondary_tileset,true,boundary,l);
+    return {boundary,primary,secondary,ids:[...Array.from({length:primary},(_,i)=>i),...Array.from({length:secondary},(_,i)=>boundary+i)]};
+   };
+   const local=layoutRange(index.layouts.get(m.layout));
+   let ids=local.ids;
+   // A physical layout can have more than one owner, with different banks.
+   // New edits must be representable in every layout that shares the binary.
+   for(const l of index.layouts.values())if(l.blockdata_filepath===m.blockdata){const other=layoutRange(l);if(other.boundary!==local.boundary)throw Error('Shared layouts disagree on the metatile bank split.');const valid=new Set(other.ids);ids=ids.filter(id=>valid.has(id));}
+   // Borders already require identical assigned tilesets; additionally reject
+   // cross-version shared borders rather than creating a newly ambiguous ID.
+   let borderIds=local.ids;
+   if(m.border)for(const l of index.layouts.values())if(l.border_filepath===m.border.path){const other=layoutRange(l);if(other.boundary!==local.boundary){borderIds=borderFallback;break;}}
+   return {ids,borderIds,verified:true,split:local.boundary};
+  }catch(e){return {ids:fallback,borderIds:borderFallback,verified:false,reason:e.message};}
+ }
+ const allowedMapIds=view=>view.metatileChoices?.ids??[...new Set(view.blocks.map(blockMetatile))];
+
+// A graphical brush carries one native block and its verified bank identity.
+export function sampleSourceMapBrush(view,block,artFingerprint=null){
+ if(!int(block,0,65535)||!allowedMapIds(view).includes(blockMetatile(block)))mapError('Choose a valid source metatile.');
+ return {block,primary:view.primaryTileset??null,secondary:view.secondaryTileset??null,split:view.metatileChoices?.verified?view.metatileChoices.split:null,map:view.name,artFingerprint};
+}
+export function sourceMapBrushCompatible(view,brush,artFingerprint=null){
+ if(!brush||!int(brush.block,0,65535)||!allowedMapIds(view).includes(blockMetatile(brush.block)))return false;
+ if(brush.map===view.name)return true;
+ const split=view.metatileChoices?.verified?view.metatileChoices.split:null;
+ if(!int(split,1,1023)||brush.split!==split||!view.primaryTileset||brush.primary!==view.primaryTileset)return false;
+ if(brush.secondary===view.secondaryTileset&&view.secondaryTileset)return true;
+ return blockMetatile(brush.block)<split&&typeof brush.artFingerprint==='string'&&brush.artFingerprint.length>0&&brush.artFingerprint===artFingerprint;
+}
+export function paintSourceMapBrush(view,block,brush,cloneMetadata=false,artFingerprint=null){
+ if(!int(block,0,65535)||!sourceMapBrushCompatible(view,brush,artFingerprint))mapError('Sample a metatile from this map or a matching assigned tileset bank.');
+ return cloneMetadata?brush.block:(block&0xfc00)|blockMetatile(brush.block);
+}
+// Tap two native cells to paint a straight line. Axis mode snaps the second
+// tap to the dominant direction; free mode uses a deterministic grid line.
+export function sourceMapLineCells(view,from,to,{axis=true}={}){
+ const w=view.width,h=view.height,n=w*h;
+ if(!int(w,1,512)||!int(h,1,512)||!int(from,0,n-1)||!int(to,0,n-1)||typeof axis!=='boolean')
+  mapError('Choose two in-bounds map cells for the line.');
+ let x=from%w,y=Math.floor(from/w),x1=to%w,y1=Math.floor(to/w);
+ if(axis){if(Math.abs(x1-x)>=Math.abs(y1-y))y1=y;else x1=x;}
+ const target=y1*w+x1,cells=[],dx=Math.abs(x1-x),dy=-Math.abs(y1-y),sx=x<x1?1:-1,sy=y<y1?1:-1;
+ let err=dx+dy;
+ while(true){cells.push(y*w+x);if(x===x1&&y===y1)break;const e=2*err;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}}
+ return {cells,end:target};
+}
+// Bulk grid tools must not accidentally change a declared warp, including a
+// different map sharing the same physical map.bin or a locally moved event.
+// Single-cell/explicit doorway tooling remains available for deliberate edits.
+export function assertSourceBulkWarpSafe(view,before,after,{events=[],queuedEdits=[],operation='Bulk edit'}={}){
+ const w=view.width,h=view.height,n=w*h;
+ if(!int(w,1,512)||!int(h,1,512)||before.length!==n||after.length!==n||!Array.isArray(events)||!Array.isArray(queuedEdits))mapError('Invalid bulk map preview.');
+ const protectedCells=[...(view.warpProtection??[])];
+ const add=(name,x,y,width,height)=>{if(int(x,0,width-1)&&int(y,0,height-1))protectedCells.push({name,x,y,at:y*width+x});};
+ for(const e of [...(view.events??[]),...events])if(e.list==='warp_events')add(view.name,e.x,e.y,w,h);
+ for(const owner of view.warpOwners??[]){if(owner.compatible===false)mapError('Shared layout owner has incompatible block geometry. Inspect individually.');const queued=queuedEdits.find(e=>e.name===owner.name);if(!queued)continue;
+  if(queued.width!==owner.width||queued.height!==owner.height)mapError('Shared layout warp geometry changed. Review queued edits first.');
+  for(const e of queued.events??[])if(e.list==='warp_events'){add(owner.name,e.beforeX,e.beforeY,owner.width,owner.height);add(owner.name,e.afterX,e.afterY,owner.width,owner.height);}
+ }
+ for(const c of protectedCells)if(before[c.at]!==after[c.at])mapError(operation+' would change a declared warp at '+c.x+', '+c.y+(c.name!==view.name?' on shared map '+c.name:'')+'. Inspect and edit that tile individually.');
+}
+export function paintSourceMapLine(view,blocks,from,to,brush,{axis=true,cloneMetadata=false,artFingerprint=null,events=[],queuedEdits=[]}={}){
+ if(!Array.isArray(blocks)||blocks.length!==view.width*view.height||typeof cloneMetadata!=='boolean'||!Array.isArray(events))
+  mapError('Invalid source line or map cells.');
+ if(!sourceMapBrushCompatible(view,brush,artFingerprint))
+  mapError('Sample a metatile from this map or a matching assigned tileset bank.');
+ const line=sourceMapLineCells(view,from,to,{axis}),out=blocks.slice();let changed=0;
+ for(const i of line.cells){const b=blocks[i];if(!int(b,0,65535))mapError('Invalid native source tile.');const after=cloneMetadata?brush.block:(b&0xfc00)|blockMetatile(brush.block);if(after===b)continue;out[i]=after;changed++;}
+ assertSourceBulkWarpSafe(view,blocks,out,{events,queuedEdits,operation:'Line'});
+ return {...line,blocks:out,changed};
+}
+// Source walking rules reuse assigned native metatiles, never rewrite shared
+// attribute bytes. New variants require a separately reviewed allocator.
+export function sourceMapWalkingCatalogue(files,name){
+ const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),choices=mapMetatileChoices(files,view,index);
+ if(!choices.verified)mapError('Native walking attributes require verified assigned banks.');
+ const paths=index.paths,defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),mixed=int(directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD'),1,1023)&&directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD')!==directDefine(defs,'NUM_METATILES_IN_PRIMARY');
+ const layout=index.layouts.get(view.layout),records=new Map();
+ if(mixedBankVariant(defs)==='upc-frlg'&&layout.layout_version!=='emerald')mapError('Converted FRLG walking attributes need separate review; native artwork and block painting are available.');
+ let banks;
+ if(!mixed){
+  const profile=bvdProfile(files,paths),native=sourceTilesetMetatiles(files,name);
+  banks=native.banks.map(b=>({...b,start:b.kind==='secondary'?choices.split:0,behaviorMask:profile.family==='FRLG'?0x1ff:0xff,encounterMask:profile.family==='FRLG'?0x07000000:0,layerMask:profile.family==='FRLG'?0x60000000:0xf000,grassName:'MB_TALL_GRASS'}));
+ }else{
+  const field=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),runtime=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+  const frlg=layout.layout_version==='frlg';
+  if(!['frlg','emerald','hns'].includes(layout.layout_version)||!/if\s*\(layoutVersion\s*==\s*LAYOUT_VERSION_FRLG\)\s*return\s+GetAttributeByMetatileIdAndMapLayoutFrlg\(/.test(runtime))mapError('Mixed-layout attribute dispatch is not reviewed.');
+  const behaviorMask=directDefine(field,frlg?'METATILE_ATTR_BEHAVIOR_MASK_FRLG':'METATILE_ATTR_BEHAVIOR_MASK'),layerMask=directDefine(field,frlg?'METATILE_ATTR_LAYER_MASK_FRLG':'METATILE_ATTR_LAYER_MASK');
+  if(behaviorMask!==(frlg?0x1ff:0xff)||layerMask!==(frlg?0x60000000:0xf000)||frlg&&!/\[METATILE_ATTRIBUTE_ENCOUNTER_TYPE\]\s*=\s*0x07000000\b/i.test(runtime))mapError('Mixed-layout attribute masks are not reviewed.');
+  const h=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),src=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
+  let labels=frlg?[]:nativeBehaviorLabels(files,paths,'RSE ');
+  if(frlg){const f=fileText(files,'include/constants/metatile_behaviors_frlg.h').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');labels=[...f.matchAll(/^\s*#define\s+(MB_FRLG_[A-Z0-9_]+)\s+(0x[0-9a-f]+|\d+)\s*$/gmi)].map(m=>({name:m[1],value:Number(m[2])}));}
+  banks=[];
+  for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
+   const bank=h.get(label);if(!bank||bank.secondary!==!!i)continue;
+   const tiles=files.get(bvdPath(src,bank.tiles,16)),count=tiles?.length/16;let attributes=null;
+   for(const width of [16,32])try{const a=files.get(bvdPath(src,bank.attrs,width));if(a instanceof Uint8Array&&[2,4].includes(a.length/count)){if(attributes)mapError('Ambiguous source metatile attributes.');attributes=a;}}catch(e){if(e.message.includes('Ambiguous'))throw e;}
+   if(!attributes)continue;
+   const width=attributes.length/count;
+   const compact=frlg&&i===1&&label==='gTileset_Lab_Frlg'&&width===2&&directDefine(field,'METATILE_ATTR_LAYER_MASK')===0xf000&&directDefine(field,'METATILE_ATTR_BEHAVIOR_MASK')===0xff&&runtime.includes('gMapHeader.mapLayout->secondaryTileset == &gTileset_Lab_Frlg')&&runtime.includes('METATILE_ATTR_LAYER_SHIFT_FRLG - METATILE_ATTR_LAYER_SHIFT');
+   if(width!==(frlg?4:2)&&!compact)continue;
+   banks.push({kind:i?'secondary':'primary',start:i?choices.split:0,count,tiles,attributes,behaviorLabels:compact?nativeBehaviorLabels(files,paths,'RSE '):labels,behaviorMask:compact?0xff:behaviorMask,encounterMask:frlg&&!compact?0x07000000:0,layerMask:compact?0xf000:layerMask,grassName:frlg&&!compact?'MB_FRLG_TALL_GRASS':'MB_TALL_GRASS'});
+  }
+ }
+ for(const b of banks){
+  const labels=new Map((b.behaviorLabels||[]).map(x=>[x.value,x.name])),width=b.attributes.length/b.count,knownGrass=labels.get(2)===b.grassName;
+  if(![2,4].includes(width)||!b.behaviorMask||!b.layerMask)continue;
+  const v=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength);
+  for(let i=0;i<b.count;i++){
+   const id=b.start+i;if(!choices.ids.includes(id))continue;const raw=width===4?v.getUint32(i*width,true):v.getUint16(i*width,true),behavior=raw&b.behaviorMask,encounter=b.encounterMask?(raw&b.encounterMask)>>>24:null;
+   records.set(id,{id,raw,behavior,label:labels.get(behavior)||null,grass:knownGrass&&behavior===2&&(encounter===null||encounter===1),encounter,layer:(raw&b.layerMask)>>>(width===4?29:12),variantMask:(b.behaviorMask|b.encounterMask)>>>0,kind:b.kind,art:Array.from(b.tiles.subarray(i*16,i*16+16)).join(',')});
+  }
+ }
+ if(!records.size)mapError('No reviewed native metatile walking attributes.');return records;
+}
+// A conservative per-map review warns about normal/unknown declared warp
+// cells without assuming that locked doors, arrival tiles and decorative
+// apron cells must become active. Never writes source.
+export function reviewSourceMapWarps(files,name,blocks){
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),warps=m.doc.parsed.warp_events||[],catalogue=sourceMapWalkingCatalogue(files,name),grid=blocks??m.blocks,review=[];
+ if(!Array.isArray(grid)||grid.length!==m.blocks.length)mapError('Warp review requires the current native map geometry.');
+ for(const w of warps){
+  const valid=int(w.x,0,m.width-1)&&int(w.y,0,m.height-1);
+  if(!valid){review.push({x:w.x,y:w.y,reason:'outside layout; may be an unused placeholder'});continue;}
+  const word=grid[w.x+w.y*m.width],row=catalogue.get(blockMetatile(word));
+  if(!row){review.push({x:w.x,y:w.y,reason:'behavior not reviewed for this bank'});continue;}
+  if(row.behavior!==0)continue;
+  const peer=warps.find(v=>v!==w&&v.dest_map===w.dest_map&&String(v.dest_warp_id)===String(w.dest_warp_id)&&int(v.x,0,m.width-1)&&int(v.y,0,m.height-1)&&Math.abs(w.x-v.x)+Math.abs(w.y-v.y)<=2&&[0x60,0x61,0x62,0x63,0x64,0x65,0x69].includes(catalogue.get(blockMetatile(grid[v.x+v.y*m.width]))?.behavior));
+  review.push({x:w.x,y:w.y,reason:peer?'ordinary tile beside a native warp; may be intentional apron':blockCollision(word)?'ordinary solid tile; may be gated or scripted':'ordinary walkable tile; review native warp or arrival intent'});
+ }
+ return {total:warps.length,review,summary:warps.length+' declared warp'+(warps.length===1?'':'s')+' · '+review.length+' ordinary, unknown or outside-layout cell'+(review.length===1?'':'s')+' to review. Other cells have nonzero behavior, not proof of gameplay. No automatic edits.'};
+}
+export function paintSourceWalkingRule(view,block,original,rule,records){
+ if(!int(block,0,65535)||!int(original,0,65535))mapError('Choose a valid source cell.');
+ if(rule==='walk')return block&~0xc00;
+ if(rule==='block')return (block&~0xc00)|0x400;
+ const current=records?.get(blockMetatile(block));
+ if(!current)mapError('Native tile behaviour is not verified for this metatile.');
+ if(rule==='original'){
+  const old=records.get(blockMetatile(original));
+  if(!old||old.art!==current.art)mapError('Imported rule belongs to different artwork. Restore that tile separately.');
+  return original;
+ }
+ if(rule!=='grass')mapError('Walking rule is not supported by this source profile.');
+ if(current.grass)return block&~0xc00;
+ // Strictly preserve all graphic tile words, layout/foreground attributes and
+ // unknown bits; only the behaviour and verified encounter type may differ.
+ const next=[...records.values()].find(r=>r.grass&&r.kind===current.kind&&r.art===current.art&&r.variantMask===current.variantMask&&((r.raw&~r.variantMask)>>>0)===((current.raw&~current.variantMask)>>>0));
+ if(!next||!allowedMapIds(view).includes(next.id))mapError('No reviewed encounter-grass variant with identical artwork. Choose native grass from the tile palette; shared tile attributes will not be changed.');
+ return (block&0xf000)|next.id;
+}
 export function sourceMapView(files,name){
-  const m=readCanonicalMap(files,name,sourceMapIndex(files));const {doc,path,...view}=m;return view;
+  const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index);const {doc,path,...view}=m;const metatileChoices=mapMetatileChoices(files,m,index);return {...view,metatileChoices,...(metatileChoices.verified?{primarySplit:metatileChoices.split}:{})};
 }
 // The native map buffer includes a 15×14-tile padding region. Only the
 // reviewed Emerald Expansion runtime and compiler are supported for resizing.
@@ -487,8 +664,39 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
  if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate)return null;validateSourceMapEdits({mapEdits:[e]});return e;
 }
 export function applySourceMapEdits(files,settings){
- validateSourceMapEdits(settings);if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
+ validateSourceMapEdits(settings);for(const e of settings.sourceLayerClones||[])if(e.crossBank&&!settings.sourceDoorwayRuleEdits?.some(r=>r.kind===(e.sharedOwners?'south-exit-shared-cross':'south-exit-cross')&&r.name===e.name&&r.at===e.warpAt&&r.newId===e.newId&&r.warpIdentity===e.warpIdentity&&r.sharedOwners===e.sharedOwners))mapError('A cross-bank South exit needs its original queued selected cell. Remove or reapply that rule before exporting.');files=applySourceLayerClones(files,settings);if(settings.sourceDoorwayRuleEdits?.length&&(settings.mapCreate||!settings.mapEdits?.length))mapError('A doorway rule needs its queued selected cell.');if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
  const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map(),objectAdds=new Map();
+ // A queued event move or destination edit cannot invalidate a just-authored
+ // warp variant. Review that warp separately before changing endpoints.
+ const reviewedWarps=[];
+ for(const c of settings.sourceLayerClones||[])if(c.behaviorKind==='south-exit'&&!c.crossBank)reviewedWarps.push([c.name,sourceSouthExitBinding(files,c.name,c.warpAt,index)]);
+ const doorwayKeys=new Set(),sharedDoorwayKeys=new Set();
+ for(const r of settings.sourceDoorwayRuleEdits||[]){
+  const c=r.kind==='south-exit-shared-cross'?sourceSharedSouthExitCloneCandidate(files,r.name,r.at):r.kind==='south-exit-cross'?sourceSouthExitCloneCandidate(files,r.name,r.at):sourceNonAnimatedDoorwayCloneCandidate(files,r.name,r.at);
+  if(c.edit||!c.rule||Object.keys(r).some(k=>r[k]!==c.rule[k]))mapError('Original doorway cell, native variant or source/return identity changed. Reattach and review.');
+  const e=settings.mapEdits.find(e=>e.name===r.name),cell=e?.cells.find(c=>c.at===r.at);
+  if(!cell||cell.before!==r.block||cell.after!==((r.block&0xfc00)|r.newId))mapError('A doorway rule requires its exact selected map cell with collision and elevation retained.');
+  doorwayKeys.add(r.name+':'+r.at);
+  if(r.kind==='south-exit-shared-cross'){
+   sharedDoorwayKeys.add(r.name+':'+r.at);
+   // No simultaneous map header/event/border/ordinary grid edit on a
+   // shared source layout or any return layout; only individually bound
+   // shared South exit cells queued through one canonical owner.
+   const owners=new Set(r.sharedOwners.split(',')),returnPaths=new Set(c.crossBindings.map(x=>x.targetBlockdata));
+   for(const q of settings.mapEdits){
+    if(returnPaths.has(q.blockdata)||q.name!==r.name&&(owners.has(q.name)||q.blockdata===c.blockdata))mapError('A queued edit conflicts with a shared South exit owner or its return layout. Export separately.');
+    if(q.name===r.name&&(q.flags.length||q.events.length||q.connections?.length||q.border||q.resize||q.newConnection||q.removedConnection||q.objectDuplicate||q.warpDestinations?.length||q.cells.some(v=>!settings.sourceDoorwayRuleEdits.some(x=>x.kind==='south-exit-shared-cross'&&x.name===q.name&&x.at===v.at&&x.sharedOwners===r.sharedOwners))))mapError('Shared South exit cells must be queued separately from other map edits.');
+   }
+   for(const row of c.crossBindings)reviewedWarps.push([row.name,row.binding]);
+  }else reviewedWarps.push([r.name,c.crossBinding??sourceWarpThresholdBinding(files,r.name,r.at,index,'nonanimated-door')]);
+ }
+ for(const [name,v] of reviewedWarps){
+  const endpoints=new Set([name+':'+v.warpIndex,v.targetName+':'+v.targetIndex,...(v.extraWarpIndex===undefined?[]:[name+':'+v.extraWarpIndex])]);
+  for(const e of settings.mapEdits){
+   if(e.events.some(w=>w.list==='warp_events'&&endpoints.has(e.name+':'+w.index))||(e.warpDestinations||[]).some(w=>endpoints.has(e.name+':'+w.index)||w.reciprocal&&endpoints.has(w.targetName+':'+w.targetIndex)))mapError('A queued move or destination edit affects a reviewed warp. Export or review the warp separately.');
+   if(v.targetAt!==null&&(e.resize&&(e.name===name||e.name===v.targetName)||e.name===v.targetName&&e.cells.some(c=>c.at===v.targetAt)||e.name===name&&e.cells.some(c=>v.neighborAt.includes(c.at)&&(v.extraWarpIndex!==undefined||((c.before^c.after)&0xfc00)))))mapError('Queued terrain or resize affects a reviewed doorway approach or return cell. Export or review separately.');
+  }
+ }
  const warpWrites=new Map(),warpKey=(name,i)=>name+':'+i;
  for(const e of settings.mapEdits)for(const w of e.warpDestinations??[]){
    for(const key of [warpKey(e.name,w.index),...(w.reciprocal?[warpKey(w.targetName,w.targetIndex)]:[])]){
@@ -505,8 +713,8 @@ export function applySourceMapEdits(files,settings){
    if(e.cells.length){
      if(seenBlocks.has(m.blockdata))mapError('Two queued edits write the same shared layout; combine them in a single map.');
      seenBlocks.add(m.blockdata);
-     const allowed=new Set(m.blocks.map(blockMetatile));const blocks=[...m.blocks];
-     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout.');blocks[c.at]=c.after;}
+     const allowed=new Set(mapMetatileChoices(files,m,index).ids);const blocks=[...m.blocks];
+     for(const c of e.cells){if(blocks[c.at]!==c.before)mapError('Original map cell changed; reattach and review.');if(!allowed.has(blockMetatile(c.after)))mapError('Use only metatiles already present on this original layout or verified in the assigned source banks.');const warpCopy=settings.sourceLayerClones?.find(v=>v.behaviorKind==='south-exit'&&v.newId===blockMetatile(c.after)&&[m.primaryTileset,m.secondaryTileset].includes(v.label));if(warpCopy?.crossBank&&!doorwayKeys.has(e.name+':'+c.at))mapError('Use the South exit rule on every declared cross-bank warp cell.');if(warpCopy){const binding=sourceSouthExitBinding(files,e.name,c.at,index,sharedDoorwayKeys.has(e.name+':'+c.at));if((c.after^binding.block)&0xfc00)mapError('A South exit copy preserves collision and elevation.');}const doorCopy=settings.sourceLayerClones?.find(v=>v.behaviorKind==='nonanimated-door'&&v.newId===blockMetatile(c.after)&&[m.primaryTileset,m.secondaryTileset].includes(v.label));if(doorCopy&&!doorwayKeys.has(e.name+':'+c.at))mapError('Use the non-animated doorway rule on each declared warp cell; ordinary painting cannot bypass its endpoint review.');blocks[c.at]=c.after;}
      planned.set(m.blockdata,writeLayoutBlocks(files,{width:m.width,height:m.height,blockdata:m.blockdata},blocks).get(m.blockdata));
    }
    if(e.border){
@@ -514,8 +722,8 @@ export function applySourceMapEdits(files,settings){
      const {blocks:original,...binding}=m.border,b=e.border;
      for(const [k,v] of Object.entries(binding))if(JSON.stringify(b[k])!==JSON.stringify(v))mapError('Border binding changed; reattach and review.');
      if(planned.has(b.path))mapError('Two queued edits write the same border.');
-     const blocks=[...original],allowed=new Set([...original,...m.blocks].map(blockMetatile));
-     for(const c of b.cells){if(blocks[c.at]!==c.before||!allowed.has(blockMetatile(c.after))||((c.before^c.after)&~1023))mapError('Original border changed, or unsupported metatile or flags.');blocks[c.at]=c.after;}
+     const blocks=[...original],allowed=new Set(mapMetatileChoices(files,m,index).borderIds);
+     for(const c of b.cells){if(settings.sourceLayerClones?.some(v=>v.crossBank&&v.newId===blockMetatile(c.after)&&m.secondaryTileset===v.label))mapError('Cross-bank South exit variants cannot be painted into borders.');if(blocks[c.at]!==c.before||!allowed.has(blockMetatile(c.after))||((c.before^c.after)&~1023))mapError('Original border changed, or unsupported metatile or flags.');blocks[c.at]=c.after;}
      planned.set(b.path,writeLayoutBlocks(files,{width:b.width,height:b.height,blockdata:b.path},blocks).get(b.path));
    }
    const changes=e.flags.map(f=>({path:[f.key],before:f.before,after:f.after}));
@@ -614,10 +822,10 @@ export function capturePorymapPrefab(view,blocks,{name,x,y,width,height},existin
  if(typeof name!=='string'||!name.trim()||name.length>200||!pathName(view.primaryTileset)||!pathName(view.secondaryTileset)||
     !int(x,0,view.width-1)||!int(y,0,view.height-1)||!int(width,1,128)||!int(height,1,128)||width*height>4096||
     x+width>view.width||y+height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Choose an in-bounds prefab rectangle and name with verified tilesets.');
- const allowed=new Set(view.blocks.map(blockMetatile)),metatiles=[];
+ const allowed=new Set(allowedMapIds(view)),metatiles=[];
  for(let dy=0;dy<height;dy++)for(let dx=0;dx<width;dx++){
   const value=blocks[(y+dy)*view.width+x+dx];
-  if(!int(value,0,65535)||!allowed.has(blockMetatile(value)))mapError('Prefab contains a cell not verified on the original layout.');
+  if(!int(value,0,65535)||!allowed.has(blockMetatile(value)))mapError('Prefab contains a cell not verified on the original layout or in assigned source banks.');
   metatiles.push({x:dx,y:dy,metatile_id:blockMetatile(value),collision:blockCollision(value),elevation:blockElevation(value)});
  }
  const row={name:name.trim(),width,height,primary_tileset:view.primaryTileset,secondary_tileset:view.secondaryTileset,metatiles};
@@ -639,10 +847,10 @@ export function capturePorymapPrefab(view,blocks,{name,x,y,width,height},existin
 export function stampPorymapPrefab(view,blocks,prefab,x,y){
  if(!prefab||!int(prefab.width,1,128)||!int(prefab.height,1,128)||prefab.width*prefab.height>4096||!Array.isArray(prefab.cells)||!prefab.cells.length||prefab.cells.length>prefab.width*prefab.height||!int(x,0,view.width-1)||!int(y,0,view.height-1)||x+prefab.width>view.width||y+prefab.height>view.height||!Array.isArray(blocks)||blocks.length!==view.blocks.length)mapError('Prefab must fit completely inside the selected layout.');
  if(!view.primaryTileset||!view.secondaryTileset||(prefab.primaryTileset&&prefab.primaryTileset!==view.primaryTileset)||(prefab.secondaryTileset&&prefab.secondaryTileset!==view.secondaryTileset))mapError('Prefab tilesets do not match the selected layout.');
- const next=[...blocks],allowed=new Set(view.blocks.map(blockMetatile)),seen=new Set();
+ const next=[...blocks],allowed=new Set(allowedMapIds(view)),seen=new Set();
  for(const c of prefab.cells){
    if(!c||!int(c.x,0,prefab.width-1)||!int(c.y,0,prefab.height-1)||!int(c.id,0,1023)||!int(c.collision,0,3)||!int(c.elevation,0,15)||seen.has(c.y*prefab.width+c.x))mapError('Invalid prefab cell.');seen.add(c.y*prefab.width+c.x);
-   if(!allowed.has(c.id))mapError('Prefab uses a tile not yet verified on this original layout.');
+   if(!allowed.has(c.id))mapError('Prefab uses a tile not yet verified on this original layout or in assigned source banks.');
    if(!prefab.primaryTileset||!prefab.secondaryTileset){
      if(!int(view.primarySplit,1,1023))mapError('Cannot verify wildcard prefab tilesets without the original bank split.');
      if(c.id<view.primarySplit&&!prefab.primaryTileset||c.id>=view.primarySplit&&!prefab.secondaryTileset)mapError('Prefab omits the tileset identity of an occupied cell.');
@@ -723,7 +931,9 @@ function sourceArtworkGraphics(files,graphicPath,primaryLabel){
  return decls.length?graphics+'\n'+decls.join('\n'):graphics;
 }
 export function sourceTilesetPalettes(files,name,preview=false){
- const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),paths=index.paths,primary=definePaletteCount(files,paths,'define_pals_primary','NUM_PALS_IN_PRIMARY'),total=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL');
+ const index=sourceMapIndex(files),view=readCanonicalMap(files,name,index,false),paths=index.paths;
+ if(mixedBankVariant(fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''))==='upc-frlg'&&index.layouts.get(view.layout).layout_version!=='emerald')paletteError('Converted FRLG palette writing needs separate review; native artwork preview is available.');
+ const primary=definePaletteCount(files,paths,'define_pals_primary','NUM_PALS_IN_PRIMARY'),total=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL');
  if(primary>=total)paletteError('Palette bank split is not valid.');
  const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),gp=palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),header=fileText(files,hp),graphics=preview?sourceArtworkGraphics(files,gp,view.primaryTileset):fileText(files,gp),headers=tilesetHeaders(header),slots=[],problems=[];
  for(const bank of [{label:view.primaryTileset,secondary:false,min:0,max:primary},{label:view.secondaryTileset,secondary:true,min:primary,max:total}]){
@@ -870,7 +1080,9 @@ function nativeBehaviorLabels(files,paths,family){
  }catch{return[];}
 }
 export function sourceTilesetMetatiles(files,name){
- const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),paths=index.paths,profile=bvdProfile(files,paths);
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index,false),paths=index.paths;
+ if(mixedBankVariant(fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''))==='upc-frlg'&&index.layouts.get(m.layout).layout_version!=='emerald')bvdError('Converted FRLG metatile bank writing needs separate review; native artwork preview is available.');
+ const profile=bvdProfile(files,paths);
  const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),src=fileText(files,mp),banks=[],problems=[],behaviorLabels=nativeBehaviorLabels(files,paths,profile.family);
  for(const [kind,label] of [['primary',m.primaryTileset],['secondary',m.secondaryTileset]]){
   try{
@@ -894,6 +1106,209 @@ export function sourceTilesetMetatiles(files,name){
 // Count native map and border cells using the verified bank's identity, not
 // a globally ambiguous metatile number. Include standalone layouts and
 // shared physical files once in totals, while listing each layout's owners.
+// Safe source-bank append: duplicate the eight native graphic words, retaining
+// every non-layer bit. Existing metatiles (and other maps) remain unchanged.
+function sourceLayerBank(files,name,id,crossFrlg=false,sharedCross=false){
+ const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index),choices=mapMetatileChoices(files,m,index),paths=index.paths;
+ if(!choices.verified||!choices.ids.includes(id)||(!sharedCross&&(m.owners.length!==1||[...index.layouts.values()].filter(l=>l.blockdata_filepath===m.blockdata).length!==1)))mapError('Choose a verified metatile on an independent source map.');
+ const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),total=directDefine(defs,'NUM_METATILES_TOTAL'),base=directDefine(defs,'NUM_METATILES_IN_PRIMARY'),emerald=directDefine(defs,'NUM_METATILES_IN_PRIMARY_EMERALD');
+ if(mixedBankVariant(defs)==='upc-frlg'&&index.layouts.get(m.layout).layout_version!=='emerald')mapError('Converted FRLG layer copies need separate review; native artwork and block painting are available.');
+ const secondary=id>=choices.split,kind=secondary?'secondary':'primary',label=secondary?m.secondaryTileset:m.primaryTileset;
+ const hp=palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'),mp=palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'),h=bvdHeader(fileText(files,hp)),decl=fileText(files,mp),bank=h.get(label);
+ if(!bank||bank.secondary!==secondary||total!==1024)mapError('Unverified source bank capacity.');
+ const aliases=[...h].filter(([,v])=>v.tiles===bank.tiles||v.attrs===bank.attrs);
+ if(aliases.some(([,v])=>v.secondary!==secondary||v.tiles!==bank.tiles||v.attrs!==bank.attrs))mapError('Partial native bank alias requires manual review.');
+ const names=new Set(aliases.map(([n])=>n)),tilePath=bvdPath(decl,bank.tiles,16),tiles=files.get(tilePath),count=tiles.length/16;
+ let attrPath,width,attributes;
+ for(const w of [16,32])try{const p=bvdPath(decl,bank.attrs,w),a=files.get(p);if(a instanceof Uint8Array&&(crossFrlg?a.length===count*4:a.length===count*(w/8))){if(attributes)mapError('Ambiguous native bank attributes.');attributes=a;attrPath=p;width=a.length/count;}}catch(e){if(e.message.includes('Ambiguous'))throw e;}
+ if(!attributes||!int(count,1,1024)||!int(id-(secondary?choices.split:0),0,count-1))mapError('Unverified native bank geometry.');
+ const mixed=int(emerald,1,1023)&&emerald!==base,offset=secondary?choices.split:0,capacity=secondary?total-choices.split:choices.split,layout=index.layouts.get(m.layout);
+ const field=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),runtime=fileText(files,'src/fieldmap.c');
+ if(mixed){
+  if(crossFrlg){
+   const code=runtime.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'').replace(/\s+/g,'');
+   const primaryRead='constu16*attributes=(constu16*)gMapHeader.mapLayout->primaryTileset->metatileAttributes;attribute=(u32)attributes[metatile*2]|((u32)attributes[metatile*2+1]<<16);';
+   const secondaryRead='constu16*attributes=(constu16*)gMapHeader.mapLayout->secondaryTileset->metatileAttributes;metatile-=GetNumMetatilesInPrimary(gMapHeader.mapLayout);';
+   const body='staticu32GetAttributeByMetatileIdAndMapLayoutFrlg(u16metatile,u8attributeType){u32attribute;if(metatile<GetNumMetatilesInPrimary(gMapHeader.mapLayout)){'+primaryRead+'}elseif(metatile<NUM_METATILES_TOTAL){'+secondaryRead;
+   const tail='else{attribute=(u32)attributes[metatile*2]|((u32)attributes[metatile*2+1]<<16);}}else{returnMB_INVALID;}returnExtractMetatileAttribute(attribute,attributeType,LAYOUT_VERSION_FRLG);}';
+   const compact='if(gMapHeader.mapLayout->secondaryTileset==&gTileset_Lab_Frlg){attribute=attributes[metatile];attribute=(attribute&METATILE_ATTR_BEHAVIOR_MASK)|((attribute&METATILE_ATTR_LAYER_MASK)<<(METATILE_ATTR_LAYER_SHIFT_FRLG-METATILE_ATTR_LAYER_SHIFT));}';
+   if(mixedBankVariant(defs)!=='hns-emerald'||layout.layout_version!=='frlg'||width!==4||label==='gTileset_Lab_Frlg'||names.has('gTileset_Lab_Frlg')||directDefine(field,'METATILE_ATTR_LAYER_MASK_FRLG')!==0x60000000||directDefine(field,'METATILE_ATTR_BEHAVIOR_MASK_FRLG')!==0x1ff||directDefine(field,'METATILE_ATTR_BEHAVIOR_SHIFT_FRLG')!==0||directDefine(field,'METATILE_ATTR_LAYER_SHIFT_FRLG')!==29||!code.includes('if(layoutVersion==LAYOUT_VERSION_FRLG)return(attributes&sMetatileAttrMasks[attributeType])>>sMetatileAttrShifts[attributeType];')||!code.includes('[METATILE_ATTRIBUTE_BEHAVIOR]=METATILE_ATTR_BEHAVIOR_MASK_FRLG')||!code.includes('[METATILE_ATTRIBUTE_BEHAVIOR]=METATILE_ATTR_BEHAVIOR_SHIFT_FRLG')||!code.includes('[METATILE_ATTRIBUTE_LAYER_TYPE]=METATILE_ATTR_LAYER_MASK_FRLG')||!code.includes('[METATILE_ATTRIBUTE_LAYER_TYPE]=METATILE_ATTR_LAYER_SHIFT_FRLG')||!code.includes(body+compact+tail)||!code.includes('if(layoutVersion==LAYOUT_VERSION_FRLG)returnGetAttributeByMetatileIdAndMapLayoutFrlg(metatile,attributeType);'))mapError('Cross-bank South exit needs reviewed FRLG four-byte attribute decoding.');
+  }else if(layout.layout_version!=='frlg'||width!==2||label!=='gTileset_Lab_Frlg'||!secondary||directDefine(field,'METATILE_ATTR_LAYER_MASK')!==0xf000||!runtime.includes('gMapHeader.mapLayout->secondaryTileset == &gTileset_Lab_Frlg')||!runtime.includes('attribute = attributes[metatile]')||!runtime.includes('METATILE_ATTR_LAYER_SHIFT_FRLG - METATILE_ATTR_LAYER_SHIFT'))mapError('This mixed-layout bank needs reviewed attribute decoding before layer copies can be made.');
+ }else{const p=bvdProfile(files,paths);if(p.width!==width||p.split!==choices.split)mapError('Unverified native attribute packing.');}
+ // No owner of this physical bank may assign new IDs to a different range, or
+ // already refer to an out-of-range metatile. A missing/ambiguous layout fails closed.
+ const ownerProof=[];
+ for(const l of index.layouts.values()){
+  if(crossFrlg&&names.has(secondary?l.primary_tileset:l.secondary_tileset))mapError('Cross-bank owner assigns the physical bank to the wrong role.');
+  if(!names.has(secondary?l.secondary_tileset:l.primary_tileset))continue;
+  const split=mixed?(l.layout_version==='emerald'?emerald:['hns','frlg'].includes(l.layout_version)?base:null):choices.split;
+  if(split!==choices.split||crossFrlg&&l.layout_version!=='frlg')mapError('Bank owners disagree on metatile range or native layout.');
+  if(crossFrlg&&(!int(l.width,1,512)||!int(l.height,1,512)||!int(l.border_width??2,1,16)||!int(l.border_height??2,1,16)))mapError('Unverified cross-bank owner geometry.');
+  if(crossFrlg)ownerProof.push([l.id,l.primary_tileset,l.secondary_tileset,l.layout_version,l.blockdata_filepath,l.width,l.height,l.border_filepath,l.border_width??2,l.border_height??2]);
+  for(const [p,n] of [[l.blockdata_filepath,l.width*l.height],[l.border_filepath,(l.border_width??2)*(l.border_height??2)]]){
+   if(!p||!int(n,1,CELLS_MAX)||files.get(p)?.length!==n*2)mapError('Missing or ambiguous shared-bank map geometry.');
+   const b=files.get(p);
+   for(let i=0;i<b.length;i+=2){const id=blockMetatile(b[i]|b[i+1]<<8);if(id>=offset+count&&id<offset+capacity)mapError('Existing map refers beyond this source bank. Repair invalid IDs before appending.');}
+  }
+ }
+ return {name,id,kind,label,tilePath,attrPath,tiles,attributes,width,count,offset,capacity,ownerIdentity:crc32(enc.encode(JSON.stringify(ownerProof)))};
+}
+function sourceVariantCandidate(files,name,id,change){
+ const b=sourceLayerBank(files,name,id),i=id-b.offset,behavior=change.behaviorKind!==undefined,shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),value=behavior?sourceWarpRuleValue(change.behaviorKind):change.layer,a=new DataView(b.attributes.buffer,b.attributes.byteOffset,b.attributes.byteLength),raw=j=>b.width===4?a.getUint32(j*4,true):a.getUint16(j*2,true),before=raw(i),after=((before&~mask)|(value<<shift))>>>0,art=b.tiles.subarray(i*16,i*16+16);
+ for(let j=0;j<b.count;j++)if(raw(j)===after&&sameArray(b.tiles.subarray(j*16,j*16+16),art))return {id:b.offset+j,edit:null};
+ if(b.count>=b.capacity)mapError('No unused end-of-bank space for a new tile.');
+ return {id:b.offset+b.count,edit:{name,id,...change,newId:b.offset+b.count,label:b.label,tilePath:b.tilePath,attrPath:b.attrPath,tilesCrc:crc32(b.tiles),attrsCrc:crc32(b.attributes)}};
+}
+export function sourceLayerCloneCandidate(files,name,id,layer){
+ if(!pathName(name)||!int(id,0,1023)||!int(layer,0,2))mapError('Choose a native tile and supported drawing layer.');
+ return sourceVariantCandidate(files,name,id,{layer});
+}
+// Local warp variants never add events, change destinations, or rewrite a
+// shared bank. Both endpoint records are verified before a selected cell
+// can be changed; the entrance variant additionally binds every cell even
+// when it reuses one already allocated native metatile.
+function sourceWarpRuleValue(kind){if(kind==='south-exit')return 0x65;if(kind==='nonanimated-door')return 0x60;mapError('Unsupported native warp rule.');}
+function sourceBankBehavior(files,name,id){
+ const bank=sourceLayerBank(files,name,id),at=(id-bank.offset)*bank.width,v=new DataView(bank.attributes.buffer,bank.attributes.byteOffset,bank.attributes.byteLength);
+ return bank.width===4?v.getUint32(at,true)&0x1ff:v.getUint16(at,true)&0xff;
+}
+function sourceWarpThresholdBinding(files,name,at,index=sourceMapIndex(files),kind='south-exit',sharedCross=false){
+ const m=readCanonicalMap(files,name,index),j=m.doc.parsed,door=kind==='nonanimated-door',label=door?'A non-animated doorway':'A South exit';
+ if(!int(at,0,m.blocks.length-1)||(!sharedCross&&m.owners.length!==1))mapError('Choose a position on an independent native source map.');
+ const x=at%m.width,y=Math.floor(at/m.width),block=m.blocks[at],matches=(j.warp_events||[]).filter(w=>w.x===x&&w.y===y&&int(w.elevation,0,15)&&(w.elevation===0||w.elevation===blockElevation(block)));
+ if(matches.length!==1||blockCollision(block)!==0)mapError(label+' needs exactly one existing walkable warp event at the selected cell and matching elevation.');
+ if(door){
+  const behavior=sourceBankBehavior(files,name,blockMetatile(block)),defs=nativeBehaviorLabels(files,index.paths,'RSE ');
+  if(!defs.some(v=>v.value===0x60&&['MB_NON_ANIMATED_DOOR','MB_CAVE_DOOR'].includes(v.name)))mapError('This source does not declare a reviewed native non-animated doorway behavior.');
+  if(![0,0x60].includes(behavior))mapError('Only an ordinary floor threshold or existing non-animated doorway can use this rule. Review scripted or other native warp tiles separately.');
+  const open=[[x-1,y],[x+1,y],[x,y-1],[x,y+1]].filter(([xx,yy])=>xx>=0&&yy>=0&&xx<m.width&&yy<m.height).map(([xx,yy])=>m.blocks[xx+yy*m.width]).filter(v=>blockCollision(v)===0&&[0,blockElevation(block)].includes(blockElevation(v)));
+  if(open.length!==1)mapError('Choose a doorway threshold with exactly one open approach at the same elevation.');
+  if((j.coord_events||[]).some(e=>e.x===x&&e.y===y))mapError('A coordinate script already owns this doorway; review separately.');
+  for(const path of [index.paths.maps+'/'+name+'/scripts.inc','data/pikayellow/maps/'+name+'/scripts.inc']){
+   const raw=files.get(path);if(raw&&/^\s*(?:setmetatile|setwarp|warp|warpsilent|warpteleport|setdynamicwarp)\b/m.test(new TextDecoder().decode(raw)))mapError('This map has scripted warp or tile mutations; review the doorway separately.');
+  }
+ }else if(y+1<m.height&&blockCollision(m.blocks[at+m.width])===0)mapError('Choose a south-facing exit threshold with a blocked tile or map edge immediately below it.');
+ const warp=matches[0],warpIndex=j.warp_events.indexOf(warp),targetIndex=typeof warp.dest_warp_id==='string'&&/^\d+$/.test(warp.dest_warp_id)?Number(warp.dest_warp_id):warp.dest_warp_id;
+ if(!int(targetIndex,0,255)||!pathName(warp.dest_map))mapError('Choose an existing warp with a concrete native destination.');
+ const targets=index.names.map(n=>mapDocument(files,n,index)).filter(d=>d.j.id===warp.dest_map);
+ if(targets.length!==1)mapError(label+' destination is missing or ambiguous.');
+ const target=targets[0],t=target.j.warp_events?.[targetIndex],tl=index.layouts.get(target.j.layout),returnIndex=typeof t?.dest_warp_id==='string'&&/^\d+$/.test(t.dest_warp_id)?Number(t.dest_warp_id):t?.dest_warp_id;
+ if(!t||t.dest_map!==m.id||!int(returnIndex,0,(j.warp_events||[]).length-1)||door&&returnIndex!==warpIndex||!int(t.x,0,tl.width-1)||!int(t.y,0,tl.height-1)||!int(t.elevation,0,15))mapError(label+' destination does not contain a reviewed return warp.');
+ const targetName=target.path.split('/').at(-2);
+ let proof=[warp,t],targetAt=null,neighborAt=[];
+ if(door){
+  const dest=readCanonicalMap(files,targetName,index,false);targetAt=t.x+t.y*dest.width;neighborAt=[[x-1,y],[x+1,y],[x,y-1],[x,y+1]].filter(([xx,yy])=>xx>=0&&yy>=0&&xx<m.width&&yy<m.height).map(([xx,yy])=>xx+yy*m.width);const targetBlock=dest.blocks[targetAt],targetId=blockMetatile(targetBlock);let behavior;try{behavior=sourceMapWalkingCatalogue(files,targetName).get(targetId)?.behavior;}catch{}if(behavior===undefined)behavior=sourceBankBehavior(files,targetName,targetId);
+  if(blockCollision(targetBlock)!==0||!(t.elevation===0||t.elevation===blockElevation(targetBlock))||![0x60,0x61,0x62,0x63,0x64,0x65,0x69,0x6a,0x6b].includes(behavior))mapError('The exact return cell must already be a reviewed walkable native warp at matching elevation.');
+  proof=[warp,t,block,targetBlock,behavior];
+ }
+ return {block,warpIndex,targetName,targetIndex,targetAt,neighborAt,warpIdentity:crc32(enc.encode(JSON.stringify(proof)))};
+}
+function sourceSouthExitBinding(files,name,at,index=sourceMapIndex(files),sharedCross=false){return sourceWarpThresholdBinding(files,name,at,index,'south-exit',sharedCross);}
+// A full primary bank cannot grow into the adjacent secondary range. For a
+// reviewed FRLG mat with an actual adjacent south-arrow exit, duplicate its
+// exact native eight tile words into its own map's compatible secondary bank.
+function sourceCrossSouthExitCandidate(files,name,at,binding,index,sharedCross=false){
+ const m=readCanonicalMap(files,name,index,false),choices=mapMetatileChoices(files,m,index),id=blockMetatile(binding.block);
+ const defs=fileText(files,index.paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
+ if(!choices.verified||mixedBankVariant(defs)!=='hns-emerald'||index.layouts.get(m.layout).layout_version!=='frlg')return null;
+ if(id>=choices.split){try{if(sourceMapWalkingCatalogue(files,name).get(id)?.behavior===0x65)return {id,edit:null,block:binding.block};}catch{}return null;}
+ const source=sourceLayerBank(files,name,id,true,sharedCross),a=new DataView(source.attributes.buffer,source.attributes.byteOffset,source.attributes.byteLength),before=a.getUint32(id*4,true);
+ if((before&0x1ff)===0x65)return {id,edit:null,block:binding.block};
+ if(source.kind!=='primary'||source.count!==source.capacity||(before&0x1ff)!==0)mapError('Cross-bank South exit requires a full primary bank and an ordinary floor threshold.');
+ const target=sourceLayerBank(files,name,choices.split,true,sharedCross);
+ if(target.kind!=='secondary'||target.width!==source.width||target.tiles===source.tiles||target.attributes===source.attributes)mapError('Cross-bank South exit requires independent four-byte assigned banks.');
+ const w=m.doc.parsed.warp_events[binding.warpIndex],x=at%m.width,y=Math.floor(at/m.width),cat=sourceMapWalkingCatalogue(files,name),native=cat.get(id);
+ const neighbor=m.doc.parsed.warp_events.flatMap((v,i)=>i!==binding.warpIndex&&v.y===y&&Math.abs(v.x-x)===1&&v.elevation===w.elevation&&v.dest_map===w.dest_map&&String(v.dest_warp_id)===String(w.dest_warp_id)?[{v,i,at:v.x+v.y*m.width}]:[]).filter(r=>{const b=m.blocks[r.at];return blockCollision(b)===0&&blockElevation(b)===blockElevation(binding.block)&&cat.get(blockMetatile(b))?.behavior===0x65&&cat.get(blockMetatile(b))?.label==='MB_FRLG_SOUTH_ARROW_WARP';});
+ if(!native||native.label!=='MB_FRLG_NORMAL'||native.raw!==before||neighbor.length!==1)mapError('Cross-bank South exit needs exactly one adjacent existing native south-arrow warp to the same endpoint.');
+ const other=neighbor[0],targetMap=readCanonicalMap(files,binding.targetName,index,false),returnWarp=targetMap.doc.parsed.warp_events[binding.targetIndex],targetAt=returnWarp.x+returnWarp.y*targetMap.width,returnBlock=targetMap.blocks[targetAt],returnRecord=sourceMapWalkingCatalogue(files,binding.targetName).get(blockMetatile(returnBlock));
+ if(String(returnWarp.dest_warp_id)!==String(other.i)&&String(returnWarp.dest_warp_id)!==String(binding.warpIndex)||!returnRecord||![0x60,0x65,0x69].includes(returnRecord.behavior)||!(returnWarp.elevation===0||returnWarp.elevation===blockElevation(returnBlock))||returnRecord.behavior!==0x69&&blockCollision(returnBlock)!==0)mapError('Cross-bank South exit needs an exact native return threshold.');
+ const approach=at-m.width;
+ if(y===0||blockCollision(m.blocks[approach])!==0||blockElevation(m.blocks[approach])!==blockElevation(binding.block))mapError('Cross-bank South exit needs an open north approach at matching elevation.');
+ if((m.doc.parsed.coord_events||[]).some(e=>[at,other.at,approach].includes(e.x+e.y*m.width)))mapError('A coordinate script owns this threshold; review separately.');
+ for(const path of [index.paths.maps+'/'+name+'/scripts.inc','data/pikayellow/maps/'+name+'/scripts.inc']){const raw=files.get(path);if(raw&&/^\s*(?:setmetatile|setwarp|warp|warpsilent|warpteleport|setdynamicwarp)\b/m.test(dec.decode(raw)))mapError('This map has scripted warp or tile mutations; review separately.');}
+ if((targetMap.doc.parsed.coord_events||[]).some(e=>e.x===returnWarp.x&&e.y===returnWarp.y))mapError('A coordinate script owns this return threshold; review separately.');
+ for(const path of [index.paths.maps+'/'+binding.targetName+'/scripts.inc','data/pikayellow/maps/'+binding.targetName+'/scripts.inc']){const raw=files.get(path);if(raw&&new RegExp('^\\s*setmetatile\\s+'+returnWarp.x+'\\s*,\\s*'+returnWarp.y+'\\s*,','m').test(dec.decode(raw)))mapError('The return threshold has a scripted tile mutation; review separately.');}
+ const warpIdentity=crc32(enc.encode(JSON.stringify([binding.warpIdentity,other.v,m.blocks[other.at],m.blocks[approach],returnBlock,returnRecord.raw])));
+ const art=source.tiles.subarray(id*16,id*16+16),after=((before&~0x1ff)|0x65)>>>0,d=new DataView(target.attributes.buffer,target.attributes.byteOffset,target.attributes.byteLength);
+ let local=-1;for(let j=0;j<target.count;j++)if(d.getUint32(j*4,true)===after&&sameArray(target.tiles.subarray(j*16,j*16+16),art)){local=j;break;}
+ if(local<0&&target.count>=target.capacity)mapError('No unused end-of-bank space for a cross-bank South exit.');
+ const newId=target.offset+(local<0?target.count:local),rule={name,at,block:binding.block,newId,warpIdentity,kind:'south-exit-cross'};
+ const edit=local>=0?null:{name,id,behaviorKind:'south-exit',warpAt:at,warpIdentity,newId,label:target.label,tilePath:target.tilePath,attrPath:target.attrPath,tilesCrc:crc32(target.tiles),attrsCrc:crc32(target.attributes),crossBank:true,sourceTilePath:source.tilePath,sourceAttrPath:source.attrPath,sourceTilesCrc:crc32(source.tiles),sourceAttrsCrc:crc32(source.attributes),sourceOwnerIdentity:source.ownerIdentity,targetOwnerIdentity:target.ownerIdentity};
+ return {id:newId,edit,rule,block:binding.block,crossBinding:{...binding,targetAt,neighborAt:[other.at,approach],extraWarpIndex:other.i}};
+}
+// Shared physical blockdata gets one edit only after EVERY owner proves the
+// same coordinate, assigned bank pair, and independently safe warp endpoints.
+function sharedSouthLayoutGroup(files,name,index){
+ const m=readCanonicalMap(files,name,index);
+ if(m.owners.length<2||m.owners.length>32||!m.owners.includes(name))mapError('Choose a shared layout with 2–32 registered owners.');
+ const layouts=[...index.layouts.values()].filter(l=>l.blockdata_filepath===m.blockdata);
+ const owners=m.owners.map(n=>readCanonicalMap(files,n,index,false));
+ const layoutIds=new Set(owners.map(o=>o.layout)),reference=index.layouts.get(m.layout);
+ if([...index.layouts.values()].some(l=>l.border_filepath===m.blockdata)||layouts.some(l=>!layoutIds.has(l.id)||l.width!==m.width||l.height!==m.height||l.layout_version!=='frlg'||l.game_version!=='frlg'||l.primary_tileset!==reference.primary_tileset||l.secondary_tileset!==reference.secondary_tileset))mapError('Shared layout has unregistered or incompatible geometry or assigned tileset owners.');
+ if(new Set(owners.map(o=>o.id)).size!==owners.length||owners.some(o=>o.doc.parsed.shared_events_map||o.doc.parsed.shared_scripts_map||o.doc.parsed.warp_events_no_include||!Array.isArray(o.doc.parsed.warp_events)))mapError('Shared native event or script ownership is not reviewed.');
+ // A duplicate map ID elsewhere would make exterior return ownership ambiguous.
+ const allIds=index.names.map(n=>mapDocument(files,n,index).j.id);
+ if(owners.some(o=>allIds.filter(id=>id===o.id).length!==1))mapError('Shared map ID is not unique.');
+ return {m,owners};
+}
+export function sourceSharedSouthExitCloneCandidate(files,name,at){
+ const index=sourceMapIndex(files),{m,owners}=sharedSouthLayoutGroup(files,name,index),rows=[];
+ if(!int(at,0,m.blocks.length-1))mapError('Choose an in-bounds shared threshold.');
+ for(const owner of owners){
+  try{
+   // This bounded shared repair handles ordinary interiors with empty
+   // automatic map-script tables. Unknown event/script ownership is not proof.
+   const scriptPaths=[index.paths.maps+'/'+owner.name+'/scripts.inc','data/pikayellow/maps/'+owner.name+'/scripts.inc'],scripts=scriptPaths.map(path=>files.get(path)).filter(b=>b instanceof Uint8Array).map(b=>dec.decode(b));
+   const rootPattern=new RegExp('^'+owner.name+'_MapScripts::?\\s*\\n\\s*\\.byte\\s+0(?:\\s|$)','m');
+   if(!scripts.length||scripts.some(text=>!rootPattern.test(text)||/^\s*\.(?:include|incbin)\b/m.test(text)))mapError('Shared owner has a missing or non-empty automatic map-script table.');
+   const binding=sourceSouthExitBinding(files,owner.name,at,index,true),c=sourceCrossSouthExitCandidate(files,owner.name,at,binding,index,true);
+   if(!c?.rule||c.rule.kind!=='south-exit-cross'||!c.crossBinding)mapError('Only reviewed ordinary floor-to-South-exit cross-bank variants may be shared.');
+   const target=readCanonicalMap(files,c.crossBinding.targetName,index,false);
+   if(target.blockdata===m.blockdata)mapError('A shared exit cannot return into the same physical layout.');
+   if(![index.paths.maps+'/'+target.name+'/scripts.inc','data/pikayellow/maps/'+target.name+'/scripts.inc'].some(path=>files.get(path) instanceof Uint8Array)||target.doc.parsed.shared_scripts_map||target.doc.parsed.shared_events_map)mapError('Shared return event/script ownership is unreviewed.');
+   const warp=owner.doc.parsed.warp_events[c.crossBinding.warpIndex],ret=target.doc.parsed.warp_events[c.crossBinding.targetIndex];
+   rows.push({owner,c,target,warp,ret});
+  }catch(e){mapError('Shared owner '+owner.name+' refused: '+e.message);}
+ }
+ const first=rows.find(r=>r.owner.name===name),c=first.c;
+ // Same primary/secondary label guarantees identical physical art and attribute
+ // bank readers. Require each owner's candidate allocation to agree as well.
+ const editShape=e=>e?JSON.stringify(Object.fromEntries(Object.entries(e).filter(([k])=>!['name','warpIdentity'].includes(k)))):null;
+ if(rows.some(r=>r.c.block!==c.block||r.c.id!==c.id||editShape(r.c.edit)!==editShape(c.edit)))mapError('Shared owners do not agree on the exact replacement bank or tile.');
+ const sharedOwners=owners.map(o=>o.name).join(','),warpIdentity=crc32(enc.encode(JSON.stringify([m.blockdata,m.width,m.height,m.primaryTileset,m.secondaryTileset,rows.map(r=>[r.owner.name,r.owner.id,r.owner.layout,r.c.rule.warpIdentity,r.target.name,r.target.id,r.target.layout,r.target.blockdata])])));
+ const rule={...c.rule,kind:'south-exit-shared-cross',warpIdentity,sharedOwners};
+ const edit=c.edit?{...c.edit,warpIdentity,sharedOwners}:null;
+ const crossBindings=rows.map(r=>({name:r.owner.name,binding:r.c.crossBinding,targetBlockdata:r.target.blockdata}));
+ const ownerReview=rows.map(r=>({name:r.owner.name,x:r.warp.x,y:r.warp.y,warpIndex:r.c.crossBinding.warpIndex,siblingWarpIndex:r.c.crossBinding.extraWarpIndex,targetName:r.target.name,targetIndex:r.c.crossBinding.targetIndex,targetX:r.ret.x,targetY:r.ret.y}));
+ return {id:c.id,edit,rule,block:c.block,crossBindings,ownerReview,blockdata:m.blockdata};
+}
+export function sourceSouthExitCloneCandidate(files,name,at){
+ const index=sourceMapIndex(files),binding=sourceSouthExitBinding(files,name,at,index);
+ return sourceCrossSouthExitCandidate(files,name,at,binding,index)??{...sourceVariantCandidate(files,name,blockMetatile(binding.block),{behaviorKind:'south-exit',warpAt:at,warpIdentity:binding.warpIdentity}),block:binding.block};
+}
+export function sourceNonAnimatedDoorwayCloneCandidate(files,name,at){
+ const binding=sourceWarpThresholdBinding(files,name,at,sourceMapIndex(files),'nonanimated-door');
+ const variant=sourceVariantCandidate(files,name,blockMetatile(binding.block),{behaviorKind:'nonanimated-door',warpAt:at,warpIdentity:binding.warpIdentity});
+ return {...variant,block:binding.block,rule:{name,at,block:binding.block,newId:variant.id,warpIdentity:binding.warpIdentity}};
+}
+function validSharedSouthOwners(v,name){if(typeof v!=='string'||v.length>4096)return false;const rows=v.split(',');return rows.length>=2&&rows.length<=32&&rows.every(pathName)&&new Set(rows).size===rows.length&&rows.includes(name);}
+export function validateSourceLayerClones(s){
+ const rules=s?.sourceDoorwayRuleEdits;if(rules!==undefined){if(!Array.isArray(rules)||rules.length>128)mapError('Too many pending doorway bindings.');const seen=new Set();for(const r of rules){if(!r||!(Object.keys(r).sort().join(',')==='at,block,name,newId,warpIdentity'||r.kind==='south-exit-cross'&&Object.keys(r).sort().join(',')==='at,block,kind,name,newId,warpIdentity'||r.kind==='south-exit-shared-cross'&&Object.keys(r).sort().join(',')==='at,block,kind,name,newId,sharedOwners,warpIdentity'&&validSharedSouthOwners(r.sharedOwners,r.name))||!pathName(r.name)||!int(r.at,0,CELLS_MAX-1)||!int(r.block,0,65535)||!int(r.newId,0,1023)||!int(r.warpIdentity,0,0xffffffff)||seen.has(r.name+':'+r.at))mapError('Invalid saved non-animated doorway binding.');seen.add(r.name+':'+r.at);}}
+ const edits=s?.sourceLayerClones;if(edits===undefined)return;
+ if(!Array.isArray(edits)||edits.length>128)mapError('Too many pending safe layer copies; export this batch first.');
+ for(const e of edits){if(!e||!pathName(e.name)||!pathName(e.label)||!int(e.id,0,1023)||!(int(e.layer,0,2)&&e.behaviorKind===undefined||['south-exit','nonanimated-door'].includes(e.behaviorKind)&&e.layer===undefined&&int(e.warpAt,0,CELLS_MAX-1)&&int(e.warpIdentity,0,0xffffffff))||!int(e.newId,0,1023)||!int(e.tilesCrc,0,0xffffffff)||!int(e.attrsCrc,0,0xffffffff))mapError('Invalid saved layer-copy binding.');safeRelative(e.tilePath);safeRelative(e.attrPath);if(e.sharedOwners!==undefined&&(!e.crossBank||!validSharedSouthOwners(e.sharedOwners,e.name)))mapError('Invalid shared South exit ownership binding.');if(e.crossBank){if(e.crossBank!==true||e.behaviorKind!=='south-exit'||!['sourceTilesCrc','sourceAttrsCrc','sourceOwnerIdentity','targetOwnerIdentity'].every(k=>int(e[k],0,0xffffffff)))mapError('Invalid cross-bank source binding.');safeRelative(e.sourceTilePath);safeRelative(e.sourceAttrPath);if(e.sourceTilePath===e.tilePath||e.sourceAttrPath===e.attrPath)mapError('Cross-bank source and destination must be separate.');}if(s.tilesetBvdEdits?.some(x=>x.tilePath===e.tilePath||x.attrPath===e.attrPath||e.crossBank&&(x.tilePath===e.sourceTilePath||x.attrPath===e.sourceAttrPath)))mapError('Export raw BVD replacements and safe layer copies separately.');}
+}
+export function applySourceLayerClones(files,s){
+ validateSourceLayerClones(s);if(!s.sourceLayerClones?.length)return files;
+ const next=new Map(files);
+ for(const e of s.sourceLayerClones){
+  const result=e.behaviorKind==='south-exit'?(e.sharedOwners?sourceSharedSouthExitCloneCandidate(next,e.name,e.warpAt):sourceSouthExitCloneCandidate(next,e.name,e.warpAt)):e.behaviorKind==='nonanimated-door'?sourceNonAnimatedDoorwayCloneCandidate(next,e.name,e.warpAt):sourceLayerCloneCandidate(next,e.name,e.id,e.layer);if(!result.edit||Object.keys(result.edit).some(k=>result.edit[k]!==e[k])||Object.keys(e).length!==Object.keys(result.edit).length)mapError('Original source bank or layer-copy identity changed. Reattach and review.');
+  const original=sourceLayerBank(next,e.name,e.id,!!e.crossBank,!!e.sharedOwners),b=e.crossBank?sourceLayerBank(next,e.name,e.newId-1,true,!!e.sharedOwners):original,local=e.id-original.offset,tiles=new Uint8Array(b.tiles.length+16),attrs=new Uint8Array(b.attributes.length+b.width);tiles.set(b.tiles);tiles.set(original.tiles.subarray(local*16,local*16+16),b.tiles.length);attrs.set(b.attributes);
+  const d=new DataView(original.attributes.buffer,original.attributes.byteOffset,original.attributes.byteLength),v=new DataView(attrs.buffer),behavior=e.behaviorKind!==undefined,shift=behavior?0:b.width===4?29:12,mask=behavior?(b.width===4?0x1ff:0xff):(b.width===4?0x60000000:0xf000),raw=b.width===4?d.getUint32(local*4,true):d.getUint16(local*2,true),after=((raw&~mask)|((behavior?sourceWarpRuleValue(e.behaviorKind):e.layer)<<shift))>>>0;
+  if(b.width===4)v.setUint32(b.attributes.length,after,true);else v.setUint16(b.attributes.length,after,true);next.set(b.tilePath,tiles);next.set(b.attrPath,attrs);
+ }
+ return next;
+}
 export function sourceMetatileUsage(files,name,kind,localId){
  const index=sourceMapIndex(files),bank=sourceTilesetMetatiles(files,name).banks.find(b=>b.kind===kind);
  if(!bank||!int(localId,0,bank.count-1))bvdError('Choose a verified bank and metatile index.');
@@ -989,21 +1404,98 @@ export function renderSourceMetatile(words,sheets,palettes,tileSplit){
  }
  return rgba;
 }
+
+// There are two incompatible native mixed-bank ABIs. Heart & Soul has a
+// 640/7 base and an _EMERALD override; the Upgrade Project's pinned Expansion
+// has a 512/6 base and a _FRLG override selected by MapLayout::isFrlg.
+// A suffix is only a signal to verify the exact runtime, never proof by itself.
+function mixedBankVariant(defs){
+ const hns=/^\s*#\s*define\s+NUM_(?:METATILES|TILES|PALS)_IN_PRIMARY_EMERALD\b/m.test(defs),upc=/^\s*#\s*define\s+NUM_(?:METATILES|TILES|PALS)_IN_PRIMARY_FRLG\b/m.test(defs);
+ if(hns&&upc)mapError('Conflicting mixed-engine bank selectors.');
+ return hns?'hns-emerald':upc?'upc-frlg':null;
+}
+function mixedBankBoundary(files,paths,defs,kind,total,variant){
+ const keys={Metatiles:['define_metatiles_primary','NUM_METATILES_IN_PRIMARY'],Tiles:['define_tiles_primary','NUM_TILES_IN_PRIMARY'],Pals:['define_pals_primary','NUM_PALS_IN_PRIMARY']},[config,key]=keys[kind],sym=paths.cfg.get('ident/'+config)||key,normal=directDefine(defs,sym),suffix=variant==='upc-frlg'?'_FRLG':'_EMERALD',other=directDefine(defs,key+suffix);
+ if(sym!==key||!int(normal,1,total-1)||!int(other,1,total-1)||normal===other||paths.cfg.has('global_constant/'+sym)&&configInt(paths.cfg.get('global_constant/'+sym))!==normal||paths.cfg.has('global_constant/'+key+suffix)&&configInt(paths.cfg.get('global_constant/'+key+suffix))!==other)mapError('Unsupported mixed '+kind.toLowerCase()+' capacity.');
+ const body=fileText(files,'src/fieldmap.c').replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),name='GetNum'+kind+'InPrimary';
+ if(variant==='upc-frlg'){
+  // Expansion c9a7ce3: mapjson's explicit layout_version writes the isFrlg
+  // byte. Require the same concrete selector and compiler mapping; no build-
+  // target, game-directory or filename inference for an absent layout version.
+  if(normal!==(kind==='Pals'?6:512)||other!==(kind==='Pals'?7:640)||total!==(kind==='Pals'?13:1024))mapError('Unsupported Upgrade Project mixed '+kind.toLowerCase()+' capacity.');
+  const selector=new RegExp('\\bu32\\s+'+name+'\\s*\\(\\s*struct\\s+MapLayout\\s+const\\s*\\*\\s*mapLayout\\s*\\)\\s*\\{\\s*return\\s+mapLayout->isFrlg\\s*\\?\\s*'+key+'_FRLG\\s*:\\s*'+key+'\\s*;\\s*\\}','g');
+  const signatures=new RegExp('\\b'+name+'\\s*\\([^)]*\\)\\s*\\{','g');
+  if([...body.matchAll(selector)].length!==1||[...body.matchAll(signatures)].length!==1)mapError('Unverified mixed-engine '+kind.toLowerCase()+' runtime split.');
+  const field=fileText(files,paths.fieldmap).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,''),layouts=[...field.matchAll(/\bstruct\s+MapLayout\s*\{([^{}]*)\}/g)];
+  if(layouts.length!==1||!(/\bbool8\s+isFrlg\s*;/.test(layouts[0][1])))mapError('Unverified Upgrade Project layout selector field.');
+  const compiler=fileText(files,'tools/mapjson/mapjson.cpp');
+  if(!/\bstring\s+layout_version\s*=\s*json_to_string\(\s*layout\s*,\s*"layout_version"\s*,\s*true\s*\)\s*;/.test(compiler)||[...compiler.matchAll(/if\s*\(\s*layout_version\s*==\s*"frlg"\s*\)\s*text\s*<<\s*"\\t\.byte TRUE\\n"\s*;\s*else\s*text\s*<<\s*"\\t\.byte FALSE\\n"\s*;/g)].length!==1)mapError('Unverified Upgrade Project layout compiler mapping.');
+  return l=>l?.layout_version==='frlg'?other:l?.layout_version==='emerald'?normal:null;
+ }
+ const switchBody=new RegExp(name+'\\s*\\([^)]*\\)\\s*\\{\\s*switch\\s*\\([^)]*layoutVersion\\s*\\)\\s*\\{\\s*case\\s+LAYOUT_VERSION_FRLG\\s*:\\s*(?:return\\s+'+key+'\\s*;\\s*)?case\\s+LAYOUT_VERSION_HNS\\s*:\\s*return\\s+'+key+'\\s*;\\s*default\\s*:\\s*return\\s+'+key+'_EMERALD\\s*;');
+ if(!switchBody.test(body))mapError('Unverified mixed-engine '+kind.toLowerCase()+' runtime split.');
+ return l=>l?.layout_version==='emerald'?other:['frlg','hns'].includes(l?.layout_version)?normal:null;
+}
+function mixedArtworkSplit(files,paths,view,defs,kind,total,variant){
+ const l=sourceMapIndex(files).layouts.get(view.layout),boundary=mixedBankBoundary(files,paths,defs,kind,total,variant)(l);
+ if(!int(boundary,1,total-1))mapError('Unsupported mixed-engine artwork layout version.');
+ return boundary;
+}
+function mixedArtworkBanks(files,paths,view,choices){
+ const headers=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),source=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
+ return [view.primaryTileset,view.secondaryTileset].map((label,i)=>{
+  const h=headers.get(label);if(!h||h.secondary!==!!i)mapError('Unverified mixed tileset binding.');
+  const path=bvdPath(source,h.tiles,16),tiles=files.get(path),count=tiles?.length/16;
+  if(!int(count,1,i?1024-choices.split:choices.split))mapError('Unsupported mixed metatile geometry.');
+  return{kind:i?'secondary':'primary',tiles,count};
+ });
+}
+// Read-only palette slots follow the native global array index, not the
+// position within the secondary slot range. H&S secondary slot 7 loads
+// palette 07, not palette 00. Do not relax palette-writing restrictions.
+function mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,total){
+ const headers=tilesetHeaders(header),slots=[];
+ for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
+  const h=headers.get(label);if(!h||h.secondary!==!!i)mapError('Unverified mixed palette declaration.');
+  const entries=paletteArray(graphics,h.symbol),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
+  for(let slot=i?paletteSplit:0;slot<(i?total:paletteSplit);slot++){
+   const p=entries[slot];if(!p)continue;
+   const source=safeRelative(p.source);
+   if(!source.startsWith(folder+'/')||!source.endsWith('.pal')||p.compiled&&files.has(p.compiled)||graphics.split('"'+p.reference+'"').length!==2)continue;
+   const b=files.get(source);if(!(b instanceof Uint8Array))continue;
+   try{const d=jascSource(strictDec.decode(b));if(d.colors.length===16)slots.push({slot,colors:d.colors});}catch{}
+  }
+ }
+ return {slots};
+}
+
 export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={}){
  const {readIndexedPNG}=await import('./ui-game-assets.js'),idx=sourceMapIndex(files),view=readCanonicalMap(files,name,idx,false),paths=idx.paths;
- const profile=bvdProfile(files,paths),meta=sourceTilesetMetatiles(files,name),pal=sourceTilesetPalettes(files,name,true);
  const defs=fileText(files,paths.constants).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g,'');
- const tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY'),tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
- if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
+ const choices=mapMetatileChoices(files,view,idx),variant=mixedBankVariant(defs);
+ const tileTotal=directDefine(defs,'NUM_TILES_TOTAL');
  const header=fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h')),graphics=sourceArtworkGraphics(files,palettePath(paths,'tilesets_graphics','src/data/tilesets/graphics.h'),view.primaryTileset);
+ let profile,meta,pal,tileSplit;
+ if(variant){
+  if(!choices.verified||tileTotal!==1024)mapError('Mixed-layout metatile or graphics assignment is not verified.');
+  profile={split:choices.split,total:1024};
+  meta={banks:mixedArtworkBanks(files,paths,view,choices)};
+  tileSplit=mixedArtworkSplit(files,paths,view,defs,'Tiles',tileTotal,variant);
+  const paletteTotal=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL'),paletteSplit=mixedArtworkSplit(files,paths,view,defs,'Pals',paletteTotal,variant);
+  pal=mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,paletteTotal);
+ }else {
+  profile=bvdProfile(files,paths);meta=sourceTilesetMetatiles(files,name);pal=sourceTilesetPalettes(files,name,true);
+  tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY');
+ }
+ if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
  const sheets=[];
  for(const [i,label] of [view.primaryTileset,view.secondaryTileset].entries()){
    if(!pathName(label))mapError('Invalid native tileset symbol.');
    const h=[...header.matchAll(/\bconst\s+struct\s+Tileset\s+([A-Za-z_]\w*)\s*=\s*\{([^{}]*)\}\s*;/g)].filter(x=>x[1]===label),m=h.length===1?[...h[0][2].matchAll(/\.tiles\s*=\s*([A-Za-z_]\w*)\s*,/g)]:[];
    if(m.length!==1)mapError('Missing unique source tile graphics symbol.');
-   const decl=[...graphics.matchAll(/\bconst\s+u32\s+([A-Za-z_]\w*)\s*\[\s*\]\s*=\s*(?:INCGFX_U32\(\s*"([^"\r\n]+\.png)"\s*,\s*"(\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*(?:,\s*"-num_tiles (\d+) -Wnum_tiles"\s*)?\)|INCBIN_U32\(\s*"([^"\r\n]+\.4bpp(?:\.lz)?)"\s*\))\s*;/g)].filter(x=>x[1]===m[0][1]);
+   const decl=[...graphics.matchAll(/\bconst\s+u32\s+([A-Za-z_]\w*)\s*\[\s*\]\s*=\s*(?:INCGFX_U32\(\s*"([^"\r\n]+\.png)"\s*,\s*"(\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*(?:,\s*"-num_tiles (\d+) -Wnum_tiles"\s*)?\)|INCBIN_U32\(\s*"([^"\r\n]+\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*\))\s*;/g)].filter(x=>x[1]===m[0][1]);
    if(decl.length!==1)mapError('Unsupported native source graphic declaration.');
-   const png=safeRelative(decl[0][2]||decl[0][5].replace(/\.4bpp(?:\.lz)?$/,'.png')),compiled=decl[0][5]||png.replace(/\.png$/,decl[0][3]),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
+   const png=safeRelative(decl[0][2]||decl[0][5].replace(/\.4bpp(?:\.lz|\.smol|\.fastSmol)?$/,'.png')),compiled=decl[0][5]||png.replace(/\.png$/,decl[0][3]),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
    if(!png.startsWith(folder+'/')||files.has(compiled))mapError('Ambiguous compiled/source tile graphics.');
    const s=await readIndexedPNG(files.get(png));
    if(s.width%8||s.height%8||s.width*s.height/64>(i?tileTotal-tileSplit:tileSplit)||s.pixels.some(p=>p>15))mapError('Unsupported 4bpp source tile sheet.');

@@ -1,0 +1,313 @@
+import {sourceBytes,sourceText} from './source-archive.js';
+import {crc32} from './zip.js';
+import {inspectSourceCries,sourceCrySample} from './source-cries.js';
+const PATH='src/title_screen.c',CRC=0x224dc3cc;
+const ANCHOR='void CB2_InitTitleScreen(void)\n{';
+const ENTRY='\n#if IS_HNS\n    PBInitNativeTitle();\n    return;\n#endif\n';
+const BEGIN='/* POKEBACON_NATIVE_TITLE_BEGIN */\n',END='/* POKEBACON_NATIVE_TITLE_END */\n';
+const sizes=[2048,2048,256,256,256,256];
+const SOUND_ANCHOR='static void UpdateLegendaryMarkingColor(u8);\n';
+const SOUND_BEGIN='/* POKEBACON_TITLE_SOUND_BEGIN ';
+const SOUND_END='/* POKEBACON_TITLE_SOUND_END */\n';
+const START='    if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))\n    {\n        FadeOutBGM(4);\n        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);\n        SetMainCallback2(CB2_GoToMainMenu);\n    }';
+const WITH_START=START.replace('        FadeOutBGM(4);','        FadeOutBGM(4);\n        PBStartTitleCry();');
+const MAIN='static void CB2_GoToMainMenu(void)\n{\n    if (!UpdatePaletteFade())\n        SetMainCallback2(CB2_InitMainMenu);\n}';
+const WITH_MAIN='static void CB2_GoToMainMenu(void)\n{\n    bool8 fading = UpdatePaletteFade();\n    bool8 waitingForCry = PBTitleCryWait();\n    if (!fading && !waitingForCry)\n        SetMainCallback2(CB2_InitMainMenu);\n}';
+const speciesOK=s=>typeof s==='string'&&/^SPECIES_[A-Z0-9_]+$/.test(s)&&s.length<=90;
+export function titleSoundLayerBlock(species){
+ if(!speciesOK(species))throw Error('Invalid title cry species.');
+ return SOUND_BEGIN+species+' */\n'+`
+#if IS_HNS
+#include "pokemon.h"
+#include "constants/species.h"
+static bool8 sPBTitleCryPending;
+static bool8 sPBTitleCrySeen;
+static u16 sPBTitleCryTicks;
+#endif
+static void PBStartTitleCry(void)
+{
+#if IS_HNS
+    if (sPBTitleCryPending || !IsSpeciesEnabled(${species}) || GetCryIdBySpecies(${species}) == CRY_NONE)
+        return;
+    // The existing normal cry sample/driver is used. Avoid the BGM ducking
+    // task: the title fade callback does not run tasks.
+    PlayCry_NormalNoDucking(${species}, 0, CRY_VOLUME, CRY_PRIORITY_NORMAL);
+    sPBTitleCryPending = TRUE;
+    sPBTitleCrySeen = FALSE;
+    sPBTitleCryTicks = 0;
+#endif
+}
+static bool8 PBTitleCryWait(void)
+{
+#if IS_HNS
+    if (!sPBTitleCryPending)
+        return FALSE;
+    sPBTitleCryTicks++;
+    if (IsCryPlaying())
+        sPBTitleCrySeen = TRUE;
+    else if (sPBTitleCrySeen)
+    {
+        IsCryPlayingOrClearCrySongs();
+        sPBTitleCryPending = FALSE;
+        return FALSE;
+    }
+    // Sound-channel setup can lag a frame. A bounded startup and overall
+    // timeout prevent a disabled/unavailable cry from blocking Continue.
+    if ((!sPBTitleCrySeen && sPBTitleCryTicks >= 8) || sPBTitleCryTicks >= 240)
+    {
+        StopCryAndClearCrySongs();
+        sPBTitleCryPending = FALSE;
+        return FALSE;
+    }
+    return TRUE;
+#else
+    return FALSE;
+#endif
+}
+`+SOUND_END;
+}
+export function transformTitleSound(code,species){
+ const starts=code.split(START).length-1;
+ if(!speciesOK(species)||![1,2].includes(starts)||code.split(MAIN).length!==2||code.split(SOUND_ANCHOR).length!==2||code.includes(SOUND_BEGIN))throw Error('Reviewed title sound anchors changed.');
+ return code.replace(SOUND_ANCHOR,SOUND_ANCHOR+titleSoundLayerBlock(species)).replaceAll(START,WITH_START).replace(MAIN,WITH_MAIN);
+}
+export function stripTitleSound(code){
+ if(!code.includes(SOUND_BEGIN))return {code,species:null};
+ const start=code.indexOf(SOUND_BEGIN),end=code.indexOf(SOUND_END),found=code.slice(start).match(/^\/\* POKEBACON_TITLE_SOUND_BEGIN (SPECIES_[A-Z0-9_]+) \*\/\n/);
+ if(!found||end<start||code.indexOf(SOUND_BEGIN,start+SOUND_BEGIN.length)!==-1||code.indexOf(SOUND_END,end+SOUND_END.length)!==-1)return null;
+ const species=found[1],owned=code.slice(start,end+SOUND_END.length);
+ try { if(titleSoundLayerBlock(species)!==owned)return null; } catch{return null;}
+ const starts=code.split(WITH_START).length-1;
+ if(![1,2].includes(starts)||code.split(WITH_MAIN).length!==2)return null;
+ const clean=(code.slice(0,start)+code.slice(end+SOUND_END.length)).replaceAll(WITH_START,START).replace(WITH_MAIN,MAIN);
+ try{if(transformTitleSound(clean,species)!==code)return null;}catch{return null;}
+ return {code:clean,species};
+}
+
+const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+function bytes(s,len){if(typeof s!=='string'||s.length%2||s.length>32768||!/^([0-9a-f]{2})+$/.test(s)||len!==undefined&&s.length!==len*2)throw Error('Invalid title pack bytes.');return Uint8Array.from(s.match(/../g),x=>parseInt(x,16));}
+function profile(files,engine){
+ if(engine!=='pokeemerald'||!files.has(PATH)||!files.has('include/constants/global.h')||!files.has('Makefile'))return null;
+ const flags=sourceText(files.get('include/constants/global.h')).replaceAll('\r\n','\n'),mk=sourceText(files.get('Makefile'));
+ if(!/#elif defined\(POKEMON_HNS\)\n[ \t]*#define GAME_VERSION \(VERSION_EMERALD\)\n[ \t]*#define IS_FRLG 0\n[ \t]*#define IS_HNS 1/.test(flags)||!mk.includes('POKEMON_HNS'))return null;
+ const original=sourceText(files.get(PATH)).replaceAll('\r\n','\n'),sound=stripTitleSound(original);
+ if(!sound)return null;
+ let code=sound.code;
+ // Exact stock source is required; future native packs may be replaced only
+ // when their owned block and hook can be removed to that same reviewed base.
+ let enabled=false;
+ if(code.includes(BEGIN)){
+  const start=code.indexOf(BEGIN),end=code.indexOf(END);
+  if(start<0||end<start||code.indexOf(BEGIN,start+BEGIN.length)!==-1||code.indexOf(END,end+END.length)!==-1)return null;
+  const owned=code.slice(start,end+END.length);
+  try { if(block(importedPack(owned))!==owned)return null; } catch{return null;}
+  const clean=code.slice(0,start)+code.slice(end+END.length);
+  if(clean.split(ANCHOR+ENTRY).length!==2)return null;
+  code=clean.replace(ANCHOR+ENTRY,ANCHOR);enabled=true;
+ }
+ if(crc32(sourceBytes(code))!==CRC||code.split(ANCHOR).length!==2)return null;
+ return {code,enabled,titleCode:sound.code,soundSpecies:sound.species};
+}
+export const inspectNativeTitle=(files,engine)=>profile(files,engine);
+export function validateNativeTitle(settings){
+ const p=settings.nativeTitle;if(p===undefined)return;
+ if(!p||p.version!==1||!Object.keys(p).every(k=>['version','label','bg','map','bgPal','objPal','frames'].includes(k))||typeof p.label!=='string'||p.label.length>100||!Array.isArray(p.frames)||p.frames.length!==3)throw Error('Invalid native title pack.');
+ const bg=bytes(p.bg),map=bytes(p.map,2048),bgPal=bytes(p.bgPal,32),objPal=bytes(p.objPal,32);if(bg.length%32||bg.length<32||bg.length>16384||bg.slice(0,32).some(Boolean))throw Error('Title BG requires a blank first tile and 1–512 4bpp tiles.');
+ for(let i=0;i<map.length;i+=2){const entry=map[i]|(map[i+1]<<8);if(entry>=0x1000||(entry&1023)>=bg.length/32)throw Error('Title tilemap references an unavailable tile or palette bank.');}
+ for(const pal of [bgPal,objPal])for(let i=1;i<pal.length;i+=2)if(pal[i]&128)throw Error('Title palettes must contain 16 BGR555 colours.');
+ for(const frame of p.frames){if(!Array.isArray(frame)||frame.length!==6)throw Error('Each title portrait needs six object parts.');frame.forEach((part,i)=>bytes(part,sizes[i]));}
+}
+// Generic canonical pack: Title.4bpp, Title.map, Title.gbapal,
+// Portrait.gbapal and Frame{0..2}-{0..5}.4bpp. The same reviewed
+// assets may also be imported directly from a layered R16 companion ZIP.
+// No scripts, audio, video or executable content from the archive is used.
+export function nativeTitleFromFiles(entries,label='Title pack'){
+ const companion=entries.has('Addon/BG/Title.4bpp');
+ const get=n=>{const b=entries.get(n);if(!(b instanceof Uint8Array))throw Error('Missing title pack file: '+n);return hex(b);};
+ const b=companion?'Addon/BG/':'',root=companion?'R16/':'';
+ const p={version:1,label:String(label).slice(0,100),bg:get(b+'Title.4bpp'),map:get(b+'Title.map'),bgPal:get(b+'Title.gbapal'),objPal:get(companion?root+'Pikachu.gbapal':'Portrait.gbapal'),frames:Array.from({length:3},(_,f)=>Array.from({length:6},(_,i)=>get(companion?root+'Objects/Menu'+f+'-'+i+'.4bpp':'Frame'+f+'-'+i+'.4bpp')))};
+ validateNativeTitle({nativeTitle:p});return p;
+}
+const array=(name,hexstr)=>'static const u16 '+name+'[] = {\n'+Array.from(bytes(hexstr)).reduce((a,n,i)=>{if(!(i&1))a.push('0x'+hexstr.slice(2*i+2,2*i+4)+hexstr.slice(2*i,2*i+2));return a;},[]).map((n,i)=>n+(i%12===11?',\n':', ')).join('')+'\n};\n';
+function block(p){
+ const data=[array('sPBTitleBg',p.bg),array('sPBTitleMap',p.map),array('sPBTitleBgPal',p.bgPal),array('sPBTitleObjPal',p.objPal),...p.frames.map((f,i)=>array('sPBTitleFrame'+i,f.join('')))].join('\n');
+ return BEGIN+'#if IS_HNS\n'+data+`
+static u16 sPBTitleTimer;
+static void PBTitleVBlank(void)
+{
+    LoadOam();
+    TransferPlttBuffer();
+}
+static void PBTitlePose(u32 frame)
+{
+    static const u16 x[] = {56, 120, 56, 88, 120, 152};
+    static const u16 y[] = {82, 82, 146, 146, 146, 146};
+    static const u16 tiles[] = {0, 64, 128, 136, 144, 152};
+    for (u32 i = 0; i < 6; i++)
+    {
+        struct OamData *o = &gMain.oamBuffer[i];
+        o->x = x[i]; o->y = y[i];
+        o->affineMode = ST_OAM_AFFINE_OFF;
+        o->objMode = ST_OAM_OBJ_NORMAL;
+        o->bpp = ST_OAM_4BPP;
+        o->mosaic = FALSE;
+        o->shape = i < 2 ? ST_OAM_SQUARE : ST_OAM_H_RECTANGLE;
+        o->size = i < 2 ? ST_OAM_SIZE_3 : ST_OAM_SIZE_2;
+        o->matrixNum = 0;
+        o->tileNum = frame * 160 + tiles[i];
+        o->paletteNum = 0;
+        o->priority = 0;
+    }
+}
+static void PBTitleMain(void)
+{
+    if (JOY_NEW(A_BUTTON) || JOY_NEW(START_BUTTON))
+    {
+        FadeOutBGM(4);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
+        SetMainCallback2(CB2_GoToMainMenu);
+    }
+    else if (JOY_HELD(CLEAR_SAVE_BUTTON_COMBO) == CLEAR_SAVE_BUTTON_COMBO)
+        SetMainCallback2(CB2_GoToClearSaveDataScreen);
+    else if (JOY_HELD(RESET_RTC_BUTTON_COMBO) == RESET_RTC_BUTTON_COMBO && CanResetRTC() == TRUE)
+    {
+        FadeOutBGM(4);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        SetMainCallback2(CB2_GoToResetRtcScreen);
+    }
+    else if (JOY_HELD(BERRY_UPDATE_BUTTON_COMBO) == BERRY_UPDATE_BUTTON_COMBO)
+    {
+        FadeOutBGM(4);
+        BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_BLACK);
+        SetMainCallback2(CB2_GoToBerryFixScreen);
+    }
+    else
+    {
+        if (++sPBTitleTimer >= 60)
+            sPBTitleTimer = 0;
+        PBTitlePose(sPBTitleTimer / 20);
+        UpdatePaletteFade();
+        if ((gMPlayInfo_BGM.status & 0xFFFF) == 0)
+        {
+            BeginNormalPaletteFade(PALETTES_ALL, 0, 0, 16, RGB_WHITEALPHA);
+            SetMainCallback2(CB2_GoToCopyrightScreen);
+        }
+    }
+}
+static void PBInitNativeTitle(void)
+{
+    SetVBlankCallback(NULL);
+    SetHBlankCallback(NULL);
+    REG_DISPCNT = DISPCNT_FORCED_BLANK;
+    SetGpuReg(REG_OFFSET_BLDCNT, 0);
+    SetGpuReg(REG_OFFSET_BLDALPHA, 0);
+    SetGpuReg(REG_OFFSET_BLDY, 0);
+    SetGpuReg(REG_OFFSET_BG0HOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0VOFS, 0);
+    SetGpuReg(REG_OFFSET_BG0CNT, BGCNT_PRIORITY(1) | BGCNT_CHARBASE(0) | BGCNT_SCREENBASE(31) | BGCNT_16COLOR | BGCNT_TXT256x256);
+    ScanlineEffect_Stop();
+    ResetTasks();
+    ResetSpriteData();
+    FreeAllSpritePalettes();
+    ResetPaletteFade();
+    DmaFill16(3, 0, (void *)VRAM, VRAM_SIZE);
+    DmaFill16(3, 0, (void *)PLTT, PLTT_SIZE);
+    DmaCopy16(3, sPBTitleBg, (void *)BG_CHAR_ADDR(0), sizeof(sPBTitleBg));
+    DmaCopy16(3, sPBTitleMap, (void *)BG_SCREEN_ADDR(31), sizeof(sPBTitleMap));
+    DmaCopy16(3, sPBTitleFrame0, (void *)OBJ_VRAM0, sizeof(sPBTitleFrame0));
+    DmaCopy16(3, sPBTitleFrame1, (void *)(OBJ_VRAM0 + sizeof(sPBTitleFrame0)), sizeof(sPBTitleFrame1));
+    DmaCopy16(3, sPBTitleFrame2, (void *)(OBJ_VRAM0 + 2 * sizeof(sPBTitleFrame0)), sizeof(sPBTitleFrame2));
+    LoadPalette(sPBTitleBgPal, BG_PLTT_ID(0), PLTT_SIZE_4BPP);
+    LoadPalette(sPBTitleObjPal, OBJ_PLTT_ID(0), PLTT_SIZE_4BPP);
+    // Transparent BG tile zero is the white title backdrop.
+    const u16 white = RGB_WHITE;
+    LoadPalette(&white, BG_PLTT_ID(0), sizeof(white));
+    gMain.oamLoadDisabled = FALSE;
+    sPBTitleTimer = 0;
+    PBTitlePose(0);
+    BeginNormalPaletteFade(PALETTES_ALL, 0, 16, 0, RGB_WHITEALPHA);
+    LoadOam();
+    TransferPlttBuffer();
+    SetVBlankCallback(PBTitleVBlank);
+    EnableInterrupts(INTR_FLAG_VBLANK);
+    SetGpuReg(REG_OFFSET_DISPCNT, DISPCNT_MODE_0 | DISPCNT_BG0_ON | DISPCNT_OBJ_ON | DISPCNT_OBJ_1D_MAP);
+    // Preserve the imported engine's title music selection; no pack audio loaded.
+    m4aSongNumStart(MUS_HG_TITLE, FlagGet(FLAG_SYS_GBS_ENABLED));
+    SetMainCallback2(PBTitleMain);
+}
+#endif
+`+END;
+}
+function importedPack(owned){
+ const read=name=>{
+  const m=owned.match(new RegExp('static const u16 '+name+'\\[\\] = \\{([\\s\\S]*?)\\n\\};'));
+  if(!m)throw Error('Title data missing.');
+  const words=m[1].match(/0x[0-9a-f]{4}/g)||[];
+  return words.map(w=>w.slice(4,6)+w.slice(2,4)).join('');
+ };
+ const p={version:1,label:'Imported title',bg:read('sPBTitleBg'),map:read('sPBTitleMap'),bgPal:read('sPBTitleBgPal'),objPal:read('sPBTitleObjPal'),frames:Array.from({length:3},(_,i)=>{const raw=read('sPBTitleFrame'+i);let at=0;return sizes.map(n=>{const part=raw.slice(at,at+n*2);at+=n*2;return part;});})};
+ validateNativeTitle({nativeTitle:p}); return p;
+}
+export function applyNativeTitle(original,files,engine,settings){
+ if(settings.nativeTitle===undefined)return files;
+ validateNativeTitle(settings);
+ const prior=profile(original,engine),current=profile(files,engine);
+ if(!prior||!current||prior.code!==current.code||!original.get(PATH).every((v,i)=>files.get(PATH)[i]===v)||original.get(PATH).length!==files.get(PATH).length)throw Error('Native title import requires the reviewed Heart & Soul title source without concurrent title edits.');
+ let code=prior.code.replace(ANCHOR,block(settings.nativeTitle)+ANCHOR+ENTRY);
+ if(prior.soundSpecies)code=transformTitleSound(code,prior.soundSpecies);
+ const out=new Map(files);out.set(PATH,sourceBytes(code));return out;
+}
+
+// Review the existing cry playback/wait/cleanup contract, not just a matching
+// title source filename. These function pins do not include any audio bytes.
+const SOUND_APIS={
+ 'src/sound.c':{PlayCry_NormalNoDucking:0x0f1539da,PlayCryInternal:0x8659c50d,IsCryPlaying:0xf55d882c,IsCryPlayingOrClearCrySongs:0x51660b1e,StopCryAndClearCrySongs:0x5c180e38},
+ 'src/pokemon.c':{GetCryIdBySpecies:0x0cc6eb8b,IsSpeciesEnabled:0xd7589d4a},
+ 'src/m4a.c':{IsPokemonCryPlaying:0x952045f9,SetPokemonCryTone:0x58b82845}
+};
+function soundApisReviewed(files){
+ for(const [path,funcs] of Object.entries(SOUND_APIS)){
+  if(!files.has(path))return false;
+  const code=sourceText(files.get(path)).replaceAll('\r\n','\n');
+  for(const [name,hash] of Object.entries(funcs)){
+   const matches=[...code.matchAll(new RegExp('^[^\\n]+\\b'+name+'\\([^\\n]*\\)\\n\\{[\\s\\S]*?^\\}','gm'))];
+   if(matches.length!==1||crc32(sourceBytes(matches[0][0]))!==hash)return false;
+  }
+ }
+ return true;
+}
+const titleCryLabel=s=>s.slice(8).toLowerCase().replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase());
+function titleSoundChoices(files,engine){
+ const rows=inspectSourceCries(files,engine);if(!rows)return [];
+ const bySpecies=new Map(),ambiguous=new Set();
+ for(const row of rows)for(const species of row.aliases){
+  if(!speciesOK(species))continue;
+  if(bySpecies.has(species))ambiguous.add(species);else bySpecies.set(species,{species,label:titleCryLabel(species),row});
+ }
+ return [...bySpecies.values()].filter(c=>!ambiguous.has(c.species)).sort((a,b)=>a.label.localeCompare(b.label));
+}
+export function inspectNativeTitleSound(files,engine){
+ const p=profile(files,engine);if(!p||!soundApisReviewed(files))return null;
+ const choices=titleSoundChoices(files,engine);
+ if(!choices.length)return null;
+ return {current:p.soundSpecies,choices};
+}
+export function validateNativeTitleSound(s){
+ if(s.nativeTitleSound===undefined||s.nativeTitleSound===null)return;
+ if(!speciesOK(s.nativeTitleSound))throw Error('Invalid title cry species.');
+}
+export function applyNativeTitleSound(original,files,engine,s){
+ if(s.nativeTitleSound===undefined)return files;
+ validateNativeTitleSound(s);
+ const prior=profile(original,engine),current=profile(files,engine);
+ if(!prior||!current||prior.code!==current.code||prior.soundSpecies!==current.soundSpecies||!soundApisReviewed(original)||!soundApisReviewed(files))throw Error('Title cry requires the reviewed Heart & Soul title and sound source.');
+ const selected=s.nativeTitleSound;
+ if(selected!==null){
+  const a=titleSoundChoices(original,engine).find(c=>c.species===selected),b=titleSoundChoices(files,engine).find(c=>c.species===selected);
+  if(!a||!b||a.row.cry!==b.row.cry||a.row.path!==b.row.path)throw Error('The selected species no longer has the same reviewed native cry slot.');
+  const sample=sourceCrySample(files,b.row);
+  if(!sample.pcm.length||sample.pcm.length/sample.rate>3)throw Error('Select an existing cry of at most 3 seconds.');
+ }
+ if(current.soundSpecies===selected)return files;
+ const out=new Map(files);out.set(PATH,sourceBytes(selected===null?current.titleCode:transformTitleSound(current.titleCode,selected)));return out;
+}

@@ -1,12 +1,13 @@
 name: Release
-# One-shot automatic v4.79.3 release; other versions remain manual. Signs with the original
+# One-shot automatic v4.80.0 release; other versions remain manual. Signs with the original
 # release key held in repository secrets, refuses to publish unless the signing
 # certificate matches the pinned original, then creates the GitHub release.
 on:
   push:
     branches: [main]
     paths:
-      - 'release-notes/v4.79.3.md'
+      - '.github/workflows/release.yml'
+      - 'release-notes/v4.80.0.md'
   workflow_dispatch:
     inputs:
       version:
@@ -51,12 +52,12 @@ jobs:
           fi
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             test -n "$PREVIOUS_SHA"
-            if [ "$VERSION" != 4.79.3 ] || ! git diff --diff-filter=A --name-only "$PREVIOUS_SHA" "$GITHUB_SHA" -- release-notes/v4.79.3.md | grep -Fxq release-notes/v4.79.3.md; then
-              echo "Not the new v4.79.3 release-note addition; nothing to release."
+            if [ "$VERSION" != 4.80.0 ] || ! git diff --diff-filter=A --name-only "$PREVIOUS_SHA" "$GITHUB_SHA" -- release-notes/v4.80.0.md | grep -Fxq release-notes/v4.80.0.md; then
+              echo "Not the new v4.80.0 release-note addition; nothing to release."
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            test -f "release-notes/v4.79.3.md"
+            test -f "release-notes/v4.80.0.md"
           else
             test "$VERSION" = "$REQUESTED_VERSION" || { echo "package.json version does not match requested version."; exit 1; }
           fi

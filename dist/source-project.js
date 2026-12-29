@@ -3,7 +3,7 @@
 import { resolveSourceRuntime } from './platform-runtime.js';
 export { sourceDigest, makeSourceSettings, validateSourceSettings, sourceChanges } from './gba-source-project.js';
 import { sourceDigest, makeSourceSettings } from './gba-source-project.js';
-import { normalizeSource, SOURCE_LIMIT } from './source-archive.js';
+import { normalizeSource, sourcePath, SOURCE_LIMIT } from './source-archive.js';
 import { detectSourceEngine } from './source-features.js';
 import { makeZip, makeZipAsync } from './zip.js';
 export function sourceInventory(files, engine = detectSourceEngine(files)) {
@@ -50,12 +50,26 @@ export async function attachSourceSession(api,entries,name,{scope=sourceAttachme
   if(!same)api.change(()=>scope.project.sourceEngine=settings);
   return {...result,settings};
 }
+// Both source downloads must be reimportable by the existing archive reader.
+// Never silently produce a ZIP beyond its limits, including Studio's metadata.
+export async function packSourceZip(files,options={}){
+ if(!(files instanceof Map)||!files.size||files.size>40000)throw Error('Keep the exported source project at 1–40,000 files, including Studio metadata.');
+ let total=0,storedSize=22;const encoder=new TextEncoder();
+ for(const [p,b] of files){
+  sourcePath(p);
+  if(!(b instanceof Uint8Array)||b.length>32*1024*1024||(total+=b.length)>SOURCE_LIMIT)
+   throw Error('Keep the exported source below 256 MB unpacked, with files below 32 MB.');
+  storedSize+=b.length+76+2*encoder.encode(p).length;
+ }
+ const entries=[...files];
+ const zip=storedSize>32*1024*1024||entries.length>1024
+  ?await makeZipAsync(entries,{...options,compact:true}):makeZip(entries);
+ if(zip.size>SOURCE_LIMIT)throw Error('Source ZIP exceeds the supported 256 MB archive limit. Reduce the source project or use its original folder.');
+ return zip;
+}
 // Original source backups have the exact original attachment digest and no
 // queued changes, report, or injected editor metadata.
-export async function backupOriginalSource(files,settings,{progress=()=>{}}={}){
-  await verifyStoredSource({id:settings.archiveId,entries:[...files]},settings);
-  const entries=[...files],total=entries.reduce((n,[p,b])=>n+b.length+76+2*new TextEncoder().encode(p).length,22);
-  const zip=total>32*1024*1024?await makeZipAsync(entries,{progress}):makeZip(entries);
-  if(zip.size>SOURCE_LIMIT)throw Error('Original source backup exceeds the supported ZIP limit. Keep your original source folder or ZIP.');
-  return zip;
+export async function backupOriginalSource(files,settings,options={}){
+ await verifyStoredSource({id:settings.archiveId,entries:[...files]},settings);
+ return packSourceZip(files,options);
 }

@@ -5,7 +5,7 @@
     "documentation": "https://huderlem.github.io/porymap/",
     "repository": "https://github.com/huderlem/porymap"
   },
-  "policy": "Additive source-authoritative map adapter to existing Pok\u00e9Bacon canvas and editors; retain unknown source data, no duplicate tools or claim of arbitrary binary support.",
+  "policy": "Additive source-authoritative map adapter to existing PokéBacon canvas and editors; retain unknown source data, no duplicate tools or claim of arbitrary binary support.",
   "requirements": [
     {
       "id": "PM-PRJ-01",
@@ -136,7 +136,9 @@
       ],
       "requirement": "Smart paths and straight brush with orientation",
       "status": "not_verified",
-      "evidence": []
+      "evidence": [
+        "Bounded two-tap source line brush with axis snapping and optional diagonal line, native metadata and common bulk warp guards (line, bucket, rectangle, prefab; shared layouts and queued warps): docs/feature-audit/PORYMAP_SOURCE_LINE_DEV.md. Full smart/oriented paths not verified."
+      ]
     },
     {
       "id": "PM-MAP-05",

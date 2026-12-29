@@ -36,13 +36,19 @@
         "dist/rom-project.js",
         "dist/rom-writer.js",
         "dist/rom-free-space.js",
-        "dist/project-store.js"
+        "dist/project-store.js",
+        "dist/source-storage.js",
+        "dist/zip.js",
+        "dist/source-project.js"
       ],
       "testEvidence": [
         "tests/rom.test.js",
         "tests/authority-guards.mjs",
         "tests/platform-lifecycle.test.js",
-        "tests/source-attachment-recovery.test.js"
+        "tests/source-attachment-recovery.test.js",
+        "tests/source-archive-storage.test.js",
+        "scripts/test-source-attachment-recovery-mobile.mjs",
+        "tests/source-zip-export.test.js"
       ],
       "dependencies": [
         "REL"
@@ -64,7 +70,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL",
-      "implementationNotes": " Source archive import/recovery guards exact bytes and project ownership; separate original ZIP backup restores editable project source identity. Combined stock/Expansion source-component features and maps, undo/redo, ZIP/reimport and old-format restore verified; actual mobile and native gameplay not verified. See SOURCE_ATTACHMENT_RECOVERY.md."
+      "implementationNotes": " Source archive import/recovery guards exact bytes and project ownership; separate original ZIP backup restores editable project source identity. Combined stock/Expansion source-component features and maps, undo/redo, ZIP/reimport and old-format restore verified; actual mobile and native gameplay not verified. See SOURCE_ATTACHMENT_RECOVERY.md. R156: exact source ZIP repairs a malformed local IndexedDB archive manifest; genuine mobile browser cold recovery, different ZIP refusal, original backup and edited export demonstrated on synthetic source. Interrupted transactions preserve previous records; untrusted damaged counts never drive deletion. R158: compact source ZIP packaging for large or many-file archives, existing importer limits checked including Studio metadata; stored fallback for WebViews without raw deflate. Export rechecks exact active source scope after helper fetch and packing. Actual synthetic mobile recovery and compressed export, plus complete authorised 37,191-file source output acceptance."
     },
     {
       "id": "REL02",
@@ -447,12 +453,16 @@
         "dist/world-model.js",
         "dist/rom-import.js",
         "dist/rom-writer.js",
-        "dist/crop-model.js"
+        "dist/crop-model.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js",
+        "docs/feature-audit/SOURCE_LAYER_COPY_DEV.md"
       ],
       "testEvidence": [
         "tests/map-seams.test.js",
         "tests/model.test.js",
-        "tests/map-border.test.js"
+        "tests/map-border.test.js",
+        "tests/source-layer-copy.test.js"
       ],
       "dependencies": [
         "REL"
@@ -713,12 +723,16 @@
         "dist/world-model.js",
         "dist/rom-import.js",
         "dist/rom-writer.js",
-        "dist/crop-model.js"
+        "dist/crop-model.js",
+        "dist/decomp-project.js",
+        "dist/source-ui.js"
       ],
       "testEvidence": [
         "tests/map-seams.test.js",
         "tests/model.test.js",
-        "tests/map-border.test.js"
+        "tests/map-border.test.js",
+        "tests/source-visual-paint.test.js",
+        "scripts/test-source-line-mobile.mjs"
       ],
       "dependencies": [
         "REL"
@@ -739,7 +753,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " R159 source visual line brush: tap endpoints, row/column snap or free diagonal, destination cell metadata preserved unless explicitly copied, original and edited warp cells protected, native source queue/history/reopen/export. Not full automatic path or native gameplay parity."
     },
     {
       "id": "MAP07",
@@ -881,7 +896,9 @@
         "tests/model.test.js",
         "tests/map-border.test.js",
         "tests/porymap-bvd-interchange.test.js",
-        "scripts/test-release-mobile-browser.mjs"
+        "scripts/test-release-mobile-browser.mjs",
+        "tests/source-visual-paint.test.js",
+        "scripts/test-source-line-mobile.mjs"
       ],
       "dependencies": [
         "REL"
@@ -902,7 +919,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " R159 source visual line brush: tap endpoints, row/column snap or free diagonal, destination cell metadata preserved unless explicitly copied, original and edited warp cells protected, native source queue/history/reopen/export. Not full automatic path or native gameplay parity."
     },
     {
       "id": "MAP10",

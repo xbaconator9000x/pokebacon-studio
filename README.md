@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.79.3** ([release notes](release-notes/v4.79.3.md))
+**Current release: 4.80.0** ([release notes](release-notes/v4.80.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -46,6 +46,15 @@ These are available in the current release. What you can actually write into a g
 - **Playtesting, source builds and export:** check errors, preview maps and events, build supported decompilation projects, and export a separate ROM. Keep editable project backups without altering your original ROM.
 
 There are more detailed examples and guides further down the page.
+
+## What's new in 4.80.0
+
+- Tap a map palette warning to see precisely which 8 × 8 tiles are over the limit, inspect their colours and merge a shade in just that map. See how many visible pixels use a colour before changing it. Map layers have separate Paint, Erase and Pick controls; connected walls and fences have their own eraser.
+- New source-map tools for compatible projects, including graphical painting, walking rules, safer warp and door editing, and reviewed event additions. Source imports and export/reopen have more recovery checks.
+- Cry Workshop, reviewed native title graphics and layered opening storyboard import, optional title-button cry, and a reviewed scripted pair battle tool.
+- Reviewed Heart & Soul source can make the regional Pokédex and summary number follow the current region. The training manual now walks through the new editors.
+
+See the [release notes](release-notes/v4.80.0.md) for compatibility and verification scope. Keep a backup of your editable projects, original source and saves.
 
 ## What's new in 4.79.3
 

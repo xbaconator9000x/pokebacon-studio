@@ -72,6 +72,16 @@ jobs:
           node scripts/test-app-appearance-browser.mjs
           node scripts/test-viewport-more-browser.mjs
           node scripts/test-npc-workshop-browser.mjs
+          node scripts/test-cry-workshop-browser.mjs
+          node scripts/test-source-cries-mobile.mjs
+          node scripts/test-source-intro-display-mobile.mjs
+          node scripts/test-pallet-land-encounters-mobile.mjs
+          node scripts/test-source-attachment-recovery-mobile.mjs
+          node scripts/test-exact-frame-strip-browser.mjs
+          node scripts/test-source-assigned-metatiles-browser.mjs
+          node scripts/test-source-line-mobile.mjs
+          node scripts/test-source-bulk-warp-mobile.mjs
+          node scripts/test-source-map-draft-mobile.mjs
           node scripts/test-engine-settings-browser.mjs
       - name: Keep mobile acceptance screenshots
         if: always()

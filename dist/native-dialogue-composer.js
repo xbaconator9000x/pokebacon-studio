@@ -1,3 +1,60 @@
+// Source-backed, conservative Latin field-message sizing. No ROM or game text bundled.
+export function readFieldDialogueMetrics(files){
+ const read=path=>{const value=files.get(path);return typeof value==='string'?value:value?new TextDecoder().decode(value):'';};
+ const fonts=read('src/fonts.c'), menu=read('src/menu.c'), text=read('src/text.c'), charmap=read('charmap.txt');
+ const widths=fonts.match(/gFontNormalLatinGlyphWidths\[\]\s*=\s*\{([^}]+)\}/)?.[1].match(/\d+/g)?.map(Number);
+ const box=menu.match(/sStandardTextBox_WindowTemplates\[\]\s*=\s*\{\s*\{([^}]+)\}/)?.[1];
+ const printer=menu.match(/u16 AddTextPrinterParameterized2[^{]+\{([^}]+)\}/)?.[1];
+ const normal=text.match(/\[FONT_NORMAL\]\s*=\s*\{([^}]+)\}/)?.[1];
+ if(!widths||widths.length<256||!/\.height\s*=\s*4\b/.test(box??'')||!normal||!/\.letterSpacing\s*=\s*0\b/.test(normal)||!/\.maxLetterHeight\s*=\s*16\b/.test(normal)||!printer||!/printer\.x\s*=\s*0\b/.test(printer)||!/printer\.letterSpacing\s*=\s*0\b/.test(printer)||!menu.match(/AddTextPrinterParameterized2\(0, FONT_NORMAL, gStringVar4,/))return null;
+ const width=Number(box.match(/\.width\s*=\s*(\d+)/)?.[1])*8-8; // leave the native 8px scroll/page arrow
+ if(!(width>0&&width<=232))return null;
+ const glyphs=new Map();
+ for(const line of charmap.split(/\r?\n/)){
+  const m=line.match(/^'((?:\\.|[^'])+)'\s*=\s*([\dA-Fa-f]{2})(?:\s*$|\s+@)/);
+  if(m){const c=m[1]==="\\'"?"'":m[1];if([...c].length===1)glyphs.set(c,widths[parseInt(m[2],16)]);}
+ }
+ if([...(' AaZz09!?.')].some(c=>!glyphs.has(c)))return null;
+ const nameWidths=[...glyphs.values()];
+ const gameConstants=read('include/constants/global.h');
+ const playerLength=Number(gameConstants.match(/#define\s+PLAYER_NAME_LENGTH\s+(\d+)/)?.[1]);
+ const pokemonLength=Number(gameConstants.match(/#define\s+POKEMON_NAME_LENGTH\s+(\d+)/)?.[1]);
+ return {width,glyphs,nameWidth:Math.max(...nameWidths),playerLength:playerLength||null,pokemonLength:pokemonLength||null};
+}
+export function measureFieldDialogue(raw,metrics,placeholderWidths={}){
+ let sum=0;
+ for(const token of raw.matchAll(/\{[^{}]+\}|\\["'$]|./gu)){
+  const c=token[0];
+  if(c==='\\n'||c==='\\l'||c==='\\p')throw Error('Measure one line at a time.');
+  if(c.startsWith('{')){
+   const reserved=placeholderWidths[c]??((c==='{PLAYER}'||c==='{RIVAL}')&&metrics.playerLength?metrics.nameWidth*metrics.playerLength:undefined);
+   if(!Number.isFinite(reserved))throw Error('Auto-fit cannot size '+c+' safely. Keep manual lines or provide a reviewed bound.');
+   sum+=reserved;continue;
+  }
+  const glyph=c.startsWith('\\')?c.slice(1):c;
+  const width=metrics.glyphs.get(glyph);
+  if(width===undefined)throw Error('No reviewed native width for '+JSON.stringify(c)+'. Keep manual lines.');
+  sum+=width;
+ }
+ return sum;
+}
+export function fitFieldDialogue(raw,metrics,placeholderWidths={}){
+ if(!metrics)throw Error('Native field font metrics not available for this source.');
+ if(/\\(?![nlp"'$])|[\r\n\t]/.test(raw))throw Error('Auto-fit does not change advanced effects or literal line endings.');
+ return raw.split('\\p').map(page=>{
+  const words=page.replace(/\\[nl]/g,' ').trim().split(/ +/);
+  const lines=[];let line='';
+  for(const word of words){
+   if(!word)continue;
+   if(measureFieldDialogue(word,metrics,placeholderWidths)>metrics.width)throw Error('A word or game text token is too wide to fit safely.');
+   const next=line?line+' '+word:word;
+   if(measureFieldDialogue(next,metrics,placeholderWidths)>metrics.width){lines.push(line);line=word;}else line=next;
+  }
+  if(line)lines.push(line);
+  return lines.map((value,index)=>(index===0?'':index===1?'\\n':'\\l')+value).join('');
+ }).join('\\p');
+}
+
 const tools = [
  ['\\n','New line'], ['\\p','New page'], ['\\l','Scroll line'], ['{PLAYER}','Player name']
 ];
@@ -44,7 +101,7 @@ export const dialogueComposerMarkup = [
  '<div id="nativeDialogueComposer" class="native-dialogue-composer">',
  '<div role="group" aria-label="Insert dialogue controls" class="native-dialogue-tools">',
  ...tools.map(([,label],i)=>'<button type="button" data-dialogue-insert="'+i+'">'+label+'</button>'),
- '</div><div class="native-dialogue-input" data-dialogue-input tabindex="0" role="textbox" aria-label="Dialogue message" aria-multiline="true" contenteditable="true" autocapitalize="sentences"></div>',
+ '<button type="button" data-dialogue-fit hidden>Auto-fit lines</button></div><div class="native-dialogue-input" data-dialogue-input tabindex="0" role="textbox" aria-label="Dialogue message" aria-multiline="true" contenteditable="true" autocapitalize="sentences"></div>',
  '<p class="hint-line" data-dialogue-status role="status"></p>',
  '<div class="native-dialogue-preview" aria-label="In-game layout preview"><div data-dialogue-page></div><span data-dialogue-arrow aria-hidden="true">▼</span></div>',
  '<div class="native-dialogue-preview-nav"><button type="button" data-dialogue-prev>Back</button><span data-dialogue-count aria-live="polite"></span><button type="button" data-dialogue-next>Next</button></div>',
@@ -52,11 +109,12 @@ export const dialogueComposerMarkup = [
  '<details data-dialogue-advanced><summary>Advanced: original text codes</summary><label>Text codes<textarea data-dialogue-raw rows="5" spellcheck="false"></textarea></label><button type="button" data-dialogue-apply>Apply advanced text</button> <button type="button" data-dialogue-discard>Discard advanced changes</button></details>',
  '</div>'
 ].join('');
-export function mountDialogueComposer(root, validate){
+export function mountDialogueComposer(root, validate, fitMetrics=null, placeholderWidths={}){
  const $=s=>root.querySelector(s), edit=$('[data-dialogue-input]'),raw=$('[data-dialogue-raw]'),advanced=$('[data-dialogue-advanced]'),status=$('[data-dialogue-status]');
  const view=$('[data-dialogue-page]'),prev=$('[data-dialogue-prev]'),next=$('[data-dialogue-next]');
  const doc=root.ownerDocument,sel=()=>doc.getSelection(),chips=new WeakMap();
  let savedRange=null,opaque=[],step=0,rawDirty=false;
+ const fit=$('[data-dialogue-fit]');fit.hidden=!fitMetrics;
  function chip(r){
   const node=doc.createElement('span');node.className='native-dialogue-chip';node.contentEditable='false';node.textContent=r.label;chips.set(node,r);return node;
  }
@@ -112,6 +170,7 @@ export function mountDialogueComposer(root, validate){
   b.addEventListener('pointerdown',remember);
   b.onclick=()=>insertCode(Number(b.dataset.dialogueInsert));
  }
+ fit.onclick=()=>{try{const original=read(),fitted=fitFieldDialogue(original,fitMetrics,typeof placeholderWidths==='function'?placeholderWidths():placeholderWidths);validate(fitted);set(fitted);status.textContent='Lines fitted to '+fitMetrics.width+' native pixels (space reserved for the arrow). Page breaks retained.';}catch(e){status.textContent=e.message;}};
  edit.oninput=()=>{remember();show();};
  edit.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();insertCode(e.shiftKey?2:0);}};
  edit.addEventListener('beforeinput',e=>{

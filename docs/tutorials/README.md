@@ -21,6 +21,10 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Show IVs and EVs in Pokémon Summary](#iv-ev-summary) (4 min)
 - [Edit a move, its animation or an ability recipe](#battle-editing) (6 min)
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
+- [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
+- [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
+- [Extend grass with the visual source map painter](#yellow-grass) (5 min)
+- [Build and test Oak’s scripted catching cutscene](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
 - [Update the app and keep your work safe](#update) (2 min)
@@ -326,6 +330,67 @@ These switches change compatible pokefirered source. They do not modify a loaded
 
 - The source Features screen also recognises compatible FireRed and Emerald Safari step limits, and compatible Emerald simplified fishing and National Mode. Source changes require rebuilding; source text export and reset are checked, but native playthroughs of these new source recipes are not yet verified.
 - National Mode does not hand out an early Pokédex or add species. The clock only drives Eevee’s day/night friendship evolutions. It does not change lighting or timed encounters and does not use phone time. The options are not available on unsupported source projects.
+
+## Change the Pokémon in Professor Oak’s introduction
+<a id="yellow-intro"></a>
+
+For Yellow Heart & Soul, I want Oak to release Pikachu in the introduction rather than Nidoran. Here’s how to do that from source.
+
+**Why it works this way.** The Pokémon released in the opening and your actual starter are two separate things. Studio queues a reviewed source change and keeps the original source intact.
+
+1. Create or open your Studio project. Open Engine & source and choose Import ZIP to attach the source project.
+2. Under Features, find Intro Pokémon. Select Pikachu (or another supported Pokémon). It will use that Pokémon’s native cry.
+3. Tap Review & build, check the intended change to src/oak_speech.c, then Export source project ZIP. Keep an original source backup and an editable project backup as well.
+4. Reopen the project and check the selection is still there. For the screenshots and more detail, see the Yellow Heart & Soul chapter in the training manual: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-intro
+
+- This control appears only on reviewed source versions. A compiled ROM workflow is different.
+- The custom Yellow Heart & Soul build target is not yet supported by the in-app compiler, so this example verifies the source edit and export, not a playable ROM. The original Yellow voice clip is a separate cry edit.
+
+## Replace a Pokémon’s cry from source
+<a id="yellow-cry"></a>
+
+For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the game, including Oak’s introduction.
+
+**Why it works this way.** Changing the native cry WAV keeps the game’s own cry system. A cry slot may be used by multiple forms, so check the shared list first.
+
+1. Open Engine & source → Tools, search for cry, and choose Pokémon cries. Search for the Pokémon.
+2. Preview the original, then Import WAV (mono/stereo 8 or 16-bit PCM, up to 3 seconds). Preview or adjust the clip, and Apply audio edits if needed.
+3. Check whether forms share the cry slot, confirm if required, and Queue cry replacement.
+4. Under Review & build, verify the WAV path and Export source project ZIP. Back up the editable project and reopen it to verify Replacement queued.
+5. For the screenshots and a more detailed walkthrough, see https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-cry
+
+- The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
+- The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
+
+## Extend grass with the visual source map painter
+<a id="yellow-grass"></a>
+
+I want to move the end of the path down a tile and extend tall grass into the space it used to occupy.
+
+**Why it works this way.** Use the eyedropper and graphical palette instead of entering metatile numbers, and keep the existing collision and elevation.
+
+1. Open Engine & source → Tools → Source maps, select PalletTown_Frlg and tap Show source graphics. Sample each path edge tile in turn using Eyedropper, then paint it one row below. Queue the map changes.
+2. Select Route1_Frlg, show source graphics and sample tall grass with the eyedropper.
+3. Return to PalletTown_Frlg, show source graphics and choose Paint. Paint both top cells. The path transition is now one row below. Leave Copy sampled collision and elevation too off.
+4. Choose Rules → Walking rules → Encounter grass and tap both new grass cells. Check the native behaviour; the existing Route 1 grass already has this rule.
+5. Queue the map, open Review & build, verify the expected map.bin and export the source ZIP. The illustrated lesson is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
+
+- This only changes the map tiles; moving the event trigger is a separate edit.
+
+## Build and test Oak’s scripted catching cutscene
+<a id="yellow-catch"></a>
+
+Build Oak’s catching demonstration after preparing the visual grass and walking rule.
+
+**Why it works this way.** The tile, coordinate trigger, movements, dialogue and battle each serve a distinct purpose.
+
+1. Move the two coordinate triggers one tile north, then adjust the six movement sequences and queue dialogue using Source movements and Source dialogue.
+2. Make a Character sprite group and Add battle back. Import the exact four original-size 64 × 64 frames in one palette.
+3. Open Catching demonstration, adjust the delays and stand-back dialogue, preview both actor movements, then choose the sprite group and four animation poses.
+4. Queue, review and export the source. Build with the reviewed custom target and test both grass entrance tiles in a new game. Check the real battle uses Sleep Powder and the native Poké Ball catch works.
+5. The detailed illustrated manual is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-catch
+
+- This reviewed recipe is specific to the combined campaign. The lab starter handoff is a separate native verification.
 
 ## Use a source project (Heart & Soul, pokefirered, pokeemerald)
 <a id="source"></a>

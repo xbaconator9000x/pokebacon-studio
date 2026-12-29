@@ -32,3 +32,32 @@ test('export repoints only decoded references and round-trips on reopening',()=>
   assert.equal(decodeScriptText(rom,relocated).text,edit);
  }
 });
+
+import {readFieldDialogueMetrics,measureFieldDialogue,fitFieldDialogue} from '../dist/native-dialogue-composer.js';
+function reviewedFixture(){
+ const widths=Array(256).fill(6);widths[0]=3;widths[6]=3;widths[13]=8;
+ return new Map([
+ ['src/fonts.c','const u8 gFontNormalLatinGlyphWidths[] = {'+widths.join(',')+'};'],
+ ['src/menu.c','sStandardTextBox_WindowTemplates[] = {{.width = 27,.height = 4},}; u16 AddTextPrinterParameterized2() {printer.x = 0;printer.letterSpacing = 0;} AddTextPrinterParameterized2(0, FONT_NORMAL, gStringVar4, 0);'],
+ ['src/text.c','[FONT_NORMAL] = {.letterSpacing = 0,.maxLetterHeight = 16}'],
+ ['charmap.txt',Array.from(' AaZz09!?.ilWx').map((c,i)=>"'"+c+"' = "+i.toString(16).padStart(2,'0').toUpperCase()).join('\n')],
+ ['include/constants/global.h','#define PLAYER_NAME_LENGTH 7\n#define POKEMON_NAME_LENGTH 12']
+ ]);
+}
+test('auto-fit measures source glyph widths and reserves native arrow pixels',()=>{
+ const m=readFieldDialogueMetrics(reviewedFixture());assert.equal(m.width,208);assert.equal(measureFieldDialogue('a a',m),15);assert.equal(measureFieldDialogue('x',m),8);
+ const original='Aa Aa\\nAa Aa\\lAa Aa\\p{PLAYER}! Aa';
+ const fitted=fitFieldDialogue(original,m);
+ assert.equal(fitted,'Aa Aa Aa Aa Aa Aa\\p{PLAYER}! Aa');assert.equal(fitted.split('\\p').length,2);assert.equal(fitFieldDialogue(fitted,m),fitted);
+ const scroll=fitFieldDialogue(Array(100).fill('Aa').join(' '),m);
+ assert.equal(scroll.split('\\n').length,2);assert(scroll.includes('\\l'));
+ for(const line of scroll.split(/\\[nlp]/))assert(measureFieldDialogue(line,m)<=m.width);
+});
+test('auto-fit refuses unsafe effects, unknown bounds, glyphs, and unsupported sources',()=>{
+ const files=reviewedFixture(),m=readFieldDialogueMetrics(files);
+ assert.throws(()=>fitFieldDialogue('Aa \\xfc\\x01',m),/advanced effects/);
+ assert.throws(()=>fitFieldDialogue('Aa {STR_VAR_1}',m),/cannot size/);
+ assert.equal(fitFieldDialogue('Aa {STR_VAR_1}',m,{'{STR_VAR_1}':96}),'Aa {STR_VAR_1}');
+ assert.throws(()=>fitFieldDialogue('Aa ☃',m),/No reviewed native width/);
+ files.delete('src/fonts.c');assert.equal(readFieldDialogueMetrics(files),null);
+});

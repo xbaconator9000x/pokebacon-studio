@@ -15,7 +15,7 @@ export function nativeBuildProblem(s,project){
  if(project?.spriteStudio?.groups?.some(g=>s.nativeSpecies?.keys?.includes(g.portableSpecies?.key)&&Object.values(g.portableSpecies?.abilities||{}).some(a=>a?.custom)))return 'Custom abilities on imported Pokémon require the reviewed external Emerald Expansion source build.';
  if(s.heldRules?.length)return 'Generalized held-item rules require a reviewed external native source build.';
  if(s.nativeSpecies.heldFormItem!==undefined)return 'Custom held-item forms currently require Review & export source, followed by an external native source build. In-app compilation of this combination is not yet verified.';
- if(Object.keys(s.features||{}).length||s.sprites?.length||s.music?.length||s.moveEffects?.length||s.heldForms?.length||s.sourceWildEdits?.length||s.customSourceMove!==undefined||s.customSourceAbility!==undefined||s.fluffyRecipe!==undefined||project.authoring?.presentation?.sourceWindows?.length)return 'Build the native Pokémon selection on its own first. Combined source modifications have not been verified in the in-app compiler.';
+ if(Object.keys(s.features||{}).length||s.sprites?.length||s.music?.length||s.moveEffects?.length||s.heldForms?.length||s.sourceWildEdits?.length||s.palletLandEncounter||s.customSourceMove!==undefined||s.customSourceAbility!==undefined||s.fluffyRecipe!==undefined||project.authoring?.presentation?.sourceWindows?.length)return 'Build the native Pokémon selection on its own first. Combined source modifications have not been verified in the in-app compiler.';
  return '';
 }
 export async function reviewedNativeRequest(original,s,project,result){
