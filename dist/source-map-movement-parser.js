@@ -2,7 +2,7 @@ import {crc32} from './zip.js';
 const MOVEMENT=/^([A-Za-z_][A-Za-z0-9_]*)(:{1,2})\r?\n((?:[ \t]+[a-z][a-z0-9_]*[ \t]*\r?\n)+)/gm;
 const STEP=/^[ \t]+([a-z][a-z0-9_]*)[ \t]*\r?$/gm;
 export const editableMovementStep=step=>typeof step==='string'&&/^(?:(?:walk(?:_slow|_fast|_faster|_in_place(?:_slow|_fast|_faster)?)?|face)_(?:up|down|left|right)|delay_(?:1|2|4|8|16))$/.test(step);
-export const lockedMovementStep=step=>step==='walk_to_lab'||step==='set_invisible';
+export const lockedMovementStep=step=>step==='walk_to_lab'||step==='set_invisible'||step==='set_visible'||step==='jump_down';
 export function movementMacroProfile(files){
  const b=files?.get('asm/macros/movement.inc');
  if(!b||b.length!==13362||crc32(b)!==0x7354b40c)return null;

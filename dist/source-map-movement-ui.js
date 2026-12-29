@@ -12,7 +12,7 @@ export function sourceMovementUI(api,{files,settings,content,actions,button,stat
  <label>Map<select id="sourceMovementMap">${profiles.map(p=>`<option value="${esc(p.path)}" ${p.path===profile.path?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
  <label>Movement sequence<select id="sourceMovementLabel"></select></label><p id="sourceMovementIdentity" class="hint-line"></p>
  <div class="field-row"><label>Action<select id="sourceMovementAction"></select></label><label>Insert before<select id="sourceMovementPosition"></select></label></div><button type="button" id="sourceMovementInsert">Insert step</button>
- <p id="sourceMovementDelta" class="hint-line"></p><div id="sourceMovementRows"></div><small>Locked native macro and visibility actions cannot be deleted or reordered relative to each other. step_end is always generated.</small>`;
+ <p id="sourceMovementDelta" class="hint-line"></p><div id="sourceMovementRows"></div><small>Locked native macro, visibility and jump actions cannot be deleted or reordered relative to each other. step_end is always generated.</small>`;
  const $=sel=>content.querySelector(sel);
  function draw(){
   const position=$('#sourceMovementPosition'),old=Number(position.value);position.innerHTML=steps.map((step,i)=>`<option value="${i}">${i+1}. ${esc(title(step))}</option>`).join('')+`<option value="${steps.length}">End</option>`;position.value=String(Number.isInteger(old)&&old<=steps.length?old:steps.length);

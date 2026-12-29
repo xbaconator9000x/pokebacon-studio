@@ -10,6 +10,8 @@ const enc=new TextEncoder(),dec=new TextDecoder();
 const CHARMAP='charmap.txt';
 const profiles=[
  {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:11580,crc:0xbbe52848},
+ // Reviewed combined-campaign scene structure after the catching tutorial and neighbour-house integration.
+ {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:16739,crc:0x2b9e2234},
  {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:49262,crc:0xcd52056}
 ];
 const profileFor=path=>profiles.find(p=>p.path===path);

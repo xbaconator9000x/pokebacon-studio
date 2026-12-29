@@ -21,3 +21,14 @@ test('queue validation prevents arbitrary script code, duplicate labels and remo
  assert.equal(applySourceMovementEdits(files,files,'pokeemerald',{}),files);
  assert.throws(()=>queueSourceMovementEdit({},files,'pokeemerald',path,'Movement_Test',r.steps),/Unreviewed/);
 });
+test('reviewed visible jump sequences expose adjacent movement edits while preserving existing native visibility and jump commands',()=>{
+ const authored='Movement_Reveal::\n\tset_visible\n\tjump_down\n\tdelay_16\n\tstep_end\n';
+ const adjusted=authored.replace('\tdelay_16\n','\twalk_left\n\tface_down\n\tdelay_16\n');
+ const [original]=sourceMovementBlocks(authored),[next]=sourceMovementBlocks(adjusted);
+ assert.deepEqual(original.steps,['set_visible','jump_down','delay_16']);
+ assert.equal(normalizeMovementStructure(authored),normalizeMovementStructure(adjusted));
+ assert.notEqual(normalizeMovementStructure(authored.replace('jump_down','walk_down')),normalizeMovementStructure(authored));
+ const r={path,label:'Movement_Reveal',original:original.steps,steps:next.steps};
+ assert.doesNotThrow(()=>validateSourceMovementEdits({sourceMovementEdits:[r]}));
+ for(const steps of [['walk_down','delay_16'],['jump_down','set_visible','delay_16'],['set_visible','jump_down','jump_down','delay_16']])assert.throws(()=>validateSourceMovementEdits({sourceMovementEdits:[{...r,steps}]}),/Invalid/);
+});

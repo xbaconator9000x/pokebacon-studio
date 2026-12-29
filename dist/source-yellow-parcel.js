@@ -7,9 +7,10 @@ const dec=new TextDecoder(),enc=new TextEncoder();
 export const PARCEL_MAP='data/maps/ViridianCity_Mart_Frlg/map.json';
 export const PARCEL_SCRIPT='data/pikayellow/maps/ViridianCity_Mart_Frlg/scripts.inc';
 const CELLS='data/layouts/Mart_Frlg/map.bin';
+const ORIGINAL_PINS={ [PARCEL_MAP]:[2279,0xfcf7565f], [PARCEL_SCRIPT]:[3142,0xb0efc0a6] };
+const OUTSIDE_INSTALLED_PIN=[2773,0xabca1adb];
+const INSTALLED_MAP_PIN=[2757,0x55e7a757];
 const PINS={
- [PARCEL_MAP]:[2279,0xfcf7565f],
- [PARCEL_SCRIPT]:[3142,0xb0efc0a6],
  [CELLS]:[198,0x51732a6f],
  'data/maps/ViridianCity_Frlg/map.json':[7162,0x34c8a775],
  'data/maps/NewBarkTown_Lab_hns/scripts.inc':[32255,0xee0e8403],
@@ -31,9 +32,9 @@ const CLERK='LOCALID_VIRIDIAN_MART_CLERK';
 const DOOR=[4,7],PLAYER_STOP=[4,4],ELM_START=[4,3],PLAYER_ASIDE=[5,4];
 export const PARCEL_SCENE_STEPS=[
  ['Conversation in progress','Elm faces the clerk; the player remains by the door.'],
- ['Reaction','Elm turns to the player, exclaims, and waits as the player approaches.'],
- ['Parcel','Elm introduces himself, explains the mistake and asks for the delivery.'],
- ['Pokégear','Native Pokégear acquired message and H&S registration popup.'],
+ ['Reaction','The player walks two steps towards Elm so his head stays on screen. Elm turns, plays the native alert sound and exclaims before the player takes the final step.'],
+ ['Parcel','Elm introduces himself and asks for the delivery. The original key-item fanfare plays as the parcel is received.'],
+ ['Pokégear','Native Pokégear acquired message and H&S contact registration fanfare and popup.'],
  ['Farewell','Elm invites the player to New Bark Town, then walks through the door.'],
  ['Delivered as normal','The original Oak quest advances unchanged.'],
 ];
@@ -106,6 +107,8 @@ export const PARCEL_DIALOGUE=[
   ]
 ];
 export function defaultParcelDialogue(files){
+ const installed=readInstalledDialogue(text(files,PARCEL_SCRIPT));
+ if(installed)return installed;
  const metrics=readFieldDialogueMetrics(files);
  if(!metrics)throw Error('Native field text metrics unavailable.');
  const dialogue=Object.fromEntries(PARCEL_DIALOGUE.map(([k,,v])=>[k,fitFieldDialogue(v,metrics)]));
@@ -133,11 +136,14 @@ export function validateParcelDialogue(files,dialogue){
 export function inspectYellowParcel(files,engine){
  if(!files||engine!=='pokeemerald'||!text(files,'Makefile').includes('BUILD_NAME := pikayellow')||!files.has('include/constants/pikayellow_campaign.h'))return null;
  if(!Object.entries(PINS).every(([p,[len,crc]])=>pin(files,p,len,crc)))return null;
+ const fresh=Object.entries(ORIGINAL_PINS).every(([p,[len,crc]])=>pin(files,p,len,crc));
+ const installed=!fresh&&pin(files,PARCEL_MAP,...INSTALLED_MAP_PIN)&&checkInstalledScript(text(files,PARCEL_SCRIPT));
+ if(!fresh&&!installed)return null;
  if(!/^#define OBJ_EVENT_GFX_ELM_HNS\s+498\s*$/m.test(text(files,'include/constants/event_objects.h')))return null;
  try{
   const map=JSON.parse(text(files,PARCEL_MAP)),from=JSON.parse(text(files,'data/maps/ViridianCity_Frlg/map.json'));
-  if(map.object_events.length!==3||map.object_events[0].local_id!==CLERK||
-     map.object_events.some(o=>o.flag==='FLAG_TEMP_1')||
+  if(map.object_events.length!==(installed?4:3)||map.object_events[0].local_id!==CLERK||
+     (installed?!map.object_events.some(o=>o.local_id===ELM&&o.flag==='FLAG_TEMP_1'&&o.x===4&&o.y===3):map.object_events.some(o=>o.flag==='FLAG_TEMP_1'))||
      map.warp_events[1]?.x!==DOOR[0]||map.warp_events[1]?.y!==DOOR[1]||
      from.warp_events[4]?.dest_map!==map.id||String(from.warp_events[4]?.dest_warp_id)!=='1')return null;
   // Check both deliberate movement paths, actor placement and safe step aside.
@@ -145,7 +151,7 @@ export function inspectYellowParcel(files,engine){
   const route=[DOOR,PLAYER_STOP,ELM_START,PLAYER_ASIDE,[4,5],[4,6]];
   if(route.some(([x,y])=>{const w=cells.getUint16(2*(y*11+x),true);return (w&0xc00)!==0||(w>>>12)!==3;}))return null;
   if(!readFieldDialogueMetrics(files))return null;
-  return {map:map.name,clerk:[2,3],elm:ELM_START,entry:DOOR,approach:PLAYER_STOP,exit:DOOR,aside:PLAYER_ASIDE};
+  return {map:map.name,clerk:[2,3],elm:ELM_START,entry:DOOR,approach:PLAYER_STOP,exit:DOOR,aside:PLAYER_ASIDE,...(installed?{installed:true}: {})};
  }catch{return null;}
 }
 const label=key=>BASE+'Text_StudioElm_'+key;
@@ -156,7 +162,7 @@ function generatedScene(d){
  '\tlockall\n\tsetvar VAR_TEMP_1, 0\n\tgetplayerxy VAR_0x8004, VAR_0x8005\n'+
  '\tgoto_if_ne VAR_0x8004, 4, '+S+'Wait\n\tgoto_if_ne VAR_0x8005, 7, '+S+'Wait\n'+
  '\ttextcolor NPC_TEXT_COLOR_MALE\n'+mv(ELM,'Talking')+msg('clerk')+msg('elmReply')+'\tclosemessage\n'+
- mv(ELM,'Notice')+msg('notice')+'\tclosemessage\n'+mv('LOCALID_PLAYER','Approach')+
+ mv('LOCALID_PLAYER','FrameReaction')+mv(ELM,'Turn')+'\tplayse SE_PIN\n'+mv(ELM,'Notice')+msg('notice')+'\tclosemessage\n'+mv('LOCALID_PLAYER','Approach')+
  '\tgoto '+S+'Handoff\n\n'+
  S+'Wait::\n\treleaseall\n\tend\n\n'+
  S+'Interact::\n\tlockall\n\tfaceplayer\n\tgoto_if_ne '+V+', 0, '+S+'Wait\n\ttextcolor NPC_TEXT_COLOR_MALE\n\tgoto '+S+'Handoff\n\n'+
@@ -181,8 +187,10 @@ function generatedScene(d){
  S+'Exit::\n'+mv(ELM,'Exit')+'\tremoveobject '+ELM+'\n\tsetflag FLAG_TEMP_1\n\treleaseall\n\tend\n\n'+
  S+'Full::\n\ttextcolor NPC_TEXT_COLOR_MALE\n'+msg('full')+'\treleaseall\n\tend\n\n'+
  BASE+'Movement_StudioElmTalking::\n\tface_left\n\tdelay_16\n\tstep_end\n\n'+
- BASE+'Movement_StudioElmNotice::\n\tface_down\n\temote_exclamation_mark\n\tdelay_16\n\tstep_end\n\n'+
- BASE+'Movement_StudioElmApproach::\n\twalk_up\n\twalk_up\n\twalk_up\n\tface_up\n\tstep_end\n\n'+
+ BASE+'Movement_StudioElmFrameReaction::\n\twalk_up\n\twalk_up\n\tstep_end\n\n'+
+ BASE+'Movement_StudioElmTurn::\n\tface_down\n\tstep_end\n\n'+
+ BASE+'Movement_StudioElmNotice::\n\temote_exclamation_mark\n\tdelay_16\n\tdelay_16\n\tstep_end\n\n'+
+ BASE+'Movement_StudioElmApproach::\n\twalk_up\n\tface_up\n\tstep_end\n\n'+
  BASE+'Movement_StudioElmAside::\n\twalk_right\n\tface_left\n\tstep_end\n\n'+
  BASE+'Movement_StudioElmExit::\n\twalk_down\n\twalk_down\n\twalk_down\n\twalk_down\n\tstep_end\n\n'+
  PARCEL_DIALOGUE.map(([key])=>label(key)+'::\n\t.string "'+d[key]+'$"\n').join('\n')+'\n';
@@ -192,12 +200,51 @@ function one(src,a,b){
  if(i<0||src.indexOf(a,i+a.length)>=0)throw Error('Reviewed parcel scene anchor changed.');
  return src.slice(0,i)+b+src.slice(i+a.length);
 }
+// A reviewed installed scene can be edited after export/reimport. Only the
+// generated section is replaced; the original quest and surrounding script are
+// checked by a normalized fingerprint, ignoring user-authored dialogue bytes.
+function readInstalledDialogue(src){
+ const out={};
+ for(const [key] of PARCEL_DIALOGUE){
+  const anchor=label(key)+'::\n\t.string "';
+  const start=src.indexOf(anchor);if(start<0||src.indexOf(anchor,start+1)>=0)return null;
+  const end=src.indexOf('$"\n',start+anchor.length);if(end<0)return null;
+  const raw=src.slice(start+anchor.length,end);if(raw.includes('\n'))return null;
+  out[key]=raw;
+ }
+ return out;
+}
+function sceneBounds(src){
+ const start=src.indexOf(BASE+'EventScript_ParcelScene::\n'),end=src.indexOf(BASE+'Movement_ApproachCounter::\n',start);
+ return start>=0&&end>start?[start,end]:null;
+}
+function checkInstalledScript(src){
+ const dialogue=readInstalledDialogue(src),bounds=sceneBounds(src);
+ if(!dialogue||!bounds)return false;
+ const [start,end]=bounds,scene=generatedScene(dialogue);
+ // Legacy installed profile (the camera-unsafe old approach) and the reviewed
+ // corrected variant are the only accepted executable scene structures.
+ const legacy=scene.replace(mv('LOCALID_PLAYER','FrameReaction')+mv(ELM,'Turn')+'\tplayse SE_PIN\n','')
+  .replace(BASE+'Movement_StudioElmFrameReaction::\n\twalk_up\n\twalk_up\n\tstep_end\n\n'+BASE+'Movement_StudioElmTurn::\n\tface_down\n\tstep_end\n\n','')
+  .replace(BASE+'Movement_StudioElmNotice::\n\temote_exclamation_mark\n\tdelay_16\n\tdelay_16',BASE+'Movement_StudioElmNotice::\n\tface_down\n\temote_exclamation_mark\n\tdelay_16')
+  .replace(BASE+'Movement_StudioElmApproach::\n\twalk_up\n\tface_up',BASE+'Movement_StudioElmApproach::\n\twalk_up\n\twalk_up\n\twalk_up\n\tface_up');
+ if(src.slice(start,end)!==scene&&src.slice(start,end)!==legacy)return false;
+ const outside=enc.encode(src.slice(0,start)+src.slice(end));
+ return outside.length===OUTSIDE_INSTALLED_PIN[0]&&crc32(outside)===OUTSIDE_INSTALLED_PIN[1];
+}
 export function applyYellowParcel(original,files,engine,settings){
  const r=settings.sourceYellowParcel;
  if(!r)return files;
- if(!inspectYellowParcel(original,engine)||!inspectYellowParcel(files,engine))throw Error('Parcel scene needs the unchanged reviewed Viridian Mart source, layout and native Pokégear bindings.');
+ const profile=inspectYellowParcel(original,engine);
+ if(!profile||!inspectYellowParcel(files,engine))throw Error('Parcel scene needs the unchanged reviewed Viridian Mart source, layout and native Pokégear bindings.');
  for(const p of [PARCEL_MAP,PARCEL_SCRIPT,CELLS])if(!same(original.get(p),files.get(p)))throw Error('Parcel scene conflicts with an existing map or dialogue edit: '+p);
  validateParcelDialogue(files,r.dialogue);
+ if(profile.installed){
+  const src=text(files,PARCEL_SCRIPT),[start,end]=sceneBounds(src);
+  const revised=src.slice(0,start)+generatedScene(r.dialogue)+src.slice(end);
+  if(revised===src)return files;
+  const out=new Map(files);out.set(PARCEL_SCRIPT,enc.encode(revised));return out;
+ }
  const map=JSON.parse(text(files,PARCEL_MAP));
  map.object_events.push({local_id:ELM,type:'object',graphics_id:'OBJ_EVENT_GFX_ELM_HNS',x:4,y:3,elevation:3,movement_type:'MOVEMENT_TYPE_FACE_LEFT',movement_range_x:0,movement_range_y:0,trainer_type:'TRAINER_TYPE_NONE',trainer_sight_or_berry_tree_id:'0',script:S+'Interact',flag:'FLAG_TEMP_1'});
  let src=text(files,PARCEL_SCRIPT);

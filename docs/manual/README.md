@@ -38,10 +38,12 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: the single-ball starter scene](#yellow-lab)
   - [Yellow Heart & Soul: put a rare wild Pikachu in Pallet Town](#yellow-encounters)
   - [Yellow Heart & Soul: fix layers and keep exits working](#yellow-layer-warp)
+  - [Yellow Heart & Soul: refine both sides of Oak’s cutscene](#yellow-oak-facing)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
+  - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
@@ -1475,6 +1477,124 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R150 draft; actual LCD fr
 >
 > The wider source audit compares the actual tile and warp semantics to the donor project. A matching side apron or an intentional foreground object isn’t automatically a defect.
 
+## Yellow Heart & Soul: refine both sides of Oak’s cutscene
+<a id="yellow-oak-facing"></a>
+
+In my earlier version, Pikachu ran down a tile to the side of Oak, and Oak kept looking north. I want it to run at Oak, with Oak standing between Pikachu and Red. There are two grass tiles which can trigger the event, so I need to adjust both versions of the scene.
+
+**Why it works this way.** Rather than rewriting the event, I can edit its existing movement sequences. The reveal and jump are locked native actions. Keeping those actions and the original delays preserves the pacing, and changing the movement routes does not alter the dialogue, map encounter rules or catching logic.
+
+
+### Retreat and left approach
+
+1. Open Engine & source → Tools → Source movements. Choose Pallet Town (early Kanto) and Studio Retreat. Insert one walk down before face up, then queue the movement. Red now retreats four tiles instead of three.
+2. Select Studio Approach Left. Remove the final walk up and move the last walk right ahead of its previous up step: right, up, up, right, up, right, up, face left. Queue movement.
+
+![Retreat](../../dist/manual-img/yellow-oak-facing-retreat.png)
+*Four walk down steps plus face up.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+![Left approach](../../dist/manual-img/yellow-oak-facing-approachleft.png)
+*Move the last right before the upward step so Oak does not walk through Red.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+
+### Right approach and reveal
+
+3. For Studio Approach Right, remove its final walk up: up, up, right, up, up, right, face right. Queue movement.
+4. Choose Studio Reveal Left. After the locked set visible and jump down steps, insert walk left and face down, before the two existing delay 16 actions. Queue movement.
+
+![Right approach](../../dist/manual-img/yellow-oak-facing-approachright.png)
+*Remove the final walk up, keeping face right.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+![Left reveal](../../dist/manual-img/yellow-oak-facing-revealleft.png)
+*Leave the locked reveal and jump actions. Add walk left and face down.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+
+### Mirror the reveal and direct charge
+
+5. Repeat for Studio Reveal Right, but walk right instead. Pikachu now lines itself up before Oak steps forward. Keep the original protect movements unchanged: Oak ends facing north, Red behind him.
+6. In Studio Charge Left and Studio Charge Right, select walk fast down followed by face down. Queue both. Pikachu stops directly in front of Oak instead of running beside him.
+
+![Right reveal](../../dist/manual-img/yellow-oak-facing-revealright.png)
+*Mirror the lateral step and preserve both pauses.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+![Left charge](../../dist/manual-img/yellow-oak-facing-chargeleft.png)
+*One fast down step, then face down.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+
+### Check the right charge and Oak’s left lead
+
+7. Choose Studio Oak Lead Left, then Studio Oak Lead Right. Remove exactly one walk down from each and queue each separately.
+
+![Right charge](../../dist/manual-img/yellow-oak-facing-chargeright.png)
+*Exactly the same direct charge.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+![Oak’s left lead](../../dist/manual-img/yellow-oak-facing-oakleadleft.png)
+*Remove exactly one walk down.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+
+### Finish the remaining lead movements
+
+8. Repeat for Studio Player Lead Left and Studio Player Lead Right. Red and Oak start one tile further down now, so they end up back at the original lab positions.
+
+![Oak’s right lead](../../dist/manual-img/yellow-oak-facing-oakleadright.png)
+*Remove the same one downward step.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+![Red’s left lead](../../dist/manual-img/yellow-oak-facing-playerleadleft.png)
+*Remove one walk down, leaving the remaining path untouched.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+
+### Review the last lead and source export
+
+9. Open Review & build. Only the Pallet Town script should be listed. Export the source ZIP and your editable project. Build using the reviewed PikaYellow build target.
+
+![Red’s right lead](../../dist/manual-img/yellow-oak-facing-playerleadright.png)
+*Repeat for the mirrored path.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+![Review the source change](../../dist/manual-img/yellow-oak-facing-review.png)
+*Only the Pallet Town script is changed.*
+
+_Capture: Studio v4.79.3 · unreleased R166-derived movement review draft, actual Yellow source_
+
+
+### Test both actual grass entrances
+
+10. Play through the original scene from both entrance tiles. Check Oak’s facing and Pikachu’s approach, then let the actual catch and lab arrival finish.
+
+![Left grass trigger](../../dist/manual-img/yellow-oak-facing-native-left.gif)
+*Actual native controller and camera footage.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R169 source, actual LCD_
+
+![Right grass trigger](../../dist/manual-img/yellow-oak-facing-native-right.gif)
+*The mirrored actual native scene.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R169 source, actual LCD_
+
+
+> Both actual R169 native controller runs used the same genuine pre-grass save (the right run walked to the other tile normally). Oak faced the Pikachu on both routes; both captured the actual level 5 Pikachu and reached the original lab entrance, without changing the original save. The GIFs show the actual approach; the capture and lab progression were checked separately through the full native run.
+
 ## Yellow Heart & Soul: review declared warps and repair doorways
 <a id="yellow-doorway"></a>
 
@@ -1762,6 +1882,63 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development
 
 
 > The source export has been verified in a real mobile-sized Studio session. It changes only the Mart map event and campaign script; the original Pokégear bindings, item, clerk, other NPCs, layout and door are unchanged. The native map generator and ARM event-script assembly passed. The full combined native playthrough has now passed: normal entry and conversation, one parcel, actual Pokégear registration, ordinary Save and cold Continue with Professor Elm in New Bark Town, return to Oak, parcel consumed, Pokédex unlocked, second ordinary Save and cold Continue. The same Pikachu was retained. A full-Bag retry is still a separate edge-case playtest.
+
+## Yellow Heart & Soul: frame an exclamation and retain item sounds
+<a id="yellow-elm-reaction"></a>
+
+Elm’s exclamation was already scripted, but the top of his head and the bouncing exclamation were above the visible screen while the player stood in the doorway. This is a good example of why the camera matters when scripting a scene.
+
+**Why it works this way.** The original Heart & Soul calls for receiving a key item and registering a Pokégear contact already work. I want to fix the framing and add the alert sound, not double up the existing feedback or rewrite the scene.
+
+
+### Open the original event and check the timing
+
+1. Attach the source ZIP. In Engine & source → Tools, search for parcel, then select Viridian parcel & Pokégear. Studio recognises the existing reviewed scene: there is no need to create another NPC or rewrite its dialogue.
+2. Review the scene plan. Elm and the clerk finish their conversation first. The player takes two steps towards Elm (4,7 to 4,5). Elm turns, exclaims and plays the standard alert sound, with enough time to see the whole reaction. After the dialogue, the player takes the remaining step to (4,4). The original exit is preserved.
+
+![Find the existing scene](../../dist/manual-img/yellow-elm-reaction-01.png)
+*Search for parcel and select Viridian parcel & Pokégear.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived Elm reaction draft, actual Yellow source_
+
+![Review the new timing](../../dist/manual-img/yellow-elm-reaction-02.png)
+*Red steps closer before Elm turns, exclaims and plays the alert.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived Elm reaction draft, actual Yellow source_
+
+
+### Keep existing sounds and queue the repair
+
+3. Check the native contact registration popup. You may edit the words, but there is no need to add a second key-item or registration sound. Those are already handled by the native event.
+4. Tap Queue Elm scene update, then Review & build. Check the one changed Mart source script. Export the source ZIP and build using the reviewed instructions. The map, sprite and existing dialogue are preserved.
+
+![Keep the native contact popup](../../dist/manual-img/yellow-elm-reaction-03.png)
+*The existing contact and item feedback are preserved.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived Elm reaction draft, actual Yellow source_
+
+![Review the source export](../../dist/manual-img/yellow-elm-reaction-04.png)
+*Only the existing Mart script changes.*
+
+_Capture: Studio v4.79.3 · unreleased R167-derived Elm reaction draft, actual Yellow source_
+
+
+### Play and check the reaction
+
+5. Play through the scene and confirm the reaction is inside the visible screen. Check the alert, item receipt and registered number feedback, then save and continue.
+
+![The visible exclamation](../../dist/manual-img/yellow-elm-reaction-native-exclaim.png)
+*Actual native LCD frame: the full icon is now visible.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R168 source, actual LCD_
+
+![Actual native scene](../../dist/manual-img/yellow-elm-reaction-native-scene.gif)
+*Silent GIF; the native sound events were verified separately.*
+
+_Capture: Native gameplay · Studio v4.79.3 unreleased R168 source, actual LCD_
+
+
+> Actual R168 native verification confirmed SE_PIN, the Heart & Soul key-item fanfare and Pokégear registration fanfare. The original parcel, gear and contact flags, party and ordinary save were preserved on independent cold Continue. The demonstration is silent.
 
 ## Yellow Heart & Soul: give Green or Red their own house
 <a id="yellow-neighbour"></a>
