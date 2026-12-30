@@ -27,6 +27,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Choose which way the player faces after a scripted warp](#source-arrival-facing-draft)
   - [Check and change a shared location popup name](#source-popup-names-draft)
   - [Build a normal-mode gym leader or rival team](#source-trainer-team-draft)
+  - [Make a linked cave and set its wild encounters](#source-linked-cave-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -781,6 +782,25 @@ _Capture: Studio v4.83.2 · unreleased R211 normal trainer teams, actual hosted 
 > The reviewed Yellow source includes eight early Kanto gym leader teams and twenty-one separate normal-mode rival branch records. Later rematches, hard mode, advanced party pools, unsupported source profiles, trainer scripts, trainer bag items and AI are outside this tool.
 >
 > A disposable source QA edit was exported and reimported through Studio, and the complete generated header matched the actual trainerproc byte-for-byte. The edited source also compiled to an ARM object. Restoring the original team reproduced both source files exactly. This was a temporary engineering test, not a change to the game’s actual gym rosters.
+
+## Make a linked cave and set its wild encounters
+<a id="source-linked-cave-draft"></a>
+
+This is a way to add a small cave to an existing route without replacing any of its existing exits. The new cave gets its own native map and layout IDs. Studio builds its terrain from the chosen cave style, then links the entrance and exit together.
+
+**Why it works this way.** A cave is not just a painted hole in the wall. You need a native doorway tile, an actual warp at each end, usable land inside, and a map that the game recognises. The tool checks those pieces together and preserves the existing map IDs.
+
+1. Attach the reviewed mixed-layout source ZIP under Engine & source. Open the source maps workshop and choose an early Kanto route that already uses a native cave mouth. Tap the solid wall where you want the new cave door. There must be a free walkable tile immediately below the wall.
+2. Open Create linked cave (reviewed hybrid). Name the new cave, choose an existing cave mouth on the route to copy, choose a native cave style and set its width and height. Choose an existing nonzero location section. Use the Power Plant or Route 10 section if you want the native magnetic evolution rules; a location section is different from the cave’s map ID.
+3. Tap Preview linked cave. Check the generated art and the two coordinates in the preview. Studio keeps the original cave-mouth warp and adds a new one. If the chosen tile is occupied or the selected style has no verified southern exit, choose another place or style.
+4. If you want wild Pokémon in the cave, open Optional native land encounters. Tick Add 12-slot land table. Set the native encounter rate, then choose species and minimum/maximum level for each of the twelve slots. The percentage beside each slot is its native fixed weight; it is not the chance per step.
+5. For the Magnetic Cave example, the first five slots total 70% and can use Alolan Geodude (levels 20–24); the remaining seven total 30% and use Alolan Graveler (levels 25–28). Rate 7 matches the existing Rock Tunnel native encounter setting.
+6. Confirm the two reciprocal endpoints and tap Queue linked cave. The cave and optional land table stay together in the queued change. Use Undo/Redo or Remove queued room if needed. Then open Review & build and export the source ZIP.
+7. Reattach the exported project and find your new cave. Rebuild with the reviewed PikaYellow toolchain, then walk in and out through the real doorway. If a save was already on the edited route, leave and reload that route before testing; its current tile cache may still contain the old wall. Walk around inside to check the encounters.
+
+> This draft only recognises the exact reviewed hybrid source/compiler and registry allocation. It supports one append from that source profile. A subsequent registry or engine change requires review; it will not guess new IDs or add unsupported warps. The native writer does not touch shared tileset attributes, existing wild tables, ordinary save format or existing maps other than the selected entrance cell and new warp.
+>
+> Fixed native encounter weights remain intact. It is not an arbitrary encounter-weight patch or a universal new-map tool. The full C22b native example was verified with both wild Alolan forms, both reciprocal warp directions and ordinary magnetic evolution of Magneton and Nosepass; using Rare Candy outside the magnetic location did not evolve them.
 
 # Part 3. Make it a game
 
