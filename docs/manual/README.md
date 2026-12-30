@@ -558,13 +558,54 @@ The World map arranges your maps visually and edits supported Town Map artwork a
 
 Preview of the next Studio update. The options below are in the development build; they are not in the current public version yet.
 
+
+### Connected maps and Pick
+
 1. Open the Maps panel and enable Show adjacent connected maps. Pan or pinch to see route neighbours. Tap a read-only neighbour to open its map. Fit connected maps keeps both maps visible. For source project copies, import both neighbouring maps to preserve their verified reciprocal edge. Unimported source previews are not guessed. Warps are still listed in Connections. If a built source folder contains generated graphics alongside PNGs and palettes, Studio checks their native bytes match before previewing them. If they differ, regenerate the cache or attach clean source.
 2. Use Pick to select the exact source tile. Studio opens Tiles > Source tiles, clears incompatible filters, reveals the original sheet and highlights the selected artwork, without changing the map. If the cell has more than one piece of artwork, choose the intended layer.
+
+![Neighbouring map preview](../../dist/manual-img/qol-r203-linked-map.png)
+*The West practice map and its connected East map. Tap the neighbour to open it.*
+
+_Capture: Studio v4.83.2 · unreleased R203 map usability draft, actual hosted mobile synthetic exercise (4b3d123)_
+
+
+### Keep the tools out of the way
+
 3. Click or tap a toolbar tool once to select it. Click again, hold it or hover over the selected tool on desktop for its options. Drag the handle to move the toolbar or the dotted end to resize it. Tap the handle for placement and orientation.
-4. For supported map events, the map shows the actual sprite rather than an anonymous pin. Turn on Pins to see numbered markers instead. The event card identifies the character or Pokémon and its movement. Inspect the allowed wandering area and any blocked cells; the game still controls actual movement.
-5. Edit the original interaction or linked trainer team when Studio offers an exact reviewed link. In source maps, supported dialogue and movement labels open their existing editor. For reviewed trainer source, open the exact party details and choose Edit party levels. Other native trainer fields and script commands are preserved. Other native commands remain intact and should not be replaced just because the preview cannot explain them.
+
+![Deliberate toolbar options](../../dist/manual-img/qol-r203-toolbar-options.png)
+*Hold or tap the active tool again to open its options.*
+
+_Capture: Studio v4.83.2 · unreleased R203 toolbar draft, actual hosted mobile synthetic practice map (4b3d123)_
+
+![Docked horizontal toolbar](../../dist/manual-img/qol-r203-toolbar-rotated.png)
+*Use the handle to reposition or rotate the toolbar.*
+
+_Capture: Studio v4.83.2 · unreleased R203 toolbar draft, actual hosted mobile synthetic practice map (4b3d123)_
+
+
+### Inspect and edit map events
+
+4. For supported map events, the map shows the actual sprite rather than an anonymous pin. Turn on Pins to see numbered markers instead. The event card identifies the character or Pokémon and its movement. Inspect the allowed wandering area and any blocked cells; the game still controls actual movement. For reviewed ordinary source objects, Change movement behaviour opens the existing movement tool and preselects the actual object; choose a valid range before queuing.
+5. Edit the original interaction or linked trainer team when Studio offers an exact reviewed link. In source maps, supported dialogue and movement labels open their existing editor. If build variants differ, Studio labels the uniquely reviewed source variant instead of guessing which one a compiled game uses. For reviewed trainer source, open the exact party details and choose Edit party levels. Other native trainer fields and script commands are preserved. Other native commands remain intact and should not be replaced just because the preview cannot explain them.
+
+![Source event inspection](../../dist/manual-img/qol-r203-event-card.png)
+*A synthetic Pokémon event showing movement, cry, conditional Seen action and wait, in script order.*
+
+_Capture: Studio v4.83.2 · unreleased R203 map usability draft, actual hosted mobile synthetic exercise (4b3d123)_
+
+
+### Grow a garden
+
 6. Choose a reviewed berry soil object, then select the strip width (1–12), or drag across the planting cells to widen it. The brush places the correct soil and walkable caps together; it does not silently create native berry plants. Add plants separately and verify their behaviour in-game.
 7. For supported source projects, set the global berry maturation time or override individual berry times. Existing planted timers are not rewritten, and ripe berries remain ripe until picked. For a reviewed Heart & Soul source, use Apricorn tree & growth to place a tree with a chosen colour and configure its regrowth in calendar days; 0 inherits the global setting. If an older save was already in the edited map, leave and return to load the new trees. Review and build the changes before testing the garden.
+
+![Berry soil practice strips](../../dist/manual-img/qol-r203-berry-brush.png)
+*Three widths of synthetic practice soil are painted; the plant events are added separately.*
+
+_Capture: Studio v4.83.2 · unreleased R203 map usability draft, actual hosted mobile synthetic exercise (4b3d123)_
+
 
 > The adjacent map view is read-only until you open the neighbour. Unknown art and unsupported scripts remain explicit, rather than being guessed.
 
