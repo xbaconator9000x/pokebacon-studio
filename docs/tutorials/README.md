@@ -387,7 +387,7 @@ Replace the title background and animated portrait without changing the opening 
 
 **Why it works this way.** Title graphics use hardware tiles, a map and a palette, rather than importing a single full-screen PNG directly.
 
-1. Open Engine & source → Features → Native title screen · graphics pack. If it is unavailable because the custom title is not recognised, keep the imported source unchanged.
+1. Open Engine & source → Features → Native title screen · graphics pack. If it is unavailable because the custom title is not recognised, keep the imported source unchanged. If Export imported title graphics is available, download the existing graphics ZIP first.
 2. Prepare the title graphics ZIP using the Pack format panel: Title.4bpp or Title.8bpp, Title.map, Title.gbapal, Portrait.gbapal and the three sets of six portrait pieces. For 8bpp include Title.json version 2 with portraitY.
 3. Select the ZIP and choose Import & queue title. Review & build and export the source ZIP. Keep your original and an editable project backup.
 4. Build using the target’s supported toolchain, then check the title at 240 × 160, blinking, button response and the opening-to-title handoff.
