@@ -2413,7 +2413,7 @@
     "dist/manual-img/qol-r215-existing-cave-confirmed.png": "d75e390fc8e43dbdd1c63e16415c6f9ce5644c2938faa70fda1d87d902858d12",
     "dist/source-indexed-png.js": "c9c3750979ff7bae58e8c11733b7fb7865f5065846f23249b37253307cafcc78",
     "dist/source-side-mouth-banks.js": "9faf431c7d4f6dfb06460b4e9da201a88f50c5c46a8b2319ef40c13420f0d3de",
-    "dist/source-side-mouth.js": "5475aa5df6ac69a50e4fdaa0db076a30b5b02631c43c10d017e8da1ec6ed164f",
+    "dist/source-side-mouth.js": "48507f39cf64472bde3c9045ae8fb3651315f8f2b0e90f831d44e7791e4cd8dc",
     "dist/source-side-mouth-ui.js": "d6aecddaf47f0924a77b004a7d8f72f96aad4132f6da9714d52df27cb9edd3bc"
   },
   "developmentBranch": "development/studio-upgrades",
