@@ -38,5 +38,5 @@ test('FireRed 1.0 draws the Pokemon header itself when it replaces the title, an
  for(const l of p.legacyPayloads)assert.notEqual(l,p.payload);
  const cur=Buffer.from(p.payload,'hex');
  // the replacement draw path must call the game's header printer (0x8136e51) so the name, level and gender stay on screen
- assert.ok(cur.includes(Buffer.from('518e1308','hex')));
+ assert.ok(cur.includes(Buffer.from('516e1308','hex')));
 });
