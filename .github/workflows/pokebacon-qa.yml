@@ -58,7 +58,9 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund jsdom@26 fake-indexeddb esbuild @napi-rs/canvas playwright@1.51.1
+      - name: Install independent mobile QA runtime
+        if: ${{ !cancelled() }}
+        run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund jsdom@26 fake-indexeddb esbuild @napi-rs/canvas playwright@1.51.1
       - name: Test actual mobile browser workflows
         env:
           MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
