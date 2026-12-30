@@ -615,11 +615,24 @@ _Capture: Studio v4.83.2 · unreleased R203 map usability draft, actual hosted m
 
 Development draft. If every map that shares a tileset has the same layering problem, repair the bank rather than treating each map separately.
 
+
+### Compare the original bank
+
 1. Back up the source. In Engine & source > Tileset metatiles, select a map using the affected bank and select its primary or secondary bank. Open Compare original bank and repair layers.
 2. Choose an original donor Advance Map 1.92 BVD saved from trusted source or a legitimately acquired matching original game. It must use the same original artwork and tile/palette arrangement. Studio compares the exact eight tile words per original metatile, not the image pixels. No artwork or game files are downloaded.
 3. Inspect the difference list and all map owners. A shorter donor may match an exact original prefix; later appended IDs are left alone. A layer discrepancy may be deliberate. Select individual fixes or select all listed fixes only after reviewing the entire bank. If the donor does not match, do not try to force the repair.
+
+![Review shared-bank layer differences](../../dist/manual-img/qol-r206-donor-audit.png)
+*The synthetic example lists matching original records, appended records, all map owners and selected layer fixes. Behavior differences remain read-only.*
+
+_Capture: Studio v4.83.2 · unreleased R206 donor layer audit, actual hosted mobile synthetic exercise (70faa2d)_
+
+
+### Approve, export and test
+
 4. Apply selected layer fixes locally. Confirm the owners and choose Queue metatiles. The old/new layer field alone changes; art, behavior, collision, elevation, encounter rules and appended IDs stay intact. Use Undo to remove the queued edit. Download the audit report if you want a list of the differences.
 5. Behavior IDs can differ across game engines. Use the report to investigate them, not to copy numbers across engines. Review & build the source, then test the affected maps, entrances and actor movement in the game.
+
 
 > This is a shared-bank repair. It does not prove that a cutscene, warp, script or walking rule is correct. Other banks and intentional changes need their own review.
 
