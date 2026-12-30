@@ -722,6 +722,19 @@ The little name that appears when you enter an area is not necessarily the map�
 4. Tap Queue popup name. This changes the shared label for its linked maps, not the map IDs or the region section. Undo, redo, discard or remove a queued name edit as needed.
 5. Use Review & build, check the source change report and export the source ZIP. Rebuild and enter the area by walking across its boundary. Check a second linked map, and reimport the edited source to see the new name.
 
+### Screenshots and examples
+
+![Edit a shared popup label](../../dist/manual-img/qol-r210-popup-names.png)
+*The practice label NEW TOWN is queued at 38 of 80 native pixels. The attached source still says PRACTICE TOWN.*
+
+_Capture: Studio v4.83.2 · unreleased R210 location popup names, actual hosted mobile synthetic exercise (2792bfd)_
+
+![See the maps using that label](../../dist/manual-img/qol-r210-popup-owners.png)
+*Open the linked map list to see each owner, native section value and whether its popup is enabled. Scroll to see all owners.*
+
+_Capture: Studio v4.83.2 · unreleased R210 location popup names, actual hosted mobile synthetic exercise (2792bfd)_
+
+
 > The reviewed Yellow source has 54 distinct labels across 238 registered native maps, 161 with popups enabled. These are the previously aliased display labels, not an editor for every map or for the region-map enum. Native popup labels and the boundary repeat guard were verified in C18; renamed labels are source candidates until you have playtested them.
 >
 > Changing this name does not change the map ID, region ID, met location, Pokédex, Fly or save format. Maps sharing the original label remain linked. Unknown map identities, conflicting edits or font/profile changes are refused rather than guessed.

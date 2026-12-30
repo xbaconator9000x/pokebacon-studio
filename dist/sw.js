@@ -154,4 +154,4 @@ CORE.push('./source-starter-ivs.js','./source-starter-ivs-ui.js','./manual-img/q
 
 CORE.push('./source-warp-facing.js','./source-warp-facing-ui.js','./manual-img/qol-r209-arrival-facing.png');
 
-CORE.push('./source-popup-names.js','./source-popup-names-ui.js');
+CORE.push('./source-popup-names.js','./source-popup-names-ui.js','./manual-img/qol-r210-popup-names.png','./manual-img/qol-r210-popup-owners.png');
