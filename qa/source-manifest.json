@@ -2241,7 +2241,7 @@
     "dist/source-map-movement-parser.js": "644c5c5a42e4a54d99c085606059e936a64ac7b684b0fdc2f02ebd16fd76e89d",
     "dist/source-map-movement-ui.js": "7d8548d72a9a0584921403c8db103ad6724c2e7dbfdec083075a5082811086a3",
     "dist/source-map-movements.js": "046c2c691ef6c9bb0d4eec0c189a8ed6de4c0b2cb3fce45efb0ef8120823d734",
-    "dist/source-metatile-audit-ui.js": "a9ad4358c561196958de2609d11fec99e41bcbbe899fd3f57c28421fa72b942f",
+    "dist/source-metatile-audit-ui.js": "918e8d61446320edb6ccbdef29a87f3b5280436fc85221c9a5f049a25fbb6e98",
     "dist/source-metatile-layer-audit.js": "712ed021714f4c11c1ee0f954434bd6e431086edcb9879c3c41400962f6a02fe",
     "dist/source-move-effects-ui.js": "67bb93e9a3e53651ca4b40080a3282f038d4598882755abe7b8bd77a5e7e3f9e",
     "dist/source-move-effects.js": "952f7ead011753186f6fb122878ec72eba5ef9a69080d966771e320723e83152",
