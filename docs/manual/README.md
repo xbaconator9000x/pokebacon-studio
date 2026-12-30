@@ -28,6 +28,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Check and change a shared location popup name](#source-popup-names-draft)
   - [Build a normal-mode gym leader or rival team](#source-trainer-team-draft)
   - [Make a linked cave and set its wild encounters](#source-linked-cave-draft)
+  - [Add a hidden item or a daily collectible rock](#source-hidden-items-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -823,6 +824,54 @@ _Capture: Studio v4.83.2 · unreleased R212 linked cave, actual hosted mobile sy
 > This draft only recognises the exact reviewed hybrid source/compiler and registry allocation. It supports one append from that source profile. A subsequent registry or engine change requires review; it will not guess new IDs or add unsupported warps. The native writer does not touch shared tileset attributes, existing wild tables, ordinary save format or existing maps other than the selected entrance cell and new warp.
 >
 > Fixed native encounter weights remain intact. It is not an arbitrary encounter-weight patch or a universal new-map tool. The full C22b native example was verified with both wild Alolan forms, both reciprocal warp directions and ordinary magnetic evolution of Magneton and Nosepass; using Rare Candy outside the magnetic location did not evolve them.
+
+## Add a hidden item or a daily collectible rock
+<a id="source-hidden-items-draft"></a>
+
+A hidden item is not an item-ball sprite. You choose the map cell and the item, and Studio creates a native background event. It allocates a dedicated collection flag, so collecting one item cannot make another disappear.
+
+**Why it works this way.** A daily collectible needs a native clock rule, not a script that gives the same item every time you press A. The reviewed hybrid source clears only the daily collection flag on the real day-change path, and starts the native clock on first interaction if early Kanto has never done so.
+
+
+### Pick a cell and set the collection rule
+
+1. Attach the reviewed mixed-layout decomp source. Open Engine & source, then Source maps. If you have just placed a rock or moved a doorway, export and reattach that source first.
+2. Select the map and tap the rock or ordinary ground cell. Open Hidden items and map display name. Check the selected coordinates. There must be a walkable adjacent tile at the same native elevation.
+3. Search the ordinary item catalogue and choose the item. Set how many the player obtains, then choose Once per save or Once each RTC day. Key items and unsupported native item slots are not listed.
+
+![Choose the hidden item and its availability](../../dist/manual-img/qol-r214-hidden-item-form.png)
+*The practice form shows how the native day-change option differs from a once-per-save item. An invalid or occupied cell is refused before queueing.*
+
+_Capture: Studio v4.83.2 · unreleased R214 hidden-item tools, actual hosted mobile synthetic exercise (45aafb8)_
+
+
+### Queue the items and display name
+
+4. Tap Queue item at selected cell. You can add a second item on the same map with a separate native collection flag. An occupied cell, warp, unsupported behaviour or already-used flag is refused.
+5. For a newly added map, enter a short display label and queue it separately. This changes the popup, not its underlying location section. Rock Tunnel can still use the Power Plant magnetic evolution location.
+
+![Review both queued item events and the popup name](../../dist/manual-img/qol-r214-hidden-item-queue.png)
+*The two items have separate collection rules. The map popup name is independent of the underlying location.*
+
+_Capture: Studio v4.83.2 · unreleased R214 hidden-item tools, actual hosted mobile synthetic exercise (45aafb8)_
+
+
+### Export, reattach and test the native game
+
+6. Use Undo/Redo or remove a queued item if needed. Open Review & build, export the source and reattach it. The source map panel shows the installed item coordinates and daily or once-per-save rules.
+7. Rebuild and walk to the rock. Confirm one item is given, the second interaction does not give another, and the saved state persists on Continue. For a daily item, test the native RTC day change; a one-off Magnet must not respawn when the Stone does.
+
+![Inspect both installed items after exporting and reattaching](../../dist/manual-img/qol-r214-hidden-item-installed.png)
+*The reattached synthetic practice map shows the native background event markers and installed label. Additional collection flags are not guessed.*
+
+_Capture: Studio v4.83.2 · unreleased R214 hidden-item tools, actual hosted mobile synthetic exercise (45aafb8)_
+
+
+> This reviewed source profile reserves two append-only campaign item flags in a single map. It will not guess additional unused IDs after export. Reattached authored items are visible but further flag allocation needs a new reviewed source profile.
+>
+> Native hidden items use the ordinary item-pickup script and support existing Itemfinder logic. The daily option uses the native RTC day-change system and does not reset an already initialized clock. If the RTC is invalid, the item can be collected once until native time is initialized.
+>
+> The actual Yellow western Rock Tunnel example was verified with Thunder Stone on the large central native rock, hidden Magnet on a rubble cluster, same-day and cold refusal, and an emulator-controlled one-day native clock advance. The popup is display-only and magnetic evolutions remain unchanged.
 
 # Part 3. Make it a game
 
