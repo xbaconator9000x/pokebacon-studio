@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {GbaMaps} from '../dist/rom.js';
 import {newProject} from '../dist/model.js';
 import {planLayout,paintPlan,learnStyle,wallTile,listStyles,generateNativeMap,TEMPLATE_TYPES} from '../dist/native-templates.js';
-function syntheticROM(){
+function syntheticROM({directional=true}={}){
   const b=new Uint8Array(0x20000),v=new DataView(b.buffer),u16=(o,n)=>v.setUint16(o,n,true),u32=(o,n)=>v.setUint32(o,n,true),ptr=(o,n)=>u32(o,0x8000000+n);
   b.set(new TextEncoder().encode('CUSTOM HACK'),0xa0);b.set(new TextEncoder().encode('TEST'),0xac);
   u32(0x1000,4);u32(0x1004,4);ptr(0x1008,0x1150);ptr(0x100c,0x1100);ptr(0x1010,0x1200);ptr(0x1014,0x1218);b[0x1018]=2;b[0x1019]=2;
@@ -16,6 +16,7 @@ function syntheticROM(){
   b.set([...encode('PALLET TOWN'),...encode('VIRIDIAN CITY')],0x2400);
   for(let bank=0;bank<4;bank++){ptr(0x1800+bank*4,0x1900+bank*12);for(let id=0;id<3;id++){const address=0x1400+(bank*3+id)*28;ptr(0x1900+bank*12+id*4,address);ptr(address,0x1000);b[address+20]=88+id%2;b[address+23]=bank===0?2:8;}}
   ptr(0x1404,0x3000);b[0x3000]=1;b[0x3001]=1;ptr(0x3004,0x3050);ptr(0x3008,0x3070);b[0x3050]=1;b[0x3051]=4;u16(0x3054,1);u16(0x3056,2);u16(0x3070,2);u16(0x3072,2);b[0x3076]=1;
+  if(directional){u16(0x1100+2*(2*4+2),0x3002);u32(0xe800+2*4,0x65);b[0x3074]=3;}
   ptr(0x1420,0x3020);b[0x3021]=1;ptr(0x3028,0x3080);u16(0x3080,3);u16(0x3082,3);
   ptr(0x140c,0x30a0);u32(0x30a0,1);ptr(0x30a4,0x30b0);u32(0x30b0,2);b[0x30b8]=1;
   ptr(0x1454+12,0x30c0);u32(0x30c0,1);ptr(0x30c4,0x30d0);u32(0x30d0,1);
@@ -41,10 +42,11 @@ test('generates a native map from a loaded ROM without changing it',async()=>{
  for(const typeId of['cave','route','island']){
   const r=await generateNativeMap(project,reader,'1234567890abcdef',{typeId,width:14,height:12,flash:typeId==='cave',encodeAtlas:async()=> 'data:image/png;base64,AAAA'});
   assert.equal(r.map.width,14);assert.equal(r.map.rom.generated,true);assert.equal(r.map.layers.ground.filter(Boolean).length,14*12);assert.ok(r.map.movement.every(Boolean));
-  if(typeId==='cave')assert.equal(r.map.fieldSettings.dark,true);
+  if(typeId==='cave'){assert.equal(r.map.fieldSettings.dark,true);const e=r.map.generator.exits[0];assert.equal(r.map.movement[e.y*r.map.width+e.x].behavior,0x65);assert.equal(r.map.movement[e.y*r.map.width+e.x].collision,0);}
  }
  assert.deepEqual(bytes,before);
 });
+test('cave creation refuses the same synthetic ROM without a reviewed directional donor',async()=>{const bytes=syntheticROM({directional:false}),before=bytes.slice(),reader=await new GbaMaps(bytes).discover();await assert.rejects(()=>generateNativeMap(newProject(),reader,'1234567890abcdef',{typeId:'cave',width:14,height:12,encodeAtlas:async()=> 'data:image/png;base64,AAAA'}),/no reviewed south arrow exit/);assert.deepEqual(bytes,before);});
 test('every template type names its recipes',()=>{for(const t of TEMPLATE_TYPES)assert.ok(t.recipes.length&&t.label);});
 test('exit can be put on any wall and stays a single walkable gap in that wall',()=>{
  const st=learnStyle([fakeCave()]);
