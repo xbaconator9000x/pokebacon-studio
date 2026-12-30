@@ -79,3 +79,8 @@
 .ability-rule-heading small{font-size:11px;color:var(--muted)}
 .ability-rule-heading>button{min-height:44px;flex:none}
 #makerAbilityRules .event-step{min-width:0}
+
+/* A selected source event should fit on a phone without a stack of padded numeric rows. */
+#sourceEventSemantic .callout{padding:10px 12px;margin:8px 0}#sourceEventSemantic .callout p{margin:6px 0;line-height:1.35}#sourceEventSemantic .callout>b{font-size:.95rem}#sourceEventSemantic pre{max-height:200px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+#sourceEventProps>.source-event-number{display:flex;flex:1 1 86px;min-width:78px;max-width:140px;width:auto;flex-direction:column;align-items:flex-start;gap:4px;margin:0;padding:0}
+#sourceEventProps>.source-event-number>input{width:100%!important;max-width:8rem;min-height:44px;margin:0;box-sizing:border-box}

@@ -136,3 +136,14 @@ CORE.push('./manual-img/movement-overlay-practice-colours.png');
 CORE.push('./palette-optimiser.js');
 
 CORE.push('./manual-img/palette-bank-practice-lossless.png','./manual-img/palette-bank-practice-near.png');
+
+CORE.push('./source-event-semantics.js','./reviewed-object-events.js');
+
+CORE.push('./berry-soil-brush.js','./berry-soil-brush-ui.js','./source-berry-growth.js','./linked-map-preview.js');
+
+CORE.push('./source-apricorn.js');
+
+CORE.push('./source-trainer-levels.js');
+
+CORE.push('./source-graphics-cache.js');
+CORE.push('./manual-img/qol-r203-linked-map.png','./manual-img/qol-r203-toolbar-options.png','./manual-img/qol-r203-toolbar-rotated.png','./manual-img/qol-r203-event-card.png','./manual-img/qol-r203-berry-brush.png');

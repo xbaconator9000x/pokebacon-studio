@@ -51,3 +51,13 @@ export function nativeStoryTrainerSlot(graph,root){
  }
  return ids.size===1?[...ids][0]:null;
 }
+
+// Bind by original script pointer field, map key and source, never merely the visible title.
+export function nativeStoryRootForMarker(project,map,marker){
+ const src=map?.rom?.sourceId, n=marker?.rom;
+ if(!src||n?.type!=='npc'||marker.runtime||!Number.isInteger(n.address)||!Number.isInteger(n.script)||n.script<512)return null;
+ const graph=project.nativeStory?.[src],roots=graph?.roots?.filter(r=>r.kind==='npcs'&&r.mapKey===map.rom.key&&r.reference===n.address+16&&r.address===n.script&&r.index===n.index)||[];
+ return roots.length===1?roots[0]:null;
+}
+
+export function nativeStoryTrainerForMarker(project,map,marker){const root=nativeStoryRootForMarker(project,map,marker);return root?nativeStoryTrainerSlot(project.nativeStory[map.rom.sourceId],root):null;}
