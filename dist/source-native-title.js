@@ -371,3 +371,24 @@ export function nativeScreenCompatibilityNotices(files,engine,{opening,title,cry
  if(!cry&&has('src/title_screen.c','POKEBACON_NATIVE_TITLE_BEGIN'))notices.push('Title confirmation cry editing is locked for this source profile. Existing sound settings are preserved.');
  return notices;
 }
+
+/** Read only: export recognised graphics arrays even if the runtime was customised.
+ * This does not certify that the graphics pack can replace the current runtime.
+ */
+export function extractNativeTitleGraphics(files,engine){
+ if(engine!=='pokeemerald'||!files.has(PATH))return null;
+ const code=sourceText(files.get(PATH)).replaceAll('\r\n','\n');
+ const start=code.indexOf(BEGIN),end=code.indexOf(END);
+ if(start<0||end<start||code.indexOf(BEGIN,start+BEGIN.length)!==-1||code.indexOf(END,end+END.length)!==-1)return null;
+ let p;try{p=importedPack(code.slice(start,end+END.length));}catch{return null;}
+ const entries=new Map([[p.version===2?'Title.8bpp':'Title.4bpp',bytes(p.bg)],['Title.map',bytes(p.map)],['Title.gbapal',bytes(p.bgPal)],['Portrait.gbapal',bytes(p.objPal)]]);
+ if(p.version===2){
+  const metadata={version:2,portraitY:p.portraitY};
+  for(const key of ['blink','confirmDuck','carryTitleMusic','musicPCM','seamless'])if(p[key]!==undefined)metadata[key]=p[key];
+  entries.set('Title.json',sourceBytes(JSON.stringify(metadata,null,2)+'\n'));
+ }
+ p.frames.forEach((frame,f)=>frame.forEach((part,i)=>entries.set('Frame'+f+'-'+i+'.4bpp',bytes(part))));
+ // Check canonical importer before exposing the download.
+ nativeTitleFromFiles(entries,'Imported title');
+ return entries;
+}
