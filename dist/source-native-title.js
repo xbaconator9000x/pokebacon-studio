@@ -360,3 +360,14 @@ export function applyNativeTitleSound(original,files,engine,s){
  if(current.soundSpecies===selected)return files;
  const out=new Map(files);out.set(PATH,sourceBytes(selected===null?current.titleCode:transformTitleSound(current.titleCode,selected,current.soundDuck)));return out;
 }
+
+// Report unsupported custom blocks without weakening the reviewed import guards.
+export function nativeScreenCompatibilityNotices(files,engine,{opening,title,cry}){
+ if(engine!=='pokeemerald')return [];
+ const has=(path,marker)=>files.has(path)&&sourceText(files.get(path)).includes(marker);
+ const notices=[];
+ if(!opening&&has('src/intro_hns.c','POKEBACON_NATIVE_INTRO'))notices.push('The imported custom opening is not recognised. Keep the existing source; a reviewed compatibility adapter is required before replacing it.');
+ if(!title&&has('src/title_screen.c','POKEBACON_NATIVE_TITLE_BEGIN'))notices.push('The imported custom title is not recognised. Keep the existing source; title graphics replacement is locked until a reviewed compatibility adapter is available.');
+ if(!cry&&has('src/title_screen.c','POKEBACON_NATIVE_TITLE_BEGIN'))notices.push('Title confirmation cry editing is locked for this source profile. Existing sound settings are preserved.');
+ return notices;
+}
