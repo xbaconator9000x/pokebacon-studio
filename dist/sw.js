@@ -151,3 +151,5 @@ CORE.push('./source-metatile-layer-audit.js','./source-metatile-audit-ui.js','./
 CORE.push('./manual-img/qol-r203-linked-map.png','./manual-img/qol-r203-toolbar-options.png','./manual-img/qol-r203-toolbar-rotated.png','./manual-img/qol-r203-event-card.png','./manual-img/qol-r203-berry-brush.png');
 
 CORE.push('./source-starter-ivs.js','./source-starter-ivs-ui.js','./manual-img/qol-r208-starter-ivs.png');
+
+CORE.push('./source-warp-facing.js','./source-warp-facing-ui.js','./manual-img/qol-r209-arrival-facing.png');
