@@ -30,6 +30,7 @@ export function snapshotReviewedPopupAlias(files,map,display){if(!reviewedPopupS
 const sym=x=>typeof x==='string'&&/^[A-Za-z_][A-Za-z0-9_]{0,95}$/.test(x);
 export function validateReviewedHiddenItemSettings(s){const q=s?.sourceReviewedHiddenItems,p=s?.sourceReviewedMapPopup;if(q!==undefined){if(!q||q.version!==1||!sym(q.map)||!sym(q.mapId)||![q.mapCrc,q.blockCrc].every(v=>nat(v,0,0xffffffff))||!Array.isArray(q.requests)||q.requests.length<1||q.requests.length>2||!Array.isArray(q.rows)||q.rows.length!==q.requests.length||q.requests.some(r=>!r||!nat(r.x,0,511)||!nat(r.y,0,511)||!/^ITEM_[A-Z0-9_]{1,100}$/.test(r.item)||!nat(r.quantity,1,127)||typeof r.daily!=='boolean'))fail('Invalid queued native item settings.');}
  if(p!==undefined){if(!p||p.version!==1||!sym(p.map)||!/^MAP_PB_[A-Z0-9_]+$/.test(p.mapId)||![p.mapCrc,p.popupCrc].every(v=>nat(v,0,0xffffffff))||!(/^[A-Z][A-Z 0-9]{1,15}$/.test(p.display)))fail('Invalid queued map popup alias.');}
+ if((q||p)&&s.sourceSideMouth)fail('Export and reattach the reviewed side-mouth change first.');
  if((q||p)&&s.sourceTrainerPlacements?.entries?.some(e=>e.map===q?.map||e.map===p?.map))fail('Export trainer placement first, then reattach before item or popup edits on the same map.');
  if((q||p)&&(s.mapCreate||s.mapEdits?.length||s.sourceLayerClones?.length||s.sourceDoorwayRuleEdits?.length||s.sourceMapAdditions||s.sourcePopupNameEdits))fail('Export existing map/door/label edits first, then reattach before adding items or a custom display label.');
 }
