@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.83.4** ([release notes](release-notes/v4.83.4.md))
+**Current release: 4.84.0** ([release notes](release-notes/v4.84.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -46,6 +46,15 @@ These are available in the current release. What you can actually write into a g
 - **Playtesting, source builds and export:** check errors, preview maps and events, build supported decompilation projects, and export a separate ROM. Keep editable project backups without altering your original ROM.
 
 There are more detailed examples and guides further down the page.
+
+## What's new in 4.84.0
+
+- The numeric IV/EV summary on FireRed and LeafGreen now works the way Pokémon Heart & Soul does it. On the Skills page, press R for IVs, L for EVs and Start to go back to the stats. The numbers replace the stats in place, so nothing else on the screen changes. This replaces the old A button title swap, which is what caused the flashes.
+- Scrolling between Pokémon now looks exactly like the stock game, frame for frame. The view goes back to stats when you change Pokémon or page.
+- L and R normally open the Help system on FireRed and LeafGreen, so the patch stops that on the Skills page only. It works with the default Help setting and the L=A setting. With the L/R setting, L and R still flip pages, and Start steps through IVs, EVs and stats.
+- Added FireRed 1.1 and LeafGreen 1.0, so all four FireRed and LeafGreen versions (US) are covered. Emerald, Ruby and Sapphire still use the A button version.
+- Already patched FireRed 1.0 and LeafGreen 1.1 ROMs: load it, leave the numeric IV/EV summary On and export again. It upgrades in place, and turning it Off still restores the stock ROM byte for byte.
+- Checked on all four versions with a full party, comparing whole screens frame by frame for R, L and Start, scrolling up and down, and the Info and Moves pages. Also checked the L=A and L/R settings on FireRed 1.0, and together with the nature colours option.
 
 ## What's new in 4.83.4
 
