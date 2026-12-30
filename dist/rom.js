@@ -132,6 +132,31 @@ export class GbaMaps {
       for(let b=0;b<banks.length;b++){const begin=banks[b],end=boundaries.find(v=>v>begin)??this.size;let count=0;for(let id=0;id<256&&begin+id*4<end;id++){const entry=this.u32(begin+id*4),h=this.headers.get(this.ptr(begin+id*4));if(!h){if([0,0xffffffff,0xf7f7f7f7].includes(entry))continue;break;}maps.push({...h,bank:b,index:id,key:`${b}.${id}`});count++;}if(count)good++;}
       if(maps.length>=10&&good/banks.length>.85)candidates.push({...candidate,banks,maps,score:maps.length+banks.length*5});
     }
+    // A native mixed-region build can preserve disabled map groups as arrays
+    // of null headers. Recover a sparse table only when every bank is a
+    // contiguous, ordered, bounded pointer array ending at the table itself.
+    // Null slots retain their original group/index; they never create maps.
+    for(const seed of runs){
+      const banks=[];
+      for(let i=0;i<256;i++){
+        const bank=this.ptr(seed.start+i*4),prev=banks.at(-1);
+        if(bank<0||bank%4||bank>=seed.start||(prev!==undefined&&(bank<=prev||bank-prev>1024)))break;
+        banks.push(bank);
+      }
+      if(banks.length<=seed.banks.length||banks.length<3||seed.start-banks.at(-1)>1024)continue;
+      const maps=[];let good=0,empty=0,valid=true;
+      for(let b=0;b<banks.length&&valid;b++){
+        const begin=banks[b],end=banks[b+1]??seed.start;let count=0;
+        for(let at=begin;at<end;at+=4){
+          const entry=this.u32(at),h=this.headers.get(this.ptr(at));
+          if(h){const id=(at-begin)/4;maps.push({...h,bank:b,index:id,key:`${b}.${id}`});count++;}
+          else if(entry!==0){valid=false;break;}
+        }
+        if(count)good++;else empty++;
+      }
+      if(valid&&empty&&good>=3&&maps.length>=10&&good+empty===banks.length&&maps.some(m=>m.bank>=seed.banks.length))
+        candidates.push({start:seed.start,banks,maps,score:maps.length+banks.length*5});
+    }
     candidates.sort((a,b)=>b.score-a.score);const chosen=candidates[0];
     if(!chosen)throw new Error('Map layouts were found, but their map table could not be identified safely. This hack may need a custom reader.');
     this.mapTable=chosen.start;this.bankCount=chosen.banks.length;this.maps=chosen.maps;
@@ -251,3 +276,4 @@ export class GbaMaps {
   adjacent(map){return[...new Set([...this.connections(map).map(c=>c.target),...this.events(map).warps.filter(w=>w.elevation!==255).map(w=>w.target)])].map(k=>this.byKey(k)).filter(Boolean);}
   summary(){return{filename:this.filename,title:this.title,code:this.code,engine:this.engine,mapTable:this.mapTable,banks:this.bankCount,mapCount:this.maps.length};}
 }
+
