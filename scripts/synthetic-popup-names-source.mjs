@@ -1,0 +1,15 @@
+import{sourceMetatileFixture}from'./synthetic-source-metatile-banks.mjs';
+import{sha256Small}from'../dist/sha256.js';
+export const bytes=s=>new TextEncoder().encode(s);
+export function popupFixture(){
+ const files=new Map(sourceMetatileFixture()),put=(p,s)=>files.set(p,bytes(s)),path='src/map_name_popup.c';
+ for(const [name,id,section]of [['EarlyTown','MAP_EARLY_TOWN','MAPSEC_PRACTICE'],['EmeraldTown','MAP_EMERALD_TOWN','MAPSEC_TEST_ROUTE']]){const p='data/maps/'+name+'/map.json',m=JSON.parse(new TextDecoder().decode(files.get(p)));m.id=id;m.region_map_section=section;m.show_map_name=true;put(p,JSON.stringify(m));}
+ const extra={...JSON.parse(new TextDecoder().decode(files.get('data/maps/EarlyTown/map.json'))),id:'MAP_QUIET_HOUSE',name:'QuietHouse',show_map_name:false};put('data/maps/QuietHouse/map.json',JSON.stringify(extra));put('data/maps/map_groups.json',JSON.stringify({group_order:['gGroup'],gGroup:['EarlyTown','EmeraldTown','QuietHouse']}));
+ const source=['/* Synthetic practice popup implementation. */','static const u8 sPikaYellowPopup0[] = _("PRACTICE TOWN");','static const u8 sPikaYellowPopup1[] = _("TEST ROUTE");','const u8 *PikaYellowAliasedMapPopupName(u16 mapId)','{','    switch (mapId)','    {','    case MAP_EARLY_TOWN:','    case MAP_QUIET_HOUSE:','        return sPikaYellowPopup0;','    case MAP_EMERALD_TOWN:','        return sPikaYellowPopup1;','    default:','        return NULL;','    }','}',''].join('\n');put(path,source);
+ put('src/overworld.c','Synthetic identity-based repeat popup guard.\n');put('include/map_name_popup.h','Synthetic popup header.\n');put('include/constants/region_map_sections.h','#if IS_HNS\n\nenum {\n    MAPSEC_PRACTICE = 0,\n    MAPSEC_TEST_ROUTE = 0,\n};\n#endif\n');put('src/data/region_map/region_map_sections.json','{"map_sections":[]}');put('src/data/region_map/region_map_sections.constants.json.txt','Synthetic generated enum template.\n');
+ const chars=[...new Set(' ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.!,?-éÉ')];const w=Array(256).fill(5);w[0]=3;put('src/fonts.c','const u8 gFontNarrowLatinGlyphWidths[] = {'+w.join(',')+'};\n');put('src/text.c','[FONT_NARROW] = { .letterSpacing = 0, },\n');put('charmap.txt',chars.map((c,i)=>"'"+c+"' = "+i.toString(16).padStart(2,'0')).join('\n')+'\n');put('include/config/overworld.h','#define OW_POPUP_GENERATION GEN_3\n');
+ const keys=['src/overworld.c','include/map_name_popup.h','include/constants/region_map_sections.h','src/data/region_map/region_map_sections.json','src/data/region_map/region_map_sections.constants.json.txt','src/fonts.c','src/text.c','charmap.txt','include/config/overworld.h'];
+ const normalized=source.replace(/^(static const u8 sPikaYellowPopup\d+\[\] = _\(")[^"\\\r\n]+("\);)$/gm,'$1__STUDIO_POPUP_LABEL__$2');
+ const profile={id:'pikayellow-alias-popup-c18',shape:sha256Small(bytes(normalized)),groups:2,maps:3,limit:80,files:Object.fromEntries(keys.map(p=>[p,sha256Small(files.get(p))]))};
+ return{files,profile,path,source};
+}

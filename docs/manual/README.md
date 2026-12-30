@@ -25,6 +25,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Import maps from a combined game with empty map groups](#sparse-native-import-draft)
   - [Set guaranteed perfect IVs for a reviewed starter event](#source-starter-ivs-draft)
   - [Choose which way the player faces after a scripted warp](#source-arrival-facing-draft)
+  - [Check and change a shared location popup name](#source-popup-names-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -709,6 +710,21 @@ _Capture: Studio v4.83.2 · unreleased R209 arrival-facing controls, actual host
 > The reviewed Yellow C11 native runtime has already been tested arriving east outside the lab and north inside the lab, with the permanent follower visible on a safe adjacent tile before the fade. Other directions and scenes need their own gameplay tests. A follower will not be forced onto an unsafe tile.
 >
 > The native explicit direction uses temporary script variables 0x8004–0x8007. Check destination entry scripts do not expect those values. Standard doors, stairs, warps by ID and dynamic coordinates remain untouched.
+
+## Check and change a shared location popup name
+<a id="source-popup-names-draft"></a>
+
+The little name that appears when you enter an area is not necessarily the map’s internal name or its region ID. This tool separates the display label from the shared native identities for a reviewed source project that supports the map-specific popup lookup.
+
+1. Attach your reviewed source project under Engine & source. Open Tools, then Location popup names. If it is not available, the exact native popup implementation or font has not been recognised.
+2. Search by the area’s display name, map name or section ID. Choose a shared popup group. Open its linked map list to see which maps use that label and whether the name popup is switched on for each map.
+3. Type the new label. Studio shows its native font width and character count. Keep the name within 80 native pixels and 20 characters, using supported plain characters. Different shared groups must retain distinct names.
+4. Tap Queue popup name. This changes the shared label for its linked maps, not the map IDs or the region section. Undo, redo, discard or remove a queued name edit as needed.
+5. Use Review & build, check the source change report and export the source ZIP. Rebuild and enter the area by walking across its boundary. Check a second linked map, and reimport the edited source to see the new name.
+
+> The reviewed Yellow source has 54 distinct labels across 238 registered native maps, 161 with popups enabled. These are the previously aliased display labels, not an editor for every map or for the region-map enum. Native popup labels and the boundary repeat guard were verified in C18; renamed labels are source candidates until you have playtested them.
+>
+> Changing this name does not change the map ID, region ID, met location, Pokédex, Fly or save format. Maps sharing the original label remain linked. Unknown map identities, conflicting edits or font/profile changes are refused rather than guessed.
 
 # Part 3. Make it a game
 
