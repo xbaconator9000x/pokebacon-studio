@@ -305,6 +305,7 @@ function drawMapContent(c,map,vis=null,assessment=false,origin={x:0,y:0}) {
   if(!vis||vis.overhead)drawTileLayer(c,map,'overhead',origin);if(!vis||vis.objects)drawNativeOverlays(c,map);c.restore();
 }
 const markerColors={note:'#f2b35c',npc:'#b9a6f0',encounter:'#ff958c',sign:'#8ab4ff',event:'#c8f169'};
+function drawSelectedEventRange(c,map){if(selection?.kind!=='marker'||world?.state.play||sceneUI?.state.test)return;const n=map.markers.find(e=>e.id===selection.id),move=n?.rom?.eventMovement||n?.sourceEvent?.semantic?.movement;if(move?.kind!=='wander'||!move.range)return;const rx=move.range.x,ry=move.range.y;if(![rx,ry].every(v=>Number.isInteger(v)&&v>=0&&v<=15))return;c.save();for(let y=Math.max(0,n.y-ry);y<=Math.min(map.height-1,n.y+ry);y++)for(let x=Math.max(0,n.x-rx);x<=Math.min(map.width-1,n.x+rx);x++){c.fillStyle=movementAt(map,x,y,{ignoreFieldObjects:true}).collision?'#d4484860':'#ffe06360';c.fillRect(x*TILE,y*TILE,TILE,TILE);}c.restore();}
 function markerArtwork(n){return n.npc?.assetId||n.sourceEvent?.previewAssetId||n.rom?.eventPreview?.assetId||n.rom?.npcAppearance?.assetId;}
 function drawPins(c,map,scale=1,numbered=true) {
   for(const l of project.links){for(const [which,reverse]of[['from',false],['to',true]]){const end=gesture?.kind==='moveLink'&&gesture.linkId===l.id&&gesture.end===which&&gesture.linkCandidate?gesture.linkCandidate:l[which];if(end.mapId===map.id)drawPin(c,(end.x+.5)*TILE,(end.y+.5)*TILE,{label:linkPinLabel(l,which),colour:'#6ee7d0',selected:selection?.kind==='link'&&selection.id===l.id,size:7/Math.min(1,scale)});}}
@@ -411,7 +412,7 @@ function draw() {
     const map=m(),mw=map.width*TILE,mh=map.height*TILE;
     drawLinkedMaps(map,w,h);
     ctx.shadowColor='#273c282a';ctx.shadowBlur=22/Math.max(cam.scale,.5);ctx.shadowOffsetY=4;ctx.fillStyle=map.background;ctx.fillRect(0,0,mw,mh);ctx.shadowColor='transparent';
-    drawMapContent(ctx,map,visible);for(const n of map.markers)if((!pins||world?.state.play||sceneUI?.state.test)&&markerArtwork(n)&&n.runtime?.enabled!==false){const position=world?.state.play?.actorPositions?.get(n.id)||sceneUI?.state.test?.actorPositions?.get(n.id)||n,im=imageNow(markerArtwork(n));if(im&&!position.hidden)ctx.drawImage(im,(position.x+.5)*TILE-im.width/2,(position.y+1)*TILE-im.height,im.width,im.height);}
+    drawMapContent(ctx,map,visible);drawSelectedEventRange(ctx,map);for(const n of map.markers)if((!pins||world?.state.play||sceneUI?.state.test)&&markerArtwork(n)&&n.runtime?.enabled!==false){const position=world?.state.play?.actorPositions?.get(n.id)||sceneUI?.state.test?.actorPositions?.get(n.id)||n,im=imageNow(markerArtwork(n));if(im&&!position.hidden)ctx.drawImage(im,(position.x+.5)*TILE-im.width/2,(position.y+1)*TILE-im.height,im.width,im.height);}
     drawWeatherPreview(ctx,map,{x:-cam.x/cam.scale,y:-cam.y/cam.scale,w:w/cam.scale,h:h/cam.scale});
     if(grid&&cam.scale>=.65){ctx.beginPath();for(let x=0;x<=map.width;x++){ctx.moveTo(x*TILE,0);ctx.lineTo(x*TILE,mh);}for(let y=0;y<=map.height;y++){ctx.moveTo(0,y*TILE);ctx.lineTo(mw,y*TILE);}ctx.lineWidth=.7/cam.scale;ctx.strokeStyle='#193b2530';ctx.stroke();}
     ctx.lineWidth=1/cam.scale;ctx.strokeStyle='#72905a';ctx.strokeRect(0,0,mw,mh);
