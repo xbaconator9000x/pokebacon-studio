@@ -28,6 +28,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Check and change a shared location popup name](#source-popup-names-draft)
   - [Build a normal-mode gym leader or rival team](#source-trainer-team-draft)
   - [Make a linked cave and set its wild encounters](#source-linked-cave-draft)
+  - [Place a new trainer and set up an optional double battle](#source-trainer-placement-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -823,6 +824,38 @@ _Capture: Studio v4.83.2 · unreleased R212 linked cave, actual hosted mobile sy
 > This draft only recognises the exact reviewed hybrid source/compiler and registry allocation. It supports one append from that source profile. A subsequent registry or engine change requires review; it will not guess new IDs or add unsupported warps. The native writer does not touch shared tileset attributes, existing wild tables, ordinary save format or existing maps other than the selected entrance cell and new warp.
 >
 > Fixed native encounter weights remain intact. It is not an arbitrary encounter-weight patch or a universal new-map tool. The full C22b native example was verified with both wild Alolan forms, both reciprocal warp directions and ordinary magnetic evolution of Magneton and Nosepass; using Rare Candy outside the magnetic location did not evolve them.
+
+## Place a new trainer and set up an optional double battle
+<a id="source-trainer-placement-draft"></a>
+
+Sometimes you want a new trainer rather than changing an existing one. This reviewed source tool creates their native party, map event and battle script together. It does not reuse another trainer’s defeat flag.
+
+**Why it works this way.** A trainer is not just a sprite on the map. Their placement, dialogue, roster and unique defeat flag all need to agree. Using the native trainers also lets the game decide whether two trainers can battle you together, rather than trapping a player with just one Pokémon.
+
+1. Attach the reviewed source from Engine & source, then open Tools and Place a trainer. Export and reattach any existing roster or overlapping map changes first.
+2. Choose the map. Tap a tile on the walkability grid or enter its X and Y coordinates. Blue is the selected tile, orange is an existing or queued event, and dark means blocked ground or a different elevation. Keep NPCs out of doorways and mandatory paths.
+3. Choose a trainer class and name. Choose their facing direction, then how many tiles they can see. Zero means talk to battle; one or more lets them spot a passing player. Studio checks their position and approach tiles.
+4. Add one to six Pokémon, choose the species and set each level. New teams use their native level-up moves, with zero trainer-party IVs and no held item. This editor is for normal mode.
+5. Write the challenge, defeat and post-battle dialogue. Studio fits supported text to the native dialogue box. Tap Queue trainer placement. Repeat for other trainers as needed.
+6. To make an optional two-trainer encounter, place two singles trainers facing one another across an unoccupied walkable tile, for example X=3 and X=5 on the same row with one-tile sight. Walking between them can start a double battle if the party has two usable Pokémon. Approaching individually still works. A one-Pokémon party should receive ordinary singles battles instead.
+7. Open Review & build to inspect the new trainer constants, party files, map and scripts. Export source, rebuild and test the actual location, both approaches, a two-member and one-member party, the win and post-battle dialogue. Reimport the new source before further overlapping edits.
+
+### Screenshots and examples
+
+![Choose tile, team and battle dialogue](../../dist/manual-img/qol-r213-trainer-team.png)
+*The selected tile is blue. The synthetic trainer has a level 12 Practicefox, with challenge, defeat and post-battle dialogue entered.*
+
+_Capture: Studio v4.83.2 · unreleased R213 trainer placement, actual hosted mobile synthetic exercise (bb93094)_
+
+![Review the queued placements](../../dist/manual-img/qol-r213-trainer-queued.png)
+*Two new trainers at (3,4) and (5,4) are queued independently with one Pokémon each. They are facing the shared approach tile. Open Review & build and export source before native playtesting.*
+
+_Capture: Studio v4.83.2 · unreleased R213 trainer placement, actual hosted mobile synthetic exercise (bb93094)_
+
+
+> This is a limited reviewed source profile, with six reserved native trainer slots before any additions. Existing trainers, save layout and hard mode are not changed. The Gambler option uses the native Gamer class and stock graphics.
+>
+> The source export only queues the supported changes. Native gameplay must still be tested. If a map has shared events, unsupported elevation, no legal approach or no free reserved slot, the tool refuses the placement.
 
 # Part 3. Make it a game
 
