@@ -179,6 +179,7 @@ jobs:
         run: |
           export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
           node scripts/test-source-side-mouth-mobile.mjs
+          node scripts/test-source-paired-threshold-mobile.mjs
       - name: Actual mobile linked maps and berry strip brush
         if: ${{ !cancelled() }}
         timeout-minutes: 3
