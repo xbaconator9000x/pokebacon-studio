@@ -35,22 +35,31 @@ export function listStyles(reader,type){
 }
 
 // Pure learner. maps: [{width,height,words:Uint16Array|number[],warps:[{x,y}]}], attrs: metatile attribute array.
-export function learnStyle(maps,attrs=[],{engine='frlg'}={}){
- const walls=new Map(),edges=new Map(),floors=new Map(),solid=new Map(),words=new Map(),warps=new Map(),water=new Map(),rocks=new Map(),behaviorMask=engine==='frlg'?511:255;
- const isWater=id=>(attrs[id]&behaviorMask)===16;
+export function learnStyle(maps,attrs=[],{engine='frlg',strictCave=false}={}){
+ const walls=new Map(),edges=new Map(),floors=new Map(),solid=new Map(),words=new Map(),warps=new Map(),water=new Map(),rocks=new Map(),directionalWarps=new Map(),directionalWords=new Map(),walkWords=new Map(),wallWords=new Map(),collisionKinds=new Map(),behaviorMask=engine==='frlg'?511:255;
+ const isWater=id=>(attrs[id]&behaviorMask)===16,behavior=id=>attrs[id]&behaviorMask;
+ // Both reviewed Gen III attribute engines use these four directional exits.
+ // Learn them only from declared donor map warps, not guessed tile IDs.
+ const sideFor=new Map([[0x62,'east'],[0x63,'west'],[0x64,'north'],[0x65,'south']]);
+ const neutral=id=>Number.isInteger(attrs[id])&&[0,8,0x0b].includes(behavior(id));
  for(const m of maps){
   const{width:W,height:H,words:w}=m,open=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&!blocked(w[y*W+x]);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-   const word=w[y*W+x],id=word&1023;let mask=0;for(const[dx,dy,bit]of BITS)if(open(x+dx,y+dy))mask|=bit;bump(words,id,word);
+   const word=w[y*W+x],id=word&1023;let mask=0;for(const[dx,dy,bit]of BITS)if(open(x+dx,y+dy))mask|=bit;bump(words,id,word);if(strictCave)collisionKinds.set(id,(collisionKinds.get(id)||0)|(blocked(word)?2:1));
+   // Stair and warp aprons often use neutral art. Do not recycle them as
+   // decorative cave floor/edge pieces; they need their original event.
+   if(strictCave&&(!neutral(id)||(m.warps||[]).some(p=>Math.abs(p.x-x)<=2&&Math.abs(p.y-y)<=2)))continue;
+   if(strictCave)bump(blocked(word)?wallWords:walkWords,id,word);
    if(blocked(word)){bump(walls,mask,id);if(mask===0)bump(solid,0,id);if(mask===255)bump(rocks,0,id);}
    else{if(isWater(id))bump(water,0,id);else bump(floors,0,id);let bm=0;for(const[dx,dy,bit]of BITS){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<W&&ny<H&&blocked(w[ny*W+nx]))bm|=bit;}if(bm)bump(edges,bm,id);}
   }
-  for(const p of m.warps||[]){if(p.x>=0&&p.y>=0&&p.x<W&&p.y<H){const word=w[p.y*W+p.x];if(!blocked(word))bump(warps,0,word&1023);}}
+  for(const p of m.warps||[]){if(p.x>=0&&p.y>=0&&p.x<W&&p.y<H){const word=w[p.y*W+p.x],id=word&1023,side=sideFor.get(behavior(id));if(!blocked(word)){bump(warps,0,id);if(strictCave&&Number.isInteger(attrs[id])&&side){bump(directionalWarps,side,id);bump(directionalWords,id,word);}}}}
  }
- const floor=top(floors.get(0)),dominant=id=>top(words.get(id));
- const style={floor,floorWord:floor==null?null:dominant(floor),wallMasks:new Map(),edgeMasks:new Map(),solid:top(solid.get(0)),rock:top(rocks.get(0)),water:top(water.get(0)),warp:null,wordFor:id=>dominant(id),attrs};
+ const floor=top(floors.get(0),id=>!strictCave||collisionKinds.get(id)===1),dominant=id=>top(words.get(id));
+ const style={floor,floorWord:floor==null?null:(strictCave?top(walkWords.get(floor)):dominant(floor)),wallMasks:new Map(),edgeMasks:new Map(),solid:top(solid.get(0)),rock:top(rocks.get(0)),water:top(water.get(0)),warp:null,exitBySide:new Map(),strictCave,exitWord:id=>top(directionalWords.get(id)),walkWord:id=>top(walkWords.get(id)),wallWord:id=>top(wallWords.get(id)),wordFor:id=>dominant(id),attrs};
+ for(const[side,m]of directionalWarps)style.exitBySide.set(side,top(m));
  for(const[mask,m]of walls)style.wallMasks.set(mask,top(m));
- for(const[mask,m]of edges)style.edgeMasks.set(mask,top(m,id=>id!==floor));
+ for(const[mask,m]of edges)style.edgeMasks.set(mask,top(m,id=>id!==floor&&(!strictCave||collisionKinds.get(id)===1&&m.get(id)>=2&&behavior(id)===behavior(floor))));
  const warpId=top(warps.get(0),id=>id!==floor);style.warp=warpId;
  if(style.solid==null)style.solid=style.wallMasks.get(0)??top(walls.get(0))??null;
  return style;
@@ -108,6 +117,7 @@ function orient(plan,side){
 // Turn a plan into metatile ids and movement rules. words[] hold the full block word.
 export function paintPlan(plan,style){
  if(style.floor==null)throw Error('This tileset has no walkable floor to copy. Choose another style.');
+ if(style.strictCave&&!style.wallMasks.size)throw Error('This cave style has no reviewed solid wall to copy. Choose another style.');
  const{grid:g,width:W,height:H}=plan,ids=new Array(W*H),words=new Array(W*H),openAt=(x,y)=>x>=0&&y>=0&&x<W&&y<H&&g[y][x]!=='x'&&g[y][x]!=='r';
  const floorWord=style.floorWord??style.floor,elevation=(floorWord>>>12)&15;
  let walls=0;
@@ -116,10 +126,15 @@ export function paintPlan(plan,style){
   if(cell==='x'||cell==='r'){
    let mask=0;for(const[dx,dy,bit]of BITS)if(openAt(x+dx,y+dy))mask|=bit;
    if(cell==='r'&&style.rock!=null){id=style.rock;}else id=wallTile(style,cell==='r'?255:mask)??style.floor;
-   word=style.wordFor(id)??((elevation<<12)|(1<<10)|id);if(!blocked(word))word=(word&~(3<<10))|(1<<10);word=(word&~1023)|id;walls++;
+   word=(style.strictCave?style.wallWord(id):style.wordFor(id))??((elevation<<12)|(1<<10)|id);if(!blocked(word))word=(word&~(3<<10))|(1<<10);word=(word&~1023)|id;walls++;
   }else if(cell==='w'){id=style.water??style.floor;word=style.wordFor(id)??((elevation<<12)|id);}
-  else if(cell==='e'){id=style.warp??style.floor;word=style.wordFor(id)??((elevation<<12)|id);}
-  else{let bm=0;for(const[dx,dy,bit]of BITS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H||g[ny][nx]==='x'||g[ny][nx]==='r')bm|=bit;}const edge=bm?style.edgeMasks.get(bm):null;id=edge!=null?edge:style.floor;word=style.wordFor(id)??word;}
+  else if(cell==='e'){
+   const exit=plan.exits.find(e=>e.x===x&&e.y===y);
+   if(style.strictCave){id=style.exitBySide.get(exit?.side);if(id==null)throw Error('This cave style has no reviewed '+(exit?.side||'selected')+' arrow exit. Pick a supported side or another style.');}
+   else id=style.warp??style.floor;
+   word=(style.strictCave?style.exitWord(id):style.wordFor(id))??((elevation<<12)|id);
+  }
+  else{let bm=0;for(const[dx,dy,bit]of BITS){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=H||g[ny][nx]==='x'||g[ny][nx]==='r')bm|=bit;}const edge=bm?style.edgeMasks.get(bm):null;id=edge!=null?edge:style.floor;word=(style.strictCave?style.walkWord(id):style.wordFor(id))??word;}
   ids[i]=id;words[i]=word;
  }
  return{ids,words,walls};
@@ -127,10 +142,10 @@ export function paintPlan(plan,style){
 
 function ruleFor(word,attr,engine){return{mode:blocked(word)?'block':(attr&(engine==='frlg'?511:255))===16?'water':'walk',collision:word>>>10&3,elevation:word>>>12&15,behavior:attr&(engine==='frlg'?511:255),layerType:engine==='frlg'?(attr>>>29)&3:(attr>>>12)&15};}
 
-export function readStyle(reader,style){
+export function readStyle(reader,style,{strictCave=false}={}){
  const maps=style.maps.slice(0,60).map(m=>({width:m.layout.width,height:m.layout.height,words:reader.blocks(m),warps:(()=>{try{return reader.events(m).warps||[];}catch{return[];}})()}));
  const donor=style.maps[0],attrs=reader.atlas(donor).attrs,engine=reader.profile(donor).attributeEngine||reader.engine;
- const learned=learnStyle(maps,attrs,{engine});learned.engine=engine;learned.donor=donor;return learned;
+ const learned=learnStyle(maps,attrs,{engine,strictCave});learned.engine=engine;learned.donor=donor;return learned;
 }
 
 // Build the project map. Needs the open ROM reader, its source id and an image encoder.
@@ -141,7 +156,7 @@ export async function generateNativeMap(project,reader,sourceId,{typeId='cave',r
  if(project.maps.length>=300)throw Error('This project has 300 maps. Start another project first.');
  if(project.maps.reduce((n,m)=>n+m.width*m.height,0)+width*height>400000)throw Error('This map would exceed the project tile limit.');
  const{styles}=listStyles(reader,type.romType),chosen=styles.find(s=>s.key===styleKey)||styles[0];if(!chosen)throw Error('This ROM has no maps to copy tiles from.');
- const style=readStyle(reader,chosen),plan=planLayout(rec,width,height,{seed,rocks,side,boulders:type.boulders?Math.max(0,Math.min(boulders,6)):0}),painted=paintPlan(plan,style);
+ const style=readStyle(reader,chosen,{strictCave:typeId==='cave'}),plan=planLayout(rec,width,height,{seed,rocks,side,boulders:type.boulders?Math.max(0,Math.min(boulders,6)):0}),painted=paintPlan(plan,style);
  const loaded=await importRomMaps(newProject(),reader,[chosen.maps[0].key],{sourceId,asNew:true,includeEvents:false,includeStory:false,encodeAtlas}),donor=loaded.project.maps[0],layerIds=donor.rom.layerAtlasIds;
  const map=newMap(name||type.label+' '+(project.maps.length+1),width,height);map.background='#000000';map.world={x:project.maps.length%4*280,y:Math.floor(project.maps.length/4)*240};
  const rom=structuredClone(donor.rom);for(const k of['key','originalBlocks'])delete rom[k];delete rom.sourceCells;
