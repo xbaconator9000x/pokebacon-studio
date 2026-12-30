@@ -914,10 +914,28 @@ You do not have to delete and recreate a cave to adjust its wild Pokémon. Once 
 
 **Why it works this way.** The game uses the original twelve fixed slot percentages, separately from the encounter rate. Studio checks the cave ID, map/layout registry, native scripts, land floor and all earlier encounter rows before changing anything.
 
+
+### Open the installed cave table and edit its slots
+
 1. After building a linked cave with land encounters, export and reattach the source ZIP. Open Engine & source, then Source maps and choose your cave. Tap Open this map’s wild encounters. You can also find the cave under Wild encounters.
 2. Check the installed rate and each slot’s original weight. Search for a Pokémon by its readable name, then set the minimum and maximum levels. Level 0, reversed ranges and unrecognised species are refused.
+
+![Change the native rate and first slot level](../../dist/manual-img/qol-r215-existing-cave-land.png)
+*The actual synthetic practice table is open from an already-authored cave. The rate is 8 and first slot maximum level 9, with original weight still 20%. The practice fixture has no Pokémon artwork.*
+
+_Capture: Studio v4.83.2 · unreleased R215 reattached cave encounters, actual hosted mobile synthetic exercise (79082f6)_
+
+
+### Queue, export and confirm the reattached source
+
 3. Tap Queue land table. If you want to change the overall encounter frequency, change the native encounter rate without altering the fixed slot percentages. Undo, redo or remove the queued change as needed.
 4. Open Review & build, export and reattach. Check that the same cave shows the updated rate and slots, then rebuild to test actual encounters. The existing layout, ordinary script and other encounter tables are unchanged.
+
+![Confirm installed values after a second source reattachment](../../dist/manual-img/qol-r215-existing-cave-confirmed.png)
+*After exporting and attaching the updated ZIP, rate 8 and max level 9 are still present. The earlier native map entries remain unchanged.*
+
+_Capture: Studio v4.83.2 · unreleased R215 reattached cave encounters, actual hosted mobile synthetic exercise (79082f6)_
+
 
 > This is a reviewed hybrid-cave table binding, not general editing of every hybrid route or arbitrary encounter weights. It recognises one exact appended cave and refuses a changed native registry or earlier table. If the engine/source profile changes, Studio will need another review.
 >

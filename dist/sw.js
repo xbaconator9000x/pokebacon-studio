@@ -162,3 +162,5 @@ CORE.push('./source-hybrid-cave.js','./source-hybrid-cave-wild.js','./manual-img
 
 CORE.push('./source-trainer-placement.js','./source-trainer-placement-ui.js','./manual-img/qol-r213-trainer-team.png','./manual-img/qol-r213-trainer-queued.png');
 CORE.push('./source-reviewed-hidden-items.js','./source-reviewed-hidden-items-ui.js','./manual-img/qol-r214-hidden-item-form.png','./manual-img/qol-r214-hidden-item-queue.png','./manual-img/qol-r214-hidden-item-installed.png');
+
+CORE.push('./manual-img/qol-r215-existing-cave-land.png','./manual-img/qol-r215-existing-cave-confirmed.png');
