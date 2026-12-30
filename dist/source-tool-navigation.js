@@ -25,6 +25,7 @@ const GROUPS=[
   ['sourcePairedBattle','Scripted pair battle','Create a reviewed two-actor native trainer encounter'],
   ['sourceYellowParcel','Viridian parcel & Pokégear','Author the native Elm parcel handoff, phone and departure'],
   ['sourceNeighbour','Neighbour house','Add an independent house for the unchosen Kanto hero'],
+  ['sourceTrainerPlacement','Place a trainer','Create a new native trainer, party and event in a reviewed free slot'],
   ['sourceTrainerTeams','Trainer teams','Review and edit normal-mode gym and conditional rival teams'],
   ['sourceWild','Encounters','Choose map, method, species, levels and percentages'],
   ['sourcePalettes','Tileset palettes','Edit or import source tileset colors'],
