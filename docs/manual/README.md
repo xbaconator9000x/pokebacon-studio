@@ -840,6 +840,19 @@ Sometimes you want a new trainer rather than changing an existing one. This revi
 6. To make an optional two-trainer encounter, place two singles trainers facing one another across an unoccupied walkable tile, for example X=3 and X=5 on the same row with one-tile sight. Walking between them can start a double battle if the party has two usable Pokémon. Approaching individually still works. A one-Pokémon party should receive ordinary singles battles instead.
 7. Open Review & build to inspect the new trainer constants, party files, map and scripts. Export source, rebuild and test the actual location, both approaches, a two-member and one-member party, the win and post-battle dialogue. Reimport the new source before further overlapping edits.
 
+### Screenshots and examples
+
+![Choose tile, team and battle dialogue](../../dist/manual-img/qol-r213-trainer-team.png)
+*The selected tile is blue. The synthetic trainer has a level 12 Practicefox, with challenge, defeat and post-battle dialogue entered.*
+
+_Capture: Studio v4.83.2 · unreleased R213 trainer placement, actual hosted mobile synthetic exercise (bb93094)_
+
+![Review the queued placements](../../dist/manual-img/qol-r213-trainer-queued.png)
+*Two new trainers at (3,4) and (5,4) are queued independently with one Pokémon each. They are facing the shared approach tile. Open Review & build and export source before native playtesting.*
+
+_Capture: Studio v4.83.2 · unreleased R213 trainer placement, actual hosted mobile synthetic exercise (bb93094)_
+
+
 > This is a limited reviewed source profile, with six reserved native trainer slots before any additions. Existing trainers, save layout and hard mode are not changed. The Gambler option uses the native Gamer class and stock graphics.
 >
 > The source export only queues the supported changes. Native gameplay must still be tested. If a map has shared events, unsupported elevation, no legal approach or no free reserved slot, the tool refuses the placement.
