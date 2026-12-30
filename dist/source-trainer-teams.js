@@ -57,7 +57,9 @@ function catalog(source,header,f,profile){
   const ids=new Set([...text.matchAll(new RegExp('^(?:[ \\t]*#define[ \\t]+|[ \\t]+)('+kind+'_[A-Z0-9_]+)(?:[ \\t]+(?:=|[^\\n])|,)', 'gm'))].map(m=>m[1]));
   for(const id of map.keys())if(!ids.has(id))map.delete(id);
  }
- return {species,moves,items};
+ const aliases=new Map([...read(f,'include/constants/moves.h').matchAll(/^[ \t]*(MOVE_[A-Z0-9_]+)[ \t]*=[ \t]*(MOVE_[A-Z0-9_]+),/gm)].map(m=>[m[1],m[2]])),moveCanonical=new Map();
+ for(const id of moves.keys()){let n=id,seen=new Set();while(aliases.has(n)&&!seen.has(n)){seen.add(n);n=aliases.get(n);}moveCanonical.set(id,n);}
+ return {species,moves,items,moveCanonical};
 }
 function supportedFiles(f,engine,profile){return engine==='pokeemerald'&&f instanceof Map&&Object.entries(profile.files).every(([p,h])=>hash(f.get(p))===h)&&f.has(PARTY)&&f.has(HEADER);}
 function inspect(f,engine,profile){
@@ -86,7 +88,7 @@ function memberSource(m,cat,old){
  const keep=(key,id,lookup)=>old&&old.member[key]===id?old.raw[key]:nameFor(lookup,id);
  return keep('species',m.species,cat.species)+(m.item?' @ '+keep('item',m.item,cat.items):'')+'\nLevel: '+m.level+'\nIVs: '+stats(m.ivs)+m.moves.map((v,i)=>'\n- '+(old&&old.member.moves[i]===v?old.raw.moves[i]:nameFor(cat.moves,v))).join('');
 }
-function legal(team,cat){return validTeam(team)&&team.every(m=>cat.species.has(m.species)&&(!m.item||cat.items.has(m.item))&&m.moves.every(x=>cat.moves.has(x)));}
+function legal(team,cat){return validTeam(team)&&team.every(m=>cat.species.has(m.species)&&(!m.item||cat.items.has(m.item))&&m.moves.every(x=>cat.moves.has(x))&&new Set(m.moves.map(x=>cat.moveCanonical.get(x)||x)).size===m.moves.length);}
 export function trainerTeamTools(profile){
  function supported(f,engine){return supportedFiles(f,engine,profile);}
  function view(f,engine){const p=inspect(f,engine,profile);return p?{groups:p.groups.map(publicGroup),unsupported:p.unsupported,catalog:p.catalog,partyDigest:p.partyDigest,headerDigest:p.headerDigest}:null;}

@@ -2392,8 +2392,8 @@
     "dist/source-popup-names-ui.js": "b9caec7972a5fbc0f439710d084beddf5a117d2d6ae2f6857dbe33670384028b",
     "dist/manual-img/qol-r210-popup-names.png": "9b9b0529fb3bd8be15782b01cba074524e67e7c01c607aa232326591c3b219e9",
     "dist/manual-img/qol-r210-popup-owners.png": "a93526fb64f348643b9b3a762625db4ef0a9c817c30266d6816a2de2d5874e07",
-    "dist/source-trainer-teams.js": "a24444e03bd5bcb09e099b43ac121487ed32a37ba3344b8ebfd528d8f73f1090",
-    "dist/source-trainer-teams-ui.js": "c786ffe7dddfd1654cfc46d52c15c9baa2d0afdc1dcd6fbc1f9aa1d17c238e3a"
+    "dist/source-trainer-teams.js": "20bcbfb3a7bdcf1b91620a13ef75fdea876da65d4c18e75bc26e29a35b27ccc4",
+    "dist/source-trainer-teams-ui.js": "efe8cf3c5282f389fa9e06c18393775b0712b6f7ff3cd3314dc671d3a21ca00e"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
