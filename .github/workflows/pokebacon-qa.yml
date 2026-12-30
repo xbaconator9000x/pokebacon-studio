@@ -58,7 +58,9 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund jsdom@26 fake-indexeddb esbuild @napi-rs/canvas playwright@1.51.1
+      - name: Install independent mobile QA runtime
+        if: ${{ !cancelled() }}
+        run: npm install --prefix "$RUNNER_TEMP/qa" --no-audit --no-fund jsdom@26 fake-indexeddb esbuild @napi-rs/canvas playwright@1.51.1
       - name: Test actual mobile browser workflows
         env:
           MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
@@ -168,6 +170,15 @@ jobs:
         run: |
           export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
           node scripts/test-source-reviewed-hidden-items-mobile.mjs
+      - name: Actual mobile reviewed west cave mouth
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        env:
+          MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
+          MAP_STUDIO_SCREENSHOTS: ${{ runner.temp }}/pokebacon-mobile-screens
+        run: |
+          export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          node scripts/test-source-side-mouth-mobile.mjs
       - name: Actual mobile linked maps and berry strip brush
         if: ${{ !cancelled() }}
         timeout-minutes: 3

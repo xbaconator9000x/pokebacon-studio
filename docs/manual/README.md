@@ -31,6 +31,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Place a new trainer and set up an optional double battle](#source-trainer-placement-draft)
   - [Add a hidden item or a daily collectible rock](#source-hidden-items-draft)
   - [Change encounters in a cave you have already built](#source-reattached-cave-land-draft)
+  - [Move a linked cave to a sideways entrance](#source-west-mouth-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -940,6 +941,51 @@ _Capture: Studio v4.83.2 · unreleased R215 reattached cave encounters, actual h
 > This is a reviewed hybrid-cave table binding, not general editing of every hybrid route or arbitrary encounter weights. It recognises one exact appended cave and refuses a changed native registry or earlier table. If the engine/source profile changes, Studio will need another review.
 >
 > The verified private Yellow Rock Tunnel example changed one slot’s maximum level and rate 7 to 8 in a disposable export. All 645 earlier native rows remained unchanged. Those experimental values are an editor test, not a released change to that cave.
+
+## Move a linked cave to a sideways entrance
+<a id="source-west-mouth-draft"></a>
+
+Painting a hole is not enough to make a directional entrance. The reviewed west-mouth tool binds the existing native reciprocal warp pair together, uses the native west-arrow rule, and keeps the same native map and warp IDs.
+
+**Why it works this way.** A sideways door opens when the player presses left while standing on the threshold. Both endpoints arrive facing east. The tool reuses installed reviewed side-mouth art or safely appends a palette-indexed cliff opening and matching interior WEST arrow from the attached source, without overwriting existing native graphics or palette.
+
+
+### Select a real linked cave and its west wall
+
+1. Export and reattach ordinary map painting first. Choose the route that already has a reciprocal linked cave, using the reviewed Lavender Town and Rock Tunnel tile banks. In Engine & source, open Source maps and select the route.
+2. Open Reviewed west-facing cave entrance. Choose the linked native cave. Enter the route and cave target coordinates; you can pick the route cell from the map and tap the native cave overview under Pick cave cell visually. The intended target is a solid west-facing cliff or wall tile, with accessible native ground immediately to its east.
+
+![Pick the native west cave wall visually](../../dist/manual-img/qol-r216-west-mouth-picker.png)
+*The practice map uses independently generated flat-colour tiles. Tap the west wall to select coordinates without painting anything.*
+
+_Capture: Studio v4.83.2 · unreleased R216 reviewed west cave mouth, actual hosted mobile synthetic exercise (92f8597)_
+
+
+### Restore the old threshold, preview and queue both endpoints
+
+3. When moving an existing endpoint, choose a blocked restoration donor within two cells of the old entrance. This restores the old threshold rather than leaving a walkable doorway without a warp. The remaining authored map tiles and events are retained.
+4. For the original northern doorway in the reviewed west-cliff pattern, the optional southern notch repair may restore the exact two known cliff cells. It refuses any other pattern.
+5. Tap Preview both native endpoints. The yellow border highlights the exact selected cells and the old/new native art. Check the direction and destination coordinates. Queue the reviewed entrance, then use Undo/Redo or remove the queued change as needed.
+
+![Compare both actual source artwork endpoints](../../dist/manual-img/qol-r216-west-mouth-preview.png)
+*Yellow outlines mark the synthetic practice target. The reviewed route opening and cave floor arrow are shown before and after at native tile scale. Both native warp indices are kept.*
+
+_Capture: Studio v4.83.2 · unreleased R216 reviewed west cave mouth, actual hosted mobile synthetic exercise (92f8597)_
+
+
+### Export, reattach and test both directions in the native game
+
+6. Export the source, reattach and rebuild. Walk east of the new threshold, press left, and check the native arrival faces east. Walk back to the other threshold and press left to return. Leave/reload a route loaded in an older save before checking its new art.
+
+![Reuse the indexed art after an export and source reattachment](../../dist/manual-img/qol-r216-west-mouth-reattach.png)
+*This second practice relocation reuses the exact installed side-mouth graphics and changes only the two native map/layout files at each endpoint. The existing warp IDs remain the same.*
+
+_Capture: Studio v4.83.2 · unreleased R216 reviewed west cave mouth, actual hosted mobile synthetic exercise (92f8597)_
+
+
+> This reviewed profile handles an existing reciprocal linked cave and exact native WEST-arrow behavior only. It does not guess unreviewed east-facing graphics or a differing bank. It will refuse an occupied target, blocked east approach, wrong paired warp, missing original graphics or previously used append allocation.
+>
+> The initial append is derived only from the attached indexed source pixels. Reattaching a source that already contains the reviewed bank reuses the same two metatile IDs. Unchanged native palette and old tile bytes were checked against the native C25 cave; the generated deterministic PNG compiles to the same native 4bpp tile bytes.
 
 # Part 3. Make it a game
 

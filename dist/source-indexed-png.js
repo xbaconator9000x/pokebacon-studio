@@ -1,0 +1,10 @@
+// Deterministic palette-indexed PNG for a reviewed native tile-bank append.
+// Stored DEFLATE blocks avoid browser-specific compression output.
+import {crc32} from './zip.js';
+const append=(a,b)=>{const o=new Uint8Array(a.length+b.length);o.set(a);o.set(b,a.length);return o;};
+const bytes=(a)=>Uint8Array.from(a);
+function chunk(name,data){const out=new Uint8Array(data.length+12),v=new DataView(out.buffer);v.setUint32(0,data.length);out.set([...name].map(c=>c.charCodeAt(0)),4);out.set(data,8);v.setUint32(data.length+8,crc32(out.subarray(4,data.length+8)));return out;}
+function storedZlib(raw){const out=new Uint8Array(2+raw.length+Math.ceil(raw.length/65535)*5+4),v=new DataView(out.buffer);out.set([0x78,0x01]);let i=0,o=2,a=1,b=0;
+ for(;i<raw.length;){const n=Math.min(65535,raw.length-i);out[o++]=i+n===raw.length?1:0;v.setUint16(o,n,true);v.setUint16(o+2,n^0xffff,true);o+=4;out.set(raw.subarray(i,i+n),o);for(let j=i;j<i+n;j++){a=(a+raw[j])%65521;b=(b+a)%65521;}i+=n;o+=n;}
+ v.setUint32(o,b*65536+a);return out;}
+export function indexed4Stored(pixels,width,height,palette){if(!(pixels instanceof Uint8Array)||!Number.isInteger(width)||!Number.isInteger(height)||width<8||width>1024||height<8||height>2048||width%8||height%8||pixels.length!==width*height||!Array.isArray(palette)||palette.length!==16||palette.some(c=>typeof c!=='string'||!/^#[0-9a-f]{6}$/i.test(c))||pixels.some(p=>p>15))throw Error('Expected complete noninterlaced 4bpp native indexed pixels.');const stride=width/2,raw=new Uint8Array((stride+1)*height);for(let y=0;y<height;y++)for(let x=0;x<width;x+=2)raw[y*(stride+1)+1+x/2]=(pixels[y*width+x]<<4)|pixels[y*width+x+1];const head=new Uint8Array(13),h=new DataView(head.buffer);h.setUint32(0,width);h.setUint32(4,height);head.set([4,3,0,0,0],8);const plte=bytes(palette.flatMap(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))));return [bytes([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('PLTE',plte),chunk('IDAT',storedZlib(raw)),chunk('IEND',new Uint8Array())].reduce(append);}
