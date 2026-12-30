@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nativeScreenCompatibilityNotices,inspectNativeTitle,inspectNativeTitleSound} from '../dist/source-native-title.js';
+import {nativeScreenCompatibilityNotices,inspectNativeTitle,inspectNativeTitleSound,extractNativeTitleGraphics,nativeTitleFromFiles,renderNativeTitleBlock} from '../dist/source-native-title.js';
 import {inspectNativeIntro} from '../dist/source-native-intro.js';
 const enc=s=>new TextEncoder().encode(s);
 const files=new Map([
@@ -21,4 +21,18 @@ test('no notices for recognised controls, unrelated engines or missing custom bl
  assert.deepEqual(nativeScreenCompatibilityNotices(files,'pokeemerald',{opening:{},title:{},cry:{}}),[]);
  assert.deepEqual(nativeScreenCompatibilityNotices(files,'pokefirered',{}),[]);
  assert.deepEqual(nativeScreenCompatibilityNotices(new Map(),'pokeemerald',{}),[]);
+});
+
+test('read-only graphics export round trips even with an unrecognised runtime',async()=>{
+ const blank=n=>'00'.repeat(n);
+ const pack={version:2,label:'Test',portraitY:50,bg:blank(64),map:blank(2048),bgPal:blank(512),objPal:blank(32),frames:Array.from({length:3},()=>[2048,2048,256,256,256,256].map(blank))};
+ const title=renderNativeTitleBlock(pack).replace('static u16 sPBTitleTimer;','static u16 sPBTitleTimer;\n/* custom runtime */');
+ const source=enc(title);
+ const input=new Map([['src/title_screen.c',source]]);
+ const before=Array.from(source),entries=extractNativeTitleGraphics(input,'pokeemerald');
+ assert.equal(entries.size,23);
+ assert.deepEqual(nativeTitleFromFiles(entries,'Test'),pack);
+ assert.equal(inspectNativeTitle(input,'pokeemerald'),null);
+ assert.deepEqual(Array.from(source),before);
+ assert.equal(extractNativeTitleGraphics(files,'pokeemerald'),null);
 });
