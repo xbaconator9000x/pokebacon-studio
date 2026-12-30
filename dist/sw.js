@@ -166,5 +166,6 @@ CORE.push('./source-reviewed-hidden-items.js','./source-reviewed-hidden-items-ui
 CORE.push('./manual-img/qol-r215-existing-cave-land.png','./manual-img/qol-r215-existing-cave-confirmed.png');
 
 CORE.push('./source-indexed-png.js','./source-side-mouth-banks.js','./source-side-mouth.js','./source-side-mouth-ui.js');
+CORE.push('./source-paired-threshold-banks.js','./source-paired-threshold.js');
 
 CORE.push('./manual-img/qol-r216-west-mouth-picker.png','./manual-img/qol-r216-west-mouth-preview.png','./manual-img/qol-r216-west-mouth-reattach.png');
