@@ -747,14 +747,36 @@ The normal Kanto campaign uses its own native trainer IDs. Editing a gym leader�
 
 **Why it works this way.** It is important to edit the right trainer ID. A gym rematch or a different rival branch may have the same name, but it is not the same battle. The trainer source and generated header must agree before Studio allows an edit.
 
+
+### Choose the exact trainer and roster
+
 1. Open Engine & source and attach the reviewed source. Open Tools, then Trainer teams. You can also open a reviewed normal trainer team from its linked map event details.
 2. Choose Gym leaders from the role selector, then find the leader you want. Check the full trainer ID at the top. Early Kanto is separate from the later Heart & Soul trainer IDs. For rivals, choose the exact conditional branch, not just the visible rival name.
+
+![Find the exact trainer and edit the roster](../../dist/manual-img/qol-r211-gym-roster.png)
+*The practice gym leader has three queued party members. Select one of them, add/remove a member or move it up/down. The native trainer ID and normal-mode role are visible.*
+
+_Capture: Studio v4.83.2 · unreleased R211 normal trainer teams, actual hosted mobile synthetic exercise (3cff78f)_
+
+
+### Edit the selected Pokémon
+
 3. Tap a party member to edit it. Search the available species and choose a Pokémon. Set its level from 1–100. The existing member’s IVs are kept.
 4. Search held items and choose an item, or None. Held items are separate from the trainer’s bag items, which are not altered here.
 5. Search the move list and choose up to four different moves. Leaving all four empty uses the native level-up moves. Studio checks the native move IDs, but it does not determine whether a Pokémon can naturally learn that move.
+
+![Edit one member at a time](../../dist/manual-img/qol-r211-gym-member.png)
+*Search and choose the species and held item, set the level and select the moves. Scroll down to the remaining move slots and the IV summary.*
+
+_Capture: Studio v4.83.2 · unreleased R211 normal trainer teams, actual hosted mobile synthetic exercise (3cff78f)_
+
+
+### Assemble, queue, review and test
+
 6. Use Add Pokémon, Remove selected and Move up or Move down to set the roster and order. A team needs one to six Pokémon. New members start with zero IVs and no held item. Choose their species, level and moves before queuing.
 7. Tap Queue trainer team. An unqueued change can be discarded. Undo and redo are available, and Remove queued team edit restores the attached source’s team. If another change is already queued to the same trainer files, export it separately first.
 8. Open Review & build. Check the two expected changes to the party source and generated trainer header, then export the source project ZIP. Rebuild, play through the actual gym battle and confirm the team, moves and held effects. Reimport the new source to verify the saved roster.
+
 
 > The reviewed Yellow source includes eight early Kanto gym leader teams and twenty-one separate normal-mode rival branch records. Later rematches, hard mode, advanced party pools, unsupported source profiles, trainer scripts, trainer bag items and AI are outside this tool.
 >
