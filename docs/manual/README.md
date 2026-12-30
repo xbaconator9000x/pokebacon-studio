@@ -674,6 +674,14 @@ For a supported scripted capture and gift, you can choose how many of the starte
 4. Tap Queue starter IVs. Undo and redo are available. You can remove the queued edit without changing your source.
 5. Open Review & build. Check the source change report and export the source ZIP. Rebuild and start a fresh game to test the capture and gift.
 
+### Screenshots and examples
+
+![Starter IVs queued for the source project](../../dist/manual-img/qol-r208-starter-ivs.png)
+*Three guaranteed perfect IVs selected. Your original source rule remains unchanged until you export. This is the actual 412×915 practice interface.*
+
+_Capture: Studio v4.83.2 · unreleased R208 starter IV controls, actual hosted mobile synthetic exercise (2589d4e)_
+
+
 > This reviewed source profile concerns one specific scripted starter, not every starter in every game. Three perfect IVs were tested in the original native capture and gift, including both character choices. Other counts are source candidates until you have rebuilt and played through them.
 >
 > Existing saves are not changed. If another edit affects the same capture or gift files, export and review that edit separately.

@@ -150,4 +150,4 @@ CORE.push('./sparse-map-groups.js','./manual-img/qol-r207-sparse-rom-import.png'
 CORE.push('./source-metatile-layer-audit.js','./source-metatile-audit-ui.js','./manual-img/qol-r206-donor-audit.png');
 CORE.push('./manual-img/qol-r203-linked-map.png','./manual-img/qol-r203-toolbar-options.png','./manual-img/qol-r203-toolbar-rotated.png','./manual-img/qol-r203-event-card.png','./manual-img/qol-r203-berry-brush.png');
 
-CORE.push('./source-starter-ivs.js','./source-starter-ivs-ui.js');
+CORE.push('./source-starter-ivs.js','./source-starter-ivs-ui.js','./manual-img/qol-r208-starter-ivs.png');
