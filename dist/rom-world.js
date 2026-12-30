@@ -1,6 +1,6 @@
 /** Verified native map-group accessor; no guessed game-code/offset fallback. */
 export function discoverNewMapSupport(reader){
- if(reader.bankCount>=128)return null;
+ if(reader.bankCount>=128||reader.mapGroupProfile?.appendSafe===false)return null;
  const signature=[0,4,9,4,3,74,128,11,128,24,0,104,137,11,9,24,8,104,112,71],refs=[];
  for(let at=0;at<reader.size-4;at+=4)if(reader.ptr(at)===reader.mapTable)refs.push(at);
  // Classic add/ldr accessor and the register-indexed accessor used by newer

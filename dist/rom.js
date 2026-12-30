@@ -1,4 +1,5 @@
-import{reviewedObjectProfile,objectGraphic,reviewedEventSpecies,reviewedEventSprite,reviewedMovement}from'./reviewed-object-events.js';
+import{recoverSparseMapGroupTable}from'./sparse-map-groups.js';
+import{reviewedObjectProfile,objectGraphic,reviewedEventSpecies,reviewedEventSprite,reviewedOrdinaryEventSprite,reviewedCompactAttribute,reviewedMovement}from'./reviewed-object-events.js';
 import{storedTilesetCount}from'./tileset-storage.js';
 import{detectLayerEncoding,decodeLayerAttribute,encodeLayerAttribute,nativeLayerValue}from'./native-layer-encoding.js';
 /* Gen III map reader. Read-only: no ROM bytes are ever written.
@@ -118,6 +119,7 @@ export class GbaMaps {
     this.headers.set(o,h);return h;
   }
   async discover(progress=()=>{}){
+    this.objectEventProfile=await reviewedObjectProfile(this.bytes);
     progress('Finding map layouts…');
     for(let block=0;block<this.size;block+=0x100000){for(let o=block;o<Math.min(this.size-28,block+0x100000);o+=4){const w=this.u32(o);if(w>=1&&w<=512){const h=this.u32(o+4);if(h>=1&&h<=512)this.layoutAt(o);}}await pause();}
     if(!this.layouts.size)throw new Error('No supported Gen III map layouts were found. This ROM may use a different or expanded map format.');
@@ -128,14 +130,17 @@ export class GbaMaps {
     if(run.length>=3)runs.push({start,banks:run});
     const candidates=[];
     for(const candidate of runs){
+      const sparse=recoverSparseMapGroupTable(this,candidate);if(sparse)candidates.push(sparse);
       const banks=candidate.banks.slice(0,256),unique=[...new Set(banks)];if(unique.length<3||unique.length/banks.length<.8)continue;
       const boundaries=[...unique,candidate.start].sort((a,b)=>a-b),maps=[];let good=0;
       for(let b=0;b<banks.length;b++){const begin=banks[b],end=boundaries.find(v=>v>begin)??this.size;let count=0;for(let id=0;id<256&&begin+id*4<end;id++){const entry=this.u32(begin+id*4),h=this.headers.get(this.ptr(begin+id*4));if(!h){if([0,0xffffffff,0xf7f7f7f7].includes(entry))continue;break;}maps.push({...h,bank:b,index:id,key:`${b}.${id}`});count++;}if(count)good++;}
       if(maps.length>=10&&good/banks.length>.85)candidates.push({...candidate,banks,maps,score:maps.length+banks.length*5});
     }
-    candidates.sort((a,b)=>b.score-a.score);const chosen=candidates[0];
+    candidates.sort((a,b)=>b.score-a.score);const expected=this.objectEventProfile?.mapGroups,chosen=expected?candidates.find(c=>c.sparse&&c.start===expected.address&&c.banks.length===expected.count&&c.maps.length===expected.mapCount):candidates[0];
     if(!chosen)throw new Error('Map layouts were found, but their map table could not be identified safely. This hack may need a custom reader.');
     this.mapTable=chosen.start;this.bankCount=chosen.banks.length;this.maps=chosen.maps;
+    this.mapGroupProfile=chosen.sparse?{sparse:true,appendSafe:false,writeSafe:false,reviewed:!!expected,blankBanks:[...chosen.blank]}:null;
+    if(chosen.sparse)this.warnings.push(expected?'The complete reviewed sparse map table is available for preview and import. Native sparse-ROM export is not yet verified; edit its attached source.':'A sparse map table was recovered structurally. Native writes are disabled until this exact group profile is reviewed.');
     let fire=0,emerald=0;for(const map of this.maps.slice(0,150)){const t=map.layout.primary,a=this.ptr(t+16),b=this.ptr(t+20);if(b>=0&&(b&1)===0&&(a<0||(a&1)))fire++;if(a>=0&&(a&1)===0&&(b<0||(b&1)))emerald++;}
     // Prefer complete, independently sized attribute/metatile arrays over
     // callback alignment. Expanded FRLG engines may use even callback entries.
@@ -155,7 +160,7 @@ export class GbaMaps {
     if(counts.size){this.primaryCount=[...counts].sort((a,b)=>b[1]-a[1])[0][0];this.primaryPalettes=this.primaryCount===640?7:6;}
     this.layoutRecordSize=this.engine==='frlg'||this.maps.some(m=>{const t=this.tileset(m.layout.primary);return t.compressed&&this.u8(t.graphics)!==16;})?28:24;
     this.mixedAttributeLayouts=new Set();if(this.engine==='rse')for(const m of this.maps){const t=this.tileset(m.layout.primary),span=t.metatiles-t.attrs;if(this.u8(m.layout.address+24)===1&&[512*4,640*4].includes(span))this.mixedAttributeLayouts.add(m.layout.address);}if(this.mixedAttributeLayouts.size)this.layoutRecordSize=28;this.layoutBorderOffset=this.mixedAttributeLayouts.size?25:24;this.findMetatileFormat();this.findNames();if(this.engine==='rse')this.findRegionNames();for(const map of this.maps){map.label=this.names[map.section-this.nameOffset]||`Map ${map.key}`;map.name=`${map.label} · ${map.key}`;map.typeName=MAP_TYPES[map.type]||'Map';}
-    this.objectEventProfile=this.engine==='rse'?await reviewedObjectProfile(this.bytes):null;
+    if(this.engine!=='rse')this.objectEventProfile=null;
     if(!this.names.length)this.warnings.push('Map labels could not be decoded; maps are identified by their group and map numbers.');
     return this;
   }
@@ -210,23 +215,23 @@ export class GbaMaps {
   byKey(key){return this.maps.find(m=>m.key===key);}
   blocks(map){const a=new Uint16Array(map.layout.width*map.layout.height);for(let i=0;i<a.length;i++)a[i]=this.u16(map.layout.blocks+i*2);return a;}
   tileset(o,attributeSize=this.engine==='frlg'?4:2){const attrs=this.ptr(o+(this.engine==='frlg'?20:16)),metatiles=this.ptr(o+12),possible=attrs>metatiles?(attrs-metatiles)/this.metatileBytes:(metatiles-attrs)/attributeSize;return{address:o,compressed:!!(this.u8(o)&1),graphics:this.ptr(o+4),palettes:this.ptr(o+8),metatiles,attrs,count:storedTilesetCount(this,o,attributeSize,this.metatileBytes)??(Number.isInteger(possible)&&possible>0&&possible<=1024?possible:null)};}
-  graphics(t){if(this.gfxCache.has(t.address))return this.gfxCache.get(t.address);const expected=(this.u8(t.address+1)?1024-this.primaryCount:this.primaryCount)*32;let bytes=t.compressed?(this.valid(t.graphics,4)&&this.u32(t.graphics)===0?new Uint8Array(0):decompressGraphics(this.bytes,t.graphics)):this.bytes.slice(t.graphics,Math.min(this.size,t.graphics+expected));this.gfxCache.set(t.address,bytes);return bytes;}
-  profile(map){const attributeSize=this.engine==='frlg'||this.mixedAttributeLayouts?.has(map.layout.address)?4:2,t=this.tileset(map.layout.primary,attributeSize),length=this.graphics(t).length/32,graphicsCount=this.engine==='frlg'||t.count===640||length>512?640:512,primaryCount=[512,640].includes(t.count)?t.count:graphicsCount;return{primaryCount,graphicsCount,primaryPalettes:graphicsCount===640?7:6,attributeSize,attributeEngine:attributeSize===4?'frlg':'rse',metatileLayers:this.metatileLayers,metatileBytes:this.metatileBytes,mixedMetatileLayers:!!this.mixedMetatileLayers};}
+  graphics(t,primaryCount=this.primaryCount){const key=t.compressed?t.address:t.address+':'+primaryCount;if(this.gfxCache.has(key))return this.gfxCache.get(key);const expected=(this.u8(t.address+1)?1024-primaryCount:primaryCount)*32;let bytes=t.compressed?(this.valid(t.graphics,4)&&this.u32(t.graphics)===0?new Uint8Array(0):decompressGraphics(this.bytes,t.graphics)):this.bytes.slice(t.graphics,Math.min(this.size,t.graphics+expected));this.gfxCache.set(key,bytes);return bytes;}
+  profile(map){if(this.objectEventProfile?.mapGroups){const version=this.u8(map.layout.address+24);if(![0,1,2].includes(version))throw Error('Unreviewed native layout version.');const primaryCount=version===0?512:640,attributeSize=version===1?4:2;return{primaryCount,graphicsCount:primaryCount,primaryPalettes:version===0?6:7,attributeSize,attributeEngine:attributeSize===4?'frlg':'rse',metatileLayers:2,metatileBytes:16,mixedMetatileLayers:false,reviewedLayoutVersion:version};}const attributeSize=this.engine==='frlg'||this.mixedAttributeLayouts?.has(map.layout.address)?4:2,t=this.tileset(map.layout.primary,attributeSize),length=this.graphics(t).length/32,graphicsCount=this.engine==='frlg'||t.count===640||length>512?640:512,primaryCount=[512,640].includes(t.count)?t.count:graphicsCount;return{primaryCount,graphicsCount,primaryPalettes:graphicsCount===640?7:6,attributeSize,attributeEngine:attributeSize===4?'frlg':'rse',metatileLayers:this.metatileLayers,metatileBytes:this.metatileBytes,mixedMetatileLayers:!!this.mixedMetatileLayers};}
   layerEncoding(){if(!this._layerEncoding)this._layerEncoding=detectLayerEncoding(this);return this._layerEncoding;}
   encodeAttribute(attribute){return this.engine==='frlg'?encodeLayerAttribute(attribute,this.layerEncoding()):attribute;}
-  pairKey(map){return`${map.layout.primary.toString(16)}-${map.layout.secondary.toString(16)}`+(this.mixedAttributeLayouts?.has(map.layout.address)?'-attr32':'');}
+  pairKey(map){return`${map.layout.primary.toString(16)}-${map.layout.secondary.toString(16)}`+(this.objectEventProfile?.mapGroups?'-layout'+this.u8(map.layout.address+24):this.mixedAttributeLayouts?.has(map.layout.address)?'-attr32':'');}
   atlas(map){
     const key=this.pairKey(map);if(this.atlasCache.has(key))return this.atlasCache.get(key);
     const {primaryCount,graphicsCount,primaryPalettes,attributeSize}=this.profile(map);
-    const primary=this.tileset(map.layout.primary,attributeSize),secondary=this.tileset(map.layout.secondary,attributeSize),pg=this.graphics(primary),sg=this.graphics(secondary);
+    const compact=attributeSize===4&&this.objectEventProfile?.compactSecondary?.header===map.layout.secondary,primary=this.tileset(map.layout.primary,attributeSize),secondary=this.tileset(map.layout.secondary,compact?2:attributeSize),pg=this.graphics(primary,graphicsCount),sg=this.graphics(secondary,graphicsCount);if(compact){const p=this.objectEventProfile.compactSecondary;if(secondary.attrs!==p.attributes||secondary.metatiles!==p.metatiles||secondary.count!==p.count)throw Error('Reviewed compact bank binding changed.');}
     let maxUsed=0;for(const word of this.blocks(map))maxUsed=Math.max(maxUsed,word&1023);
     const count=Math.max(primaryCount,Math.min(1024,primaryCount+(secondary.count??Math.max(1,maxUsed-primaryCount+1))));
     const width=256,height=Math.ceil(count/16)*16,pixels=new Uint8ClampedArray(width*height*4),layers=Array.from({length:this.metatileLayers},()=>new Uint8ClampedArray(width*height*4)),attrs=new Array(count).fill(0),errors=[],missingBlocks=new Set(),unsupportedBlocks=[];
     const colors=Array.from({length:16},(_,pal)=>{const source=pal<primaryPalettes?primary:secondary;return Array.from({length:16},(_,i)=>{const c=this.u16(source.palettes+(pal*16+i)*2);return[(c&31)*255/31|0,((c>>>5)&31)*255/31|0,((c>>>10)&31)*255/31|0];});});
     for(let block=0;block<count;block++){
       const t=block<primaryCount?primary:secondary,id=block<primaryCount?block:block-primaryCount;
-      if(t.count!==null&&id>=t.count)continue;
-      try{attrs[block]=this.engine==='frlg'?decodeLayerAttribute(this.u32(t.attrs+id*4),this.layerEncoding()):attributeSize===4?this.u32(t.attrs+id*4):this.u16(t.attrs+id*2);}catch(error){unsupportedBlocks.push(block);missingBlocks.add(block);continue;}
+      if(t.count!==null&&id>=t.count){missingBlocks.add(block);continue;}
+      try{attrs[block]=compact&&t===secondary?reviewedCompactAttribute(this,map,t,id,attributeSize):this.engine==='frlg'?decodeLayerAttribute(this.u32(t.attrs+id*4),this.layerEncoding()):attributeSize===4?this.u32(t.attrs+id*4):this.u16(t.attrs+id*2);}catch(error){unsupportedBlocks.push(block);missingBlocks.add(block);continue;}
       const nativeType=this.mixedMetatileLayers?nativeLayerValue(this.u32(t.attrs+id*4),this.layerEncoding()):null;
       for(let layer=0;layer<this.metatileLayers;layer++)for(let sub=0;sub<4;sub++){
         let sourceLayer=layer;if(this.mixedMetatileLayers&&nativeType!==3){const type=attrs[block]>>>29&3;sourceLayer=type===0?(layer===0?-1:layer-1):type===1?(layer===2?-1:layer):(layer===1?-1:layer===2?1:0);if(sourceLayer<0)continue;}
@@ -239,19 +244,19 @@ export class GbaMaps {
         }
       }
     }
-    const result={key,width,height,count,primaryCount,graphicsCount,primaryPalettes,metatileLayers:this.metatileLayers,metatileBytes:this.metatileBytes,mixedMetatileLayers:!!this.mixedMetatileLayers,pixels,layers,attrs,errors,unsupportedBlocks,missingBlocks:[...missingBlocks],primary,secondary};this.atlasCache.set(key,result);while(this.atlasCache.size>8)this.atlasCache.delete(this.atlasCache.keys().next().value);return result;
+    const result={key,width,height,count,primaryCount,graphicsCount,primaryPalettes,compactSecondary:!!compact,metatileLayers:this.metatileLayers,metatileBytes:this.metatileBytes,mixedMetatileLayers:!!this.mixedMetatileLayers,pixels,layers,attrs,errors,unsupportedBlocks,missingBlocks:[...missingBlocks],primary,secondary};this.atlasCache.set(key,result);while(this.atlasCache.size>8)this.atlasCache.delete(this.atlasCache.keys().next().value);return result;
   }
-  mapWarnings(map){const atlas=this.atlas(map),used=new Set([...this.blocks(map)].map(word=>word&1023)),missing=atlas.missingBlocks.filter(id=>used.has(id));const outside=[...used].filter(id=>id>=atlas.count);return[...(missing.length?[`Some graphics could not be read from this map's static tileset and may appear blank (metatiles ${missing.join(', ')}).`]:[]),...(outside.length?[`This source map references metatiles outside its tileset (IDs ${outside.join(', ')}). It may be an unused legacy map.`]:[])];}
+  mapWarnings(map){const atlas=this.atlas(map),used=new Set([...this.blocks(map)].map(word=>word&1023)),missing=atlas.missingBlocks.filter(id=>used.has(id));const outside=[...used].filter(id=>id>=atlas.count);return[...(atlas.compactSecondary?['This reviewed compact FRLG secondary bank is preview-only in binary export; edit the attached source to change its native artwork.']:[]),...(missing.length?[`Some graphics could not be read from this map's static tileset and may appear blank (metatiles ${missing.join(', ')}).`]:[]),...(outside.length?[`This source map references metatiles outside its tileset (IDs ${outside.join(', ')}). It may be an unused legacy map.`]:[])];}
   render(map){const atlas=this.atlas(map),words=this.blocks(map),width=map.layout.width*16,height=map.layout.height*16,pixels=new Uint8ClampedArray(width*height*4);for(let i=0;i<words.length;i++){const id=words[i]&1023;if(id>=atlas.count)continue;const sx=(id%16)*16,sy=Math.floor(id/16)*16,dx=(i%map.layout.width)*16,dy=Math.floor(i/map.layout.width)*16;for(let y=0;y<16;y++)pixels.set(atlas.pixels.subarray(((sy+y)*atlas.width+sx)*4,((sy+y)*atlas.width+sx+16)*4),((dy+y)*width+dx)*4);}return{width,height,pixels};}
-  events(map){
+  events(map,{includeOffMap=false}={}){
     const out={npcs:[],warps:[],signs:[],triggers:[]},p=map.events;if(p<0||!this.valid(p,20))return out;
     const lists=[['npcs',this.u8(p),this.ptr(p+4),24],['warps',this.u8(p+1),this.ptr(p+8),8],['triggers',this.u8(p+2),this.ptr(p+12),16],['signs',this.u8(p+3),this.ptr(p+16),12]];
-    for(const[kind,count,start,size]of lists){if(count>255||!this.valid(start,count*size))continue;for(let i=0;i<count;i++){const o=start+i*size,x=this.i16(o+(kind==='npcs'?4:0)),y=this.i16(o+(kind==='npcs'?6:2));if(x<0||y<0||x>=map.layout.width||y>=map.layout.height)continue;const e={index:i,address:o,x,y,elevation:this.u8(o+(kind==='npcs'?8:4))};if(kind==='npcs')Object.assign(e,{localId:this.u8(o),...objectGraphic(this,o),movement:this.u8(o+9),rangeX:this.u8(o+10)&15,rangeY:this.u8(o+10)>>>4,trainerType:this.u16(o+12),sightRange:this.u16(o+14),script:this.ptr(o+16),flag:this.u16(o+20)});if(kind==='warps')Object.assign(e,{warp:this.u8(o+5),map:this.u8(o+6),bank:this.u8(o+7),target:`${this.u8(o+7)}.${this.u8(o+6)}`});if(kind==='signs')Object.assign(e,{type:this.u8(o+5),script:this.ptr(o+8)});if(kind==='signs'&&e.type>=5&&e.type<=7)Object.assign(e,{itemId:this.u16(o+8),hiddenItemId:this.u8(o+10),hiddenItemQuantity:this.u8(o+11)});if(kind==='triggers')Object.assign(e,{variable:this.u16(o+6),value:this.u16(o+8),script:this.ptr(o+12)});out[kind].push(e);}}
+    for(const[kind,count,start,size]of lists){if(count>255||!this.valid(start,count*size))continue;for(let i=0;i<count;i++){const o=start+i*size,x=this.i16(o+(kind==='npcs'?4:0)),y=this.i16(o+(kind==='npcs'?6:2));if(!includeOffMap&&(x<0||y<0||x>=map.layout.width||y>=map.layout.height))continue;const e={index:i,address:o,x,y,elevation:this.u8(o+(kind==='npcs'?8:4))};if(kind==='npcs'){const graphic=objectGraphic(this,o),objectKind=this.objectEventProfile?this.u8(o+3):this.engine==='frlg'?this.u8(o+2):0;if(objectKind===255){const targetMap=this.u16(o+12),targetBank=this.u16(o+14);Object.assign(e,{localId:this.u8(o),sprite:graphic.sprite,objectKind,cloneTarget:{localId:this.u8(o+8),map:targetMap,bank:targetBank,target:targetBank+'.'+targetMap},unresolvedGraphic:true});delete e.elevation;}else if(objectKind!==0){Object.assign(e,{localId:this.u8(o),sprite:graphic.sprite,objectKind,unresolvedGraphic:true});delete e.elevation;}else Object.assign(e,{localId:this.u8(o),...graphic,objectKind,movement:this.u8(o+9),rangeX:this.u8(o+10)&15,rangeY:this.u8(o+10)>>>4,trainerType:this.u16(o+12),sightRange:this.u16(o+14),script:this.ptr(o+16),flag:this.u16(o+20)});}if(kind==='warps')Object.assign(e,{warp:this.u8(o+5),map:this.u8(o+6),bank:this.u8(o+7),target:`${this.u8(o+7)}.${this.u8(o+6)}`});if(kind==='signs')Object.assign(e,{type:this.u8(o+5),script:this.ptr(o+8)});if(kind==='signs'&&e.type>=5&&e.type<=7)Object.assign(e,{itemId:this.u16(o+8),hiddenItemId:this.u8(o+10),hiddenItemQuantity:this.u8(o+11)});if(kind==='triggers')Object.assign(e,{variable:this.u16(o+6),value:this.u16(o+8),script:this.ptr(o+12)});out[kind].push(e);}}
     return out;
   }
   eventSpecies(event){return reviewedEventSpecies(this,event.monster,decodeText);}
-  eventSprite(event){return reviewedEventSprite(this,event.monster,decodeText,decompressGraphics);}
-  eventMovement(event){return this.objectEventProfile?reviewedMovement(event):null;}
+  eventSprite(event){return event.monster?reviewedEventSprite(this,event.monster,decodeText,decompressGraphics):reviewedOrdinaryEventSprite(this,event,decompressGraphics);}
+  eventMovement(event){return this.objectEventProfile&&!event.cloneTarget&&event.objectKind!==255?reviewedMovement(event):null;}
   connections(map){const p=map.connections;if(p<0||!this.valid(p,8))return[];const n=this.u32(p),a=this.ptr(p+4);if(n>30||!this.valid(a,n*12))return[];const out=[];for(let i=0;i<n;i++){const o=a+i*12,direction=this.u32(o);if(direction<1||direction>6)continue;out.push({direction,kind:['','south','north','west','east','dive','emerge'][direction],offset:this.i32(o+4),bank:this.u8(o+8),map:this.u8(o+9),target:`${this.u8(o+8)}.${this.u8(o+9)}`});}return out;}
   adjacent(map){return[...new Set([...this.connections(map).map(c=>c.target),...this.events(map).warps.filter(w=>w.elevation!==255).map(w=>w.target)])].map(k=>this.byKey(k)).filter(Boolean);}
   summary(){return{filename:this.filename,title:this.title,code:this.code,engine:this.engine,mapTable:this.mapTable,banks:this.bankCount,mapCount:this.maps.length};}

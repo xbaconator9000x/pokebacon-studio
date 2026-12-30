@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
   - [Working with connected maps, event sprites and brushes](#map-editor-qol-draft)
   - [Check shared source tile layering against an original bank](#source-donor-layer-audit-draft)
+  - [Import maps from a combined game with empty map groups](#sparse-native-import-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -635,6 +636,18 @@ _Capture: Studio v4.83.2 · unreleased R206 donor layer audit, actual hosted mob
 
 
 > This is a shared-bank repair. It does not prove that a cutscene, warp, script or walking rule is correct. Other banks and intentional changes need their own review.
+
+## Import maps from a combined game with empty map groups
+<a id="sparse-native-import-draft"></a>
+
+Unreleased development draft. Some combined games leave unused map group slots between regions. The map browser can now show the verified later groups instead of stopping at the first gap.
+
+1. Open the GBA ROM in the Map editor. Look for the full map count. Search by the map label or its exact group and map number. Studio shows the reviewed or structural sparse-map preview status. Native binary export of sparse layouts remains disabled until the writer and rebuilt-ROM verification are checked.
+2. Select the maps you need. Select linked maps when the destination is visible, or search for that group and map number. Keep to the project map and image limits. Import into a new project or add to your current project.
+3. Imported map art and walk rules stay attached to the original source. Adding maps to an existing project retains its native story entries and keeps map, image and source changes in one Undo step.
+4. The exact reviewed combined campaign uses its own native layout version to choose how many primary metatiles, graphics and palettes the game actually uses. Compact shared-bank attributes are displayed in their actual native meaning, but binary export of that bank is not verified. Edit attached source instead. Unresolved artwork is labelled, never guessed.
+
+> Do not force an unreviewed sparse binary map export. Existing project backups are kept; reimport older reviewed campaign maps into a separate project if you want the corrected native previews.
 
 # Part 3. Make it a game
 
