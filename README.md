@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.83.2** ([release notes](release-notes/v4.83.2.md))
+**Current release: 4.83.3** ([release notes](release-notes/v4.83.3.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,7 +47,11 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## What's new in 4.83.2
+## What's new in 4.83.3
+
+- Fixed the missing Pokémon name on the FireRed summary screen caused by 4.83.2. See the [release notes](release-notes/v4.83.3.md).
+
+## Previously in 4.83.2
 
 - Fixed the title flash when scrolling between Pokémon on the FireRed summary screen. See the [release notes](release-notes/v4.83.2.md).
 
