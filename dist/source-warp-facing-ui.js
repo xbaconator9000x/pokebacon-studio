@@ -1,0 +1,22 @@
+import{inspectSourceWarpFacings,queueSourceWarpFacingEdit,WARP_FACINGS}from'./source-warp-facing.js';
+const nice=s=>s.replace(/_Frlg$/,'').replace(/_/g,' ').replace(/([a-z0-9])([A-Z])/g,'$1 $2');
+const direction=s=>s==='default'?'Default (native arrival)':s[0].toUpperCase()+s.slice(1);
+export function sourceWarpFacingUI(api,{files,settings,content,actions,button,state,status}){
+ const profiles=inspectSourceWarpFacings(files,settings.engine),esc=api.esc;
+ if(!profiles.length){content.textContent='No reviewed terminal coordinate warps found. Original source is unchanged.';actions('');return;}
+ let p=profiles.find(p=>p.path===state.warpFacingPath)||profiles[0],r=p.rows.find(r=>r.line===state.warpFacingLine)||p.rows[0],baseline='';
+ const active=()=>settings.sourceWarpFacingEdits?.edits.find(e=>e.path===r.path&&e.line===r.line);
+ content.innerHTML='<h3>Face the right way when arriving</h3><p>Choose a direction before the player first appears. Default uses the game’s ordinary arrival direction.</p><label>Source map<select id="warpFacingMap">'+profiles.map(p=>'<option value="'+esc(p.path)+'">'+esc(nice(p.name))+'</option>').join('')+'</select></label><label>Scripted warp<select id="warpFacingEvent"></select></label><p id="warpFacingDestination"></p><label>Arrival facing<select id="warpFacingDirection">'+WARP_FACINGS.map(m=>'<option value="'+m+'">'+direction(m)+'</option>').join('')+'</select></label><p id="warpFacingStatus" role="status"></p><p class="hint-line">The reviewed runtime places a permanent follower on a safe adjacent tile when possible, before the fade. It does not force an unsafe tile.</p><details><summary>Supported commands and limits</summary><p>Only direct coordinate warps followed by a terminal wait/end sequence are editable. Door, stair and warp-ID commands are not changed.</p><p>Explicit facing uses native scratch vars 0x8004–0x8007. Check that destination entry scripts do not depend on those temporary values.</p><p>Coordinates and destination are unchanged. Check the scene in-game after rebuilding; only the reviewed north and east example arrivals have native verification.</p></details>';
+ actions(button('warpFacingQueue','Queue arrival facing','class="primary"')+button('warpFacingDiscard','Discard unqueued selection')+button('warpFacingRestore','Remove queued facing edit'));
+ const $=id=>content.querySelector('#'+id),a=id=>document.getElementById(id),sel=$('warpFacingDirection');
+ const canLeave=()=>{if(sel.value!==baseline)throw Error('Queue or discard the arrival-facing selection before leaving.');};state.warpFacingCanLeave=canLeave;
+ function render(){const q=active();$('warpFacingStatus').textContent='Attached source: '+direction(r.mode)+(q?' · Queued: '+direction(q.mode):' · No change queued');a('warpFacingQueue').disabled=sel.value===baseline;a('warpFacingDiscard').disabled=sel.value===baseline;a('warpFacingRestore').disabled=!q;}
+ function show(){state.warpFacingPath=p.path;state.warpFacingLine=r.line;const map=$('warpFacingMap'),event=$('warpFacingEvent');map.value=p.path;event.innerHTML=p.rows.map(r=>'<option value="'+r.line+'">'+esc(nice(r.label)+' · line '+r.line)+'</option>').join('');event.value=String(r.line);$('warpFacingDestination').textContent='Destination: '+nice(r.destination.name)+' · X '+r.x+', Y '+r.y+' · '+r.map;baseline=active()?.mode||r.mode;sel.value=baseline;render();}
+ function select(fn,restore){try{canLeave();fn();show();}catch(e){restore();api.error(e);}}
+ $('warpFacingMap').onchange=e=>select(()=>{p=profiles.find(p=>p.path===e.target.value)||p;r=p.rows[0];},()=>{e.target.value=p.path;});$('warpFacingEvent').onchange=e=>select(()=>{r=p.rows.find(r=>String(r.line)===e.target.value)||r;},()=>{e.target.value=String(r.line);});sel.onchange=render;
+ function queue(m){if(api.project().sourceEngine!==settings)throw Error('The active source changed. Reopen Arrival facing.');const q=queueSourceWarpFacingEdit(settings,files,settings.engine,r.path,r.line,m);api.change(()=>{if(q)settings.sourceWarpFacingEdits=q;else delete settings.sourceWarpFacingEdits;});api.refresh();show();status(q?'Arrival facing queued. Review & build to export.':'Original arrival facing retained.');}
+ a('warpFacingQueue').onclick=()=>{try{queue(sel.value);}catch(e){api.error(e);}};
+ a('warpFacingDiscard').onclick=()=>show();
+ a('warpFacingRestore').onclick=()=>{try{queue(r.mode);}catch(e){api.error(e);}};
+ show();
+}

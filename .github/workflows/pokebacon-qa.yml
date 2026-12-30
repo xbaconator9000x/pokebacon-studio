@@ -130,6 +130,15 @@ jobs:
         run: |
           export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
           node scripts/test-source-starter-ivs-mobile.mjs
+      - name: Actual mobile scripted warp arrival facing
+        if: ${{ !cancelled() }}
+        timeout-minutes: 3
+        env:
+          MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
+          MAP_STUDIO_SCREENSHOTS: ${{ runner.temp }}/pokebacon-mobile-screens
+        run: |
+          export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
+          node scripts/test-source-warp-facing-mobile.mjs
       - name: Actual mobile linked maps and berry strip brush
         if: ${{ !cancelled() }}
         timeout-minutes: 3

@@ -36,8 +36,8 @@ const REVIEWED_PROFILE=Object.freeze({
   6:'d242de91ef04f82f9cf2de482bc2c955915abf7e7cb68a14f899af0e679ffdc4'
  }),
  scenes:Object.freeze({
-  'data/pikayellow/maps/PalletTown_Frlg/scripts.inc':['94b30e9c8f54167bc63d6070feceb893ebbfdf4e3611c417bf0a35c53a05975b','9c96d3de8deb50d3f2a33b18cd11d42a052285031832720ba0034d3a762b13ce','e76a251fb19a99329329e333fcbef2a824a66da3d6d0b2d3b8bbf5cfc451b754'],
-  'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc':['6df26046d5988ac205328c67c4039cf83d982b07be9ed29817f74dcafe32c118','181c7c38888d9a4545a93b9e22507d99cda67c22bf7ff7c4d78f0ce39d241989','7069688434683e61e4ad8f9091a8741cbeaeb283c739426dd3b7cedb333e33e4']
+  'data/pikayellow/maps/PalletTown_Frlg/scripts.inc':['94b30e9c8f54167bc63d6070feceb893ebbfdf4e3611c417bf0a35c53a05975b','9c96d3de8deb50d3f2a33b18cd11d42a052285031832720ba0034d3a762b13ce','e76a251fb19a99329329e333fcbef2a824a66da3d6d0b2d3b8bbf5cfc451b754','7b8f5b061192b944db5b4ee8018181a059e9230fb5a3b26e4e99c6b38d08e743'],
+  'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc':['6df26046d5988ac205328c67c4039cf83d982b07be9ed29817f74dcafe32c118','181c7c38888d9a4545a93b9e22507d99cda67c22bf7ff7c4d78f0ce39d241989','7069688434683e61e4ad8f9091a8741cbeaeb283c739426dd3b7cedb333e33e4','b49fbaa3491a566e48bdb828f502d504a34faf0a36e22eccb24929531837e912']
  })
 });
 const validMode=m=>m==='original'||Number.isInteger(m)&&m>=0&&m<=6;

@@ -24,6 +24,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Check shared source tile layering against an original bank](#source-donor-layer-audit-draft)
   - [Import maps from a combined game with empty map groups](#sparse-native-import-draft)
   - [Set guaranteed perfect IVs for a reviewed starter event](#source-starter-ivs-draft)
+  - [Choose which way the player faces after a scripted warp](#source-arrival-facing-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -685,6 +686,21 @@ _Capture: Studio v4.83.2 · unreleased R208 starter IV controls, actual hosted m
 > This reviewed source profile concerns one specific scripted starter, not every starter in every game. Three perfect IVs were tested in the original native capture and gift, including both character choices. Other counts are source candidates until you have rebuilt and played through them.
 >
 > Existing saves are not changed. If another edit affects the same capture or gift files, export and review that edit separately.
+
+## Choose which way the player faces after a scripted warp
+<a id="source-arrival-facing-draft"></a>
+
+Sometimes a cutscene takes the player to a particular position and the player appears facing down before they turn. This tool sets the facing before the first visible frame, for a reviewed native source that already supports the explicit-arrival command.
+
+1. Open Engine & source and attach the supported source project. Open Tools, then Arrival facing. If it isn’t available, the required native warp support hasn’t been recognised.
+2. Pick the source map and the scripted warp. The destination map and X/Y coordinates are shown so you can identify the correct event. Only direct coordinate warps at the end of a script are editable.
+3. Choose Default, North, South, East or West. Default restores the game’s original warp-arrival behaviour. Queue arrival facing, or discard an unqueued choice. The map position itself does not change.
+4. If you change your mind, use Remove queued facing edit, Undo or Redo. An edit to the same source script needs to be exported separately so Studio does not overwrite it.
+5. Tap Review & build, check the source change report and export the source ZIP. Build and play through the scene, checking the very first frame after the fade in. Reimport the new source to see the saved direction.
+
+> The reviewed Yellow C11 native runtime has already been tested arriving east outside the lab and north inside the lab, with the permanent follower visible on a safe adjacent tile before the fade. Other directions and scenes need their own gameplay tests. A follower will not be forced onto an unsafe tile.
+>
+> The native explicit direction uses temporary script variables 0x8004–0x8007. Check destination entry scripts do not expect those values. Standard doors, stairs, warps by ID and dynamic coordinates remain untouched.
 
 # Part 3. Make it a game
 
