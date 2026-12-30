@@ -23,6 +23,9 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Set starting options in a FireRed source project](#starting-options) (5 min)
 - [Change the Pokémon in Professor Oak’s introduction](#yellow-intro) (5 min)
 - [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
+- [Import a native opening storyboard](#native-opening) (10 min)
+- [Change the native title screen](#native-title) (10 min)
+- [Set the title confirmation cry and transition](#native-title-confirm) (5 min)
 - [Extend grass with the visual source map painter](#yellow-grass) (5 min)
 - [Build and test Oak’s scripted catching cutscene](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
@@ -361,6 +364,51 @@ For Yellow Heart & Soul, I want Pikachu to use a different cry throughout the ga
 
 - The source editor converts the sample to mono at 10,512 Hz for this reviewed profile. It does not change the battle engine’s pitch and envelope logic.
 - The combined Yellow Heart & Soul build target is not yet supported by the in-app compiler. The example verifies export and reopening, not native playback.
+
+## Import a native opening storyboard
+<a id="native-opening"></a>
+
+The opening cinematic is separate from Oak’s introduction and the title screen. Work from a backed-up source ZIP.
+
+**Why it works this way.** A reviewed storyboard import queues a source edit. It does not replace unrelated source or automatically compile an unsupported engine target.
+
+1. Open Engine & source → Features and find Native opening · storyboard. If the source compatibility notice appears, stop and preserve the existing custom opening.
+2. Prepare a storyboard ZIP with storyboard.json and compatible graphics. Use the pack format and limits panel to check hardware sizes, palette indices and cues. Maximum 540 frames at 20 fps.
+3. Select the ZIP and choose Import & queue opening. Review & build, export the source project ZIP and keep an editable project backup.
+4. Open the exported project again, check that the storyboard remains available, then build with the project’s supported external toolchain and test the opening, skip buttons and title transition.
+5. See the detailed manual: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#native-opening-prefix
+
+- The storyboard import is not a video importer. Do not strip generated markers to bypass the source compatibility check. The recovered Yellow project is a confirmed example where the current guard refuses a modified block.
+
+## Change the native title screen
+<a id="native-title"></a>
+
+Replace the title background and animated portrait without changing the opening cinematic or Oak’s introduction.
+
+**Why it works this way.** Title graphics use hardware tiles, a map and a palette. For an existing version 2 title, Studio can convert a PNG into the background portion of the pack.
+
+1. Open Engine & source → Features → Native title screen · graphics pack. If it is unavailable because the custom title is not recognised, keep the imported source unchanged. If Export imported title graphics is available, download the existing graphics ZIP first. For a version 2 title, choose a 240 × 160 PNG under Replace background PNG and download the updated graphics ZIP; it keeps your portrait and settings.
+2. Prepare the title graphics ZIP using the Pack format panel: Title.4bpp or Title.8bpp, Title.map, Title.gbapal, Portrait.gbapal and the three sets of six portrait pieces. For 8bpp include Title.json version 2 with portraitY.
+3. Select the ZIP and choose Import & queue title. Review & build and export the source ZIP. Keep your original and an editable project backup.
+4. Build using the target’s supported toolchain, then check the title at 240 × 160, blinking, button response and the opening-to-title handoff.
+5. See the detailed manual: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#native-title-graphics
+
+- The earlier boot or copyright splash is a separate screen. PNG conversion requires an existing version 2 pack. It limits the picture to 256 BGR555 colours including white and 512 tiles; it does not make a new portrait or alter source.
+- The recovered Yellow source fails the current exact-match checks. Do not overwrite its title to make the control appear. A compatible adapter is required before this project's workflow can be verified end to end.
+
+## Set the title confirmation cry and transition
+<a id="native-title-confirm"></a>
+
+Use a native cry when the player presses A or START, and check the transition from the opening to the title.
+
+**Why it works this way.** The confirmation cry, title graphics and opening cues are separate source settings. The engine needs to recognise each supported hook.
+
+1. Open Engine & source → Features → Title button cry · optional. Select an existing cry slot and choose Queue title cry.
+2. For a reviewed version 2 title pack, check its confirmDuck setting. For a title song started by the storyboard, check carryTitleMusic; do not also choose musicPCM. Use seamless only when the final opening frame agrees with the title.
+3. Review & build, export and build externally if the target is not supported by the in-app compiler. Test A and START, the fade, audio completion and music handoff.
+4. See the detailed manual: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#native-title-cry
+
+- A missing control is not proof that the project has no cry or title. The exact source guard may have refused an existing custom block.
 
 ## Extend grass with the visual source map painter
 <a id="yellow-grass"></a>
