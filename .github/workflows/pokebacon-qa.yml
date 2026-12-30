@@ -82,6 +82,9 @@ jobs:
           node scripts/test-source-assigned-metatiles-browser.mjs
           node scripts/test-berry-soil-browser.mjs
           node scripts/test-native-title-handoff-mobile.mjs
+          node scripts/test-pick-source-qa.mjs
+          python -m pip install playwright==1.51.0
+          python scripts/test-map-toolbar-mobile.py --studio . --output "$MAP_STUDIO_SCREENSHOTS/toolbar" --chromium "$MAP_STUDIO_CHROMIUM"
           node scripts/test-source-line-mobile.mjs
           node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-source-map-draft-mobile.mjs

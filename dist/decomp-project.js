@@ -1,4 +1,5 @@
 import{crc32}from'./zip.js';
+import{sourceEventCatalogue}from'./source-event-semantics.js';
 import{BG_FIELDS,BG_DEFAULTS,bgPropertyValid,sourceBackgroundCatalogue,sourceBackgroundProperties}from'./source-bg-events.js';
 // Reads a pret-style decomp project (pokeemerald, pokeemerald-expansion, pokefirered,
 // Heart & Soul) straight from its own files. Input is a Map of path -> Uint8Array, the
@@ -570,7 +571,7 @@ export function paintSourceWalkingRule(view,block,original,rule,records){
  return (block&0xf000)|next.id;
 }
 export function sourceMapView(files,name){
-  const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index);const {doc,path,...view}=m;const metatileChoices=mapMetatileChoices(files,m,index);return {...view,metatileChoices,...(metatileChoices.verified?{primarySplit:metatileChoices.split}:{})};
+  const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index);const {doc,path,...view}=m;const metatileChoices=mapMetatileChoices(files,m,index),catalogue=sourceEventCatalogue(files,name,view.events);const events=view.events.map(e=>{const semantic=e.list==='object_events'?catalogue.get(e.index):null;return semantic?{...e,label:semantic.label,semantic}:e;});return {...view,events,metatileChoices,...(metatileChoices.verified?{primarySplit:metatileChoices.split}:{})};
 }
 // The native map buffer includes a 15×14-tile padding region. Only the
 // reviewed Emerald Expansion runtime and compiler are supported for resizing.

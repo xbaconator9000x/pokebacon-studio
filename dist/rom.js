@@ -1,3 +1,4 @@
+import{reviewedObjectProfile,objectGraphic,reviewedEventSpecies,reviewedEventSprite,reviewedMovement}from'./reviewed-object-events.js';
 import{storedTilesetCount}from'./tileset-storage.js';
 import{detectLayerEncoding,decodeLayerAttribute,encodeLayerAttribute,nativeLayerValue}from'./native-layer-encoding.js';
 /* Gen III map reader. Read-only: no ROM bytes are ever written.
@@ -154,6 +155,7 @@ export class GbaMaps {
     if(counts.size){this.primaryCount=[...counts].sort((a,b)=>b[1]-a[1])[0][0];this.primaryPalettes=this.primaryCount===640?7:6;}
     this.layoutRecordSize=this.engine==='frlg'||this.maps.some(m=>{const t=this.tileset(m.layout.primary);return t.compressed&&this.u8(t.graphics)!==16;})?28:24;
     this.mixedAttributeLayouts=new Set();if(this.engine==='rse')for(const m of this.maps){const t=this.tileset(m.layout.primary),span=t.metatiles-t.attrs;if(this.u8(m.layout.address+24)===1&&[512*4,640*4].includes(span))this.mixedAttributeLayouts.add(m.layout.address);}if(this.mixedAttributeLayouts.size)this.layoutRecordSize=28;this.layoutBorderOffset=this.mixedAttributeLayouts.size?25:24;this.findMetatileFormat();this.findNames();if(this.engine==='rse')this.findRegionNames();for(const map of this.maps){map.label=this.names[map.section-this.nameOffset]||`Map ${map.key}`;map.name=`${map.label} · ${map.key}`;map.typeName=MAP_TYPES[map.type]||'Map';}
+    this.objectEventProfile=this.engine==='rse'?await reviewedObjectProfile(this.bytes):null;
     if(!this.names.length)this.warnings.push('Map labels could not be decoded; maps are identified by their group and map numbers.');
     return this;
   }
@@ -244,9 +246,12 @@ export class GbaMaps {
   events(map){
     const out={npcs:[],warps:[],signs:[],triggers:[]},p=map.events;if(p<0||!this.valid(p,20))return out;
     const lists=[['npcs',this.u8(p),this.ptr(p+4),24],['warps',this.u8(p+1),this.ptr(p+8),8],['triggers',this.u8(p+2),this.ptr(p+12),16],['signs',this.u8(p+3),this.ptr(p+16),12]];
-    for(const[kind,count,start,size]of lists){if(count>255||!this.valid(start,count*size))continue;for(let i=0;i<count;i++){const o=start+i*size,x=this.i16(o+(kind==='npcs'?4:0)),y=this.i16(o+(kind==='npcs'?6:2));if(x<0||y<0||x>=map.layout.width||y>=map.layout.height)continue;const e={index:i,address:o,x,y,elevation:this.u8(o+(kind==='npcs'?8:4))};if(kind==='npcs')Object.assign(e,{localId:this.u8(o),sprite:this.u8(o+1),movement:this.u8(o+9),rangeX:this.u8(o+10)&15,rangeY:this.u8(o+10)>>>4,trainerType:this.u16(o+12),sightRange:this.u16(o+14),script:this.ptr(o+16),flag:this.u16(o+20)});if(kind==='warps')Object.assign(e,{warp:this.u8(o+5),map:this.u8(o+6),bank:this.u8(o+7),target:`${this.u8(o+7)}.${this.u8(o+6)}`});if(kind==='signs')Object.assign(e,{type:this.u8(o+5),script:this.ptr(o+8)});if(kind==='signs'&&e.type>=5&&e.type<=7)Object.assign(e,{itemId:this.u16(o+8),hiddenItemId:this.u8(o+10),hiddenItemQuantity:this.u8(o+11)});if(kind==='triggers')Object.assign(e,{variable:this.u16(o+6),value:this.u16(o+8),script:this.ptr(o+12)});out[kind].push(e);}}
+    for(const[kind,count,start,size]of lists){if(count>255||!this.valid(start,count*size))continue;for(let i=0;i<count;i++){const o=start+i*size,x=this.i16(o+(kind==='npcs'?4:0)),y=this.i16(o+(kind==='npcs'?6:2));if(x<0||y<0||x>=map.layout.width||y>=map.layout.height)continue;const e={index:i,address:o,x,y,elevation:this.u8(o+(kind==='npcs'?8:4))};if(kind==='npcs')Object.assign(e,{localId:this.u8(o),...objectGraphic(this,o),movement:this.u8(o+9),rangeX:this.u8(o+10)&15,rangeY:this.u8(o+10)>>>4,trainerType:this.u16(o+12),sightRange:this.u16(o+14),script:this.ptr(o+16),flag:this.u16(o+20)});if(kind==='warps')Object.assign(e,{warp:this.u8(o+5),map:this.u8(o+6),bank:this.u8(o+7),target:`${this.u8(o+7)}.${this.u8(o+6)}`});if(kind==='signs')Object.assign(e,{type:this.u8(o+5),script:this.ptr(o+8)});if(kind==='signs'&&e.type>=5&&e.type<=7)Object.assign(e,{itemId:this.u16(o+8),hiddenItemId:this.u8(o+10),hiddenItemQuantity:this.u8(o+11)});if(kind==='triggers')Object.assign(e,{variable:this.u16(o+6),value:this.u16(o+8),script:this.ptr(o+12)});out[kind].push(e);}}
     return out;
   }
+  eventSpecies(event){return reviewedEventSpecies(this,event.monster,decodeText);}
+  eventSprite(event){return reviewedEventSprite(this,event.monster,decodeText,decompressGraphics);}
+  eventMovement(event){return this.objectEventProfile?reviewedMovement(event):null;}
   connections(map){const p=map.connections;if(p<0||!this.valid(p,8))return[];const n=this.u32(p),a=this.ptr(p+4);if(n>30||!this.valid(a,n*12))return[];const out=[];for(let i=0;i<n;i++){const o=a+i*12,direction=this.u32(o);if(direction<1||direction>6)continue;out.push({direction,kind:['','south','north','west','east','dive','emerge'][direction],offset:this.i32(o+4),bank:this.u8(o+8),map:this.u8(o+9),target:`${this.u8(o+8)}.${this.u8(o+9)}`});}return out;}
   adjacent(map){return[...new Set([...this.connections(map).map(c=>c.target),...this.events(map).warps.filter(w=>w.elevation!==255).map(w=>w.target)])].map(k=>this.byKey(k)).filter(Boolean);}
   summary(){return{filename:this.filename,title:this.title,code:this.code,engine:this.engine,mapTable:this.mapTable,banks:this.bankCount,mapCount:this.maps.length};}

@@ -20,6 +20,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Generators: towns, interiors and whole regions](#generators)
   - [Big ROMs: your map working set](#working-set)
   - [World map and Town Map](#world-map)
+  - [Working with connected maps, event sprites and brushes](#map-editor-qol-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -551,6 +552,21 @@ The World map arranges your maps visually and edits supported Town Map artwork a
 3. Regional dex, Menu text, Game rules, Animated tiles and Asset usage live in the same menu and appear when your ROM exposes the matching table.
 
 > The region builder diagram is a layout preview. It is not the in-game Town Map.
+
+## Working with connected maps, event sprites and brushes
+<a id="map-editor-qol-draft"></a>
+
+Preview of the next Studio update. The options below are in the development build; they are not in the current public version yet.
+
+1. Open the Maps panel and enable Show adjacent connected maps. Pan or pinch to see route neighbours. Tap a read-only neighbour to open its map. Fit connected maps keeps both maps visible. Warps are still listed in Connections.
+2. Use Pick to select the exact source tile. Studio opens Tiles > Source tiles, clears incompatible filters, reveals the original sheet and highlights the selected artwork, without changing the map. If the cell has more than one piece of artwork, choose the intended layer.
+3. Click or tap a toolbar tool once to select it. Click again, hold it or hover over the selected tool on desktop for its options. Drag the handle to move the toolbar or the dotted end to resize it. Tap the handle for placement and orientation.
+4. For supported map events, the map shows the actual sprite rather than an anonymous pin. Turn on Pins to see numbered markers instead. The event card identifies the character or Pokémon and its movement. Inspect the allowed wandering area and any blocked cells; the game still controls actual movement.
+5. Edit the original interaction or linked trainer team when Studio offers an exact reviewed link. In source maps, supported dialogue and movement labels open their existing editor. Other native commands remain intact and should not be replaced just because the preview cannot explain them.
+6. Choose a reviewed berry soil object, then select the strip width (1–12), or drag across the planting cells to widen it. The brush places the correct soil and walkable caps together; it does not silently create native berry plants. Add plants separately and verify their behaviour in-game.
+7. For supported source projects, set the global berry maturation time or override individual berry times. Existing planted timers are not rewritten. Review and build the changes before testing the garden.
+
+> The adjacent map view is read-only until you open the neighbour. Unknown art and unsupported scripts remain explicit, rather than being guessed.
 
 # Part 3. Make it a game
 

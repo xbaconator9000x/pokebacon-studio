@@ -610,3 +610,26 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 
 /* Wide/full-size sprite sheets must not have the mini preview obscuring pixels. */
 .sprite-mobile-stage.sprite-wide-art #spriteMini{display:none}
+
+/* Map tool rail: independently measured safe placement. The desired position is
+   persisted, while compact sheets/keyboard/orientation may temporarily constrain it. */
+#app .main{--rail-safe-left:env(safe-area-inset-left,0px);--rail-safe-right:env(safe-area-inset-right,0px);--rail-safe-top:env(safe-area-inset-top,0px);--rail-safe-bottom:env(safe-area-inset-bottom,0px)}
+#app .main>.toolrow[data-layout-managed="true"]{left:var(--rail-left);top:var(--rail-top);right:auto;bottom:auto;width:var(--rail-width);height:var(--rail-height);max-height:none;max-width:none;min-height:0;min-width:0;overflow:hidden}
+#app .main>.toolrow[data-rail-unavailable="true"]{visibility:hidden;pointer-events:none}
+#app .toolrow>.toolbar-handle{display:flex;align-items:center;justify-content:center;flex:0 0 29px;width:100%;height:29px;min-width:0;min-height:29px;padding:0;border:0;background:transparent;color:var(--muted);cursor:grab;touch-action:none}
+#app .toolrow>.toolbar-handle:active{cursor:grabbing}
+#app .toolbar-handle>span{font-size:23px;line-height:1}
+#app .toolrow>.tools{min-width:0;min-height:0;flex:1 1 auto;overscroll-behavior:contain}
+#app .toolrow[data-orientation="horizontal"]{flex-direction:row;align-items:stretch}
+#app .toolrow[data-orientation="horizontal"]>.toolbar-handle{width:29px;height:100%;flex-basis:29px;min-height:0}
+#app .toolrow[data-orientation="horizontal"]>.tools{flex-direction:row;align-items:center;width:auto;height:100%;overflow-x:auto;overflow-y:hidden}
+#app .toolrow[data-orientation="horizontal"] .tools>button{min-width:52px;width:52px;height:50px;min-height:44px}
+#app .main>.tool-subtools[data-layout-managed="true"]{left:var(--rail-left);top:var(--rail-top);right:auto;bottom:auto;width:var(--rail-width);height:var(--rail-height);max-width:none;max-height:none;overscroll-behavior:contain}
+#app .tool-subtools>.subtools-dismiss{position:sticky;left:0;top:0;flex:0 0 32px;min-width:32px;width:32px;height:34px;padding:0;font-size:20px;z-index:1}
+#app .toolrow button:focus-visible,#app .tool-subtools button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+@media(prefers-reduced-motion:reduce){#app .toolrow,#app .tool-subtools,#app .toolbar-handle,#app .toolbar-resize{transition:none!important;animation:none!important}}
+
+#app .toolrow>.toolbar-resize{display:flex;align-items:center;justify-content:center;flex:0 0 16px;width:100%;height:16px;min-width:0;min-height:16px;padding:0;border:0;background:transparent;color:var(--muted);cursor:ns-resize;touch-action:none}
+#app .toolrow[data-orientation="horizontal"]>.toolbar-resize{width:16px;height:100%;flex-basis:16px;min-height:0;cursor:ew-resize}
+#app .toolrow[data-resize-reverse="true"]>.toolbar-resize{order:-1}
+#app .toolbar-resize>span{font-size:19px;line-height:1}

@@ -48,3 +48,37 @@ export function sourceSheetChoices(assets,{maps=[],activeMapId,selectedId,scope=
  visible.sort((a,b)=>Number(b.current)-Number(a.current)||a.group.localeCompare(b.group)||a.label.localeCompare(b.label,undefined,{numeric:true})||a.asset.id.localeCompare(b.asset.id));
  return{rows:visible,categories,aliases:visible.reduce((n,r)=>n+r.aliases.length-1,0)};
 }
+
+// Picking is exact by project asset identity, not name or equivalent artwork.
+export function pickSheetSelection(assets,{maps=[],activeMapId,selectedId,scope='map',showParts=false,category='all',query=''}={}){
+ const picked=assets.find(a=>a.id===selectedId);
+ if(!picked)return null;
+ const parts=showParts||['layer','piece'].includes(sourceSheetKind(picked));
+ const scopes=['map','project','all'].slice(Math.max(0,['map','project','all'].indexOf(scope)));
+ for(const s of scopes){
+  const settings={scope:s,showParts:parts,category:'all',query:''};
+  const result=sourceSheetChoices(assets,{maps,activeMapId,selectedId,...settings});
+  if(result.rows.some(row=>row.asset.id===selectedId))return{...settings,listed:true};
+ }
+ // Some special assets (e.g. preview-only artwork) aren't normal sheets.
+ return{scope:'all',showParts:parts,category:'all',query:'',listed:false};
+}
+export function sourceSheetPage(rows,limit,selectedId){
+ const page=rows.slice(0,limit),selected=rows.find(row=>row.asset.id===selectedId);
+ return selected&&!page.includes(selected)?[...page,selected]:page;
+}
+export function revealPickedTile(canvas,wrapper,panel,picked){
+ if(!canvas||!wrapper||!panel||!canvas.width||!canvas.height)return false;
+ const locate=()=>{const r=canvas.getBoundingClientRect();return{x:r.left+(picked.sx+picked.cols*picked.tileSize/2)*r.width/canvas.width,y:r.top+(picked.sy+picked.rows*picked.tileSize/2)*r.height/canvas.height};};
+ // Keep scrolling local to the palette and its sheet; never move the map.
+ for(const container of [wrapper,panel]){
+  const r=container.getBoundingClientRect(),q=locate(),px=container.scrollLeft||0,py=container.scrollTop||0;
+  const actual=container===wrapper?panel.getBoundingClientRect():r;
+  const width=Math.min(r.width,actual.width,container.clientWidth),height=Math.min(r.height,actual.height,container.clientHeight);
+  if(width<=0||height<=0)continue;
+  const x=Math.max(0,Math.min(container.scrollWidth-container.clientWidth,px+q.x-r.left-width/2));
+  const y=Math.max(0,Math.min(container.scrollHeight-container.clientHeight,py+q.y-r.top-height/2));
+  container.scrollLeft=x;container.scrollTop=y;
+ }
+ return true;
+}

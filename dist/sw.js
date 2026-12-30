@@ -136,3 +136,7 @@ CORE.push('./manual-img/movement-overlay-practice-colours.png');
 CORE.push('./palette-optimiser.js');
 
 CORE.push('./manual-img/palette-bank-practice-lossless.png','./manual-img/palette-bank-practice-near.png');
+
+CORE.push('./source-event-semantics.js','./reviewed-object-events.js');
+
+CORE.push('./berry-soil-brush.js','./berry-soil-brush-ui.js','./source-berry-growth.js','./linked-map-preview.js');
