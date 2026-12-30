@@ -23,6 +23,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Working with connected maps, event sprites and brushes](#map-editor-qol-draft)
   - [Check shared source tile layering against an original bank](#source-donor-layer-audit-draft)
   - [Import maps from a combined game with empty map groups](#sparse-native-import-draft)
+  - [Set guaranteed perfect IVs for a reviewed starter event](#source-starter-ivs-draft)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -661,6 +662,21 @@ _Capture: Studio v4.83.2 · unreleased R207 native-map audit, actual hosted mobi
 
 
 > Do not force an unreviewed sparse binary map export. Existing project backups are kept; reimport older reviewed campaign maps into a separate project if you want the corrected native previews.
+
+## Set guaranteed perfect IVs for a reviewed starter event
+<a id="source-starter-ivs-draft"></a>
+
+For a supported scripted capture and gift, you can choose how many of the starter’s six individual values must be perfect, without changing wild Pokémon or any existing save.
+
+1. Open Engine & source and attach your reviewed source project.
+2. Open Tools and choose Starter IVs. If it is unavailable, the source has not been matched to the reviewed capture and gift profile.
+3. Check the original rule. Choose Random IVs, one to six guaranteed perfect IVs, or the original all-10 rule. Other stats are random and may also roll 31.
+4. Tap Queue starter IVs. Undo and redo are available. You can remove the queued edit without changing your source.
+5. Open Review & build. Check the source change report and export the source ZIP. Rebuild and start a fresh game to test the capture and gift.
+
+> This reviewed source profile concerns one specific scripted starter, not every starter in every game. Three perfect IVs were tested in the original native capture and gift, including both character choices. Other counts are source candidates until you have rebuilt and played through them.
+>
+> Existing saves are not changed. If another edit affects the same capture or gift files, export and review that edit separately.
 
 # Part 3. Make it a game
 
