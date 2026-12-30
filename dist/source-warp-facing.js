@@ -6,7 +6,7 @@ const PROFILE_ID='pikayellow-coordinate-arrival-v1';
 const REVIEWED_PROFILE=Object.freeze({
  id:PROFILE_ID,
  macro:'effde33e2706ed3da118b0786e2b0e516bfa0f3fd8dd38be335372876e64eb47',
- runtime:'f60051c534c0acb20659780f1644a9276b35e644fc02edb865e8f367c45d536d'
+ runtime:Object.freeze(['f60051c534c0acb20659780f1644a9276b35e644fc02edb865e8f367c45d536d','d17e2ea7e2c18a0a54f1bbeb4a36e41d56e94b96cb9a71dda6839eec1bf641db'])
 });
 export const WARP_FACINGS=Object.freeze(['default','north','south','east','west']);
 const mode=v=>WARP_FACINGS.includes(v);
@@ -58,7 +58,7 @@ const publicRow=r=>({path:r.path,label:r.label,line:r.line,digest:r.digest,origi
 const allowedKeys=['path','label','line','digest','original','map','x','y','before','mode','destination'];
 const isDest=d=>d&&Object.keys(d).length===7&&typeof d.map==='string'&&typeof d.name==='string'&&typeof d.layout==='string'&&validCoordinate(d.bank)&&validCoordinate(d.index)&&Number.isInteger(d.width)&&d.width>0&&Number.isInteger(d.height)&&d.height>0;
 export function arrivalFacingTools(profile){
- function supported(f,engine){return engine==='pokeemerald'&&f instanceof Map&&hash(f.get('asm/macros/event.inc'))===profile.macro&&hash(f.get('src/overworld.c'))===profile.runtime;}
+ function supported(f,engine){return engine==='pokeemerald'&&f instanceof Map&&hash(f.get('asm/macros/event.inc'))===profile.macro&&[profile.runtime].flat().includes(hash(f.get('src/overworld.c')));}
  function inspect(f,engine){if(!supported(f,engine))return [];const ids=targets(f);return registered(f).map(path=>({path,name:path.split('/').at(-2),rows:rows(f,path,ids).map(publicRow)})).filter(p=>p.rows.length);}
  function validate(s){const v=s?.sourceWarpFacingEdits;if(v===undefined)return;if(!v||v.version!==1||v.profile!==profile.id||Object.keys(v).length!==3||!Array.isArray(v.edits)||v.edits.length<1||v.edits.length>128)fail('Invalid reviewed warp facing edits.');
   const seen=new Set();for(const e of v.edits){const w=typeof e?.original==='string'&&e.original.match(command);if(!e||Object.keys(e).length!==allowedKeys.length||!allowedKeys.every(k=>Object.hasOwn(e,k))||!scriptPath(e.path)||!labelName(e.label)||!Number.isInteger(e.line)||e.line<1||e.line>100000||!/^([0-9a-f]{64})$/.test(e.digest)||!w||(w[2]==='warp_facing')!==Boolean(w[6])||e.before!==(w[6]?.toLowerCase()||'default')||!mode(e.before)||!mode(e.mode)||e.before===e.mode||e.map!==w[3]||e.x!==Number(w[4])||e.y!==Number(w[5])||!validCoordinate(e.x)||!validCoordinate(e.y)||!isDest(e.destination)||e.destination.map!==e.map||e.x>=e.destination.width||e.y>=e.destination.height||seen.has(identity(e)))fail('Invalid or duplicate coordinate warp edit.');seen.add(identity(e));}

@@ -19,6 +19,7 @@ const GROUPS=[
   ['sourceDialogue','Source dialogue','Edit native map dialogue and preview text boxes'],
   ['sourceMovements','Source movements','Edit reviewed native actor movement sequences'],
   ['sourceWarpFacing','Arrival facing','Choose player direction before fading in after a reviewed coordinate warp'],
+  ['sourcePopupNames','Location popup names','Audit and edit reviewed shared map display labels, separate from region IDs'],
   ['sourceCatch','Catching demonstration','Configure a reviewed scripted trainer capture scene'],
   ['sourceYellowLab','Lab arrival & starter','Stage and author the single-ball starter and first rival scene'],
   ['sourcePairedBattle','Scripted pair battle','Create a reviewed two-actor native trainer encounter'],

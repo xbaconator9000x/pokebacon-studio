@@ -153,3 +153,5 @@ CORE.push('./manual-img/qol-r203-linked-map.png','./manual-img/qol-r203-toolbar-
 CORE.push('./source-starter-ivs.js','./source-starter-ivs-ui.js','./manual-img/qol-r208-starter-ivs.png');
 
 CORE.push('./source-warp-facing.js','./source-warp-facing-ui.js','./manual-img/qol-r209-arrival-facing.png');
+
+CORE.push('./source-popup-names.js','./source-popup-names-ui.js','./manual-img/qol-r210-popup-names.png','./manual-img/qol-r210-popup-owners.png');
