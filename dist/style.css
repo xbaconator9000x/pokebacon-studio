@@ -223,3 +223,8 @@ dialog{overflow:hidden;max-height:calc(100dvh - 24px)}dialog form{display:flex;f
 .bank-swatch-row{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin:4px 0}.bank-swatch-row i{width:17px;height:17px;display:inline-block;border:1px solid var(--muted,#777);border-radius:3px;flex:none}.palette-bank-proposal{display:flex;align-items:center;gap:7px;width:100%;text-align:left;margin:4px 0}.palette-bank-proposal small{display:block;font-size:.75em}.palette-bank-proposal .bank-swatch-row{flex:none}#paletteBankPanel{margin:6px 0}#paletteBankPanel summary{cursor:pointer;font-weight:bold}
 
 .palette-help{margin:4px 0}.palette-help summary{font-size:.85em;cursor:pointer}.palette-help p{margin:6px 0}#paletteBankPanel .hint-line{margin:5px 0}
+
+/* A filtered ROM map list should shrink to its actual results instead of
+   reserving a tall empty panel. Keep the selected map ID legible on any theme. */
+.rom-dialog .rom-map-list{height:auto;min-height:0;max-height:180px}
+.rom-dialog .rom-map-open.active .pill{background:var(--field);color:var(--ink)}
