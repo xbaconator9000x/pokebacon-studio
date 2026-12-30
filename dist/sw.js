@@ -161,3 +161,4 @@ CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./manual-i
 CORE.push('./source-hybrid-cave.js','./source-hybrid-cave-wild.js','./manual-img/qol-r212-linked-cave.png','./manual-img/qol-r212-cave-land.png');
 
 CORE.push('./source-trainer-placement.js','./source-trainer-placement-ui.js','./manual-img/qol-r213-trainer-team.png','./manual-img/qol-r213-trainer-queued.png');
+CORE.push('./source-reviewed-hidden-items.js','./source-reviewed-hidden-items-ui.js','./manual-img/qol-r214-hidden-item-form.png','./manual-img/qol-r214-hidden-item-queue.png','./manual-img/qol-r214-hidden-item-installed.png');
