@@ -33,10 +33,19 @@ for(const p of IV_EV_PROFILES){
   if(output)await fs.writeFile(output,result.bytes);
  });
 }
-test('FireRed 1.0 draws the Pokemon header itself when it replaces the title, and keeps earlier payloads recognised',()=>{
- const p=IV_EV_PROFILES.find(v=>v.game==='BPRE:0');assert.equal(p.legacyPayloads.length,3);
- for(const l of p.legacyPayloads)assert.notEqual(l,p.payload);
- const cur=Buffer.from(p.payload,'hex');
- // the replacement draw path must call the game's header printer (0x8136e51) so the name, level and gender stay on screen
- assert.ok(cur.includes(Buffer.from('516e1308','hex')));
+test('FireRed and LeafGreen use the shoulder-button view; earlier patches stay recognised and upgrade cleanly',{skip:!process.env.POKE_BACON_IV_EV_BPRE_0&&'Provide your own exact stock ROM under POKE_BACON_IV_EV_BPRE_0; not included.'},async()=>{
+ const input=new Uint8Array(await fs.readFile(process.env.POKE_BACON_IV_EV_BPRE_0));
+ const p=IV_EV_PROFILES.find(v=>v.game==='BPRE:0');
+ assert.deepEqual(p.hooks.map(h=>h.address),[0x134840,0x13b870]);
+ assert.equal(p.legacy.length,4);
+ const hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
+ for(const l of p.legacy){
+  assert.notEqual(l.payload,p.payload);
+  const old=input.slice();for(const h of l.hooks)old.set(hex(h.patched),h.address);old.set(hex(l.payload),p.offset);
+  const hit=findNumericIvEv(old);assert.equal(hit.length,1);assert.equal(hit[0].value,1);
+  const up=old.slice();for(const w of numericIvEvWrites(old,{[id]:1}))up.set(w.bytes,w.address);
+  const fresh=input.slice();for(const w of numericIvEvWrites(input,{[id]:1}))fresh.set(w.bytes,w.address);
+  assert.deepEqual(up,fresh);
+  const off=old.slice();for(const w of numericIvEvWrites(old,{[id]:0}))off.set(w.bytes,w.address);assert.deepEqual(off,input);
+ }
 });
