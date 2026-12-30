@@ -33,9 +33,8 @@ for(const p of IV_EV_PROFILES){
   if(output)await fs.writeFile(output,result.bytes);
  });
 }
-test('FireRed 1.0 payload skips the original title redraw on the A press, and older installs stay recognised',()=>{
- const p=IV_EV_PROFILES.find(v=>v.game==='BPRE:0');assert.ok(p.legacyPayload);
- const cur=Buffer.from(p.payload,'hex'),old=Buffer.from(p.legacyPayload,'hex');
- assert.equal(old.subarray(0x2aa,0x2ae).toString('hex'),'fff7e7fe');
- assert.notEqual(cur.subarray(0x2aa,0x2ae).toString('hex'),'fff7e7fe');
+test('FireRed 1.0 payload redraws the summary title itself and earlier installs stay recognised',()=>{
+ const p=IV_EV_PROFILES.find(v=>v.game==='BPRE:0');assert.equal(p.legacyPayloads.length,2);
+ const cur=Buffer.from(p.payload,'hex');
+ for(const l of p.legacyPayloads){const o=Buffer.from(l,'hex');assert.ok(o.length<cur.length);assert.notEqual(o.toString('hex'),cur.toString('hex'));}
 });
