@@ -62,6 +62,7 @@ jobs:
       - name: Test actual mobile browser workflows
         env:
           MAP_STUDIO_QA_RUNTIME: ${{ runner.temp }}/qa/node_modules
+          MAP_STUDIO_BUILD_RUNTIME: ${{ runner.temp }}/qa/node_modules
           MAP_STUDIO_SCREENSHOTS: ${{ runner.temp }}/pokebacon-mobile-screens
         run: |
           export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"

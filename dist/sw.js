@@ -142,3 +142,5 @@ CORE.push('./source-event-semantics.js','./reviewed-object-events.js');
 CORE.push('./berry-soil-brush.js','./berry-soil-brush-ui.js','./source-berry-growth.js','./linked-map-preview.js');
 
 CORE.push('./source-apricorn.js');
+
+CORE.push('./source-trainer-levels.js');
