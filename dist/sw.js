@@ -158,4 +158,4 @@ CORE.push('./source-popup-names.js','./source-popup-names-ui.js','./manual-img/q
 
 CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./manual-img/qol-r211-gym-roster.png','./manual-img/qol-r211-gym-member.png');
 
-CORE.push('./source-hybrid-cave.js','./source-hybrid-cave-wild.js');
+CORE.push('./source-hybrid-cave.js','./source-hybrid-cave-wild.js','./manual-img/qol-r212-linked-cave.png','./manual-img/qol-r212-cave-land.png');

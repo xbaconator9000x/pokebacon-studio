@@ -790,13 +790,35 @@ This is a way to add a small cave to an existing route without replacing any of 
 
 **Why it works this way.** A cave is not just a painted hole in the wall. You need a native doorway tile, an actual warp at each end, usable land inside, and a map that the game recognises. The tool checks those pieces together and preserves the existing map IDs.
 
+
+### Choose your entrance and native cave style
+
 1. Attach the reviewed mixed-layout source ZIP under Engine & source. Open the source maps workshop and choose an early Kanto route that already uses a native cave mouth. Tap the solid wall where you want the new cave door. There must be a free walkable tile immediately below the wall.
 2. Open Create linked cave (reviewed hybrid). Name the new cave, choose an existing cave mouth on the route to copy, choose a native cave style and set its width and height. Choose an existing nonzero location section. Use the Power Plant or Route 10 section if you want the native magnetic evolution rules; a location section is different from the cave’s map ID.
 3. Tap Preview linked cave. Check the generated art and the two coordinates in the preview. Studio keeps the original cave-mouth warp and adds a new one. If the chosen tile is occupied or the selected style has no verified southern exit, choose another place or style.
+
+![Review the linked cave and reciprocal exits](../../dist/manual-img/qol-r212-linked-cave.png)
+*The synthetic practice cave preview shows both endpoint coordinates and the append-only layout ID. Confirm the native cave and warp endpoints before queueing.*
+
+_Capture: Studio v4.83.2 · unreleased R212 linked cave, actual hosted mobile synthetic exercise (3b569d6)_
+
+
+### Set the fixed native encounter slots
+
 4. If you want wild Pokémon in the cave, open Optional native land encounters. Tick Add 12-slot land table. Set the native encounter rate, then choose species and minimum/maximum level for each of the twelve slots. The percentage beside each slot is its native fixed weight; it is not the chance per step.
 5. For the Magnetic Cave example, the first five slots total 70% and can use Alolan Geodude (levels 20–24); the remaining seven total 30% and use Alolan Graveler (levels 25–28). Rate 7 matches the existing Rock Tunnel native encounter setting.
+
+![Set the native encounter slots](../../dist/manual-img/qol-r212-cave-land.png)
+*Each slot shows its original fixed percentage, full Pokémon name and level range. The game controls the overall encounter rate separately.*
+
+_Capture: Studio v4.83.2 · unreleased R212 linked cave, actual hosted mobile synthetic exercise (3b569d6)_
+
+
+### Queue, export and run the native game
+
 6. Confirm the two reciprocal endpoints and tap Queue linked cave. The cave and optional land table stay together in the queued change. Use Undo/Redo or Remove queued room if needed. Then open Review & build and export the source ZIP.
 7. Reattach the exported project and find your new cave. Rebuild with the reviewed PikaYellow toolchain, then walk in and out through the real doorway. If a save was already on the edited route, leave and reload that route before testing; its current tile cache may still contain the old wall. Walk around inside to check the encounters.
+
 
 > This draft only recognises the exact reviewed hybrid source/compiler and registry allocation. It supports one append from that source profile. A subsequent registry or engine change requires review; it will not guess new IDs or add unsupported warps. The native writer does not touch shared tileset attributes, existing wild tables, ordinary save format or existing maps other than the selected entrance cell and new warp.
 >
