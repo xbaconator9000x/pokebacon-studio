@@ -392,3 +392,44 @@ export function extractNativeTitleGraphics(files,engine){
  nativeTitleFromFiles(entries,'Imported title');
  return entries;
 }
+
+/** Convert an exact 240 × 160 PNG's decoded RGBA into a replacement 8bpp BG.
+ * Preserve portrait frames, palette and known timing. No source writes.
+ */
+export function replaceNativeTitleBackgroundRGBA(entries,rgba,width,height){
+ const p=nativeTitleFromFiles(entries,'Background replacement');
+ if(p.version!==2)throw Error('PNG background replacement requires a version 2 title pack.');
+ if(width!==240||height!==160||!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||rgba.length!==width*height*4)throw Error('Choose a 240 × 160 RGBA PNG.');
+ const colors=[32767],lookup=new Map([[32767,0]]),indexes=new Uint8Array(width*height);
+ for(let i=0;i<indexes.length;i++){
+  const j=i*4,a=rgba[j+3];
+  if(a!==0&&a!==255)throw Error('Use fully opaque or transparent pixels; partial transparency is unsupported.');
+  const color=a===0?32767:(rgba[j]>>3)|((rgba[j+1]>>3)<<5)|((rgba[j+2]>>3)<<10);
+  if(!lookup.has(color)){
+   if(colors.length>=256)throw Error('Title BG exceeds 256 BGR555 colours including white.');
+   lookup.set(color,colors.length);colors.push(color);
+  }
+  indexes[i]=lookup.get(color);
+ }
+ const tileKey=b=>Array.from(b).join(','),blank=new Uint8Array(64),tiles=[blank],byTile=new Map([[tileKey(blank),0]]);
+ const map=new Uint8Array(2048),mapWords=new DataView(map.buffer);
+ for(let y=0;y<20;y++)for(let x=0;x<30;x++){
+  const tile=new Uint8Array(64);
+  for(let row=0;row<8;row++)tile.set(indexes.subarray((y*8+row)*width+x*8,(y*8+row)*width+x*8+8),row*8);
+  const key=tileKey(tile);
+  if(!byTile.has(key)){
+   if(tiles.length>=512)throw Error('Title BG exceeds 512 distinct tiles including blank tile zero. Simplify the artwork.');
+   byTile.set(key,tiles.length);tiles.push(tile);
+   for(const [flag,h,v] of [[1024,true,false],[2048,false,true],[3072,true,true]]){
+    const flipped=new Uint8Array(64);for(let j=0;j<64;j++)flipped[j]=tile[(v?7-(j>>3):j>>3)*8+(h?7-(j&7):j&7)];
+    const k=tileKey(flipped);if(!byTile.has(k))byTile.set(k,(tiles.length-1)|flag);
+   }
+  }
+  mapWords.setUint16((y*32+x)*2,byTile.get(key),true);
+ }
+ const bg=new Uint8Array(tiles.length*64);tiles.forEach((tile,i)=>bg.set(tile,i*64));
+ const pal=new Uint8Array(512),palWords=new DataView(pal.buffer);colors.forEach((c,i)=>palWords.setUint16(i*2,c,true));
+ const out=new Map(entries);out.set('Title.8bpp',bg);out.set('Title.map',map);out.set('Title.gbapal',pal);
+ nativeTitleFromFiles(out,'Background replacement');
+ return out;
+}
