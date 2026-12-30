@@ -1,5 +1,6 @@
 // Generic native source event authoring: append reciprocal warps, non-combat
 // Pokémon encounters, and edit bounded roaming on an existing object.
+import{applySourceApricornPlan,validateApricornPlan}from'./source-apricorn.js';
 import{applyNativeMapPlan,validateNativeMapPlan}from'./source-native-map-plan.js';
 import{applySourceBerryPatch,validateSourceBerryPatch}from'./source-berry-patch.js';
 import{sourceText,sourceBytes}from'./source-archive.js';
@@ -28,6 +29,7 @@ export function sourceMapAdditionsSupported(files,engine){
 }
 export function sourceMapAdditionsSpecies(files){const t=sourceText(files.get('include/constants/species.h'));return [...new Set([...t.matchAll(/^\s*#define\s+SPECIES_([A-Z0-9_]+)\s+/gm)].map(m=>m[1]))].filter(n=>files.has('graphics/pokemon/'+n.toLowerCase()+'/overworld.png')||files.has('graphics/pokemon/'+n.toLowerCase()+'/overworld.4bpp')).sort();}
 export function validateSourceMapAdditions(s){const a=s.sourceMapAdditions;if(a===undefined)return;if(!a||a.version!==1||!['pairs','objects','roaming'].every(k=>Array.isArray(a[k])&&a[k].length<=64))throw Error('Invalid map additions.');
+ if(a.apricorn!==undefined){validateApricornPlan(a.apricorn);if(a.nativePlans?.length)throw Error('Export and reimport the reviewed native map conversion before adding Apricorn trees.');}
  if(a.berries!==undefined&&(!Array.isArray(a.berries)||a.berries.length>1))throw Error('Only one reviewed native berry patch is supported.');for(const q of a.berries||[])validateSourceBerryPatch(q);
  if(a.nativePlans!==undefined&&(!Array.isArray(a.nativePlans)||a.nativePlans.length>1))throw Error('Only one reviewed native map conversion is supported.');for(const q of a.nativePlans||[])validateNativeMapPlan(q);
  const pt=p=>p&&validName(p.map)&&nat(p.x,0,511)&&nat(p.y,0,511);
@@ -39,7 +41,7 @@ export function validateSourceMapAdditions(s){const a=s.sourceMapAdditions;if(a=
  if(new Set(a.roaming.map(o=>o.map+':'+o.index)).size!==a.roaming.length)throw Error('An NPC can only have one queued movement edit.');
 }
 const warpLabels=new Set(['MB_ANIMATED_DOOR','MB_NON_ANIMATED_DOOR','MB_SOUTH_ARROW_WARP','MB_NORTH_ARROW_WARP','MB_EAST_ARROW_WARP','MB_WEST_ARROW_WARP','MB_FRLG_WARP_DOOR','MB_WARP_DOOR','MB_DOOR']);
-export function applySourceMapAdditions(files,engine,s){validateSourceMapAdditions(s);const a=s.sourceMapAdditions;if(!a||!a.pairs.length&&!a.objects.length&&!a.roaming.length&&!a.directional?.length&&!a.decorations?.length&&!a.warpGround?.length&&!a.berries?.length&&!a.nativePlans?.length)return files;if(!sourceMapAdditionsSupported(files,engine))throw Error('This native engine has no reviewed seen-only source event capability.');
+export function applySourceMapAdditions(files,engine,s){validateSourceMapAdditions(s);const a=s.sourceMapAdditions;if(!a||!a.pairs.length&&!a.objects.length&&!a.roaming.length&&!a.directional?.length&&!a.decorations?.length&&!a.warpGround?.length&&!a.berries?.length&&!a.nativePlans?.length&&!a.apricorn)return files;if(!sourceMapAdditionsSupported(files,engine))throw Error('This native engine has no reviewed seen-only source event capability.');
  for(const q of a.decorations||[])files=applySourceGroundDecoration(files,q);
  for(const q of a.warpGround||[])files=applySourceInvisibleWarpGround(files,q);
  for(const p of a.directional||[])files=applySourceDirectionalWarpPair(files,p);
@@ -55,5 +57,5 @@ export function applySourceMapAdditions(files,engine,s){validateSourceMapAdditio
  const cap=Number(/^\s*#define\s+OBJECT_EVENT_TEMPLATES_COUNT\s+(\d+)/m.exec(sourceText(files.get('include/constants/global.h')))?.[1]);if(a.objects.length&&!nat(cap,1,254))throw Error('Native object capacity unknown.');
  for(const o of a.objects){const m=map(o.map),el=blockElevation(cell(m,o.x,o.y));if(!species.has(o.species)||!nat(el,1,15)||m.j.object_events.length>=cap)throw Error('Species overworld artwork, elevation or native capacity unavailable.');checkRange(m,o.x,o.y,el,o.mode,o.rx,o.ry);const label='PBMapMon_'+o.map+'_'+m.j.object_events.length;const block=`\n${label}::\n\tlock\n\tfaceplayer\n\tplaymoncry SPECIES_${o.species}, CRY_MODE_NORMAL\n\tgoto_if_unset FLAG_SYS_POKEDEX_GET, ${label}_Done\n\tsetvar VAR_0x8004, SPECIES_${o.species}\n\tspecial SetSeenMon\n${label}_Done::\n\twaitmoncry\n\trelease\n\tend\n`;for(const p of scriptPaths(o.map)){const before=scripts.get(p)||sourceText(files.get(p));if(before.includes(label+'::'))throw Error('Script label already exists.');scripts.set(p,before+block);}
  m.j.object_events.push({type:'object',graphics_id:'OBJ_EVENT_GFX_SPECIES('+o.species+')',x:o.x,y:o.y,elevation:el,movement_type:o.mode,movement_range_x:o.rx,movement_range_y:o.ry,trainer_type:'TRAINER_TYPE_NONE',trainer_sight_or_berry_tree_id:'0',script:label,flag:'0'});}
- for(const m of maps.values())out.set(m.p,sourceBytes(JSON.stringify(m.j,null,2)+'\n'));for(const[p,v]of scripts)out.set(p,sourceBytes(v));const berry=a.berries?.length?applySourceBerryPatch(out,a.berries[0]):out;return a.nativePlans?.length?applyNativeMapPlan(berry,a.nativePlans[0]):berry;
+ for(const m of maps.values())out.set(m.p,sourceBytes(JSON.stringify(m.j,null,2)+'\n'));for(const[p,v]of scripts)out.set(p,sourceBytes(v));const berry=a.berries?.length?applySourceBerryPatch(out,a.berries[0]):out;const native=a.nativePlans?.length?applyNativeMapPlan(berry,a.nativePlans[0]):berry;return a.apricorn?applySourceApricornPlan(native,engine,a.apricorn):native;
 }

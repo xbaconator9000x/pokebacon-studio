@@ -564,7 +564,7 @@ Preview of the next Studio update. The options below are in the development buil
 4. For supported map events, the map shows the actual sprite rather than an anonymous pin. Turn on Pins to see numbered markers instead. The event card identifies the character or Pokémon and its movement. Inspect the allowed wandering area and any blocked cells; the game still controls actual movement.
 5. Edit the original interaction or linked trainer team when Studio offers an exact reviewed link. In source maps, supported dialogue and movement labels open their existing editor. Other native commands remain intact and should not be replaced just because the preview cannot explain them.
 6. Choose a reviewed berry soil object, then select the strip width (1–12), or drag across the planting cells to widen it. The brush places the correct soil and walkable caps together; it does not silently create native berry plants. Add plants separately and verify their behaviour in-game.
-7. For supported source projects, set the global berry maturation time or override individual berry times. Existing planted timers are not rewritten. Review and build the changes before testing the garden.
+7. For supported source projects, set the global berry maturation time or override individual berry times. Existing planted timers are not rewritten. For a reviewed Heart & Soul source, use Apricorn tree & growth to place a tree with a chosen colour and configure its regrowth in calendar days; 0 inherits the global setting. Review and build the changes before testing the garden.
 
 > The adjacent map view is read-only until you open the neighbour. Unknown art and unsupported scripts remain explicit, rather than being guessed.
 

@@ -108,7 +108,7 @@ export function usedAssetIds(project) {
   for(const t of project.romObjects||[])for(const cells of Object.values(t.layers))for(const v of cells)if(v)ids.add(v.a);
   for(const m of project.maps)for(const a of m.nativeAssemblies||[])for(const data of [a.before,a.expected])for(const cells of Object.values(data.layers))for(const v of cells)if(v)ids.add(v.a);
   for(const actor of project.authoring?.actors||[])if(actor.native?.assetId)ids.add(actor.native.assetId);
-  for(const map of project.maps)for(const n of map.markers){if(n.rom?.npcAppearance?.assetId)ids.add(n.rom.npcAppearance.assetId);if(n.rom?.eventPreview?.assetId)ids.add(n.rom.eventPreview.assetId);}
+  for(const map of project.maps)for(const n of map.markers){if(n.rom?.npcAppearance?.assetId)ids.add(n.rom.npcAppearance.assetId);if(n.rom?.eventPreview?.assetId)ids.add(n.rom.eventPreview.assetId);if(n.sourceEvent?.previewAssetId)ids.add(n.sourceEvent.previewAssetId);}
   for(const scene of project.authoring?.presentation?.scenes||[])for(const step of scene.steps||[])if(step.assetId)ids.add(step.assetId);
   for(const d of Object.values(project.spriteStudio?.drafts||{}))if(d.reference)ids.add(d.reference.assetId);if(project.spriteStudio?.comparison)ids.add(project.spriteStudio.comparison.assetId);
   for(const terrain of project.terrainSets||[]){ids.add(terrain.assetId);if(terrain.eraseTile?.a)ids.add(terrain.eraseTile.a);for(const id of terrain.variants||[])ids.add(id);}

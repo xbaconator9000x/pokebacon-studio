@@ -73,12 +73,12 @@ def main():
         with sync_playwright() as w:
             browser=w.chromium.launch(executable_path=args.chromium,args=['--no-sandbox','--disable-dev-shm-usage'],headless=True)
             ctx=browser.new_context(viewport={'width':412,'height':915},is_mobile=True,has_touch=True,device_scale_factor=1);page=ctx.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(url);page.wait_for_function('window.fixture');settle(page);assert_clear(page)
-            page.screenshot(path=str(out/'toolbar-portrait-4.81.0-draft.png'))
+            page.screenshot(path=str(out/'toolbar-portrait-4.83.2-draft.png'))
             stamp=page.locator('[data-tool="stamp"]');stamp.tap();assert page.evaluate('fixture.activeTool')=='stamp' and not page.evaluate('fixture.optionsOpen')
             stamp.tap();assert page.evaluate('fixture.optionsOpen');page.locator('.subtools-dismiss').tap();assert not page.evaluate('fixture.optionsOpen')
             brush=page.locator('[data-tool="brush"]');b=brush.bounding_box();cdp=ctx.new_cdp_session(page);touch(cdp,b['x']+b['width']/2,b['y']+b['height']/2,'touchStart');page.wait_for_timeout(540);assert page.evaluate('fixture.optionsOpen');touch(cdp,0,0,'touchEnd');settle(page);assert page.evaluate('fixture.optionsOpen')
             pop=page.locator('#toolSubtools');assert disjoint(pop.bounding_box(),box(page,'#panel')) and disjoint(pop.bounding_box(),box(page,'.contextbar'))
-            page.screenshot(path=str(out/'toolbar-longpress-4.81.0-draft.png'))
+            page.screenshot(path=str(out/'toolbar-longpress-4.83.2-draft.png'))
             # First map touch only dismisses an open submenu; next touch is normal painting.
             x=370;y=300
             page.touchscreen.tap(x,y);assert not page.evaluate('fixture.optionsOpen') and page.evaluate('fixture.paintCount')==0
@@ -99,7 +99,7 @@ def main():
             for size in [{'width':412,'height':420},{'width':915,'height':412},{'width':412,'height':915}]:
                 page.set_viewport_size(size);settle(page);assert_clear(page)
             page.evaluate("fixture.setPanel(true,'full')");settle(page);assert_clear(page);page.evaluate("fixture.setPanel(false)");settle(page);assert_clear(page)
-            page.screenshot(path=str(out/'toolbar-rotated-4.81.0-draft.png'));assert not errors,errors;ctx.close()
+            page.screenshot(path=str(out/'toolbar-rotated-4.83.2-draft.png'));assert not errors,errors;ctx.close()
             desktop=browser.new_context(viewport={'width':1280,'height':800},device_scale_factor=1);q=desktop.new_page();q.goto(url);q.wait_for_function('window.fixture');settle(q);assert_clear(q)
             q.locator('[data-tool=stamp]').hover();q.wait_for_timeout(750);assert not q.evaluate('fixture.optionsOpen')
             q.locator('[data-tool=stamp]').click();assert not q.evaluate('fixture.optionsOpen')
@@ -107,7 +107,7 @@ def main():
             q.keyboard.press('Escape');assert not q.evaluate('fixture.optionsOpen')
             q.locator('[data-tool=stamp]').focus();q.keyboard.press('ArrowDown');assert q.evaluate('fixture.optionsOpen') and q.evaluate("document.activeElement.hasAttribute('data-subtool')")
             q.keyboard.press('Escape');assert q.evaluate("document.activeElement.dataset.tool")== 'stamp'
-            q.screenshot(path=str(out/'toolbar-desktop-4.81.0-draft.png'));browser.close()
+            q.screenshot(path=str(out/'toolbar-desktop-4.83.2-draft.png'));browser.close()
         server.shutdown()
     print('PASS: actual rail integration in synthetic exact markup: phone tap/repeat/hold/cancel/dismiss/no paint; settings rotation/drag/reload/viewport/sheet clamps; desktop hover/keyboard.')
 
