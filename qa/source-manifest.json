@@ -2414,7 +2414,7 @@
     "dist/source-indexed-png.js": "c9c3750979ff7bae58e8c11733b7fb7865f5065846f23249b37253307cafcc78",
     "dist/source-side-mouth-banks.js": "9faf431c7d4f6dfb06460b4e9da201a88f50c5c46a8b2319ef40c13420f0d3de",
     "dist/source-side-mouth.js": "48507f39cf64472bde3c9045ae8fb3651315f8f2b0e90f831d44e7791e4cd8dc",
-    "dist/source-side-mouth-ui.js": "73057ae5b1d03b87eb8c711b3461ade452803d38f6ba08af60aed6e7de11836c"
+    "dist/source-side-mouth-ui.js": "92ffdd14c8daace01e488bf875310db8dd8bb5b032f0e719ce5735d4a2029478"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
