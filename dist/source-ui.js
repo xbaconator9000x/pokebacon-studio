@@ -1,3 +1,4 @@
+import {reviewedHiddenItemPanel,bindReviewedHiddenItems} from './source-reviewed-hidden-items-ui.js';
 import {hybridLandSupported,hybridLandSpecies,HYBRID_LAND_WEIGHTS,applyHybridLand} from './source-hybrid-cave-wild.js';
 import {hybridCaveSupported,hybridCaveOptions,snapshotHybridCaveCreate} from './source-hybrid-cave.js';
 import {sourceTrainerPlacementSupported} from './source-trainer-placement.js';
@@ -318,7 +319,7 @@ export function sourceWorkshop(api){
   const choices=view.metatileChoices,used=new Set(blocks.map(blockMetatile)),allowed=choices?.ids||[...used].sort((a,b)=>a-b),editableConnections=connections.filter(c=>!incoming.some(i=>i.index===c.index)&&!incomingRemoval.some(e=>e.removedConnection.targetIndex===c.index));
   c.innerHTML=formats+'<p>Edit the attached decomp source directly. Paint metatiles and collision or expand supported indoor maps. Source graphics preview is optional. Existing source maps and scripts stay intact except for reviewed changes.</p>'+
     '<label>Source map <select id="sourceMapPick">'+names.map(n=>'<option'+(n===view.name?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'+
-    '<p>'+esc(view.layout)+' · '+view.width+' × '+view.height+' · '+(s.mapEdits||[]).length+' queued maps</p>'+(canResize?'<details id="sourceCreatePanel"><summary>New room from this template</summary><div id="sourceCreateContent"><p>Checking template…</p></div></details>'+resizeControls(): '<details><summary>Expand map (unavailable)</summary><p>'+esc(resizeReason)+'</p></details>')+(hybridCaveSupported(sourceFiles)?'<details id="sourceHybridCavePanel"><summary>Create linked cave (reviewed hybrid)</summary><div id="sourceHybridCaveContent"><p>Checking native cave options…</p></div></details>':'')+(sourceWildSupported(state.files)?button('sourceMapWild','Open this map’s wild encounters'):'')+
+    '<p>'+esc(view.layout)+' · '+view.width+' × '+view.height+' · '+(s.mapEdits||[]).length+' queued maps</p>'+(canResize?'<details id="sourceCreatePanel"><summary>New room from this template</summary><div id="sourceCreateContent"><p>Checking template…</p></div></details>'+resizeControls(): '<details><summary>Expand map (unavailable)</summary><p>'+esc(resizeReason)+'</p></details>')+(hybridCaveSupported(sourceFiles)?'<details id="sourceHybridCavePanel"><summary>Create linked cave (reviewed hybrid)</summary><div id="sourceHybridCaveContent"><p>Checking native cave options…</p></div></details>':'')+(sourceWildSupported(state.files)?button('sourceMapWild','Open this map’s wild encounters'):'')+reviewedHiddenItemPanel(sourceFiles,view,s)+
     (view.owners.length>1?'<label class="check"><input type="checkbox" id="sourceMapShared" '+(queued?.cells.length?'checked':'')+'> I confirm this grid edit affects all these maps: '+esc(view.owners.join(', '))+'</label>':'')+
 
     '<button id="sourceMapArtwork" type="button">Show source graphics</button><p id="sourceMapArtworkStatus">Numeric view. Show graphics to paint or sample visually.</p>'+
@@ -352,7 +353,7 @@ export function sourceWorkshop(api){
   function selectedMetatilePreview(){const preview=$('#sourceChosenMetatile'),tile=art?.get(Number($('#sourceMapTile').value));preview.hidden=!tile;if(tile){const ctx=preview.getContext('2d');ctx.clearRect(0,0,16,16);ctx.drawImage(tile,0,0);}}
   $('#sourceMapTile').onchange=selectedMetatilePreview;
   function clearSharedSouthReview(){const panel=$('#sourceSharedSouthReview');if(panel){panel.hidden=true;panel.innerHTML='';}}
-  function cellSelect(i){clearSharedSouthReview();selected=i;const b=blocks[i];$('#sourceMapX').value=i%view.width;$('#sourceMapY').value=Math.floor(i/view.width);$('#sourceMapTile').value=blockMetatile(b);$('#sourceMapCollision').value=blockCollision(b);$('#sourceMapElevation').value=blockElevation(b);selectedMetatilePreview();nativeRuleStatus();draw();}
+  function cellSelect(i){clearSharedSouthReview();selected=i;const b=blocks[i];$('#sourceMapX').value=i%view.width;$('#sourceMapY').value=Math.floor(i/view.width);c.dispatchEvent(new Event('source-selected-cell'));$('#sourceMapTile').value=blockMetatile(b);$('#sourceMapCollision').value=blockCollision(b);$('#sourceMapElevation').value=blockElevation(b);selectedMetatilePreview();nativeRuleStatus();draw();}
   const fingerprint=id=>{const t=art?.get(id);return t?Array.from(t.getContext('2d').getImageData(0,0,16,16).data).join(','):null;};
   const brushCompatible=()=>sourceMapBrushCompatible(view,state.sourceMapBrush,state.sourceMapBrush?fingerprint(blockMetatile(state.sourceMapBrush.block)):null);
   function drawPalette(){if(!art)return;paletteIds=($('#sourcePaintBank').value==='all'?allowed:[...new Set(blocks.map(blockMetatile))].sort((a,b)=>a-b)).filter(id=>art.has(id));const pitch=32,cols=8;palette.width=pitch*cols;palette.height=Math.max(pitch,Math.ceil(paletteIds.length/cols)*pitch);palCtx.imageSmoothingEnabled=false;paletteIds.forEach((id,i)=>{let x=(i%cols)*pitch,y=Math.floor(i/cols)*pitch;palCtx.drawImage(art.get(id),x,y,pitch,pitch);if(brushCompatible()&&id===blockMetatile(state.sourceMapBrush.block)){palCtx.strokeStyle='#66e5ff';palCtx.lineWidth=2;palCtx.strokeRect(x+1,y+1,pitch-2,pitch-2);}});}
@@ -448,7 +449,7 @@ export function sourceWorkshop(api){
   const draftMessage='Queue map changes or tap Discard unqueued before leaving this map.';
   const clearDraftError=()=>{const err=$('#dialogError');if(err?.textContent===draftMessage){err.hidden=true;err.textContent='';}};
   const canLeave=()=>{if(!c.isConnected)return;if(JSON.stringify(localSnapshot())!==baseline)throw Error(draftMessage);clearDraftError();};
-  state.mapCanLeave=canLeave;c._beforeLeave=canLeave;
+  state.mapCanLeave=canLeave;c._beforeLeave=canLeave;bindReviewedHiddenItems({container:c,files:sourceFiles,view,s,coord,assertClean:canLeave,api,rerender:maps,status});
   $('#sourceMapPick').onchange=e=>{try{canLeave();state.mapName=e.target.value;maps();}catch(err){e.target.value=view.name;api.error(err);}};
   actions(button('sourceMapQueue','Queue map changes','class="primary"')+button('sourceMapDiscard','Discard unqueued')+(queued?button('sourceMapRemove','Remove this map’s edits'):''));
   $('#sourceMapDiscard').onclick=()=>{clearDraftError();maps();status('Unqueued map changes discarded. Previously queued edits are retained.');};
