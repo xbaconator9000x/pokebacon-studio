@@ -698,6 +698,14 @@ Sometimes a cutscene takes the player to a particular position and the player ap
 4. If you change your mind, use Remove queued facing edit, Undo or Redo. An edit to the same source script needs to be exported separately so Studio does not overwrite it.
 5. Tap Review & build, check the source change report and export the source ZIP. Build and play through the scene, checking the very first frame after the fade in. Reimport the new source to see the saved direction.
 
+### Screenshots and examples
+
+![Queue an arrival direction](../../dist/manual-img/qol-r209-arrival-facing.png)
+*The practice warp takes the player from Early Town to Emerald Town at X 1, Y 0. East is queued; the attached source still uses its native arrival direction. Actual 412×915 interface.*
+
+_Capture: Studio v4.83.2 · unreleased R209 arrival-facing controls, actual hosted mobile synthetic exercise (17810ca)_
+
+
 > The reviewed Yellow C11 native runtime has already been tested arriving east outside the lab and north inside the lab, with the permanent follower visible on a safe adjacent tile before the fade. Other directions and scenes need their own gameplay tests. A follower will not be forced onto an unsafe tile.
 >
 > The native explicit direction uses temporary script variables 0x8004–0x8007. Check destination entry scripts do not expect those values. Standard doors, stairs, warps by ID and dynamic coordinates remain untouched.
