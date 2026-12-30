@@ -385,15 +385,15 @@ The opening cinematic is separate from Oak’s introduction and the title screen
 
 Replace the title background and animated portrait without changing the opening cinematic or Oak’s introduction.
 
-**Why it works this way.** Title graphics use hardware tiles, a map and a palette, rather than importing a single full-screen PNG directly.
+**Why it works this way.** Title graphics use hardware tiles, a map and a palette. For an existing version 2 title, Studio can convert a PNG into the background portion of the pack.
 
-1. Open Engine & source → Features → Native title screen · graphics pack. If it is unavailable because the custom title is not recognised, keep the imported source unchanged. If Export imported title graphics is available, download the existing graphics ZIP first.
+1. Open Engine & source → Features → Native title screen · graphics pack. If it is unavailable because the custom title is not recognised, keep the imported source unchanged. If Export imported title graphics is available, download the existing graphics ZIP first. For a version 2 title, choose a 240 × 160 PNG under Replace background PNG and download the updated graphics ZIP; it keeps your portrait and settings.
 2. Prepare the title graphics ZIP using the Pack format panel: Title.4bpp or Title.8bpp, Title.map, Title.gbapal, Portrait.gbapal and the three sets of six portrait pieces. For 8bpp include Title.json version 2 with portraitY.
 3. Select the ZIP and choose Import & queue title. Review & build and export the source ZIP. Keep your original and an editable project backup.
 4. Build using the target’s supported toolchain, then check the title at 240 × 160, blinking, button response and the opening-to-title handoff.
 5. See the detailed manual: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#native-title-graphics
 
-- The earlier boot or copyright splash is a separate screen. The UI does not currently turn an arbitrary PNG into a complete graphics pack.
+- The earlier boot or copyright splash is a separate screen. PNG conversion requires an existing version 2 pack. It limits the picture to 256 BGR555 colours including white and 512 tiles; it does not make a new portrait or alter source.
 - The recovered Yellow source fails the current exact-match checks. Do not overwrite its title to make the control appear. A compatible adapter is required before this project's workflow can be verified end to end.
 
 ## Set the title confirmation cry and transition
