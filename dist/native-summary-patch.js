@@ -26,5 +26,5 @@ export function summaryWrites(rom,values,id,index){
  if(!Object.hasOwn(values||{},id))return[];
  const hit=discoverSummaryOptions(rom)?.[index];if(!hit)throw Error('Native Summary option: this exact ROM layout is not verified.');
  const v=values[id];if(v!==0&&v!==1)throw Error('Native Summary option requires Off or On.');if(v===hit.value&&!hit.older)return[];
- const {p,length}=hit;return [...p.hooks.map(h=>({address:h.address,bytes:v?h.patched:h.original})),{address:p.offset,bytes:v?p.payload:new Uint8Array(Math.max(length,p.payload.length)).fill(255)}];
+ const {p,length}=hit;return [...p.hooks.map(h=>({address:h.address,bytes:v?h.patched:h.original})),{address:p.offset,bytes:(()=>{const out=new Uint8Array(Math.max(length,p.payload.length)).fill(255);if(v)out.set(p.payload);return out;})()}];
 }
