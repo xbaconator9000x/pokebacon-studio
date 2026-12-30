@@ -18,7 +18,7 @@ export function renderSourceEventProperties(container,event,choices=[]){
   }
   if(key==='underfoot'){const input=document.createElement('input');input.id=id;input.type='checkbox';input.checked=value;const el=add('Native underfoot flag',input);el.className='check';el.style.flex='1 1 100%';hint('Underfoot suppresses the ordinary facing/A-button pickup. Other pickup behavior depends on native game logic.');if(event.defaulted?.includes(key))hint('Original field omitted: compiler default is off; an explicit field is only written if changed.');continue;}
   const input=document.createElement('input');input.id=id;input.type='number';input.min=key==='quantity'?'1':'0';input.max=key==='var_value'?'65535':key==='quantity'?'127':'15';input.value=value;input.style.width='6em';
-  const label=key==='var_value'?'Trigger comparison ('+original.var+' equals)':key==='quantity'?'Item quantity':key.replaceAll('_',' ');add(label,input);
+  const label=key==='var_value'?'Trigger comparison ('+original.var+' equals)':key==='quantity'?'Item quantity':({elevation:'Elevation',movement_range_x:'Range X',movement_range_y:'Range Y'}[key]||key.replaceAll('_',' '));add(label,input).classList.add('source-event-number');
   if(key==='var_value')hint('Changes only when this selected trigger runs. Variable and script remain unchanged; review related triggers and story progression.');
   if(key==='quantity'&&event.defaulted?.includes(key))hint('Original quantity omitted: compiler default is 1; an explicit field is only written if changed.');
  }

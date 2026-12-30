@@ -1,3 +1,4 @@
+import{compiledTileSheetMatches,compiledPaletteMatches}from'./source-graphics-cache.js';
 import{crc32}from'./zip.js';
 import{sourceEventCatalogue}from'./source-event-semantics.js';
 import{BG_FIELDS,BG_DEFAULTS,bgPropertyValid,sourceBackgroundCatalogue,sourceBackgroundProperties}from'./source-bg-events.js';
@@ -961,9 +962,9 @@ export function sourceTilesetPalettes(files,name,preview=false){
     const part=array[slot];if(!part)continue;const p=safeRelative(part.source);if(!p.startsWith(folder+'/')||!p.endsWith('.pal')||graphics.split('"'+part.reference+'"').length!==2)continue;
     // Don't pretend a compiled palette is the editable source. If a generated
     // .gbapal is already attached, reject the ambiguous cached target.
-    if(part.compiled&&files.has(part.compiled))continue;
+    if(part.compiled&&files.has(part.compiled)&&!preview)continue;
     if(part.compiled){const mk=files.get('graphics_file_rules.mk')||files.get('Makefile');if(!mk||!/\.\w*gbapal\s*:\s*[^\n]*\.pal\b/.test(strictDec.decode(mk)))continue;}
-    const b=files.get(p);if(!(b instanceof Uint8Array))continue;let prior;try{prior=strictDec.decode(b);const d=jascSource(prior);if(d.colors.length!==16)continue;
+    const b=files.get(p);if(!(b instanceof Uint8Array))continue;let prior;try{prior=strictDec.decode(b);const d=jascSource(prior);if(d.colors.length!==16)continue;if(part.compiled&&files.has(part.compiled)&&!compiledPaletteMatches(d.colors,files.get(part.compiled))){if(preview)problems.push('Stale compiled palette cache differs from source: '+part.compiled);continue;}
       slots.push({map:name,label:bank.label,slot,path:p,array:h.symbol,owners:[...owners],before:prior,colors:d.colors,graphicsPath:gp,reference:part.reference});
     }catch{}
    }
@@ -1609,9 +1610,9 @@ function mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,tota
   for(let slot=i?paletteSplit:0;slot<(i?total:paletteSplit);slot++){
    const p=entries[slot];if(!p)continue;
    const source=safeRelative(p.source);
-   if(!source.startsWith(folder+'/')||!source.endsWith('.pal')||p.compiled&&files.has(p.compiled)||graphics.split('"'+p.reference+'"').length!==2)continue;
+   if(!source.startsWith(folder+'/')||!source.endsWith('.pal')||graphics.split('"'+p.reference+'"').length!==2)continue;
    const b=files.get(source);if(!(b instanceof Uint8Array))continue;
-   try{const d=jascSource(strictDec.decode(b));if(d.colors.length===16)slots.push({slot,colors:d.colors});}catch{}
+   let d;try{d=jascSource(strictDec.decode(b));}catch{continue;}if(d.colors.length!==16)continue;if(p.compiled&&files.has(p.compiled)&&!compiledPaletteMatches(d.colors,files.get(p.compiled)))mapError('Stale compiled palette cache differs from source: '+p.compiled);slots.push({slot,colors:d.colors});
   }
  }
  return {slots};
@@ -1632,7 +1633,7 @@ export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={
   const paletteTotal=definePaletteCount(files,paths,'define_pals_total','NUM_PALS_TOTAL'),paletteSplit=mixedArtworkSplit(files,paths,view,defs,'Pals',paletteTotal,variant);
   pal=mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,paletteTotal);
  }else {
-  profile=bvdProfile(files,paths);meta=sourceTilesetMetatiles(files,name);pal=sourceTilesetPalettes(files,name,true);
+  profile=bvdProfile(files,paths);meta=sourceTilesetMetatiles(files,name);pal=sourceTilesetPalettes(files,name,true);if(pal.problems?.some(p=>p.startsWith('Stale compiled palette cache')))mapError(pal.problems.find(p=>p.startsWith('Stale compiled palette cache')));
   tileSplit=directDefine(defs,'NUM_TILES_IN_PRIMARY');
  }
  if(!int(tileSplit,1,1023)||tileTotal!==1024||meta.banks.length!==2)mapError('Unsupported native graphic or metatile bank split.');
@@ -1644,10 +1645,10 @@ export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={
    const decl=[...graphics.matchAll(/\bconst\s+u32\s+([A-Za-z_]\w*)\s*\[\s*\]\s*=\s*(?:INCGFX_U32\(\s*"([^"\r\n]+\.png)"\s*,\s*"(\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*(?:,\s*"-num_tiles (\d+) -Wnum_tiles"\s*)?\)|INCBIN_U32\(\s*"([^"\r\n]+\.4bpp(?:\.lz|\.smol|\.fastSmol)?)"\s*\))\s*;/g)].filter(x=>x[1]===m[0][1]);
    if(decl.length!==1)mapError('Unsupported native source graphic declaration.');
    const png=safeRelative(decl[0][2]||decl[0][5].replace(/\.4bpp(?:\.lz|\.smol|\.fastSmol)?$/,'.png')),compiled=decl[0][5]||png.replace(/\.png$/,decl[0][3]),folder=palettePath(paths,i?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',i?'data/tilesets/secondary':'data/tilesets/primary',true);
-   if(!png.startsWith(folder+'/')||files.has(compiled))mapError('Ambiguous compiled/source tile graphics.');
+   if(!png.startsWith(folder+'/'))mapError('Ambiguous compiled/source tile graphics.');
    const s=await readIndexedPNG(files.get(png));
    if(s.width%8||s.height%8||s.width*s.height/64>(i?tileTotal-tileSplit:tileSplit)||s.pixels.some(p=>p>15))mapError('Unsupported 4bpp source tile sheet.');
-   s.count=decl[0][4]?Number(decl[0][4]):s.width*s.height/64;if(!int(s.count,1,s.width*s.height/64))mapError('Invalid source tile count.');sheets.push(s);
+   s.count=decl[0][4]?Number(decl[0][4]):s.width*s.height/64;if(!int(s.count,1,s.width*s.height/64))mapError('Invalid source tile count.');const raw=png.replace(/\.png$/,'.4bpp');for(const cache of new Set([compiled,raw]))if(files.has(cache)&&!compiledTileSheetMatches(s,files.get(cache),cache))mapError('Ambiguous compiled/source tile graphics. The cached native tile bytes differ from the original source PNG; regenerate the cache or attach a clean source.');sheets.push(s);
  }
  const palettes=new Map(pal.slots.map(s=>[s.slot,s.colors])),out=new Map(),requested=[...new Set(ids)];
  for(const id of requested){

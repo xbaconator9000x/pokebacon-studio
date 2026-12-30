@@ -633,3 +633,9 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 #app .toolrow[data-orientation="horizontal"]>.toolbar-resize{width:16px;height:100%;flex-basis:16px;min-height:0;cursor:ew-resize}
 #app .toolrow[data-resize-reverse="true"]>.toolbar-resize{order:-1}
 #app .toolbar-resize>span{font-size:19px;line-height:1}
+
+/* Keep narrow toolbar labels whole; horizontal tools remain 44px+ touch targets. */
+#app .tools>button>span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app .toolrow[data-orientation="horizontal"] .tools>button{min-width:46px;width:46px;min-height:44px}
+#app .toolrow[data-orientation="horizontal"]>.tools{scroll-snap-type:x proximity}
+#app .toolrow[data-orientation="horizontal"]>.tools>button{scroll-snap-align:start}

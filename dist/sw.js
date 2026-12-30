@@ -144,3 +144,5 @@ CORE.push('./berry-soil-brush.js','./berry-soil-brush-ui.js','./source-berry-gro
 CORE.push('./source-apricorn.js');
 
 CORE.push('./source-trainer-levels.js');
+
+CORE.push('./source-graphics-cache.js');

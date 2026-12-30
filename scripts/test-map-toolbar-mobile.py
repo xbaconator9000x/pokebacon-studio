@@ -78,6 +78,7 @@ def main():
             stamp.tap();assert page.evaluate('fixture.optionsOpen');page.locator('.subtools-dismiss').tap();assert not page.evaluate('fixture.optionsOpen')
             brush=page.locator('[data-tool="brush"]');b=brush.bounding_box();cdp=ctx.new_cdp_session(page);touch(cdp,b['x']+b['width']/2,b['y']+b['height']/2,'touchStart');page.wait_for_timeout(540);assert page.evaluate('fixture.optionsOpen');touch(cdp,0,0,'touchEnd');settle(page);assert page.evaluate('fixture.optionsOpen')
             pop=page.locator('#toolSubtools');assert disjoint(pop.bounding_box(),box(page,'#panel')) and disjoint(pop.bounding_box(),box(page,'.contextbar'))
+            assert page.evaluate("[...document.querySelectorAll('#tools button span')].every(s=>s.scrollWidth<=s.clientWidth+1)")
             page.screenshot(path=str(out/'toolbar-longpress-4.83.2-draft.png'))
             # First map touch only dismisses an open submenu; next touch is normal painting.
             x=370;y=300
@@ -87,7 +88,7 @@ def main():
             b=brush.bounding_box();touch(cdp,b['x']+b['width']/2,b['y']+b['height']/2,'touchStart');touch(cdp,b['x']+b['width']/2,b['y']+b['height']/2-70,'touchMove');page.wait_for_timeout(550);touch(cdp,0,0,'touchEnd');assert not page.evaluate('fixture.optionsOpen') and page.evaluate('fixture.paintCount')==1
             # Handle settings rotate/dock, length, reload persistence.
             page.locator('#toolbarHandle').tap();page.locator('#toolbarOrientation').select_option('horizontal');page.locator('#toolbarEdge').select_option('top');page.locator('#toolbarLength').fill('520');page.locator('#dialog button[type=submit]').tap();settle(page);assert page.locator('.toolrow').get_attribute('data-orientation')=='horizontal';assert_clear(page)
-            page.reload();page.wait_for_function('window.fixture');settle(page);assert page.locator('.toolrow').get_attribute('data-orientation')=='horizontal';assert_clear(page)
+            page.reload();page.wait_for_function('window.fixture');settle(page);assert page.locator('.toolrow').get_attribute('data-orientation')=='horizontal';assert_clear(page);assert page.evaluate("[...document.querySelectorAll('#tools button span')].every(s=>s.scrollWidth<=s.clientWidth+1)");page.screenshot(path=str(out/'toolbar-rotated-docked-4.83.2-draft.png'))
             pref=page.evaluate("JSON.parse(localStorage.getItem('pokebacon-toolbar-layout-v1'))");assert pref['edge']=='top' and pref['length']==520
             # Resize via end grip; the exact chosen length persists.
             grip=box(page,'#toolbarResize');gx=grip['x']+grip['width']/2;gy=grip['y']+grip['height']/2
