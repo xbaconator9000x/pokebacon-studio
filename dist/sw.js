@@ -146,4 +146,5 @@ CORE.push('./source-apricorn.js');
 CORE.push('./source-trainer-levels.js');
 
 CORE.push('./source-graphics-cache.js');
+CORE.push('./source-metatile-layer-audit.js','./source-metatile-audit-ui.js');
 CORE.push('./manual-img/qol-r203-linked-map.png','./manual-img/qol-r203-toolbar-options.png','./manual-img/qol-r203-toolbar-rotated.png','./manual-img/qol-r203-event-card.png','./manual-img/qol-r203-berry-brush.png');
