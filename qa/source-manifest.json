@@ -2383,7 +2383,7 @@
     "dist/world-ui.js": "09e5fcabdfa64bba282431cbda28d655975afef750eb1cc3390c05ce704e2fb9",
     "dist/zip.js": "5a33f78a3c7e33cbbe83bbb3627ebd65b8bda174fd8511d0c53d98aecd0a9e8c",
     "dist/source-starter-ivs.js": "0eedcd0fb8b4d33d060db868caa4cd2aedc9c68494adf7ba2a63551476ed05ae",
-    "dist/source-starter-ivs-ui.js": "3bfb0b2bcf2065c7e5fc8981d7d991bce8a2166374a8e2e41760b23605e62d2e"
+    "dist/source-starter-ivs-ui.js": "c64b937a7a447ac266770907c41110b0301be6f0f841726ee20a8fa44929399f"
   },
   "developmentBranch": "development/studio-upgrades",
   "releaseBaseAPK_SHA256": "2eec5f5a67603b1738932e57657d769cdc2d19d2f4f171dd6394adeea2e11381",
