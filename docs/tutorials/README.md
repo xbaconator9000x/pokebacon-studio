@@ -25,6 +25,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
 - [Draw a layered GBA title canvas](#title-workshop-canvas) (5 min)
 - [Arrange title layers, effects and cues](#title-workshop-timeline) (10 min)
+- [Replace a title layer in a compiled ROM](#compiled-title) (10 min)
 - [Prepare an opening movie from PNG frames](#title-workshop-opening) (10 min)
 - [Import a native opening storyboard](#native-opening) (10 min)
 - [Change the native title screen](#native-title) (10 min)
@@ -396,6 +397,22 @@ Build a 240 × 160 composition without changing the original source.
 - Title timing runs at approximately 59.7275 VBlanks per second. The preview text font is a layout reference, not the hardware game font.
 - FRLG fire/effects, movable native foreground, arbitrary text/cue schedules, boot splash and unrecognised title code are not yet native-write adapters. The design does not remove or replace them in a ROM.
 - Art and songs come from your own source/imports. No bundled ROM assets.
+
+## Replace a title layer in a compiled ROM
+<a id="compiled-title"></a>
+
+Edit a static title layer without a source compiler on a reviewed original ROM.
+
+**Why it works this way.** Native title graphics have engine-specific tile, palette and compressed-data limits. This adapter preserves the other layers rather than rewriting the title code.
+
+1. Open the original ROM in Studio and open Workspaces → Title Workshop. Check the Compiled ROM section for the recognised build and editable role.
+2. Import a single PNG into a layer using that role. Position it on the 240 × 160 canvas; apply the X/Y settings. Keep it visible for the whole timeline, with no motion, text or blink.
+3. Choose Review selected static native layer. FireRed and Heart & Soul accept up to 15 visible BGR555 colours plus transparency; Emerald shares its original palette, so use those colours or explicitly enable matching.
+4. Check the converted layer preview and tile count. Queue reviewed ROM layer, then use the existing playable ROM export. Test the title animation, START and A, and new-game entry. Keep your original ROM.
+
+- Reviewed originals: FireRed US 1.0 and 1.1 (foreground), Emerald US (background), Heart & Soul 2.0.6 (background). Exact SHA-256 recognition; other revisions and custom builds, including Yellow C27, are rejected.
+- The preview is the edited layer, not a composite of the original title. Original logos, effects, music, other layers and timing remain. The full title timeline and opening movie are not compiled-ROM writes.
+- A layer must fit the original compressed slots and native tile budget. No silent relocation or ROM expansion. No game assets are bundled.
 
 ## Prepare an opening movie from PNG frames
 <a id="title-workshop-opening"></a>
