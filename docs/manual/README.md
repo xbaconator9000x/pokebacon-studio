@@ -112,7 +112,7 @@ Parity with HexManiac Advance is the long term goal. It is not claimed yet. Wher
 ## Install, open and find your way around
 <a id="setup"></a>
 
-The Android app and the web editor are the same editor. The app works offline once installed. To check updates, open Projects → Check for updates. It shows your installed version and release date, and lets you open the GitHub release or choose a verified APK update; Android asks for confirmation.
+The Android app and the web editor are the same editor. The app works offline once installed. On launch, Studio checks the official release in the background. If a newer stable version is available, a small notice appears; dismiss it and it stays gone for that session. Offline launches stay quiet. To check manually, open Projects → Check for updates. It shows your installed version and release date, and lets you open the GitHub release or choose a verified APK update; Android asks for confirmation.
 
 
 ### Install and open Studio
@@ -124,6 +124,11 @@ The Android app and the web editor are the same editor. The app works offline on
 *A quick tour: map editor, hub, Pokémon and sprites, Game maker, Story, Interface designer, Engine and source, build and export.*
 
 _Capture: Studio v4.74.6 · refreshed manual capture_
+
+![An unobtrusive startup update notice](../../dist/manual-img/startup-update-practice-mobile.png)
+*A newer version is available. Tap View update, or close the notice with ×. It will not return during this launch. The version shown here is a test response, not a release.*
+
+_Capture: Studio v4.85.0 · unreleased startup update draft; actual 412×915 browser with synthetic newer release_
 
 
 ### Find the tools you need
