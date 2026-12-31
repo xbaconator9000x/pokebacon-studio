@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Make a trainer battle from source](#source-trainer-workshop)
   - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
   - [Use a credited community mugshot reference](#community-mugshot-references)
@@ -588,6 +589,54 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 > Turn Events on in the three dots menu to see outlines.
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
+
+## Make a trainer battle from source
+<a id="source-trainer-workshop"></a>
+
+I start with the map and the character. Rather than make a second NPC record just to add a battle, Studio makes one native trainer record and links it to the map event.
+
+**Why it works this way.** This tool needs the attached, reviewed Heart & Soul-derived Yellow source ZIP and a free native trainer slot. A compiled .gba or a map JSON by itself is not enough to create a trainer safely. Existing native ROM trainer tools are still available for supported records.
+
+
+### Choose a trainer and its native position
+
+1. Open Engine & source → Import source ZIP. Attach your reviewed project, then choose Source maps. Select the map and tap the tile where the trainer should stand. Open Add event: Trainer battle. NPC Workshop → Trainer workshop · attached source opens the same tool.
+2. Choose the class and name. Review the native battle front and overworld sheet where present. Choose the facing direction and sight distance (0 means talking only). Pink cells show the straight sightline. Keep the approach free of obstacles, warps and other events.
+3. To convert an existing NPC, select the ordinary NPC in Source maps → Existing events and choose Convert this NPC to trainer. Its original local identity and position stay unchanged. Only reviewed stationary, non-progression NPCs that do nothing or just talk can be converted; incompatible scripts are refused rather than removed.
+
+![Place the trainer and face the right way](../../dist/manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png)
+*Synthetic practice map. Blue is my trainer and pink is the straight direction it can see.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+
+
+### Build the team and dialogue
+
+4. Add one to six Pokémon and set their levels. Expand a member for reviewed held item, moves, ability and nature. If the profile does not offer a setting, leave the native default rather than guess.
+5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. Standard whiteout and the native class-based prize formula apply. Custom AI code, rematch scripts, arbitrary sprite assignment and different loss/prize scripts are not enabled by this preset.
+
+![Build the Pokémon team](../../dist/manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png)
+*Add one to six Pokémon. Expand a Pokémon to see the supported held item, moves, nature and ability controls.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+
+
+### Queue, edit, export and test
+
+6. Tap Queue trainer placement. To make a change, choose Edit this trainer in the queued list. That edits the existing record, not another NPC. Keep your work in source ZIP exports; after reattaching, reviewed authored trainer teams remain editable from the linked event or Trainer teams.
+7. Open Review & build and export the source ZIP. Rebuild with the supported project toolchain. Test walking into the sightline, winning the fight and talking again afterwards. Save and reload independently before using it in your main project.
+
+![Reopen a trainer without adding a duplicate](../../dist/manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png)
+*The queued list lets me edit the same record. This is an actual phone-size test, not a mock-up.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+
+
+> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art.
+>
+> The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
+>
+> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. Full post-reattach event authoring, generic compiled trainer creation, arbitrary prize or loss scripts and custom rematches require further reviewed adapters.
 
 ## Change an existing hidden item reward
 <a id="native-hidden-rewards"></a>

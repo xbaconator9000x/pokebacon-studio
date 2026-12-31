@@ -87,8 +87,8 @@ export function npcWorkshop(api){
  const $=s=>document.querySelector(s),esc=api.esc,data=()=>authoring(api.project());
  function open(){
   const rows=data().actors;
-  api.modal('NPC Workshop',`<p>Build an ordinary character or a trainer, using the same character, sprite, scene and native trainer editors. Save each step then return here.</p><button id="nwNew" class="primary" type="button">＋ Create character / trainer</button><div id="nwRows">${rows.map(a=>`<article class="studio-record"><span><b>${esc(a.name)}</b><small>${a.npcWorkshop?.kind==='trainer'?'Trainer':'Ordinary NPC'} · ${a.spriteGroupId||a.native?'Appearance linked':'Appearance required'}</small></span><button data-nw-open="${esc(a.id)}" type="button">Open workshop</button></article>`).join('')||'<p>No characters yet.</p>'}</div>`);
-  $('#nwNew').onclick=()=>api.actors().editActor();
+  api.modal('NPC Workshop',`<p>Build an ordinary character or a trainer. For a new native trainer, attach reviewed source first; compiled ROMs and map JSON can edit supported existing records, but cannot allocate a new native trainer here yet.</p><button id="nwNew" class="primary" type="button">＋ Create character / trainer</button><button id="nwSourceTrainer" type="button">Trainer workshop · attached source</button><button id="nwSourceTeams" type="button">Edit source trainer teams</button><div id="nwRows">${rows.map(a=>`<article class="studio-record"><span><b>${esc(a.name)}</b><small>${a.npcWorkshop?.kind==='trainer'?'Trainer':'Ordinary NPC'} · ${a.spriteGroupId||a.native?'Appearance linked':'Appearance required'}</small></span><button data-nw-open="${esc(a.id)}" type="button">Open workshop</button></article>`).join('')||'<p>No characters yet.</p>'}</div>`);
+  $('#nwNew').onclick=()=>api.actors().editActor();$('#nwSourceTrainer').onclick=()=>api.source().open('sourceTrainerPlacement');$('#nwSourceTeams').onclick=()=>api.source().open('sourceTrainerTeams');
   document.querySelectorAll('[data-nw-open]').forEach(b=>b.onclick=()=>edit(b.dataset.nwOpen));
  }
  function edit(id){
