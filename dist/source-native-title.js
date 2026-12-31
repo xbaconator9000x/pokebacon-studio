@@ -360,3 +360,77 @@ export function applyNativeTitleSound(original,files,engine,s){
  if(current.soundSpecies===selected)return files;
  const out=new Map(files);out.set(PATH,sourceBytes(selected===null?current.titleCode:transformTitleSound(current.titleCode,selected,current.soundDuck)));return out;
 }
+
+// Report unsupported custom blocks without weakening the reviewed import guards.
+export function nativeScreenCompatibilityNotices(files,engine,{opening,title,cry}){
+ if(engine!=='pokeemerald')return [];
+ const has=(path,marker)=>files.has(path)&&sourceText(files.get(path)).includes(marker);
+ const notices=[];
+ if(!opening&&has('src/intro_hns.c','POKEBACON_NATIVE_INTRO'))notices.push('The imported custom opening is not recognised. Keep the existing source; a reviewed compatibility adapter is required before replacing it.');
+ if(!title&&has('src/title_screen.c','POKEBACON_NATIVE_TITLE_BEGIN'))notices.push('The imported custom title is not recognised. Keep the existing source; title graphics replacement is locked until a reviewed compatibility adapter is available.');
+ if(!cry&&has('src/title_screen.c','POKEBACON_NATIVE_TITLE_BEGIN'))notices.push('Title confirmation cry editing is locked for this source profile. Existing sound settings are preserved.');
+ return notices;
+}
+
+/** Read only: export recognised graphics arrays even if the runtime was customised.
+ * This does not certify that the graphics pack can replace the current runtime.
+ */
+export function extractNativeTitleGraphics(files,engine){
+ if(engine!=='pokeemerald'||!files.has(PATH))return null;
+ const code=sourceText(files.get(PATH)).replaceAll('\r\n','\n');
+ const start=code.indexOf(BEGIN),end=code.indexOf(END);
+ if(start<0||end<start||code.indexOf(BEGIN,start+BEGIN.length)!==-1||code.indexOf(END,end+END.length)!==-1)return null;
+ let p;try{p=importedPack(code.slice(start,end+END.length));}catch{return null;}
+ const entries=new Map([[p.version===2?'Title.8bpp':'Title.4bpp',bytes(p.bg)],['Title.map',bytes(p.map)],['Title.gbapal',bytes(p.bgPal)],['Portrait.gbapal',bytes(p.objPal)]]);
+ if(p.version===2){
+  const metadata={version:2,portraitY:p.portraitY};
+  for(const key of ['blink','confirmDuck','carryTitleMusic','musicPCM','seamless'])if(p[key]!==undefined)metadata[key]=p[key];
+  entries.set('Title.json',sourceBytes(JSON.stringify(metadata,null,2)+'\n'));
+ }
+ p.frames.forEach((frame,f)=>frame.forEach((part,i)=>entries.set('Frame'+f+'-'+i+'.4bpp',bytes(part))));
+ // Check canonical importer before exposing the download.
+ nativeTitleFromFiles(entries,'Imported title');
+ return entries;
+}
+
+/** Convert an exact 240 × 160 PNG's decoded RGBA into a replacement 8bpp BG.
+ * Preserve portrait frames, palette and known timing. No source writes.
+ */
+export function replaceNativeTitleBackgroundRGBA(entries,rgba,width,height){
+ const p=nativeTitleFromFiles(entries,'Background replacement');
+ if(p.version!==2)throw Error('PNG background replacement requires a version 2 title pack.');
+ if(width!==240||height!==160||!(rgba instanceof Uint8Array||rgba instanceof Uint8ClampedArray)||rgba.length!==width*height*4)throw Error('Choose a 240 × 160 RGBA PNG.');
+ const colors=[32767],lookup=new Map([[32767,0]]),indexes=new Uint8Array(width*height);
+ for(let i=0;i<indexes.length;i++){
+  const j=i*4,a=rgba[j+3];
+  if(a!==0&&a!==255)throw Error('Use fully opaque or transparent pixels; partial transparency is unsupported.');
+  const color=a===0?32767:(rgba[j]>>3)|((rgba[j+1]>>3)<<5)|((rgba[j+2]>>3)<<10);
+  if(!lookup.has(color)){
+   if(colors.length>=256)throw Error('Title BG exceeds 256 BGR555 colours including white.');
+   lookup.set(color,colors.length);colors.push(color);
+  }
+  indexes[i]=lookup.get(color);
+ }
+ const tileKey=b=>Array.from(b).join(','),blank=new Uint8Array(64),tiles=[blank],byTile=new Map([[tileKey(blank),0]]);
+ const map=new Uint8Array(2048),mapWords=new DataView(map.buffer);
+ for(let y=0;y<20;y++)for(let x=0;x<30;x++){
+  const tile=new Uint8Array(64);
+  for(let row=0;row<8;row++)tile.set(indexes.subarray((y*8+row)*width+x*8,(y*8+row)*width+x*8+8),row*8);
+  const key=tileKey(tile);
+  if(!byTile.has(key)){
+   if(tiles.length>=512)throw Error('Title BG exceeds 512 distinct tiles including blank tile zero. Simplify the artwork.');
+   byTile.set(key,tiles.length);tiles.push(tile);
+   for(const [flag,h,v] of [[1024,true,false],[2048,false,true],[3072,true,true]]){
+    const flipped=new Uint8Array(64);for(let j=0;j<64;j++)flipped[j]=tile[(v?7-(j>>3):j>>3)*8+(h?7-(j&7):j&7)];
+    const k=tileKey(flipped);if(!byTile.has(k))byTile.set(k,(tiles.length-1)|flag);
+   }
+  }
+  mapWords.setUint16((y*32+x)*2,byTile.get(key),true);
+ }
+ const bg=new Uint8Array(tiles.length*64);tiles.forEach((tile,i)=>bg.set(tile,i*64));
+ const pal=new Uint8Array(512),palWords=new DataView(pal.buffer);colors.forEach((c,i)=>palWords.setUint16(i*2,c,true));
+ const out=new Map(entries);out.set('Title.8bpp',bg);out.set('Title.map',map);out.set('Title.gbapal',pal);
+ nativeTitleFromFiles(out,'Background replacement');
+ return out;
+}
+
