@@ -710,7 +710,7 @@ _Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 9
 >
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
-> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. A compiled ROM does not gain class creation, custom loss rules or per-stat authoring just by opening it in the app. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
+> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. Matching reviewed compiled Yellow builds also let you set a new trainer’s individual IVs and EVs under Individual stats. Untouched fields retain the native defaults. Use the source ZIP for custom classes, custom loss, authored rematches and the full move-method catalogue. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
 
 ## Give an existing trainer a Vs Seeker rematch
 <a id="native-rematches"></a>
