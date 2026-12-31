@@ -198,6 +198,7 @@ export function importEventJSON(project,source,location){
  return plan.n;
 }
 export function exportEventJSON(project,map,n){
+ if(n.runtime?.nativeTrainerPlacement)fail('Save the full editable project JSON to retain the matching native trainer reservation.');
  if(!n.runtime||n.creatureGift)fail('Choose an authored event, not a ROM-specific creature form gift.');
  const runtime=structuredClone(n.runtime),flags=new Map();
  if(runtime.onceFlag){runtime.once=true;delete runtime.onceFlag;}
