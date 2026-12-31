@@ -407,12 +407,12 @@ Edit a static title layer without a source compiler on a reviewed original ROM.
 
 1. Open the original ROM in Studio and open Workspaces → Title Workshop. Check the Compiled ROM section for the recognised build and editable role.
 2. Import a single PNG into a layer using that role. Position it on the 240 × 160 canvas; apply the X/Y settings. Keep it visible for the whole timeline, with no motion, text or blink.
-3. Choose Review selected static native layer. FireRed and Heart & Soul accept up to 15 visible BGR555 colours plus transparency; Emerald shares its original palette, so use those colours or explicitly enable matching.
+3. Choose Review selected static native layer. FireRed and Heart & Soul 2.0.6 accept up to 15 visible BGR555 colours plus transparency; Emerald shares its original palette, so use those colours or explicitly enable matching. Yellow C27 uses 8bpp with up to 254 non-white colours, a white backdrop and 161 tiles.
 4. Check the converted layer preview and tile count. Queue reviewed ROM layer, then use the existing playable ROM export. Test the title animation, START and A, and new-game entry. Keep your original ROM.
 
-- Reviewed originals: FireRed US 1.0 and 1.1 (foreground), Emerald US (background), Heart & Soul 2.0.6 (background). Exact SHA-256 recognition; other revisions and custom builds, including Yellow C27, are rejected.
-- The preview is the edited layer, not a composite of the original title. Original logos, effects, music, other layers and timing remain. The full title timeline and opening movie are not compiled-ROM writes.
-- A layer must fit the original compressed slots and native tile budget. No silent relocation or ROM expansion. No game assets are bundled.
+- Reviewed originals: FireRed US 1.0 and 1.1 (foreground), Emerald US (background), Heart & Soul 2.0.6 (background), and the exact Yellow C27 BPYE/BPEE Flash-fixed builds (background). Other revisions remain locked.
+- The preview is the edited layer, not a composite of the original title. Other native layers and timing remain. In Yellow, logos or text already drawn into the background are replaced with it; the final opening title background is synchronised automatically so the handoff stays seamless. The full title timeline and opening movie remain unsupported for compiled-ROM writes.
+- A layer must fit the original reviewed compressed or raw graphic slots and native tile budget. No silent relocation or ROM expansion. No game assets are bundled.
 
 ## Prepare an opening movie from PNG frames
 <a id="title-workshop-opening"></a>

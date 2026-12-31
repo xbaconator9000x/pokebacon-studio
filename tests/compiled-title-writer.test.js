@@ -31,3 +31,21 @@ test('title queue refuses wrong original bytes or overlapping output ownership a
  assert.throws(()=>installROMHexEdits(project,id,original,occupied),/ownership conflict/);
  assert.equal(occupied.writes.length,1);assert.deepEqual(occupied.bytes,snapshot);
 });
+
+
+test('production ROM export accepts guarded native bytes without a bound map, but refuses an empty or stale project',async()=>{
+ const {syntheticROM}=await import('../scripts/synthetic-map-rom.mjs');
+ const {GbaMaps}=await import('../dist/rom.js');
+ const {buildRom}=await import('../dist/rom-writer.js');
+ const {digestBytes}=await import('../dist/playtest-core.js');
+ const original=syntheticROM(),id=await digestBytes(original),reader=await new GbaMaps(original).discover(),project={maps:[],assets:[],links:[]};
+ const options={sourceId:id,renderMap(){assert.fail('No map changes');}};
+ await assert.rejects(buildRom(project,reader,options),/no maps or game data linked/);
+ const at=0x1a000,replacement=Uint8Array.of(original[at]^1);
+ stageROMHexBatch(project,id,original,[{at,bytes:replacement}]);
+ const expected=original.slice();expected.set(replacement,at);
+ const result=await buildRom(JSON.parse(JSON.stringify(project)),reader,options);assert.deepEqual(result.bytes,expected);
+ assert.equal(result.romIntegrity.unchangedOutsideDeclaredWrites,true);assert.deepEqual(reader.bytes,original);
+ const stale=original.slice();stale[at]^=1;const staleReader=await new GbaMaps(stale).discover();
+ await assert.rejects(buildRom(project,staleReader,options),/no longer matches original/);
+});
