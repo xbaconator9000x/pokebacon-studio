@@ -134,7 +134,7 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 ![An unobtrusive startup update notice](../../dist/manual-img/startup-update-practice-mobile.png)
 *A newer version is available. Tap View update, or close the notice with ×. It will not return during this launch. The version shown here is a test response, not a release.*
 
-_Capture: Studio v4.85.0 · unreleased startup update draft; actual 412×915 browser with synthetic newer release_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, startup update draft; actual 412×915 browser with synthetic newer release_
 
 
 ### Find the tools you need
@@ -615,12 +615,12 @@ I do not want to write the same two dialogue boxes every time I place a Poké Ba
 ![Choose the visible Poké Ball](../../dist/manual-img/native-item-visible-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. Select the item and quantity; leave the optional dialogue blank.*
 
-_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0; actual 412×915 synthetic source practice browser controls_
 
 ![A hidden item is invisible in-game](../../dist/manual-img/native-item-hidden-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. It uses the same native reward checks without a visible Poké Ball.*
 
-_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0; actual 412×915 synthetic source practice browser controls_
 
 
 ### Queue, export and test
@@ -631,7 +631,7 @@ _Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source 
 ![Reopen the native pickups](../../dist/manual-img/native-item-installed-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. Red and dashed purple markers distinguish installed visible and hidden events.*
 
-_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0; actual 412×915 synthetic source practice browser controls_
 
 
 ### Optional extra dialogue
@@ -655,14 +655,14 @@ If I am working from an editable Yellow map JSON, I open the matching original G
 
 1. Open the matching original GBA with your editable map project. In Events & triggers, choose Trainer battle · matching GBA (also available in NPC Workshop).
 2. Tap an empty, ordinary walkable tile. Choose Hiker, Gambler (native Gamer) or Super Nerd, name the trainer, choose the facing direction and a sight range of 0–3. Pink tiles show the trainer’s sight; zero means you need to speak to them.
-3. Add one to six Pokémon. Search by species and choose the level. Expand the details to set its ability, nature, held item and supported native level-up moves. Leaving moves blank uses the game’s native default.
+3. Add one to six Pokémon. Search by species and choose the level. Expand the details to set its ability, nature, held item and supported native level-up moves. Leaving moves blank uses the game’s native default. Open Individual stats to set the six IVs (0–31) and EVs (up to 252 per stat, 510 total). Enable Allow nonstandard native moves if you deliberately want an override; those entries are labelled Override, not TM or tutor moves.
 4. Write the introduction, defeat line and dialogue they say afterwards. Expand Battle behaviour & rewards for simple AI and optional trainer bag items. Prize money and loss behaviour use the native class and battle script.
 5. Save the trainer. Reopen it from the Events list or the map, or use Undo. Save a full editable project JSON: the trainer ID stays reserved even if the event is removed, so old saves cannot defeat a new trainer by accident.
 6. Export a separate GBA from that same original, and test by walking through the sightline. Win, talk again, save and reload. Do not use the newly patched GBA as the original for further edits.
 
 > Source is necessary for more than two new compiled trainers, arbitrary AI, custom art, native rematches, changing the prize or loss policy, existing NPC conversion and unsupported binary layouts.
 >
-> This chapter documents the 4.85.0 trainer development draft; the guide will be revised when the feature is released.
+> Compiled authoring is only available on the three reviewed original Yellow BPEE builds. Keep your unmodified ROM and editable project, and use the source ZIP for the broader trainer tools.
 
 ## Make a trainer battle from source
 <a id="source-trainer-workshop"></a>
@@ -681,7 +681,7 @@ I start with the map and the character. Rather than make a second NPC record jus
 ![Place the trainer and face the right way](../../dist/manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png)
 *Synthetic practice map. Blue is my trainer and pink is the straight direction it can see.*
 
-_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
 
 
 ### Build the team and dialogue
@@ -692,7 +692,7 @@ _Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 9
 ![Read a move’s learning method](../../dist/manual-img/trainer-move-methods-4.85.0-draft.png)
 *The move is on the left. Its verified level, machine, tutor or egg method appears on the right.*
 
-_Capture: Studio v4.85.0 · unreleased advanced trainer draft · actual 412 × 915 synthetic source exercise_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, advanced trainer draft · actual 412 × 915 synthetic source exercise_
 
 
 ### Queue, edit, export and test
@@ -703,7 +703,7 @@ _Capture: Studio v4.85.0 · unreleased advanced trainer draft · actual 412 × 9
 ![Reopen a trainer without adding a duplicate](../../dist/manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png)
 *The queued list lets me edit the same record. This is an actual phone-size test, not a mock-up.*
 
-_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
 
 
 > Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art.
@@ -729,7 +729,7 @@ I can give a trainer a stronger rematch team without changing their first battle
 ![Choose the trainer and badge requirements](../../dist/manual-img/native-rematch-config-4.85.0.png)
 *I set the first stage at three badges and the next at eight. The row shows the native first fight separately.*
 
-_Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915 source controls_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, native rematch draft · actual 412 × 915 source controls_
 
 
 ### Export, check, then playtest
@@ -740,7 +740,7 @@ _Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915
 ![Reattach the source ZIP and check the installed stage](../../dist/manual-img/native-rematch-reattached-4.85.0.png)
 *After reattaching, the edited Lv 23 lead is still there. The first battle remains Lv 17.*
 
-_Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915 source controls_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, native rematch draft · actual 412 × 915 source controls_
 
 
 > Only trainers with reviewed, distinct source rematch records appear. Studio does not invent a replacement when a trainer has no reviewed rematch.
@@ -762,7 +762,7 @@ A trainer’s battle picture is separate from how they look on the map. I use th
 ![Preview a private opponent front](../../dist/manual-img/trainer-battle-artwork-front-4.85.0.png)
 *This test pattern is a single 64 × 64 transparent frame. It is assigned to one opponent only.*
 
-_Capture: Studio v4.85.0 · unreleased Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
 
 
 ### Queue, export and test
@@ -773,7 +773,7 @@ _Capture: Studio v4.85.0 · unreleased Trainer Artwork draft · actual 412 × 91
 ![Check all four partner frames after reattachment](../../dist/manual-img/trainer-battle-artwork-back-4.85.0.png)
 *I can see that all four frames and their order have been retained after exporting and reattaching.*
 
-_Capture: Studio v4.85.0 · unreleased Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
 
 
 > This source-only tool uses reviewed authored opponents and existing supported ally records. It does not create a new partner, add an NPC overworld sprite or patch a compiled ROM.
@@ -796,7 +796,7 @@ I place boulders as field objects, not as ground tiles. The existing engine hand
 ![Place a native Strength boulder](../../dist/manual-img/strength-native-controls-4.85.0.png)
 *Choose a floor tile. This exact native profile uses the campaign requirements and resets the boulder on re-entry.*
 
-_Capture: Studio v4.85.0 · development draft, actual 412×915 native ROM editor controls only; no game artwork_
+_Capture: Studio v4.85.0 · pre-release capture for 4.86.0, actual 412×915 native ROM editor controls only; no game artwork_
 
 
 > Verified on the exact Hall-fixed and independent-collection compiled Yellow Heart & Soul builds. The game uses the native boulder sprite, correct badge, HM04 receipt and learned Strength. A visit-local push resets when leaving and returning.
