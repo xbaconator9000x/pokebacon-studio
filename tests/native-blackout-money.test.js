@@ -1,11 +1,12 @@
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import{createHash}from'node:crypto';
 import{findBlackoutMoney,blackoutMoneyWrites,BLACKOUT_MONEY_ID as id}from'../dist/native-blackout-money.js';
-import{blackoutValueLabel,blackoutControl}from'../dist/blackout-control.js';
+import{blackoutValueLabel,blackoutControl,validBlackoutField}from'../dist/blackout-control.js';
 import{newProject,validateProject}from'../dist/model.js';
 import{findRomConstants,romConstantWrites}from'../dist/rom-constants.js';
 test('unknown ROM refuses blackout native writes; explicit modes preserve numeric project format',()=>{
  const rom=new Uint8Array(0x1000000).fill(255);rom.set([66,80,69,69],0xac);rom[0xbc]=0;
  assert.deepEqual(findBlackoutMoney(rom),[]);assert.throws(()=>blackoutMoneyWrites(rom,{[id]:101}),/verified/);
+ const field=value=>({closest:()=>({querySelector:()=>({value})})});assert.equal(validBlackoutField(field('fixed'),101),false);assert.equal(validBlackoutField(field('formula'),101),true);assert.equal(validBlackoutField(field('fixed'),100),true);
  const labels=[0,50,17,101].map(blackoutValueLabel);assert.deepEqual(labels,['No loss','Native · half wallet','17% wallet','FireRed-style']);
  assert.match(blackoutControl(101,'id="x"'),/FireRed-style \(party level \+ badges\)/);assert.doesNotMatch(blackoutControl(50,'id="x"',100),/FireRed-style/);
  const p=newProject('Blackout'),hash='a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af';p.romEdits={[hash]:{species:{},moves:{},items:{},trainers:{},encounters:{},sprites:[],romConstants:{[id]:101}}};const q=validateProject(JSON.parse(JSON.stringify(p)),[]);assert.equal(q.romEdits[hash].romConstants[id],101);

@@ -6,3 +6,5 @@ export function blackoutControl(value,attributes,max=101){
 }
 export function syncBlackoutControl(field){const root=field?.closest('[data-blackout-control]');if(!root)return;const v=Number(field.value),mode=root.querySelector('[data-blackout-mode]');mode.value=v===101?'formula':v===50?'native':v===0?'none':'fixed';root.querySelector('[data-blackout-percent]').hidden=mode.value!=='fixed';}
 export function bindBlackoutControl(field,onchange){const root=field?.closest('[data-blackout-control]');if(!root)return;root.querySelector('[data-blackout-mode]').onchange=e=>{const mode=e.target.value;field.value=mode==='native'?50:mode==='none'?0:mode==='formula'?101:25;root.querySelector('[data-blackout-percent]').hidden=mode!=='fixed';onchange();};}
+
+export function validBlackoutField(field,value){const mode=field?.closest('[data-blackout-control]')?.querySelector('[data-blackout-mode]')?.value;return mode==='fixed'?Number.isInteger(value)&&value>=0&&value<=100:mode==='formula'?value===101:mode==='none'?value===0:mode==='native'?value===50:false;}
