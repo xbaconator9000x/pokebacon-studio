@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Place a native Strength boulder](#native-strength-puzzle)
   - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
   - [Use a credited community mugshot reference](#community-mugshot-references)
@@ -588,6 +589,31 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 > Turn Events on in the three dots menu to see outlines.
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
+
+## Place a native Strength boulder
+<a id="native-strength-puzzle"></a>
+
+I place boulders as field objects, not as ground tiles. The existing engine handles the push, collision and Strength requirements.
+
+
+### Place the boulder and test the puzzle
+
+1. Open the original supported ROM, import the map with its events and open HMs & ledges → Boulders & trees.
+2. Tap Place under Strength boulder and tap a walkable elevation-3 floor tile. Leave the ground under it walkable, with a clear tile behind the boulder for pushing.
+3. The activation field is locked to Native campaign requirements on the reviewed Yellow Heart & Soul builds. Tap Place object. Use Undo if you need to change the placement, or edit the object to move it.
+4. To add a one-way ledge separately, open Jump ledges and choose the direction the player may jump. Keep the landing tile clear. Export a separate GBA copy and play the puzzle in the real game.
+
+![Place a native Strength boulder](../../dist/manual-img/strength-native-controls-4.85.0.png)
+*Choose a floor tile. This exact native profile uses the campaign requirements and resets the boulder on re-entry.*
+
+_Capture: Studio v4.85.0 · development draft, actual 412×915 native ROM editor controls only; no game artwork_
+
+
+> Verified on the exact Hall-fixed and independent-collection compiled Yellow Heart & Soul builds. The game uses the native boulder sprite, correct badge, HM04 receipt and learned Strength. A visit-local push resets when leaving and returning.
+>
+> This exact profile cannot author a permanent boulder, bypass requirements or replace existing objects. Unknown ROMs are not assumed compatible. Other supported FireRed-family profiles retain their existing field options.
+>
+> Quick Play check is only a preview. Test real native Strength, each push, reverse ledge refusal, re-entry reset and ordinary save in your emulator.
 
 ## Change an existing hidden item reward
 <a id="native-hidden-rewards"></a>
