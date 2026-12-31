@@ -79,6 +79,8 @@ jobs:
           node scripts/test-pallet-land-encounters-mobile.mjs
           node scripts/test-hidden-item-packed-mobile.mjs
           node scripts/test-source-attachment-recovery-mobile.mjs
+          node scripts/test-source-trainer-teams-mobile.mjs
+          node scripts/test-source-trainer-placement-mobile.mjs
           node scripts/test-exact-frame-strip-browser.mjs
           node scripts/test-source-assigned-metatiles-browser.mjs
           node scripts/test-berry-soil-browser.mjs

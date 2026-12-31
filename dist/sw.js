@@ -148,3 +148,7 @@ CORE.push('./manual-img/blackout-money-practice-source-4.84.0.png');
 CORE.push('./hidden-item-codec.js');
 
 CORE.push('./manual-img/hidden-packed-practice-4.84.0.png');
+
+CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./source-trainer-placement.js','./source-trainer-placement-ui.js');
+
+CORE.push('./manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png');

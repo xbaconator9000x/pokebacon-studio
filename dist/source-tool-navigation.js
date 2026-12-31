@@ -14,6 +14,8 @@ const GROUPS=[
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[
   ['maps','Source maps','Edit source maps, tiles, events and connections'],
+  ['sourceTrainerPlacement','Trainer workshop','Create and place a new native trainer in one editable record'],
+  ['sourceTrainerTeams','Trainer teams','Inspect and edit existing reviewed native trainer parties'],
   ['mapAdditions','Map event additions','Add paired doors, roaming Pokémon and NPC movement'],
   ['sourceDialogue','Source dialogue','Edit native map dialogue and preview text boxes'],
   ['sourceMovements','Source movements','Edit reviewed native actor movement sequences'],
