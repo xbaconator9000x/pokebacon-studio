@@ -137,3 +137,14 @@ CORE.push('./manual-img/movement-overlay-practice-colours.png');
 CORE.push('./palette-optimiser.js');
 
 CORE.push('./manual-img/palette-bank-practice-lossless.png','./manual-img/palette-bank-practice-near.png');
+
+CORE.push('./native-blackout-money.js');
+
+CORE.push('./blackout-control.js');
+
+CORE.push('./manual-img/blackout-money-practice-4.84.0.png');
+
+CORE.push('./manual-img/blackout-money-practice-source-4.84.0.png');
+CORE.push('./hidden-item-codec.js');
+
+CORE.push('./manual-img/hidden-packed-practice-4.84.0.png');

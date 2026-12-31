@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
   - [Use a credited community mugshot reference](#community-mugshot-references)
   - [Game maker](#game-maker)
@@ -29,6 +30,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Interface designer and Bag](#interface)
 - **Part 4. Pokémon, data and art**
   - [Game data](#game-data)
+  - [Change how much money you lose when you black out](#blackout-money)
   - [Wild Pokémon](#wild)
   - [Pokémon, moves and trainers](#pokemon-moves)
   - [Making a new Pokémon or form](#new-pokemon)
@@ -587,6 +589,32 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
 
+## Change an existing hidden item reward
+<a id="native-hidden-rewards"></a>
+
+Hidden items already placed in the game have a native reward record. I can change which item it gives without replacing its script or changing the collection flag.
+
+**Why it works this way.** Heart & Soul and the reviewed Yellow build store the item, collection flag, quantity and underfoot setting together in a packed native word. Studio changes only the reward item and preserves the rest.
+
+
+### Edit the reward without replacing the event
+
+1. Open the original supported ROM and import the map with event pins. Open Notes & events and tap the hidden item pin.
+2. Expand Hidden item reward. Enter the desired native item ID. Check the read-only collection details.
+3. Tap Save pin and export an editable project. When using a supported native map exporter, rebuild a separate copy and test the item and whether it correctly remains collected.
+
+![Review the packed hidden reward](../../dist/manual-img/hidden-packed-practice-4.84.0.png)
+*The practice ROM uses synthetic art. The existing flag, quantity and underfoot status are visible, and only the item ID is editable.*
+
+_Capture: Studio v4.84.0 · unreleased packed hidden reward fix; actual 412×915 synthetic browser exercise_
+
+
+> This is a reviewed compiled-ROM tool, not a universal item format. Unknown mixed ROMs preserve existing reward bytes and disable this editor.
+>
+> New collection flags or changing recurring item rules need reviewed source authoring. Older JSON exports with unchanged raw fields migrate safely. If these raw fields were previously edited, reimport and review them; Studio will not guess.
+>
+> The reviewed Yellow late-map catalogue also needs the separate sparse map-reader update to export late maps.
+
 ## Draw a character’s dialogue mugshots
 <a id="dialogue-mugshots"></a>
 
@@ -762,6 +790,39 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 > If a tab is missing, your ROM layout is not recognised for it yet. Heart & Soul builds are recognised for Pokémon, moves, trainers and wild encounters.
 >
 > Abilities, base experience, EV yield, held items and growth rate are not editable on Heart & Soul yet.
+
+## Change how much money you lose when you black out
+<a id="blackout-money"></a>
+
+Emerald normally takes half the money in your wallet when you lose a battle. If I want the penalty to feel more like FireRed, I can change that calculation instead of changing the battle or respawn itself.
+
+
+### Choose the rule
+
+1. Open the original ROM in Studio. Go to Game data → More → Engine settings, then search for blackout. Expand Money lost on blackout.
+2. Choose Native default to keep Emerald’s half-wallet penalty, No money lost, Fixed percentage with a value from 0–100, or FireRed-style (party level + badges). Tap Save.
+3. FireRed-style counts the eight gym badges, takes the highest valid non-egg party Pokémon level, multiplies it by four and then by the badge multiplier (2, 4, 6, 9, 12, 16, 20, 25 or 30). It never takes more money than you have. For example, no badges and level 5 means a loss of 40.
+
+![Choose a different blackout penalty](../../dist/manual-img/blackout-money-practice-4.84.0.png)
+*The setting is shown on a verified stock Emerald ROM. The screenshot contains the editor controls, not game artwork.*
+
+_Capture: Studio v4.84.0 · unreleased blackout money setting; actual 412×915 browser controls_
+
+
+### Save and test it
+
+4. Use Restore source value to return to the original rule. Export a separate ROM and test losing a battle with some money in your wallet. You should still respawn and be healed as normal.
+5. For reviewed stock Emerald source, open Engine & source → Features → Economy. Choose the same rule and export the source ZIP to rebuild. The FireRed-style option appears only if the original badge, party and wallet functions are verified. Reviewed FireRed source has its native penalty scale setting (100% is unchanged).
+
+![Set the same rule in source](../../dist/manual-img/blackout-money-practice-source-4.84.0.png)
+*Attach reviewed stock Emerald source and use Features → Economy. Export the source ZIP to rebuild.*
+
+_Capture: Studio v4.84.0 · unreleased blackout money setting; actual 412×915 browser controls_
+
+
+> Compiled support is exact English Emerald 1.0 and exports produced solely by this reviewed adapter. Modified builds need their own adapter. Existing save format and respawn logic are unchanged.
+>
+> Actual native test: 3,001 money became 1,500 with the untouched default, 2,490 at 17%, 3,001 with no loss and 2,961 with level 5 and no badges. At eight badges, a fainted level 60 Pokémon counted but a level 100 egg did not; 12,345 became 5,145, and an insufficient wallet dropped only to zero. These were ordinary wild defeats using diagnostic test saves, not a complete campaign.
 
 ## Wild Pokémon
 <a id="wild"></a>

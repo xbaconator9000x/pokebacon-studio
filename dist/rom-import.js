@@ -1,3 +1,4 @@
+import{HNS_PACKED,UNREVIEWED_HIDDEN,migrateHiddenReward}from'./hidden-item-codec.js';
 import{indexNativeStory}from'./native-story.js';
 import{nativeRenderTile}from'./render-intent.js';
 import {npcTemplates} from './npc.js';
@@ -15,7 +16,7 @@ export function pinsForEvents(events,reader){
   for(const n of events.triggers)pins.push({id:uid(),x:n.x,y:n.y,kind:'event',title:`Event trigger ${n.index+1}`,text:'A game event can activate on this tile. Add the desired change here.',rom:{type:'trigger',...n}});
   for(const pin of pins){
     const n=pin.rom;
-    if(n.type==='sign'&&n.signType>=5&&n.signType<=7){pin.text='Hidden item '+(n.itemId??'unknown')+' · collection ID '+(n.hiddenItemId??'unknown')+'. This is an item record, not dialogue.';continue;}
+    if(n.type==='sign'&&n.signType>=5&&n.signType<=7){pin.text=n.hiddenItemEncoding===UNREVIEWED_HIDDEN?'Unreviewed native hidden reward. Original bytes preserved; reward editing disabled.':n.hiddenItemEncoding===HNS_PACKED?'Hidden item '+n.itemId+' · quantity '+n.hiddenItemQuantity+' · flag 0x'+n.hiddenItemFlag.toString(16)+(n.hiddenItemUnderfoot?' · underfoot':'')+'. Native collection details are read-only.':'Hidden item '+(n.itemId??'unknown')+' · collection ID '+(n.hiddenItemId??'unknown')+'. This is an item record, not dialogue.';continue;}
     if(!n.script)continue;
     try{const decoded=disassembleScript(reader.bytes,n.script,reader.engine,true);n.scriptSource=decoded.source;n.dialogue=decoded.texts;pin.text=decoded.texts.map(t=>t.text).join('\n\n')||'Native script with no decoded dialogue. Inspect its commands before changing it.';if(decoded.texts.length)pin.title=pin.title+' · '+decoded.texts[0].text.replace(/\\[npl]/g,' ').slice(0,55);}
     catch(error){n.scriptDecodeError=error.message;pin.text='Native script preserved. Decoding is incomplete: '+error.message;}
@@ -98,7 +99,7 @@ export function hydrateNativeEvents(project,reader,sourceId){
  const source=reader.byKey(map.rom.key);if(!source||source.address!==map.rom.headerAddress)continue;
  const fresh=pinsForEvents(reader.events(source),reader);
  for(const n of map.markers){if(!n.rom)continue;const f=fresh.find(f=>f.rom.type===n.rom.type&&f.rom.index===n.rom.index);if(!f)continue;
- for(const k of ['scriptSource','dialogue','scriptDecodeError'])if(f.rom[k]!==undefined){n.rom[k]=f.rom[k];changed=true;}
+ if(n.rom.type==='sign'&&f.rom.hiddenItemEncoding===HNS_PACKED){const migration=migrateHiddenReward(n.rom,f.rom);if(migration){const baseline=map.rom.events?.signs?.find(e=>e.index===n.rom.index),originalMigration=baseline&&migrateHiddenReward(baseline,f.rom);if(originalMigration)Object.assign(baseline,originalMigration);Object.assign(n.rom,migration);if(n.text.startsWith('Hidden item ')||n.text.startsWith('Unreviewed native hidden reward')){n.text=f.text;n.rom.displayText=f.text;}changed=true;}}for(const k of ['scriptSource','dialogue','scriptDecodeError'])if(f.rom[k]!==undefined){n.rom[k]=f.rom[k];changed=true;}
  if(/^(Interaction event from the ROM|NPC placement from the ROM|A game event can activate)/.test(n.text||'')){n.text=f.text;changed=true;}
  if(n.rom.type!=='npc'||n.rom.npcAppearance)continue;const t=templates.find(t=>t.graphics===n.rom.sprite);if(!t)continue;
  const id='native-npc-'+sourceId+'-'+t.graphics;if(!project.assets.some(a=>a.id===id)){if(project.assets.length>=512)continue;project.assets.push({id,name:t.name,width:t.width,height:t.height,tileSize:16,data:indexedSpritePNG(t)});}
