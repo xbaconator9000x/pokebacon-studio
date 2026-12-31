@@ -66,6 +66,7 @@ jobs:
         run: |
           export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
           node scripts/test-release-mobile-browser.mjs
+          node scripts/test-startup-update-browser.mjs
           node scripts/test-sprite-rotation-browser.mjs
           node scripts/test-sprite-selection-browser.mjs
           node scripts/test-relative-palette-browser.mjs

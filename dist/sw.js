@@ -148,3 +148,5 @@ CORE.push('./manual-img/blackout-money-practice-source-4.84.0.png');
 CORE.push('./hidden-item-codec.js');
 
 CORE.push('./manual-img/hidden-packed-practice-4.84.0.png');
+
+CORE.push('./manual-img/startup-update-practice-mobile.png');

@@ -20,7 +20,7 @@ import java.security.MessageDigest;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** User-initiated stable release check; never installs or deletes projects. */
+/** Official stable release checks; startup only returns metadata, installation requires confirmation. */
 final class UpdateChecker {
     static final String PACKAGE="dev.shattered.mapstudio.next";
     static final String CERT="1181de51b390457daaf04ea9c63108dc084da9597bef23bf2bc19090e1ae7add";
@@ -31,6 +31,7 @@ final class UpdateChecker {
     private final Activity activity;
     private boolean busy;
     private AtomicBoolean cancellation;
+    private final AtomicBoolean startupStarted=new AtomicBoolean(),startupCancelled=new AtomicBoolean();
     UpdateChecker(Activity activity){this.activity=activity;}
     static int[] version(String s) {
         if(s==null||!s.matches("v?(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})"))throw new IllegalArgumentException("Unrecognised version");
@@ -116,7 +117,20 @@ final class UpdateChecker {
         AlertDialog.Builder b=new AlertDialog.Builder(activity).setTitle(title).setMessage(message).setPositiveButton("OK",null);
         if(page!=null)b.setNeutralButton("Official releases",(d,w)->browser(page));b.show();
     }
-    void cancel(){if(cancellation!=null)cancellation.set(true);}
+    void cancel(){startupCancelled.set(true);if(cancellation!=null)cancellation.set(true);}
+    void checkSilently(java.util.function.Consumer<Release> result){
+        if(!startupStarted.compareAndSet(false,true))return;
+        new Thread(()->{
+            Release newer=null;
+            try{
+                String current=installed().versionName;
+                Release latest=fetchRelease(API,startupCancelled);
+                if(compare(latest.version,current)>0)newer=latest;
+            }catch(Exception ignored){}
+            final Release answer=newer;
+            activity.runOnUiThread(()->{if(active()&&!startupCancelled.get())result.accept(answer);});
+        },"StudioStartupUpdate").start();
+    }
     void check(){
         activity.runOnUiThread(()->{
             if(!active()||busy)return;busy=true;

@@ -72,3 +72,64 @@ export function attachUpdateButton(installed){
     }).catch(()=>{if(box.isConnected){current.textContent='Installed version: '+installed+' · Release date: unavailable';status.textContent='Could not check for updates. Check your connection and try again.';addLink(ROOT,'Open official releases');}}).finally(()=>{clearTimeout(timer);button.disabled=false;});
   };
 }
+
+// One background check per document launch. Nothing is written to projects or
+// storage; dismissing applies to this launch, not to a future cold start.
+let startupStarted=false;
+function startupRelease(detail,installed){
+  if(!detail||!versionParts(detail.version)||versionParts(detail.version).join('.')!==detail.version||
+      compareVersions(detail.version,installed)<=0||![ROOT+'/tag/v'+detail.version,ROOT+'/tag/'+detail.version].includes(detail.page))return null;
+  return detail;
+}
+function renderStartupNotice(result){
+  let timer;
+  const stop=()=>{clearTimeout(timer);window.removeEventListener('studio-workshop-ready',show);};
+  const show=()=>{
+    const app=document.querySelector('#app'),home=document.querySelector('#home');
+    // The normal first screen is a dialog. Prefer its existing content so the
+    // notice is visible and accessible without opening a second dialog.
+    if(!window.mapStudioStartupReady||!app)return false;
+    const box=make('aside');box.id='startupUpdateNotice';box.className='startup-update-notice';
+    box.setAttribute('aria-label','Studio update available');
+    const status=make('span','Studio '+result.version+' is available.');status.setAttribute('role','status');
+    const link=make('a','View update');link.href=result.page;link.target='_blank';link.rel='noopener noreferrer';
+    if(typeof window.NativeBridge?.checkForUpdates==='function')link.onclick=event=>{
+      event.preventDefault();window.NativeBridge.checkForUpdates();
+    };
+    const close=make('button','×');close.type='button';close.setAttribute('aria-label','Dismiss update notice');
+    close.onclick=()=>box.remove();
+    box.append(status,link,close);
+    if(home)home.querySelector('.home-project').prepend(box);
+    else app.querySelector('.topbar')?.after(box);
+    stop();return true;
+  };
+  if(show())return;
+  window.addEventListener('studio-workshop-ready',show,{once:true});
+  timer=setTimeout(stop,15000);
+}
+export function startStartupUpdateCheck(installed){
+  if(startupStarted)return;
+  startupStarted=true;
+  const native=window.NativeBridge;
+  if(typeof native?.checkForUpdatesSilently==='function'){
+    // The Android asset origin deliberately cannot make arbitrary web requests.
+    // Native code fetches the same official stable metadata on a worker thread.
+    let timer;
+    const receive=event=>{
+      clearTimeout(timer);
+      const result=startupRelease(event.detail,installed);
+      if(result)renderStartupNotice(result);
+    };
+    window.addEventListener('native-update-result',receive,{once:true});
+    timer=setTimeout(()=>window.removeEventListener('native-update-result',receive),40000);
+    try{native.checkForUpdatesSilently();}catch{clearTimeout(timer);window.removeEventListener('native-update-result',receive);}
+    return;
+  }
+  // An older Android host has no safe silent bridge. HTTPS installations use
+  // only the public GitHub metadata endpoint, and offline/local HTTP stays quiet.
+  if(native||location.protocol!=='https:'||navigator.onLine===false)return;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  fetchLatest(installed,{signal:controller.signal}).then(result=>{
+    if(result.newer)renderStartupNotice(result);
+  }).catch(()=>{}).finally(()=>clearTimeout(timer));
+}
