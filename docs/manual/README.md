@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
   - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -590,12 +591,30 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
 
+## Make a trainer battle from a matching GBA
+<a id="compiled-trainer-workshop"></a>
+
+If I am working from an editable Yellow map JSON, I open the matching original GBA first. Studio checks the actual native trainer table rather than assuming all games store trainers the same way.
+
+**Why it works this way.** The reviewed Hall, hidden-item and underfoot Yellow BPEE builds have two unused native trainer IDs. Other builds need source. This is a normal-mode trainer authored in the existing engine, not a separate NPC plus a disconnected team.
+
+1. Open the matching original GBA with your editable map project. In Events & triggers, choose Trainer battle · matching GBA (also available in NPC Workshop).
+2. Tap an empty, ordinary walkable tile. Choose Hiker, Gambler (native Gamer) or Super Nerd, name the trainer, choose the facing direction and a sight range of 0–3. Pink tiles show the trainer’s sight; zero means you need to speak to them.
+3. Add one to six Pokémon. Search by species and choose the level. Expand the details to set its ability, nature, held item and supported native level-up moves. Leaving moves blank uses the game’s native default.
+4. Write the introduction, defeat line and dialogue they say afterwards. Expand Battle behaviour & rewards for simple AI and optional trainer bag items. Prize money and loss behaviour use the native class and battle script.
+5. Save the trainer. Reopen it from the Events list or the map, or use Undo. Save a full editable project JSON: the trainer ID stays reserved even if the event is removed, so old saves cannot defeat a new trainer by accident.
+6. Export a separate GBA from that same original, and test by walking through the sightline. Win, talk again, save and reload. Do not use the newly patched GBA as the original for further edits.
+
+> Source is necessary for more than two new compiled trainers, arbitrary AI, custom art, native rematches, changing the prize or loss policy, existing NPC conversion and unsupported binary layouts.
+>
+> This chapter documents the 4.85.0 trainer development draft; the guide will be revised when the feature is released.
+
 ## Make a trainer battle from source
 <a id="source-trainer-workshop"></a>
 
 I start with the map and the character. Rather than make a second NPC record just to add a battle, Studio makes one native trainer record and links it to the map event.
 
-**Why it works this way.** This tool needs the attached, reviewed Heart & Soul-derived Yellow source ZIP and a free native trainer slot. A compiled .gba or a map JSON by itself is not enough to create a trainer safely. Existing native ROM trainer tools are still available for supported records.
+**Why it works this way.** This tool needs the attached, reviewed Heart & Soul-derived Yellow source ZIP and a free native trainer slot. For a compiled Yellow build, use the matching GBA workflow explained below instead. A map JSON alone does not contain the native trainer table. Other builds and existing NPC conversions still require reviewed source.
 
 
 ### Choose a trainer and its native position
