@@ -1,0 +1,51 @@
+import {trainerDefaultMoves} from './source-trainer-learn-methods.js';
+export const trainerMoveName=s=>s?.replace(/^MOVE_/,'').toLowerCase().replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase())||'None';
+const statNames=['HP','Atk','Def','SpA','SpD','Spe'];
+export function trainerStatMarkup(member,esc){
+ return '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem">'+['ivs','evs'].flatMap(kind=>statNames.map((n,i)=>'<label style="min-width:0">'+n+' '+kind.toUpperCase().slice(0,-1)+'<input style="width:100%;min-width:0" type="number" inputmode="numeric" min="0" max="'+(kind==='ivs'?31:252)+'" step="1" data-party-stat="'+kind+'" data-party-stat-index="'+i+'" value="'+esc(member[kind]?.[i]??0)+'"></label>')).join('')+'</div><p data-party-ev-total class="hint-line">EV total: '+(member.evs??[]).reduce((a,b)=>a+b,0)+' / 510</p>';
+}
+export function bindTrainerStats(node,member,onChange){
+ for(const input of node.querySelectorAll('[data-party-stat]'))input.oninput=()=>{
+  const {partyStat:k,partyStatIndex:j}=input.dataset;
+  const a=member[k]?.slice()??[0,0,0,0,0,0];a[+j]=input.valueAsNumber;
+  member[k]=a;node.querySelector('[data-party-ev-total]').textContent='EV total: '+(member.evs??[]).reduce((t,v)=>t+v,0)+' / 510';onChange();
+ };
+}
+export function mountTrainerMoves(node,{member,catalog,esc,onChange}){
+ let custom=Boolean(member.moves?.length); const methods=catalog.learnMethods(member.species),known=new Set([...(methods?.labels.keys()??[]),...(catalog.movesBySpecies.get(member.species)??[])]);
+ // Keep the engine's real level-selected moves as a native default, not an authored copy.
+ const preview=()=>{
+  const modes=[['Classic',methods?.gen3],['Modern',methods?.gen7]];
+  return modes.map(([mode,data])=>{const out=trainerDefaultMoves(data,member.level);return out?mode+': '+out.map(trainerMoveName).join(', '):null;}).filter(Boolean).join(' · ')||'The engine selects moves for this level and save rules.';
+ };
+ const stateLabels=id=>methods?.labels.get(id)?.join(' / ')||(known.has(id)?'Method unverified':member.allowNonstandard&&methods?'Non-standard / unverified':'Method unverified');
+ function draw(){
+  const label=custom?'Custom moves':'Level-up (engine default)';
+  node.innerHTML='<label>Moveset<select data-party-mode><option value="level">Level-up (engine default)</option><option value="custom">Custom moves</option></select></label><p class="hint-line">'+esc(custom?'Choose up to four distinct moves.':preview())+'</p>'+(custom?'<label style="display:flex;align-items:center;gap:.45rem"><input style="width:auto;margin:0" type="checkbox" data-party-nonstandard '+(member.allowNonstandard?'checked':'')+'> Allow non-standard moves</label><div data-party-custom></div>':'');
+  node.querySelector('[data-party-mode]').value=custom?'custom':'level';
+  node.querySelector('[data-party-mode]').onchange=e=>{custom=e.target.value==='custom';if(!custom){member.moves=[];delete member.allowNonstandard;}draw();onChange();};
+  if(!custom)return;
+  const non=node.querySelector('[data-party-nonstandard]');non.disabled=!catalog.nativeMoves.size;
+  non.onchange=()=>{if(non.checked)member.allowNonstandard=true;else delete member.allowNonstandard;draw();onChange();};
+  const area=node.querySelector('[data-party-custom]');
+  for(let i=0;i<4;i++){
+   const detail=document.createElement('details');detail.innerHTML='<summary>Move '+(i+1)+': '+esc(trainerMoveName(member.moves?.[i]))+'</summary><label>Search moves<input type="search" placeholder="Name, level, TM, tutor or egg"></label><div style="max-height:15rem;overflow:auto;display:grid;gap:.2rem"></div>';
+   const search=detail.querySelector('input'),list=detail.querySelector('div');
+   const choose=id=>{const slots=[...(member.moves??[])];slots[i]=id;member.moves=slots.filter(Boolean);draw();onChange();};
+   function options(){
+    const q=search.value.trim().toLowerCase(),ids=new Set(member.allowNonstandard?catalog.nativeMoves:known);
+    if(member.moves?.[i])ids.add(member.moves[i]);
+    const hits=[...ids].filter(id=>catalog.moves.has(id)&&(!q||(trainerMoveName(id)+' '+stateLabels(id)).toLowerCase().includes(q))).sort((a,b)=>trainerMoveName(a).localeCompare(trainerMoveName(b))).slice(0,60);
+    list.replaceChildren();for(const [id,text,right] of [['','None',''],...hits.map(id=>[id,trainerMoveName(id),stateLabels(id)])]){
+     const b=document.createElement('button');b.type='button';b.style.cssText='width:100%;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:.4rem;align-items:center';
+     b.innerHTML='<span>'+esc(text)+'</span><small style="text-align:right;overflow-wrap:anywhere">'+esc(right)+'</small>';
+     if(id)b.dataset.partyMoveOption=id;
+     b.setAttribute('aria-pressed',String((member.moves?.[i]??'')===id));b.onclick=()=>choose(id);list.append(b);
+    }
+    if(hits.length===60){const hint=document.createElement('small');hint.textContent='Search to narrow the list.';list.append(hint);}
+   }
+   search.oninput=options;detail.ontoggle=()=>{if(detail.open)options();};area.append(detail);
+  }
+ }
+ draw();return {refreshLevel:()=>{if(!custom)draw();}};
+}

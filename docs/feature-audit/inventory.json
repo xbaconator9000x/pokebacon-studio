@@ -5101,11 +5101,17 @@
       "sourceEvidence": [
         "dist/game-data.js",
         "dist/shattered-adapter.js",
-        "dist/source-features.js"
+        "dist/source-features.js",
+        "dist/source-trainer-placement.js",
+        "dist/source-trainer-teams.js",
+        "dist/source-trainer-class.js",
+        "dist/source-trainer-learn-methods.js"
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
-        "tests/story-reconcile.test.js"
+        "tests/story-reconcile.test.js",
+        "tests/source-trainer-party-tools.test.js",
+        "scripts/test-source-trainer-party-mobile.mjs"
       ],
       "dependencies": [
         "REL",
@@ -5127,7 +5133,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "NPC"
+      "backlogGroup": "NPC",
+      "implementationNotes": "PR #302 draft adds source-proven normal trainer class creation/selection and IVs/EVs/held moves with optional non-standard override. Method/Classic/Modern previews derive from pinned native files. Device, other engines, generalized full party import and gimmicks not claimed."
     },
     {
       "id": "REL09",
