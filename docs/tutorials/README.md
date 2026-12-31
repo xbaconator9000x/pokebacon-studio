@@ -415,7 +415,7 @@ Edit a static title layer without a source compiler on a reviewed original ROM.
 5. Export → Save playable ROM (.gba) → Compile & review, then save a new ROM or BPS. Test the complete native title and START in an emulator. Keep your original ROM.
 
 - FireRed logo: 207 visible BGR555 colours plus transparency, 256 tiles including blank, fixed LZ slots. Foreground: 15 visible colours plus transparency; 135 tiles including blank. Background: four tiles including blank, original palette shared with other graphics. It cannot replace native animated flames, Press Start, copyright or title timing.
-- Emerald US and Heart & Soul 2.0.6 support the static background only. The exact Yellow C27 BPYE/BPEE Flash-fixed background uses up to 254 non-white colours plus white, 161 tiles and synchronises its final opening frames. Original layer import is currently reviewed for FireRed only.
+- Emerald US and Heart & Soul 2.0.6 support the static background only. The exact Yellow C27 Flash-fixed BPYE/BPEE and reviewed BPEE cave revision background uses up to 254 non-white colours plus white, 161 tiles and synchronises its final opening frames. Original layer import is currently reviewed for FireRed only.
 - When data does not fit the original compressed or raw slots, simplify the artwork. Unknown builds are locked. No silent relocation or ROM expansion. No bundled game art.
 - Illustrated, printable walkthrough: title-workshop-guide.html (in the Studio website files).
 
