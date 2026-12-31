@@ -590,39 +590,51 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
 
+## Place a visible or hidden item
 <a id="native-item-pickups"></a>
 
-## Place a visible or hidden item
+I do not want to write the same two dialogue boxes every time I place a Poké Ball. These presets let the game handle the pickup, the item name, the correct pocket and whether it has already been collected.
 
-I don’t want to write the same two dialogue boxes every time I place a Poké Ball. These presets let the game handle the pickup, the item name, the actual pocket and whether it has already been collected.
 
-1. **Compiled ROM:** Open your original ROM, import the map with its events, then choose Events → Events & triggers. Select **Visible item (Poké Ball)** or **Hidden item (invisible)**, and tap the tile. If your map was copied from source, the app takes you to the source pickup form instead.
-2. **Source:** Open Engine & source → Source maps. Choose the map, tap the tile (or enter X and Y), expand **Item pickups**, and choose **Add or edit pickup on selected tile**.
-3. Search for the item, choose its quantity, and leave optional text blank. The game will show its normal found-item and pocket messages. Visible items need an ordinary walkable tile; hidden items need an accessible adjacent tile.
+### Choose the pickup and reward
 
-![Visible native item practice](../../dist/manual-img/native-item-visible-practice-4.85.0.png)
+1. Open your original ROM, import the map with its events, then choose Events → Events & triggers. Select Visible item (Poké Ball) or Hidden item (invisible) and tap the tile. If your map is copied from source, this opens the source pickup form instead.
+2. With an attached source project, you can also open Engine & source → Source maps. Choose the map, tap its tile or enter X and Y, expand Item pickups, and tap Add or edit pickup on selected tile.
+3. Search by the item name, choose its quantity and leave the extra dialogue blank if you just want the normal pickup. A visible item needs ordinary walkable ground. Hidden items still need an accessible adjacent tile. The purple marker is only an editor guide; nothing renders on that tile in-game.
 
-*PokéBacon Studio 4.85.0 development draft. Synthetic source practice: visible item, quantity 2.*
+![Choose the visible Poké Ball](../../dist/manual-img/native-item-visible-practice-4.85.0.png)
+*PokéBacon Studio 4.85.0 development draft, synthetic practice source. Select the item and quantity; leave the optional dialogue blank.*
 
-![Hidden native item practice](../../dist/manual-img/native-item-hidden-practice-4.85.0.png)
+_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
 
-*PokéBacon Studio 4.85.0 development draft. Synthetic source practice: a hidden item is invisible in the game, but the purple marker identifies it in the editor.*
+![A hidden item is invisible in-game](../../dist/manual-img/native-item-hidden-practice-4.85.0.png)
+*PokéBacon Studio 4.85.0 development draft, synthetic practice source. It uses the same native reward checks without a visible Poké Ball.*
 
-4. Choose **Place pickup** (compiled ROM) or **Queue pickup** (source). You can return to the pickup and edit it without creating a new collection flag.
-5. Export an edited GBA copy, or choose Review & build → Export source ZIP. Reattach the source and build as usual.
-6. Check it in an emulator: collect the reward, save normally, close and reopen the emulator, and make sure the pickup cannot be claimed twice.
+_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
 
-![Installed item pickups in practice source](../../dist/manual-img/native-item-installed-practice-4.85.0.png)
 
-*PokéBacon Studio 4.85.0 development draft. Synthetic source practice after ZIP export and reattachment: visible and hidden pickups are installed and editable.*
+### Queue, export and test
+
+4. Tap Place pickup in the ROM editor or Queue pickup in the source editor. The preset creates its own saved collection flag; it is not linked to another item. To change a queued pickup, open the event and choose Edit.
+5. Export an edited GBA copy, or in source choose Review & build → Export source ZIP and reattach the exported source before building. Test the pickup, save, close the emulator, reopen the save and make sure it cannot be claimed twice.
+
+![Reopen the native pickups](../../dist/manual-img/native-item-installed-practice-4.85.0.png)
+*PokéBacon Studio 4.85.0 development draft, synthetic practice source. Red and dashed purple markers distinguish installed visible and hidden events.*
+
+_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
+
 
 ### Optional extra dialogue
 
-In a reviewed source project, a visible Poké Ball supports additional text before and after the normal pickup. Expand **Optional extra dialogue** and enter one short box per line. Post-pickup dialogue runs only on successful collection. Leaving both fields blank gives the ordinary game messages, without any made-up dialogue. Hidden items and compiled native pickups use the original engine behaviour; this preset doesn’t support extra text for them.
+For a reviewed source visible Poké Ball, expand Optional extra dialogue. Enter one short box per line either before or after the pickup. The normal found-item and pocket messages are still shown. Post-pickup text only runs if the item was collected. Leave both fields empty to use just the game’s own messages. Extra dialogue for hidden items and compiled native pickups is not supported by this preset.
 
-The **Custom Item creator** button opens the existing item workshop. A design must be installed in a supported native project before it can be used as a pickup.
+1. To create a different item, Open Custom Item creator takes you to the existing item workshop. Only an ordinary item already installed in the reviewed source or ROM is selectable; creating a design does not install it automatically.
 
-Currently, native creation is reviewed on the exact Hall-fixed and repaired independent-collection compiled Yellow Heart & Soul builds and the exact repaired Yellow source profiles. Unknown games and revisions fail closed. The Hall build’s unrelated pre-existing collection flags aren’t repaired by this feature. There are sixteen append-only reserved pickup slots. Ordinary items can be selected with quantities 1–127; key items and TM/HM require progression-aware tools. Revising an item keeps its original collection flag rather than resetting historical collection.
+> Native creation is currently reviewed for the exact Hall-fixed and independent-collection compiled Yellow Heart & Soul builds, and the exact corresponding repaired source profiles. Other builds deliberately refuse instead of guessing. The original Hall build’s unrelated existing collection flags are not repaired by this tool.
+>
+> Ordinary items only, quantities 1–127; key items and TM/HM need their own progression-aware tools. The reviewed source/ROM collection bank has sixteen append-only pickup slots. Editing a reward keeps its original collection flag; it does not make an already-collected item respawn. Keep the matching editable project.
+>
+> The ROM writer and native pickup behaviour were checked on disposable maps, not by altering a player’s existing save.
 
 ## Change an existing hidden item reward
 <a id="native-hidden-rewards"></a>
@@ -646,7 +658,7 @@ _Capture: Studio v4.84.0 · pre-release capture for v4.85.0 packed hidden reward
 
 > This is a reviewed compiled-ROM tool, not a universal item format. Unknown mixed ROMs preserve existing reward bytes and disable this editor.
 >
-> New collection flags or changing recurring item rules need reviewed source authoring. Older JSON exports with unchanged raw fields migrate safely. If these raw fields were previously edited, reimport and review them; Studio will not guess.
+> New collection flags use the reviewed native pickup preset on supported source or compiled profiles. Recurring item rules need reviewed source authoring. Older JSON exports with unchanged raw fields migrate safely. If these raw fields were previously edited, reimport and review them; Studio will not guess.
 >
 > The reviewed Yellow late-map catalogue also needs the separate sparse map-reader update to export late maps.
 
