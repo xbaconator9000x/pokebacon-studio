@@ -29,3 +29,9 @@ The attached source profile, its native move data and matching trainer file are 
 ### Integration boundary
 
 Class creation touches only the reviewed `include/constants/trainers.h` class enum and `src/battle_main.c` class table plus the authored trainer record. Portraits are reused by template, not inserted into graphics tables. Independent new portrait writing must canonicalize both sets of verified generated blocks before validating the shared constants header. The app should not guess through a changed shared header.
+
+## Combined draft
+
+This review branch integrates the separately checked outcome/party, rematch and artwork drafts without changing main. A new trainer can receive an imported front picture in the same source export. The picture is bound to the exact queued placement; changing the placement requires choosing its art again rather than reusing the wrong reserved trainer ID. Existing artwork and classes stay reusable after reattachment. The native rematch and battle-outcome hooks retain their separately verified source changes, and their distinct persistent flags do not overlap.
+
+Imported front art uses the Trainer battle artwork tool. It is not the map sprite or the ally backsprite. Native Vs Seeker rematches are limited to trainers with reviewed, distinct source stages. To edit a separate stage team while authoring a new trainer, export and reattach the new-trainer changes before editing that roster.

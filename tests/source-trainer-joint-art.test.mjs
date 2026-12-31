@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {trainerPartyFixture,rewriteTrainerPartyFixture} from '../scripts/synthetic-trainer-party-source.mjs';
+import {sha256Small} from '../dist/sha256.js';
+const fx=trainerPartyFixture(),files=fx.files,dir=fs.mkdtempSync(path.join(os.tmpdir(),'pb-trainer-joint-')),enc=s=>new TextEncoder().encode(s),read=(f,k)=>new TextDecoder().decode(f.get(k));
+const ELF_HEADER='include/constants/trainers.h',GRAPHICS='src/data/graphics/trainers.h',PROC='tools/trainerproc/main.c';
+files.set(ELF_HEADER,enc(read(files,ELF_HEADER)+'enum TrainerPicID\n{\n    TRAINER_PIC_FRONT_HIKER_FRLG,\n    TRAINER_PIC_COUNT,\n};\n'));
+files.set(GRAPHICS,enc('const struct TrainerSprite gTrainerSprites[] =\n{\n};\nconst struct TrainerBacksprite gTrainerBacksprites[] =\n{\n};\n'));
+for(const f of fs.readdirSync('dist'))if(f.endsWith('.js')){
+ let s=rewriteTrainerPartyFixture(f,fs.readFileSync(path.join('dist',f),'utf8'),fx);
+ if(f==='source-trainer-artwork.js')s=s.replace(/^const stock=\{[^\n]+\};$/m,'const stock={ [H]:"'+sha256Small(files.get(ELF_HEADER))+'",[G]:"'+sha256Small(files.get(GRAPHICS))+'",[PROC]:"'+sha256Small(files.get(PROC))+'" };');
+ fs.writeFileSync(path.join(dir,f),s);
+}
+fs.writeFileSync(path.join(dir,'package.json'),'{"type":"module"}');
+const get=p=>import(pathToFileURL(path.join(dir,p))),model=await get('source-trainer-placement.js'),art=await get('source-trainer-artwork.js'),classes=await get('source-trainer-class.js');
+const engine='pokeemerald',rgba=new Uint8Array(64*64*4);
+rgba.set([24,40,64,255],0);
+const image=art.packTrainerArtworkRGBA(64,64,rgba,'front'),target='TRAINER_PB_CUSTOM_855';
+const entry={map:fx.map,class:'Hiker',name:'Practice',x:3,y:4,facing:'down',sight:1,members:[{species:'SPECIES_PRACTICEFOX',level:7}],intro:'Ready?',defeat:'Well done!',post:'Thanks!',customClass:{name:'Trail Scout',template:'Hiker',money:13}};
+test('art binds to the freshly queued native trainer; both class and picture survive the same export',()=>{
+ const s={sourceTrainerPlacements:model.queueSourceTrainerPlacement({},files,engine,entry)};
+ s.sourceTrainerArtwork=art.queueTrainerArtwork(files,engine,undefined,'front',target,image,s);
+ const beforeArt=art.projectedTrainerArtwork(files,engine,s);
+ const out=art.applyTrainerArtwork(files,beforeArt,engine,s);
+ assert.equal(classes.sourceTrainerClasses(out).classes[0].name,'Trail Scout');
+ assert.equal(art.inspectTrainerArtwork(out,engine).rows[0].target,target);
+ const header=read(out,ELF_HEADER);
+ assert.match(header,/TRAINER_CLASS_PB_TRAIL_SCOUT,\n    TRAINER_CLASS_COUNT/);
+ assert.match(header,/TRAINER_PIC_FRONT_PB_ARTWORK_0,\n    TRAINER_PIC_COUNT/);
+ const changes={...s,sourceTrainerPlacements:model.queueSourceTrainerPlacement(s,files,engine,{...entry,name:'New Name'},0)};
+ const edit=art.projectedTrainerArtwork(files,engine,changes);
+ assert.throws(()=>art.applyTrainerArtwork(files,edit,engine,changes),/queued trainer placement changed/);
+ const later={sourceTrainerPlacements:model.queueSourceTrainerPlacement({},out,engine,{...entry,name:'Other',x:6,customClass:{...entry.customClass,name:'Ridge Scout'}})};
+ const reattached=model.applySourceTrainerPlacements(out,out,engine,later);
+ assert.deepEqual(classes.sourceTrainerClasses(reattached).classes.map(c=>c.name),['Trail Scout','Ridge Scout']);
+ assert.equal(art.inspectTrainerArtwork(reattached,engine).rows[0].target,target);
+});

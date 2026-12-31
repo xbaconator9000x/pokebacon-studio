@@ -2,6 +2,8 @@
 // flags, battle scripts and advanced pool/difficulty records are not rewritten.
 import{trainerNativeMoves,sourceTrainerLearnMethods}from'./source-trainer-learn-methods.js';
 import{sha256Small}from'./sha256.js';
+import{inspectNativeRematches}from'./source-native-rematches.js';
+import{rematchBaseFile}from'./source-rematch-runtime.js';
 const PARTY='src/data/trainers_pikayellow.party',HEADER='src/data/trainers_pikayellow.h';
 const REVIEWED_PROFILE=Object.freeze({id:'pikayellow-trainerproc-base-v1',extraItems:Object.freeze({'src/data/items.h':'d8d199c3f69111198c434898e348d33ab3d50388aa0a4094f6bc2ab91927886a','include/constants/items.h':'313650e37dd3f88c93c87803a984900673819d9dfdc36b720d1184c6d94d3c64'}),files:Object.freeze({'trainer_rules.mk':'f40a0ac28c04d6fd710b85b39f2058c12aad0d1cab482078bfde69c6e5c7eb37','tools/trainerproc/main.c':'a39ad0602d193b98c9a0eb7b8c30945644792a4c9a92873120ffb8cb9c67fb04','src/data.c':'27883fd7b8fc21100535b85f1b046ff0c080aabec31b3f81bc6a7a11c4a72f77','include/constants/species.h':'7c5e339da7a1d6e6a9e885dd2db3b5fb382b5165de126bafe2fbbf35b6e38443','include/constants/moves.h':'70b94d464e71b5c3ce3eeb0ba00480e11763f4d5577e35e3a36646af3d4363d2','include/constants/items.h':'313650e37dd3f88c93c87803a984900673819d9dfdc36b720d1184c6d94d3c64'})});
 const enc=s=>new TextEncoder().encode(s),dec=b=>new TextDecoder('utf-8',{fatal:true}).decode(b);
@@ -12,6 +14,7 @@ const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Obje
 const equal=(a,b)=>JSON.stringify(canonical(a))===JSON.stringify(canonical(b));
 const fail=s=>{throw Error('Trainer team: '+s);};
 export const sourceBaseTrainerRole=id=>typeof id==='string'&&(/^TRAINER_PB_CUSTOM_85[5-9]$|^TRAINER_PB_CUSTOM_860$/.test(id)||/^TRAINER_PY_FRLG_(?:LEADER_[A-Z0-9_]+|RIVAL_[A-Z0-9_]+|CHAMPION_(?:FIRST|REMATCH)_(?:SQUIRTLE|BULBASAUR|CHARMANDER)|BOSS_GIOVANNI_2)$/.test(id));
+const looksLikeRematch=id=>typeof id==='string'&&/^TRAINER_PY_FRLG_[A-Z0-9_]+_[2-5]$/.test(id);
 const nativeId=(s,p)=>typeof s==='string'&&new RegExp('^'+p+'_[A-Z0-9_]{1,120}$').test(s);
 const nameToken=s=>typeof s==='string'&&s.length>0&&s.length<=100&&/^[A-Za-z0-9_ .'-]+$/.test(s)&&s===s.trim();
 function nativeToken(s,p){
@@ -70,7 +73,7 @@ function catalog(source,header,f,profile){
  for(const r of header.matchAll(/^            \.moves = \{\n#line (\d+)\n((?:                MOVE_[A-Z0-9_]+,\n)+)            \},$/gm)){let line=Number(r[1]);for(const m of r[2].matchAll(/^                (MOVE_[A-Z0-9_]+),$/gm))observe(moves,m[1],sourceLines[line++-1]?.replace(/^- /,''),'MOVE');}
  // Extend held items only from the exact reviewed native item table: literal
  // non-NONE hold effects with a real native enum, never guessed key items.
- if(profile.extraItems&&Object.entries(profile.extraItems).every(([p,h])=>hash(f.get(p))===h)){
+ if(profile.extraItems&&Object.entries(profile.extraItems).every(([p,h])=>hash(rematchBaseFile(p,f.get(p)))===h)){
   const data=read(f,'src/data/items.h'),constants=read(f,'include/constants/items.h'),ids=new Set([...constants.matchAll(/^    (ITEM_[A-Z0-9_]+) = [0-9]+,/gm)].map(m=>m[1]));
   for(const m of data.matchAll(/^    \[(ITEM_[A-Z0-9_]+)\] =\n    \{\n([\s\S]*?)\n    \},/gm)){
    if(!ids.has(m[1])||!/^        \.holdEffect = HOLD_EFFECT_(?!NONE\b)[A-Z0-9_]+,[ \t]*$/m.test(m[2]))continue;
@@ -114,8 +117,9 @@ function inspect(f,engine,profile){
  if(!supportedFiles(f,engine,profile))return null;const s=read(f,PARTY),h=read(f,HEADER);
  if(!s||!h||!h.startsWith('//\n// DO NOT MODIFY THIS FILE! It is auto-generated from '+PARTY+'\n')||/^#line\s+\d+/m.test(s)||[...h.matchAll(/^#line \d+ "([^"]+)"/gm)].some(m=>m[1]!==PARTY))return null;
  const src=[...s.matchAll(/^=== (TRAINER_[A-Z0-9_]+) ===[ \t]*\n/gm)],heads=[...h.matchAll(/^#line (\d+)\n    \[DIFFICULTY_([A-Z_]+)\]\[(TRAINER_[A-Z0-9_]+)\] =\n/gm)],groups=[],unsupported=[],cat=catalog(s,h,f,profile);
+ const rematches=new Set();if(profile===REVIEWED_PROFILE){try{for(const row of inspectNativeRematches(f,engine)?.catalog||[])for(const stage of row.stages)rematches.add(stage.id);}catch{ /* An unsupported registry must not break unrelated trainer editing. */ }}
  for(const [i,m]of src.entries()){
-  const id=m[1];if(!sourceBaseTrainerRole(id))continue;const recordEnd=src[i+1]?.index??s.length,bodyStart=m.index+m[0].length,body=s.slice(bodyStart,recordEnd),sep=body.indexOf('\n\n');
+  const id=m[1];if(!sourceBaseTrainerRole(id)&&!rematches.has(id))continue;const recordEnd=src[i+1]?.index??s.length,bodyStart=m.index+m[0].length,body=s.slice(bodyStart,recordEnd),sep=body.indexOf('\n\n');
   const bad=()=>unsupported.push(id);
   if(sep<0||src.filter(x=>x[1]===id).length!==1){bad();continue;}const prefix=body.slice(0,sep),attrs=prefix.split('\n').map(l=>l.match(/^([^:]+): (.*)$/)),keys=new Set(attrs.filter(Boolean).map(x=>x[1]));
   if(attrs.some(a=>!a||!validHeaderFields.has(a[1]))||keys.size!==attrs.length||!prefix.includes('Double Battle: No')||!keys.has('Name')||!keys.has('Class')){bad();continue;}
@@ -126,7 +130,7 @@ function inspect(f,engine,profile){
   const startLine=s.slice(0,membersStart).split('\n').length,endLine=s.slice(0,recordEnd).split('\n').length,recordLine=s.slice(0,m.index).split('\n').length;
   const members=parsed.map(p=>p.member);
   if(Number(x[1])!==recordLine||begin<0||record.indexOf(needle,begin+1)!==-1||record.slice(begin)!==cParty(members,startLine,parsed.map(p=>p.layout))||members.some(m=>!cat.species.has(m.species)||m.item&&!cat.items.has(m.item)||m.moves.some(x=>!cat.moves.has(x)))){bad();continue;}
-  groups.push({trainer:id,name:attrs.find(a=>a[1]==='Name')[2],role:id.startsWith('TRAINER_PB_CUSTOM_')?'Authored trainer':id.includes('_LEADER_')?'Gym leader':id.includes('_CHAMPION_')?'Champion':id.includes('_BOSS_')?'Boss':'Rival branch',members,parsed,membersStart,recordEnd,startLine,endLine,headerStart:x.index+begin,headerEnd});
+  groups.push({trainer:id,name:attrs.find(a=>a[1]==='Name')[2],role:rematches.has(id)?'Rematch stage':id.startsWith('TRAINER_PB_CUSTOM_')?'Authored trainer':id.includes('_LEADER_')?'Gym leader':id.includes('_CHAMPION_')?'Champion':id.includes('_BOSS_')?'Boss':'Rival branch',members,parsed,membersStart,recordEnd,startLine,endLine,headerStart:x.index+begin,headerEnd});
  }
  return{groups,unsupported,catalog:cat,partyDigest:hash(f.get(PARTY)),headerDigest:hash(f.get(HEADER)),source:s,header:h};
 }
@@ -140,7 +144,7 @@ function legal(team,cat){return validTeam(team)&&team.every(m=>cat.species.has(m
 export function trainerTeamTools(profile){
  function supported(f,engine){return supportedFiles(f,engine,profile);}
  function view(f,engine){const p=inspect(f,engine,profile);return p?{groups:p.groups.map(publicGroup),unsupported:p.unsupported,catalog:p.catalog,partyDigest:p.partyDigest,headerDigest:p.headerDigest}:null;}
- function validate(s){const q=s?.sourceTrainerTeamEdits;if(q===undefined)return;if(!q||Object.keys(q).length!==3||q.version!==1||q.profile!==profile.id||!Array.isArray(q.edits)||q.edits.length<1||q.edits.length>64)fail('Invalid reviewed trainer team settings.');const seen=new Set();for(const e of q.edits){if(!e||Object.keys(e).length!==5||!sourceBaseTrainerRole(e.trainer)||!/^([0-9a-f]{64})$/.test(e.partyDigest)||!/^([0-9a-f]{64})$/.test(e.headerDigest)||!validTeam(e.before)||!validTeam(e.after)||equal(e.before,e.after)||seen.has(e.trainer))fail('Invalid or duplicate trainer team edit.');seen.add(e.trainer);}}
+ function validate(s){const q=s?.sourceTrainerTeamEdits;if(q===undefined)return;if(!q||Object.keys(q).length!==3||q.version!==1||q.profile!==profile.id||!Array.isArray(q.edits)||q.edits.length<1||q.edits.length>64)fail('Invalid reviewed trainer team settings.');const seen=new Set();for(const e of q.edits){if(!e||Object.keys(e).length!==5||(!sourceBaseTrainerRole(e.trainer)&&!(profile===REVIEWED_PROFILE&&looksLikeRematch(e.trainer)))||!/^([0-9a-f]{64})$/.test(e.partyDigest)||!/^([0-9a-f]{64})$/.test(e.headerDigest)||!validTeam(e.before)||!validTeam(e.after)||equal(e.before,e.after)||seen.has(e.trainer))fail('Invalid or duplicate trainer team edit.');seen.add(e.trainer);}}
  function queue(s,f,engine,id,team){
   validate(s);const p=inspect(f,engine,profile),g=p?.groups.find(g=>g.trainer===id);if(!g)fail('This exact normal-mode party and generated header are not reviewed.');if(!legal(team,p.catalog))fail('Choose one to six Pokémon, level 1–100, up to four distinct reviewed moves and a reviewed held item or none.');
   const edits=(s?.sourceTrainerTeamEdits?.edits||[]).filter(e=>e.trainer!==id);if(!equal(team,g.members))edits.push({trainer:id,partyDigest:p.partyDigest,headerDigest:p.headerDigest,before:structuredClone(g.members),after:structuredClone(team)});

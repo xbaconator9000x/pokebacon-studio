@@ -1,3 +1,4 @@
+import {rematchBaseFile} from './source-rematch-runtime.js';
 // Reviewed authored Yellow trainer policies. Default trainers and save layout remain unchanged.
 import {sourceBytes,sourceText} from './source-archive.js';
 import {sha256Small} from './sha256.js';
@@ -54,8 +55,22 @@ function policyHeader(rows){
  const valid=rows.every(r=>idOK(r.id)&&hasTrainerPolicy(r.policy));if(!valid||new Set(rows.map(r=>r.id)).size!==rows.length)fail('Invalid authored trainer policy registry.');for(const r of rows)validateTrainerPolicy(r.policy);
  return '#ifndef GUARD_PB_AUTHORED_TRAINER_POLICY_H\n#define GUARD_PB_AUTHORED_TRAINER_POLICY_H\n// PB_AUTHORED_TRAINER_POLICY_V1 '+JSON.stringify(rows)+'\n#include "battle_setup.h"\n#include "battle.h"\n#include "constants/battle_setup.h"\n#define PB_LOSS_WHITEOUT 0\n#define PB_LOSS_RETRY 1\n#define PB_LOSS_COMPLETE 2\nstatic inline bool32 PBAuthoredTrainerPolicyContext(void)\n{\n    return (gBattleTypeFlags & BATTLE_TYPE_TRAINER) && !(gBattleTypeFlags & (BATTLE_TYPE_LINK | BATTLE_TYPE_DOUBLE | BATTLE_TYPE_TWO_OPPONENTS | BATTLE_TYPE_INGAME_PARTNER)) && TRAINER_BATTLE_PARAM.opponentB == 0 && (GetTrainerBattleMode() == TRAINER_BATTLE_SINGLE || GetTrainerBattleMode() == TRAINER_BATTLE_CONTINUE_SCRIPT);\n}\nstatic inline u8 PBAuthoredTrainerLossPolicy(void)\n{\n    if (!PBAuthoredTrainerPolicyContext()) return PB_LOSS_WHITEOUT;\n    switch (TRAINER_BATTLE_PARAM.opponentA)\n    {\n'+rows.filter(r=>r.policy.loss!=='whiteout').map(r=>'    case '+r.id+': return '+(r.policy.loss==='retry'?'PB_LOSS_RETRY':'PB_LOSS_COMPLETE')+';\n').join('')+'    default: return PB_LOSS_WHITEOUT;\n    }\n}\nstatic inline bool32 PBAuthoredTrainerPrize(u16 id, u32 *amount)\n{\n    if (!PBAuthoredTrainerPolicyContext() || TRAINER_BATTLE_PARAM.opponentA != id) return FALSE;\n    switch (id)\n    {\n'+rows.filter(r=>r.policy.basePrize!==null).map(r=>'    case '+r.id+': *amount = '+r.policy.basePrize+'; return TRUE;\n').join('')+'    default: return FALSE;\n    }\n}\n#endif\n';}
 function registry(f){if(!f.has(HEADER))return [];const s=sourceText(f.get(HEADER)),m=s.match(/^\/\/ PB_AUTHORED_TRAINER_POLICY_V1 (\[.*\])$/m);if(!m)fail('Unreviewed trainer policy registry.');let rows=JSON.parse(m[1]);if(!Array.isArray(rows)||policyHeader(rows)!==s)fail('Trainer policy registry changed manually.');return rows;}
+export function campaignBaseForRematches(f){
+ let s=sourceText(f.get(CAMP));
+ for(const r of registry(f))if(r.policy.reward!==null)for(const paid of [false,true])s=one(s,'#define '+flagName(r.id,paid)+' '+hex(flag(r.id,paid))+'\n','');
+ // The exact reviewed rematch donor already owns slots 855–858. Only its
+ // native free 859 and 860 can be added by this combined source profile.
+ for(const id of [859,860]){
+  const row='#define TRAINER_PB_CUSTOM_'+id+' '+id+'\n';
+  if(!s.includes(row))continue;
+  const party=sourceText(f.get('src/data/trainers_pikayellow.party')),hdr=sourceText(f.get('src/data/trainers_pikayellow.h'));
+  if(!party.includes('=== TRAINER_PB_CUSTOM_'+id+' ===\n')||!hdr.includes('[DIFFICULTY_NORMAL][TRAINER_PB_CUSTOM_'+id+']'))fail('Trainer ID does not match an authored record.');
+  s=one(s,row,'');
+ }
+ return sourceBytes(s);
+}
 export function sourceTrainerPolicySupported(f,engine){try{
- if(engine!=='pokeemerald'||!Object.entries(PROFILE).every(([p,h])=>h.includes(digest(policyBaseFile(p,f.get(p))))))return false;
+ if(engine!=='pokeemerald'||!Object.entries(PROFILE).every(([p,h])=>h.includes(digest(rematchBaseFile(p,policyBaseFile(p,f.get(p)))))))return false;
  const c=sourceText(f.get(CAMP));if(!/#define PY_PROGRESSION_FLAG_BASE 0xE70\b/.test(c)||!/#define PY_PROGRESSION_FLAG_BYTES 64\b/.test(c))return false;
  const rows=registry(f),installed=f.has(HEADER);
  for(const [p,patches] of Object.entries(PATCHES)){const s=sourceText(f.get(p));if(patches.some(([_,after])=>s.includes(after)!==installed))return false;}
@@ -104,7 +119,7 @@ export function trainerPolicyScript(id,e,tx){
 // and the player's one-time reward catalogue.
 export function sourceTrainerPolicyItems(f,engine){
  const results={battle:new Set(),reward:new Set()};
- if(engine!=='pokeemerald'||digest(f.get('src/data/items.h'))!=='d8d199c3f69111198c434898e348d33ab3d50388aa0a4094f6bc2ab91927886a'||digest(f.get('include/constants/items.h'))!=='313650e37dd3f88c93c87803a984900673819d9dfdc36b720d1184c6d94d3c64')return results;
+ if(engine!=='pokeemerald'||digest(rematchBaseFile('src/data/items.h',f.get('src/data/items.h')))!=='d8d199c3f69111198c434898e348d33ab3d50388aa0a4094f6bc2ab91927886a'||digest(f.get('include/constants/items.h'))!=='313650e37dd3f88c93c87803a984900673819d9dfdc36b720d1184c6d94d3c64')return results;
  const ids=new Set([...sourceText(f.get('include/constants/items.h')).matchAll(/^    (ITEM_[A-Z0-9_]+) = [0-9]+,/gm)].map(m=>m[1]));
  for(const m of sourceText(f.get('src/data/items.h')).matchAll(/^    \[(ITEM_[A-Z0-9_]+)\] =\n    \{\n([\s\S]*?)\n    \},/gm)){
   const [_,id,body]=m;if(id==='ITEM_NONE'||!ids.has(id)||!/^        \.name = ITEM_NAME\(/m.test(body))continue;

@@ -1,3 +1,4 @@
+import {artworkEnumBase} from './source-trainer-artwork.js';
 // Append-only class IDs and their names/payout factors in the exact reviewed source.
 // New classes reuse a reviewed portrait/overworld/music template; no unrelated class is changed.
 import {sourceText,sourceBytes} from './source-archive.js';
@@ -19,19 +20,23 @@ function blocks(cs){
  const info=cs.map(c=>'    ['+authoredClassId(c.name)+'] = { _("'+c.name.toUpperCase()+'"), '+c.money+' },\n').join('');
  return [header+JSON.stringify(cs)+'\n'+defs,info];
 }
+export function trainerClassOwnedBase(f,enumWithOtherFeatures){
+ const old=enumWithOtherFeatures.split('\n').find(l=>l.startsWith(header));
+ if(!old)return {classes:[],enum:enumWithOtherFeatures,table:sourceText(f.get(TABLE))};
+ const classes=JSON.parse(old.slice(header.length));
+ if(!Array.isArray(classes)||!classes.length||classes.length>40)throw Error('Invalid native class registry.');
+ for(const c of classes)validateAuthoredClass(c);
+ if(new Set(classes.map(c=>authoredClassId(c.name))).size!==classes.length)throw Error('Duplicate native class.');
+ const [a,b]=blocks(classes),table=same(sourceText(f.get(TABLE)),B+b,B);
+ if(sha256Small(sourceBytes(table))!==tableHash)throw Error('Unreviewed trainer class table.');
+ return {classes,enum:same(enumWithOtherFeatures,a+A,A),table};
+}
 export function sourceTrainerClasses(f){
  try {
   if(!f.has(ENUM)||!f.has(TABLE)||!f.has(DATA)||sha256Small(f.get(DATA))!==dataHash)return null;
   const originalEnum=sourceText(f.get(ENUM)),originalTable=sourceText(f.get(TABLE));
-  let e=originalEnum,t=originalTable,classes=[];
-  const old=e.split('\n').find(l=>l.startsWith(header));
-  if(old){
-   classes=JSON.parse(old.slice(header.length));if(!Array.isArray(classes)||!classes.length||classes.length>40)return null;
-   for(const c of classes)validateAuthoredClass(c);
-   if(new Set(classes.map(c=>authoredClassId(c.name))).size!==classes.length)return null;
-   const [a,b]=blocks(classes);e=same(e,a+A,A);t=same(t,B+b,B);
-  }
-  if(sha256Small(sourceBytes(e))!==enumHash||sha256Small(sourceBytes(t))!==tableHash)return null;
+  const {enum:e,table:t,classes}=trainerClassOwnedBase(f,originalEnum);
+  if(sha256Small(sourceBytes(artworkEnumBase(f,e)))!==enumHash||sha256Small(sourceBytes(t))!==tableHash)return null;
   const slice=e.match(/enum TrainerClassID\n\{\n([\s\S]*?)\n\};/)?.[1];
   if(!slice)return null;
   const baseCount=[...slice.matchAll(/^    TRAINER_CLASS_(?!COUNT\b)[A-Z0-9_]+,/gm)].length;
