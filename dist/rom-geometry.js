@@ -1,3 +1,4 @@
+import{writeHiddenReward}from'./hidden-item-codec.js';
 // Native event indices remain stable when a visual endpoint moves.
 export function nativeWarpBinding(reader,project,link,end){
   if(!link.rom)return null;
@@ -24,10 +25,10 @@ export function nativeWarpBinding(reader,project,link,end){
   const warp=bound.length===1?bound[0]:candidates.find(w=>w.x===opposite.x&&w.y===opposite.y);
   return warp?{key,index:warp.warp}:null;
 }
-export function shiftNativeEvents(map,events){
+export function shiftNativeEvents(map,events,hiddenItemEncoding){
   const offset=map.rom?.cropOffset||{x:0,y:0};let changed=false;
   for(const [type,records]of Object.entries(events))for(const record of records){const off=type==='npcs'?4:0,v=new DataView(record.buffer,record.byteOffset,record.byteLength);if(offset.x||offset.y){v.setInt16(off,v.getInt16(off,true)-offset.x,true);v.setInt16(off+2,v.getInt16(off+2,true)-offset.y,true);changed=true;}}
-  for(const n of map.markers){if(!n.rom)continue;const type={npc:'npcs',sign:'signs',warp:'warps',trigger:'triggers'}[typeof n.rom.type==='number'?'sign':n.rom.type];if(!type)continue;const record=events[type]?.[n.rom.index];if(!record)throw Error('A source event is missing. Reimport this map.');const off=type==='npcs'?4:0,v=new DataView(record.buffer,record.byteOffset,record.byteLength);for(const [key,at,size]of type==='npcs'?[['flag',20,2],['movement',9,1]]:type==='triggers'?[['variable',6,2],['value',8,2]]:type==='signs'&&record[5]>=5&&record[5]<=7?[['itemId',8,2],['hiddenItemId',10,1]]:[]){const value=n.rom[key];if(value===undefined)continue;if(!Number.isInteger(value)||value<0||value>(size===2?65535:255))throw Error('Invalid native '+key);const prior=size===2?v.getUint16(at,true):v.getUint8(at);if(prior!==value){size===2?v.setUint16(at,value,true):v.setUint8(at,value);changed=true;}}if(v.getInt16(off,true)!==n.x||v.getInt16(off+2,true)!==n.y){v.setInt16(off,n.x,true);v.setInt16(off+2,n.y,true);changed=true;}}
+  for(const n of map.markers){if(!n.rom)continue;const type={npc:'npcs',sign:'signs',warp:'warps',trigger:'triggers'}[typeof n.rom.type==='number'?'sign':n.rom.type];if(!type)continue;const record=events[type]?.[n.rom.index];if(!record)throw Error('A source event is missing. Reimport this map.');const off=type==='npcs'?4:0,v=new DataView(record.buffer,record.byteOffset,record.byteLength);for(const [key,at,size]of type==='npcs'?[['flag',20,2],['movement',9,1]]:type==='triggers'?[['variable',6,2],['value',8,2]]:[]){const value=n.rom[key];if(value===undefined)continue;if(!Number.isInteger(value)||value<0||value>(size===2?65535:255))throw Error('Invalid native '+key);const prior=size===2?v.getUint16(at,true):v.getUint8(at);if(prior!==value){size===2?v.setUint16(at,value,true):v.setUint8(at,value);changed=true;}}if(type==='signs'&&record[5]>=5&&record[5]<=7&&writeHiddenReward(record,n.rom,record[5]===7?hiddenItemEncoding:undefined))changed=true;if(v.getInt16(off,true)!==n.x||v.getInt16(off+2,true)!==n.y){v.setInt16(off,n.x,true);v.setInt16(off+2,n.y,true);changed=true;}}
   return changed;
 }
 export function adjustNativeConnections(output,reader,entries){

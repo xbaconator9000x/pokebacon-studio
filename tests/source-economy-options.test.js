@@ -16,7 +16,7 @@ const pins={pokefirered:['67f90a37044db87091b2174f78fe1e31ad2ef10d','339014da46a
 test('economy declines invalid or unreviewed source',()=>{
  const f=new Map([[B,b('void unknown(void) {}')],[O,b('')],[M,b('')]]);
  assert.deepEqual(rows(f,'pokeemerald'),[]);
- for(const [id,v] of [[prize,-1],[prize,501],[fr,501],[em,101],[em,1.5],[prize,'200']])assert.throws(()=>applySourceGameplayOptions(f,'pokeemerald',{[id]:v}),/Invalid setting/);
+ for(const [id,v] of [[prize,-1],[prize,501],[fr,501],[em,102],[em,1.5],[prize,'200']])assert.throws(()=>applySourceGameplayOptions(f,'pokeemerald',{[id]:v}),/Invalid setting/);
  assert.throws(()=>applySourceGameplayOptions(f,'pokeemerald',{[prize]:200}),/implementation changed/);
 });
 const fn=(s,sig)=>{const at=s.indexOf(sig+'\n{');assert.ok(at>=0,sig);return s.slice(at,s.indexOf('\n}',at)+2)};
@@ -98,4 +98,50 @@ int main(void){
 }
 `;
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pb-economy-c-'));try{fs.writeFileSync(path.join(dir,'test.c'),c);execFileSync('cc',['-std=gnu99',path.join(dir,'test.c'),'-o',path.join(dir,'test')]);execFileSync(path.join(dir,'test'));}finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Emerald FireRed-style blackout uses reviewed badge/party ABI, exact reset and ZIP reattach',{skip:!process.env.PB_ECONOMY_FIXTURES},async()=>{
+ const folder=path.join(process.env.PB_ECONOMY_FIXTURES,'pokeemerald');
+ const f=new Map([['Makefile',b('ROM_NAME = pokeemerald')],['src/main.c',b('')],['include/global.h',b('')],['data/layouts/layouts.json',b('{}')]]);
+ for(const [target,source]of [[O,'overworld.c'],[M,'money.c'],['src/pokemon.c','pokemon.c'],['src/event_data.c','event_data.c'],['include/pokemon.h','pokemon-main.h'],['include/constants/flags.h','flags.h']])f.set(target,new Uint8Array(fs.readFileSync(path.join(folder,source))));
+ const setting=rows(f,'pokeemerald').find(r=>r.id===em);assert.equal(setting.max,101);assert.equal(setting.value,50);
+ const edited=applySourceGameplayOptions(f,'pokeemerald',{[em]:101});assert.equal(rows(edited,'pokeemerald').find(r=>r.id===em).value,101);
+ assert.deepEqual(applySourceGameplayOptions(edited,'pokeemerald',{[em]:50}),f);
+ const unsupported=new Map(f);unsupported.delete('src/event_data.c');assert.equal(rows(unsupported,'pokeemerald').find(r=>r.id===em).max,100);assert.throws(()=>applySourceGameplayOptions(unsupported,'pokeemerald',{[em]:101}),/verified stock/);
+ const p=await importSourceEntries(f,'Blackout');p.settings.features={[em]:101};
+ const zipped=prepareSourceExport(p.files,JSON.parse(JSON.stringify(p.settings)),{}),back=await readSourceZip(new Uint8Array(await makeZip([...zipped.files]).arrayBuffer()));
+ assert.deepEqual([...f].filter(([k,v])=>!Buffer.from(v).equals(Buffer.from(back.get(k)))).map(([k])=>k),[O]);
+ assert.equal((await importSourceEntries(back,'Blackout reopened')).inventory.features.find(x=>x.id===em).value,101);
+ const body=fn(t(edited.get(O)),'void DoWhiteOut(void)');const c=`
+ #include <stdint.h>
+ #include <stddef.h>
+ #include <assert.h>
+ typedef uint8_t u8;typedef uint16_t u16;typedef uint32_t u32;typedef int32_t s32;
+ #define NELEMS(x) (sizeof(x)/sizeof((x)[0]))
+ #define PARTY_SIZE 6
+ #define FLAG_BADGE01_GET 0x867
+ #define FLAG_BADGE02_GET 0x868
+ #define FLAG_BADGE03_GET 0x869
+ #define FLAG_BADGE04_GET 0x86a
+ #define FLAG_BADGE05_GET 0x86b
+ #define FLAG_BADGE06_GET 0x86c
+ #define FLAG_BADGE07_GET 0x86d
+ #define FLAG_BADGE08_GET 0x86e
+ #define MON_DATA_SANITY_HAS_SPECIES 5
+ #define MON_DATA_SANITY_IS_EGG 6
+ #define MON_DATA_LEVEL 56
+ #define EventScript_WhiteOut 1
+ struct Mon{u8 valid,egg,level;};static struct Mon gPlayerParty[PARTY_SIZE];
+ static struct{u32 money;}sb,*gSaveBlock1Ptr=&sb;static u8 badgeCount;static int healed,warped,script;
+ static u32 GetMoney(u32*p){return *p;}static void SetMoney(u32*p,u32 v){*p=v;}
+ static u8 FlagGet(u16 id){return id>=0x867&&id<0x867+badgeCount;}
+ static u8 GetMonData(struct Mon*m,int field,void*p){return field==5?m->valid:field==6?m->egg:m->level;}
+ static void RunScriptImmediately(int n){script++;}static void HealPlayerParty(void){healed++;}
+ static void Overworld_ResetStateAfterWhiteOut(void){}static void SetWarpDestinationToLastHealLocation(void){}static void WarpIntoMap(void){warped++;}
+ ${body}
+ int main(void){gPlayerParty[0]=(struct Mon){1,0,5};sb.money=3001;DoWhiteOut();assert(sb.money==2961);
+ badgeCount=8;gPlayerParty[1]=(struct Mon){1,0,60};gPlayerParty[2]=(struct Mon){1,1,100};gPlayerParty[3]=(struct Mon){0,0,99};
+ sb.money=12345;DoWhiteOut();assert(sb.money==5145);sb.money=15;DoWhiteOut();assert(sb.money==0);assert(healed==3&&warped==3&&script==3);return 0;}
+ `;
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pb-blackout-'));try{fs.writeFileSync(path.join(dir,'test.c'),c);execFileSync('cc',['-std=c99',path.join(dir,'test.c'),'-o',path.join(dir,'test')]);execFileSync(path.join(dir,'test'));}finally{fs.rmSync(dir,{recursive:true,force:true});}
 });

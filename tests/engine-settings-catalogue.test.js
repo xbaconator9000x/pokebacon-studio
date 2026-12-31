@@ -17,7 +17,7 @@ test('plain-language catalogue searches case accents and all query words',()=>{
  const match=q=>rows.filter(r=>engineSettingMatches(r,q)).map(r=>r.id);
  assert.deepEqual(match('step counter'),['safari-steps']);
  assert.deepEqual(match('Pókédex'),['national-mode-new-game']);
- assert.deepEqual(match('badges money'),['global-rules']);
+ assert.deepEqual(match('badges money'),['blackout-money-loss','global-rules']);
  assert.deepEqual(match('IV/EV summary'),['numeric-iv-ev-summary']);
  assert.deepEqual(match('Gym battle invented'),[]);
  assert.equal(match(' ').length,rows.length);

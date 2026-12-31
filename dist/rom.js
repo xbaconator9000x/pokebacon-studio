@@ -1,3 +1,4 @@
+import{nativeHiddenEncoding,decodeHiddenReward}from'./hidden-item-codec.js';
 import{storedTilesetCount}from'./tileset-storage.js';
 import{detectLayerEncoding,decodeLayerAttribute,encodeLayerAttribute,nativeLayerValue}from'./native-layer-encoding.js';
 /* Gen III map reader. Read-only: no ROM bytes are ever written.
@@ -132,9 +133,36 @@ export class GbaMaps {
       for(let b=0;b<banks.length;b++){const begin=banks[b],end=boundaries.find(v=>v>begin)??this.size;let count=0;for(let id=0;id<256&&begin+id*4<end;id++){const entry=this.u32(begin+id*4),h=this.headers.get(this.ptr(begin+id*4));if(!h){if([0,0xffffffff,0xf7f7f7f7].includes(entry))continue;break;}maps.push({...h,bank:b,index:id,key:`${b}.${id}`});count++;}if(count)good++;}
       if(maps.length>=10&&good/banks.length>.85)candidates.push({...candidate,banks,maps,score:maps.length+banks.length*5});
     }
+    // A native mixed-region build can preserve disabled map groups as arrays
+    // of null headers. Recover a sparse table only when every bank is a
+    // contiguous, ordered, bounded pointer array ending at the table itself.
+    // Null slots retain their original group/index; they never create maps.
+    for(const seed of runs){
+      const banks=[];
+      for(let i=0;i<256;i++){
+        const bank=this.ptr(seed.start+i*4),prev=banks.at(-1);
+        if(bank<0||bank%4||bank>=seed.start||(prev!==undefined&&(bank<=prev||bank-prev>1024)))break;
+        banks.push(bank);
+      }
+      if(banks.length<=seed.banks.length||banks.length<3||seed.start-banks.at(-1)>1024)continue;
+      const maps=[];let good=0,empty=0,valid=true;
+      for(let b=0;b<banks.length&&valid;b++){
+        const begin=banks[b],end=banks[b+1]??seed.start;let count=0;
+        for(let at=begin;at<end;at+=4){
+          const entry=this.u32(at),h=this.headers.get(this.ptr(at));
+          if(h){const id=(at-begin)/4;maps.push({...h,bank:b,index:id,key:`${b}.${id}`});count++;}
+          else if(entry!==0){valid=false;break;}
+        }
+        if(count)good++;else empty++;
+      }
+      if(valid&&empty&&good>=3&&maps.length>=10&&good+empty===banks.length&&maps.some(m=>m.bank>=seed.banks.length))
+        candidates.push({start:seed.start,banks,maps,sparse:true,emptyBanks:empty,score:maps.length+banks.length*5});
+    }
     candidates.sort((a,b)=>b.score-a.score);const chosen=candidates[0];
     if(!chosen)throw new Error('Map layouts were found, but their map table could not be identified safely. This hack may need a custom reader.');
     this.mapTable=chosen.start;this.bankCount=chosen.banks.length;this.maps=chosen.maps;
+    // Existing sparse slots are readable, but the engine's generated bank bounds have not been verified.
+    this.mapGroupProfile={kind:chosen.sparse?'sparse-ordered':'contiguous',appendSafe:!chosen.sparse,emptyBanks:chosen.emptyBanks||0};
     let fire=0,emerald=0;for(const map of this.maps.slice(0,150)){const t=map.layout.primary,a=this.ptr(t+16),b=this.ptr(t+20);if(b>=0&&(b&1)===0&&(a<0||(a&1)))fire++;if(a>=0&&(a&1)===0&&(b<0||(b&1)))emerald++;}
     // Prefer complete, independently sized attribute/metatile arrays over
     // callback alignment. Expanded FRLG engines may use even callback entries.
@@ -155,6 +183,7 @@ export class GbaMaps {
     this.layoutRecordSize=this.engine==='frlg'||this.maps.some(m=>{const t=this.tileset(m.layout.primary);return t.compressed&&this.u8(t.graphics)!==16;})?28:24;
     this.mixedAttributeLayouts=new Set();if(this.engine==='rse')for(const m of this.maps){const t=this.tileset(m.layout.primary),span=t.metatiles-t.attrs;if(this.u8(m.layout.address+24)===1&&[512*4,640*4].includes(span))this.mixedAttributeLayouts.add(m.layout.address);}if(this.mixedAttributeLayouts.size)this.layoutRecordSize=28;this.layoutBorderOffset=this.mixedAttributeLayouts.size?25:24;this.findMetatileFormat();this.findNames();if(this.engine==='rse')this.findRegionNames();for(const map of this.maps){map.label=this.names[map.section-this.nameOffset]||`Map ${map.key}`;map.name=`${map.label} · ${map.key}`;map.typeName=MAP_TYPES[map.type]||'Map';}
     if(!this.names.length)this.warnings.push('Map labels could not be decoded; maps are identified by their group and map numbers.');
+    this.hiddenItemEncoding=await nativeHiddenEncoding(this);
     return this;
   }
   findMetatileFormat(){
@@ -244,10 +273,11 @@ export class GbaMaps {
   events(map){
     const out={npcs:[],warps:[],signs:[],triggers:[]},p=map.events;if(p<0||!this.valid(p,20))return out;
     const lists=[['npcs',this.u8(p),this.ptr(p+4),24],['warps',this.u8(p+1),this.ptr(p+8),8],['triggers',this.u8(p+2),this.ptr(p+12),16],['signs',this.u8(p+3),this.ptr(p+16),12]];
-    for(const[kind,count,start,size]of lists){if(count>255||!this.valid(start,count*size))continue;for(let i=0;i<count;i++){const o=start+i*size,x=this.i16(o+(kind==='npcs'?4:0)),y=this.i16(o+(kind==='npcs'?6:2));if(x<0||y<0||x>=map.layout.width||y>=map.layout.height)continue;const e={index:i,address:o,x,y,elevation:this.u8(o+(kind==='npcs'?8:4))};if(kind==='npcs')Object.assign(e,{localId:this.u8(o),sprite:this.u8(o+1),movement:this.u8(o+9),rangeX:this.u8(o+10)&15,rangeY:this.u8(o+10)>>>4,trainerType:this.u16(o+12),sightRange:this.u16(o+14),script:this.ptr(o+16),flag:this.u16(o+20)});if(kind==='warps')Object.assign(e,{warp:this.u8(o+5),map:this.u8(o+6),bank:this.u8(o+7),target:`${this.u8(o+7)}.${this.u8(o+6)}`});if(kind==='signs')Object.assign(e,{type:this.u8(o+5),script:this.ptr(o+8)});if(kind==='signs'&&e.type>=5&&e.type<=7)Object.assign(e,{itemId:this.u16(o+8),hiddenItemId:this.u8(o+10),hiddenItemQuantity:this.u8(o+11)});if(kind==='triggers')Object.assign(e,{variable:this.u16(o+6),value:this.u16(o+8),script:this.ptr(o+12)});out[kind].push(e);}}
+    for(const[kind,count,start,size]of lists){if(count>255||!this.valid(start,count*size))continue;for(let i=0;i<count;i++){const o=start+i*size,x=this.i16(o+(kind==='npcs'?4:0)),y=this.i16(o+(kind==='npcs'?6:2));if(x<0||y<0||x>=map.layout.width||y>=map.layout.height)continue;const e={index:i,address:o,x,y,elevation:this.u8(o+(kind==='npcs'?8:4))};if(kind==='npcs')Object.assign(e,{localId:this.u8(o),sprite:this.u8(o+1),movement:this.u8(o+9),rangeX:this.u8(o+10)&15,rangeY:this.u8(o+10)>>>4,trainerType:this.u16(o+12),sightRange:this.u16(o+14),script:this.ptr(o+16),flag:this.u16(o+20)});if(kind==='warps')Object.assign(e,{warp:this.u8(o+5),map:this.u8(o+6),bank:this.u8(o+7),target:`${this.u8(o+7)}.${this.u8(o+6)}`});if(kind==='signs')Object.assign(e,{type:this.u8(o+5),script:this.ptr(o+8)});if(kind==='signs'&&e.type>=5&&e.type<=7){const encoding=e.type===7?this.hiddenItemEncoding:undefined;Object.assign(e,decodeHiddenReward(this.u32(o+8),encoding));}if(kind==='triggers')Object.assign(e,{variable:this.u16(o+6),value:this.u16(o+8),script:this.ptr(o+12)});out[kind].push(e);}}
     return out;
   }
   connections(map){const p=map.connections;if(p<0||!this.valid(p,8))return[];const n=this.u32(p),a=this.ptr(p+4);if(n>30||!this.valid(a,n*12))return[];const out=[];for(let i=0;i<n;i++){const o=a+i*12,direction=this.u32(o);if(direction<1||direction>6)continue;out.push({direction,kind:['','south','north','west','east','dive','emerge'][direction],offset:this.i32(o+4),bank:this.u8(o+8),map:this.u8(o+9),target:`${this.u8(o+8)}.${this.u8(o+9)}`});}return out;}
   adjacent(map){return[...new Set([...this.connections(map).map(c=>c.target),...this.events(map).warps.filter(w=>w.elevation!==255).map(w=>w.target)])].map(k=>this.byKey(k)).filter(Boolean);}
   summary(){return{filename:this.filename,title:this.title,code:this.code,engine:this.engine,mapTable:this.mapTable,banks:this.bankCount,mapCount:this.maps.length};}
 }
+
