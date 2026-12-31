@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {bakeTitleLogoRGBA,imageFromRGBA} from '../dist/title-workshop-model.js';
+import {packCompiledTitleLayer,compiledTitleProfile} from '../dist/compiled-title.js';
+const canvas=()=>new Uint8ClampedArray(240*160*4);
+const at=(x,y)=>(y*240+x)*4;
+const pixel=(a,x,y)=>[...a.slice(at(x,y),at(x,y)+4)];
+test('static logo bake clears only the chosen area and converts the new text to binary transparent pixels',()=>{const a=canvas(),m=canvas();a.set([10,20,30,255],at(12,12));a.set([30,40,50,255],at(18,18));a.set([40,50,60,255],at(19,19));m.set([0,0,0,127],at(18,18));m.set([0,0,0,128],at(19,19));const before=a.slice(),result=bakeTitleLogoRGBA(a,[16,16,8,8],m,'#f84020');assert.deepEqual(a,before);assert.deepEqual(pixel(result,12,12),[10,20,30,255]);assert.deepEqual(pixel(result,18,18),[0,0,0,0]);assert.deepEqual(pixel(result,19,19),[248,64,32,255]);assert.deepEqual(pixel(result,0,0),[0,0,0,0]);assert.doesNotThrow(()=>imageFromRGBA(result,240,160));});
+test('erase is optional, clipped or incomplete rectangles and empty/invalid text refuse',()=>{const a=canvas(),m=canvas();m[3]=255;for(const r of [[-1,0,2,2],[239,0,2,2],[0,159,2,2],[0,0,0,2],[0,0,2.5,2]])assert.throws(()=>bakeTitleLogoRGBA(a,r,m,'#ffffff'),/erase/);assert.throws(()=>bakeTitleLogoRGBA(a,[0,0,0,0],canvas(),'#ffffff'),/no visible/);assert.throws(()=>bakeTitleLogoRGBA(a,[0,0,0,0],m,'white'),/colour/);assert.throws(()=>bakeTitleLogoRGBA(a.slice(0,4),[0,0,0,0],m,'#ffffff'),/240/);a[7]=128;assert.throws(()=>bakeTitleLogoRGBA(a,[0,0,0,0],m,'#ffffff'),/binary/);});
+test('baked logo remains subject to exact native 207-colour and fixed tile/slot limits',()=>{const a=canvas(),m=canvas();for(let i=0;i<207;i++)a.set([i%32*8,Math.floor(i/32)*8,0,255],i*4);m[at(0,2)+3]=255;const baked=bakeTitleLogoRGBA(a,[0,0,0,0],m,'#f8f8f8');const p={...compiledTitleProfile('3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac','logo'),tiles:0,map:6860,pal:7460},s=new Uint8Array(8000);assert.throws(()=>packCompiledTitleLayer(p,s,baked),/207 visible/);});
