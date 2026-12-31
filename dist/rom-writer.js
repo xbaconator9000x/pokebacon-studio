@@ -49,7 +49,7 @@ import{installQuest}from'./quest-runtime.js';
 import{needsQuest,ADVANCED_EVENT_TYPES,sequenceOf}from'./event-model.js';
 import {assertNativeSceneExportReady} from './native-scene-preflight.js';
 import{gameContext}from'./game-runtime.js';
-import {installROMHexEdits} from './native-hex-workspace.js';
+import {installROMHexEdits,hexDiffSummary,stagedHexCount} from './native-hex-workspace.js';
 import {installSafeTableRepoints} from './hma-pointer-navigation.js';
 import{editsFor,editCount,movePlanWarning}from'./game-edits.js';
 import{applyGameDataEdits}from'./game-data.js';
@@ -272,7 +272,8 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  if(hasGeneratedWild&&(!game?.profile||game.profile.capabilities?.encounters===false))throw Error('Generated wild encounters need a verified encounter-table adapter for this ROM. Disable generated encounters in Game data → Wild Pokémon, or use a supported source. Map edits remain intact.');
  const buildProject={...project,maps:bound},customGraphics=customNPCGraphicsPlan(buildProject,studioPlan.groups);for(const item of itemBindings(buildProject))if(globalEdits?.items?.[item.slot])throw Error('Item '+item.slot+' has edits in both Item maker and Game data. Keep one source of changes.');const customItems=installItems(buildProject,reader,game?.profile?game:game?.scene?{...game,...game.scene}:game,output),customMusic=installMusic(buildProject,reader,game?.hash||sourceId,output),customChoices=installChoices(buildProject,reader,game?.hash||sourceId,output),itemIds=customItems.ids,musicIds=customMusic.ids,choiceIds=customChoices.ids;dataReports.push(...customItems.reports,...customMusic.reports,...customChoices.reports,...installPresentation(project,reader,game?.hash||sourceId,output));
  const needsObjects=bound.some(m=>m.fieldObjects?.length),needsActions=bound.some(m=>m.markers.some(n=>sequenceOf(n).some(s=>s.type==='hm'))),fieldProfile=needsObjects?discoverFieldProfile(reader):needsActions||globalHM?discoverFieldActions(reader):null;if(needsObjects&&!fieldProfile)throw Error('Native HM object graphics and scripts could not be verified for this ROM.');if(needsActions&&!fieldProfile)throw Error('Native field-action scripts could not be verified for this ROM.');
- if(!bound.length&&!editCount(globalEdits)&&!authoredAssets&&!textChanges)throw Error(planned||'This project has no maps or game data linked to the opened ROM. Import a map or edit game data first.');
+ const guardedHexChanges=stagedHexCount(project,sourceId)?hexDiffSummary(project,sourceId,reader.bytes).changedBytes:0,guardedRepoints=project.hexStudio?.sources?.[sourceId]?.repoints?.length||0;
+ if(!bound.length&&!editCount(globalEdits)&&!authoredAssets&&!textChanges&&!guardedHexChanges&&!guardedRepoints)throw Error(planned||'This project has no maps or game data linked to the opened ROM. Import a map or edit game data first.');
  if(generated.length&&!newSupport)throw Error('Adding new map banks has not been verified for this ROM. Assign generated interiors to existing ROM slots in Map settings, or use a ROM with a supported map-group accessor.');
  if(generated.length>128)throw Error('This export has too many new maps for one bank.');
  let table=null;try{table=discoverLayoutTable(reader);}catch(e){if(generated.length)throw e;}const tableData=table?reader.bytes.slice(table.address,table.address+table.count*4):new Uint8Array(0),newLayoutEntries=[],tableView=new DataView(tableData.buffer),layoutUses=new Map();
