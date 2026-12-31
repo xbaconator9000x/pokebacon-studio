@@ -25,6 +25,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Place a visible or hidden item](#native-item-pickups)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
+  - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
   - [Place a native Strength boulder](#native-strength-puzzle)
   - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -708,7 +709,42 @@ _Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 9
 >
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
-> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. Full post-reattach event authoring, generic compiled trainer creation, arbitrary prize or loss scripts and custom rematches require further reviewed adapters.
+> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. Full post-reattach event authoring, generic compiled trainer creation, arbitrary prize or loss scripts require further reviewed adapters. Use the separate Native rematches tool for supported existing trainers.
+
+## Give an existing trainer a Vs Seeker rematch
+<a id="native-rematches"></a>
+
+I can give a trainer a stronger rematch team without changing their first battle. In this example I use Yasu on Route 11.
+
+**Why it works this way.** Each rematch is a separate native trainer record, with its own team and badge requirement. This keeps the original battle and the later Match Call system separate.
+
+
+### Choose and queue a rematch
+
+1. Attach the reviewed Yellow Heart & Soul source ZIP in Engine & source. Open Tools → Native rematches. You can also start from the linked trainer in Source maps. A compiled ROM or map JSON does not have the source needed for this tool.
+2. Find the trainer by name or route. Check the map and coordinates so you know you are editing the right person. Choose the number of available stages and the Kanto badge requirement for each. Later stages cannot ask for fewer badges than earlier ones.
+3. Tap Queue rematches. To adjust the team, tap Edit this stage’s team on that stage. Set the team for that rematch, then tap Queue trainer team. An empty moveset uses the game’s normal level-up moves. The original trainer stays as they were.
+
+![Choose the trainer and badge requirements](../../dist/manual-img/native-rematch-config-4.85.0.png)
+*I set the first stage at three badges and the next at eight. The row shows the native first fight separately.*
+
+_Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915 source controls_
+
+
+### Export, check, then playtest
+
+4. Open Review & build and export a source ZIP. Reattach a copy to check the selected stages, badges and team persisted, then rebuild the game.
+5. Play the original fight, walk 100 steps with a Vs Seeker in your bag, and use it near the trainer. Talk to them after they respond to start the rematch. Save, reload and test again. The previous fight must be won before the next stage becomes available. The last eligible stage can repeat after a recharge.
+
+![Reattach the source ZIP and check the installed stage](../../dist/manual-img/native-rematch-reattached-4.85.0.png)
+*After reattaching, the edited Lv 23 lead is still there. The first battle remains Lv 17.*
+
+_Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915 source controls_
+
+
+> Only trainers with reviewed, distinct source rematch records appear. Studio does not invent a replacement when a trainer has no reviewed rematch.
+>
+> The controlled Route 11 test used a disposable source copy. The first battle stayed Lv 17 and the edited rematch lead became Lv 23. No live game or save was replaced.
 
 ## Place a native Strength boulder
 <a id="native-strength-puzzle"></a>
