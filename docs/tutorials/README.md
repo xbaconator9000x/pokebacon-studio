@@ -25,7 +25,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Replace a Pokémon’s cry from source](#yellow-cry) (5 min)
 - [Draw a layered GBA title canvas](#title-workshop-canvas) (5 min)
 - [Arrange title layers, effects and cues](#title-workshop-timeline) (10 min)
-- [Replace a title layer in a compiled ROM](#compiled-title) (10 min)
+- [Change the title screen name, foreground and background on a compiled ROM](#compiled-title) (10 min)
 - [Check save compatibility before exporting a ROM](#save-compatibility) (5 min)
 - [Prepare an opening movie from PNG frames](#title-workshop-opening) (10 min)
 - [Import a native opening storyboard](#native-opening) (10 min)
@@ -399,21 +399,25 @@ Build a 240 × 160 composition without changing the original source.
 - FRLG fire/effects, movable native foreground, arbitrary text/cue schedules, boot splash and unrecognised title code are not yet native-write adapters. The design does not remove or replace them in a ROM.
 - Art and songs come from your own source/imports. No bundled ROM assets.
 
-## Replace a title layer in a compiled ROM
+## Change the title screen name, foreground and background on a compiled ROM
 <a id="compiled-title"></a>
 
 Edit a static title layer without a source compiler on a reviewed original ROM.
 
 **Why it works this way.** Native title graphics have engine-specific tile, palette and compressed-data limits. This adapter preserves the other layers rather than rewriting the title code.
 
-1. Open the original ROM in Studio and open Workspaces → Title Workshop. Check the Compiled ROM section for the recognised build and editable role.
-2. Import a single PNG into a layer using that role. Position it on the 240 × 160 canvas; apply the X/Y settings. Keep it visible for the whole timeline, with no motion, text or blink.
-3. Choose Review selected static native layer. FireRed and Heart & Soul 2.0.6 accept up to 15 visible BGR555 colours plus transparency; Emerald shares its original palette, so use those colours or explicitly enable matching. Yellow C27 uses 8bpp with up to 254 non-white colours, a white backdrop and 161 tiles.
-4. Check the converted layer preview and tile count. Queue reviewed ROM layer, then use the existing playable ROM export. Test the title animation, START and A, and new-game entry. Keep your original ROM.
+[Illustrated, printable title screen guide](../../dist/title-workshop-guide.html)
 
-- Reviewed originals: FireRed US 1.0 and 1.1 (foreground), Emerald US (background), Heart & Soul 2.0.6 (background), and the exact Yellow C27 BPYE/BPEE Flash-fixed builds (background). Other revisions remain locked.
-- The preview is the edited layer, not a composite of the original title. Other native layers and timing remain. In Yellow, logos or text already drawn into the background are replaced with it; the final opening title background is synchronised automatically so the handoff stays seamless. The full title timeline and opening movie remain unsupported for compiled-ROM writes.
-- A layer must fit the original reviewed compressed or raw graphic slots and native tile budget. No silent relocation or ROM expansion. No game assets are bundled.
+1. Open your own supported original ROM, then Workspaces → Title Workshop. Scroll to Compiled ROM and check the recognised build. FireRed US 1.0 and 1.1 support all three roles.
+2. For the visible game name, choose logo under Original native artwork and Import original layer. Export selected layer PNG if you want to keep the existing logo and change the words in a drawing tool. Import the edited PNG into a logo layer (240 × 160). This is not the internal GBA header name.
+3. For Charizard, import or draw a single transparent foreground PNG. For the native FireRed background, use the background role with its existing shared palette and simple repeated art. Import the original background as a colour reference.
+4. Select the layer, keep it static and visible for the whole timeline, then Review selected static native layer. Check the converted preview; Queue reviewed ROM layer. Repeat for each role you intend to change.
+5. Export → Save playable ROM (.gba) → Compile & review, then save a new ROM or BPS. Test the complete native title and START in an emulator. Keep your original ROM.
+
+- FireRed logo: 207 visible BGR555 colours plus transparency, 256 tiles including blank, fixed LZ slots. Foreground: 15 visible colours plus transparency; 135 tiles including blank. Background: four tiles including blank, original palette shared with other graphics. It cannot replace native animated flames, Press Start, copyright or title timing.
+- Emerald US and Heart & Soul 2.0.6 support the static background only. The exact Yellow C27 BPYE/BPEE Flash-fixed background uses up to 254 non-white colours plus white, 161 tiles and synchronises its final opening frames. Original layer import is currently reviewed for FireRed only.
+- When data does not fit the original compressed or raw slots, simplify the artwork. Unknown builds are locked. No silent relocation or ROM expansion. No bundled game art.
+- Illustrated, printable walkthrough: title-workshop-guide.html (in the Studio website files).
 
 ## Check save compatibility before exporting a ROM
 <a id="save-compatibility"></a>

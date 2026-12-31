@@ -37,6 +37,7 @@ function show(id){
  const t=TUTORIALS[n],ticks=prog(id);
  app.innerHTML=`<button class="back" id="b">← All tutorials</button><h2>${esc(t.title)}</h2><div class="meta">${esc(t.tag)} · ${esc(t.time)}</div><p>${esc(t.intro)}</p>
  <div class="box"><b>Why it works this way.</b> ${esc(t.why)}</div>
+ ${id==='compiled-title'?'<p><a href="./title-workshop-guide.html">Open the illustrated, printable title screen guide</a></p>':''}
  <div class="bar" aria-hidden="true"><i id="bar"></i></div>
  <ol class="steps">${t.steps.map((s,i)=>`<li class="${ticks[i]?'on':''}"><input type="checkbox" id="s${i}" ${ticks[i]?'checked':''}><label for="s${i}">${link(s)}</label></li>`).join('')}</ol>
  ${t.notes.length?`<div class="box"><b>Worth knowing</b><ul>${t.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
