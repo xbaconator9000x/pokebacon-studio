@@ -6,11 +6,14 @@ const RANGES={tiles:[0x7fefa4,0x108abde],map:[0x7fdda4,0x7fe5a4,0x108a3de],palet
 // Each literal was verified against the exact canonical linked ROM. The title
 // runtime deliberately keeps the final storyboard tiles in VRAM on handoff.
 const REFS=[[0x7fdd90,0x7fefa4],[0x7fdd94,0x7feda4],[0x7fdd98,0x7fe5a4],[0x7fdd9c,0x7fdda4],[0x1c4e20,0x108abde],[0x1c4cb0,0x108a3de],[0x1c4e28,0x108a3de],[0x1c4cd0,0x108a1de],[0x1c4e50,0x108a1de]];
+const CAVE_RANGES={tiles:[0x7fefa4,0x108abbe],map:[0x7fdda4,0x7fe5a4,0x108a3be],palette:[0x7feda4,0x108a1be]};
+const CAVE_REFS=[[0x7fdd90,0x7fefa4],[0x7fdd94,0x7feda4],[0x7fdd98,0x7fe5a4],[0x7fdd9c,0x7fdda4],[0x1c4e20,0x108abbe],[0x1c4cb0,0x108a3be],[0x1c4e28,0x108a3be],[0x1c4cd0,0x108a1be],[0x1c4e50,0x108a1be]];
 const PROFILES=[
  {name:'Yellow Heart & Soul C27 (BPYE Flash fix)',hash:'a67786126bb477190b1fe6334f2af04f8bfe04b8a1dfc0dc0b2237ae9e796a74',crc:0x625c1285},
- {name:'Yellow Heart & Soul C27 (BPEE Flash fix)',hash:'73c6ffde2e7cf043a241234b8a03a26416118ce2bb71af3d477792c14fb39a64',crc:0xb3f8c210}
+ {name:'Yellow Heart & Soul C27 (BPEE Flash fix)',hash:'73c6ffde2e7cf043a241234b8a03a26416118ce2bb71af3d477792c14fb39a64',crc:0xb3f8c210},
+ {name:'Yellow Heart & Soul C27 (BPEE cave revision)',hash:'74b8d622f91cc697c44e0456af203090afd6ded9fdda9e5e8969f0c536f99d78',crc:0xafbf6c36,ranges:CAVE_RANGES,refs:CAVE_REFS}
 ];
-export function c27CompiledTitleProfile(hash){const p=PROFILES.find(q=>q.hash===hash);return p?{...p,role:'background',encoding:'c27-raw8',seamless:true,ranges:structuredClone(RANGES),refs:structuredClone(REFS),sizes:{...RAW}}:null;}
+export function c27CompiledTitleProfile(hash){const p=PROFILES.find(q=>q.hash===hash);return p?{...p,role:'background',encoding:'c27-raw8',seamless:true,ranges:structuredClone(p.ranges||RANGES),refs:structuredClone(p.refs||REFS),sizes:{...RAW}}:null;}
 const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 const hex=b=>Array.from(b,n=>n.toString(16).padStart(2,'0')).join('');
 // The caller first checks full SHA256; CRC and literal link checks are

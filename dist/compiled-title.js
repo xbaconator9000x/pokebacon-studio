@@ -1,11 +1,12 @@
 // Native layer replacement against exact, tested ROM builds. No game assets included.
 import {compressGbaLZ} from './gba-lz.js';
 import {decompressLZ} from './rom.js';
+import {crc32} from './zip.js';
 import {stageROMHexBatch} from './native-hex-workspace.js';
 import {c27CompiledTitleProfile,verifyC27LinkedTitle,packC27TitleLayer} from './compiled-title-c27.js';
 const PROFILES=[
- {originalPNG:true,name:'FireRed (US 1.0)',hash:'3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac',role:'foreground',tiles:0xead608,tilesCap:0x8dc,tilesSize:4320,map:0xeadee4,mapCap:0x1b0,mapSize:1280,pal:0xead5e8,bank:13,ref:[0x78aa4,0x78aa8],customPalette:true},
- {originalPNG:true,name:'FireRed (US 1.1)',hash:'729041b940afe031302d630fdbe57c0c145f3f7b6d9b8eca5e98678d0ca4d059',role:'foreground',tiles:0xead608,tilesCap:0x8dc,tilesSize:4320,map:0xeadee4,mapCap:0x1b0,mapSize:1280,pal:0xead5e8,bank:13,ref:[0x78ab8,0x78abc],customPalette:true},
+ {originalPNG:true,crc:0xdd88761c,name:'FireRed (US 1.0)',hash:'3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac',role:'foreground',tiles:0xead608,tilesCap:0x8dc,tilesSize:4320,map:0xeadee4,mapCap:0x1b0,mapSize:1280,pal:0xead5e8,bank:13,ref:[0x78aa4,0x78aa8],customPalette:true},
+ {originalPNG:true,crc:0x84ee4776,name:'FireRed (US 1.1)',hash:'729041b940afe031302d630fdbe57c0c145f3f7b6d9b8eca5e98678d0ca4d059',role:'foreground',tiles:0xead608,tilesCap:0x8dc,tilesSize:4320,map:0xeadee4,mapCap:0x1b0,mapSize:1280,pal:0xead5e8,bank:13,ref:[0x78ab8,0x78abc],customPalette:true},
  {name:'Emerald (US)',hash:'a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af',role:'background',tiles:0x53f058,tilesCap:0x7e4,tilesSize:8192,map:0x53f83c,mapCap:0x300,mapSize:2048,pal:0xdde418,bank:14,ref:[0xaa95c,0xaa964],customPalette:false},
  {name:'Heart & Soul 2.0.6',hash:'cdfb9e1f83f72c05cb47af40fdf5635567b1973bcb759e070ad0971f67a49191',role:'background',tiles:0x112e03c,tilesCap:2452,tilesSize:8192,map:0x112de2c,mapCap:528,mapSize:2048,pal:0x67c574,bank:14,ref:[0x224654,0x224660],customPalette:true}
 ];
@@ -42,6 +43,7 @@ export async function readCompiledTitleLayer(source,hash,role){
 }
 export function stageWideCompiledTitlePlan(project,sourceId,source,proposal){
  const p=compiledTitleProfile(sourceId,'logo');if(!p?.wide||proposal?.profile?.hash!==sourceId||proposal.profile.role!=='logo')throw Error('Review the exact FireRed logo layer first.');
+ if(!(source instanceof Uint8Array)||source.length!==16*1024*1024||crc32(source)!==p.crc)throw Error('Review the exact original FireRed ROM again.');
  verifyPointers(p,source);const expected=[[p.tiles,p.tilesCap],[p.map,p.mapCap],[p.pal,p.palCount*2]];
  if(proposal.writes?.length!==3||proposal.writes.some((w,i)=>!(w.bytes instanceof Uint8Array)||w.at!==expected[i][0]||w.bytes.length!==expected[i][1]))throw Error('Reviewed logo ranges changed.');
  const shadow={hexStudio:structuredClone(project.hexStudio)};let count=0;
