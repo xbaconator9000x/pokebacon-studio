@@ -3,8 +3,8 @@
 // Capture versions are intentionally separate from the currently installed app.
 // Never infer a screenshot's capture version from a newer release.
 export function manualCaptureVersion(src){
- if(src.startsWith('blackout-money-practice-'))return 'Studio v4.84.0 · unreleased blackout money setting; actual 412×915 browser controls';
- if(src.startsWith('hidden-packed-practice-'))return 'Studio v4.84.0 · unreleased packed hidden reward fix; actual 412×915 synthetic browser exercise';
+ if(src.startsWith('blackout-money-practice-'))return 'Studio v4.84.0 · pre-release capture for v4.85.0 blackout money setting; actual 412×915 browser controls';
+ if(src.startsWith('hidden-packed-practice-'))return 'Studio v4.84.0 · pre-release capture for v4.85.0 packed hidden reward fix; actual 412×915 synthetic browser exercise';
  if(src.startsWith('palette-bank-practice-'))return 'Studio v4.80.0 · unreleased R198 compact palette update; actual hosted 412×915 synthetic exercise';
  if(src.startsWith('movement-overlay-practice-'))return 'Studio v4.80.0 · unreleased R196 movement overlay coverage update; actual phone-size synthetic exercise';
  if(src.startsWith('berry-garden-practice-'))return 'Studio v4.80.0 · unreleased R185 berry garden tool proof; actual phone-size source controls only, no native artwork';

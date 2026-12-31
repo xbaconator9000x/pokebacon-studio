@@ -606,7 +606,7 @@ Hidden items already placed in the game have a native reward record. I can chang
 ![Review the packed hidden reward](../../dist/manual-img/hidden-packed-practice-4.84.0.png)
 *The practice ROM uses synthetic art. The existing flag, quantity and underfoot status are visible, and only the item ID is editable.*
 
-_Capture: Studio v4.84.0 · unreleased packed hidden reward fix; actual 412×915 synthetic browser exercise_
+_Capture: Studio v4.84.0 · pre-release capture for v4.85.0 packed hidden reward fix; actual 412×915 synthetic browser exercise_
 
 
 > This is a reviewed compiled-ROM tool, not a universal item format. Unknown mixed ROMs preserve existing reward bytes and disable this editor.
@@ -806,7 +806,7 @@ Emerald normally takes half the money in your wallet when you lose a battle. If 
 ![Choose a different blackout penalty](../../dist/manual-img/blackout-money-practice-4.84.0.png)
 *The setting is shown on a verified stock Emerald ROM. The screenshot contains the editor controls, not game artwork.*
 
-_Capture: Studio v4.84.0 · unreleased blackout money setting; actual 412×915 browser controls_
+_Capture: Studio v4.84.0 · pre-release capture for v4.85.0 blackout money setting; actual 412×915 browser controls_
 
 
 ### Save and test it
@@ -817,7 +817,7 @@ _Capture: Studio v4.84.0 · unreleased blackout money setting; actual 412×915 b
 ![Set the same rule in source](../../dist/manual-img/blackout-money-practice-source-4.84.0.png)
 *Attach reviewed stock Emerald source and use Features → Economy. Export the source ZIP to rebuild.*
 
-_Capture: Studio v4.84.0 · unreleased blackout money setting; actual 412×915 browser controls_
+_Capture: Studio v4.84.0 · pre-release capture for v4.85.0 blackout money setting; actual 412×915 browser controls_
 
 
 > Compiled support is exact English Emerald 1.0 and exports produced solely by this reviewed adapter. Modified builds need their own adapter. Existing save format and respawn logic are unchanged.

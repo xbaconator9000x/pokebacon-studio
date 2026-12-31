@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.84.0** ([release notes](release-notes/v4.84.0.md))
+**Current release: 4.85.0** ([release notes](release-notes/v4.85.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,7 +47,17 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## What's new in 4.84.0
+## What's new in 4.85.0
+
+- Added Title Workshop and a 240 × 160 layered title canvas. You can arrange your own artwork and preview the timing, and edit reviewed native static title layers in supported ROMs.
+- Added a tool to change the visible words on FireRed's logo while retaining the original artwork. Original layer import, foreground and background replacement are supported on the reviewed US FireRed 1.0 and 1.1 ROMs.
+- Added a Save compatibility review when exporting ROMs, plus an explicit fix for the reviewed legacy Yellow C27 header. Other custom ROM headers are not silently changed.
+- Added configurable money loss on blackout in reviewed Emerald ROMs and source projects, including the FireRed-style calculation based on badges and the highest-level Pokémon.
+- Fixed map discovery for reviewed layouts with empty map groups, and fixed editing existing packed hidden-item rewards in reviewed Heart & Soul and Yellow builds.
+
+Read the [Title Workshop guide](https://xbaconator9000x.github.io/pokebacon-studio/title-workshop-guide.html) and [full release notes](release-notes/v4.85.0.md) for supported versions and limitations.
+
+## Previously in 4.84.0
 
 - The numeric IV/EV summary on FireRed and LeafGreen now works the way Pokémon Heart & Soul does it. On the Skills page, press R for IVs, L for EVs and Start to go back to the stats. The numbers replace the stats in place, so nothing else on the screen changes. This replaces the old A button title swap, which is what caused the flashes.
 - Scrolling between Pokémon now looks exactly like the stock game, frame for frame. The view goes back to stats when you change Pokémon or page.
