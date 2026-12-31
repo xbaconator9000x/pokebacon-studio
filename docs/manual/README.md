@@ -26,6 +26,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
   - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
+  - [Import your trainer’s battle artwork](#trainer-battle-artwork)
   - [Place a native Strength boulder](#native-strength-puzzle)
   - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -745,6 +746,39 @@ _Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915
 > Only trainers with reviewed, distinct source rematch records appear. Studio does not invent a replacement when a trainer has no reviewed rematch.
 >
 > The controlled Route 11 test used a disposable source copy. The first battle stayed Lv 17 and the edited rematch lead became Lv 23. No live game or save was replaced.
+
+## Import your trainer’s battle artwork
+<a id="trainer-battle-artwork"></a>
+
+A trainer’s battle picture is separate from how they look on the map. I use this tool when I want one trainer to have their own picture without changing everyone in their class.
+
+
+### Import and check the front picture
+
+1. For an opponent, first place the trainer in Trainer Workshop, export the source and reattach it. Then open Engine & source → Tools → Trainer battle artwork.
+2. Select the trainer for an opponent front picture, or a reviewed battle partner for a back picture. The back is used when the character fights on your side, not when you face them as an opponent.
+3. Choose a transparent PNG. Use one 64 × 64 front frame, or four 64 × 64 back frames in a 256 × 64 row or 64 × 256 column. Use up to 15 opaque colours plus transparency; if shades merge into the same colour on GBA, merge them deliberately in the palette editor first.
+
+![Preview a private opponent front](../../dist/manual-img/trainer-battle-artwork-front-4.85.0.png)
+*This test pattern is a single 64 × 64 transparent frame. It is assigned to one opponent only.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
+
+
+### Queue, export and test
+
+4. Check the preview and tap Queue trainer artwork. I can undo this, or remove the queued change to keep the existing picture. Shared class art and the overworld sprite stay untouched.
+5. Export the source ZIP from Review & build and rebuild. Reattach the ZIP to check the picture survived. Test the actual battle introduction, or the partner animation in a paired battle.
+
+![Check all four partner frames after reattachment](../../dist/manual-img/trainer-battle-artwork-back-4.85.0.png)
+*I can see that all four frames and their order have been retained after exporting and reattaching.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
+
+
+> This source-only tool uses reviewed authored opponents and existing supported ally records. It does not create a new partner, add an NPC overworld sprite or patch a compiled ROM.
+>
+> The example is a simple disposable test pattern so I can spot the exact native palette and frame. The real artwork is whatever you import into your project.
 
 ## Place a native Strength boulder
 <a id="native-strength-puzzle"></a>
