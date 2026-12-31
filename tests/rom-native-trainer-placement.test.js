@@ -10,5 +10,5 @@ test('compiled trainer stat values are optional, stat-specific and survive porta
  member.ivs=[31,29,17,4,8,26];member.evs=[4,252,0,0,0,252];validateCompiledTrainerMarker(plan);
  const portable=JSON.parse(JSON.stringify(plan));validateCompiledTrainerMarker(portable);assert.deepEqual(portable,plan);
  const invalid=(k,v)=>{const bad=structuredClone(plan);bad.runtime.nativeTrainerPlacement.members[0][k]=v;assert.throws(()=>validateCompiledTrainerMarker(bad),/Invalid source-bound trainer record/);};
- invalid('ivs',[31,29,17,4,8,32]);invalid('ivs',[31,8]);invalid('evs',[252,252,8,0,0,0]);invalid('evs',[253,0,0,0,0,0]);invalid('ivs',[31,29,17,4,8,null]);invalid('allowNonstandard',true);
+ invalid('ivs',[31,29,17,4,8,32]);invalid('ivs',[31,8]);invalid('evs',[252,252,8,0,0,0]);invalid('evs',[253,0,0,0,0,0]);invalid('ivs',[31,29,17,4,8,null]);invalid('allowNonstandard','yes');member.allowNonstandard=true;validateCompiledTrainerMarker(plan);
 });
