@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
   - [Use a credited community mugshot reference](#community-mugshot-references)
   - [Game maker](#game-maker)
@@ -586,6 +587,32 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 > Turn Events on in the three dots menu to see outlines.
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
+
+## Change an existing hidden item reward
+<a id="native-hidden-rewards"></a>
+
+Hidden items already placed in the game have a native reward record. I can change which item it gives without replacing its script or changing the collection flag.
+
+**Why it works this way.** Heart & Soul and the reviewed Yellow build store the item, collection flag, quantity and underfoot setting together in a packed native word. Studio changes only the reward item and preserves the rest.
+
+
+### Edit the reward without replacing the event
+
+1. Open the original supported ROM and import the map with event pins. Open Notes & events and tap the hidden item pin.
+2. Expand Hidden item reward. Enter the desired native item ID. Check the read-only collection details.
+3. Tap Save pin and export an editable project. When using a supported native map exporter, rebuild a separate copy and test the item and whether it correctly remains collected.
+
+![Review the packed hidden reward](../../dist/manual-img/hidden-packed-practice-4.84.0.png)
+*The practice ROM uses synthetic art. The existing flag, quantity and underfoot status are visible, and only the item ID is editable.*
+
+_Capture: Studio v4.84.0 · unreleased packed hidden reward fix; actual 412×915 synthetic browser exercise_
+
+
+> This is a reviewed compiled-ROM tool, not a universal item format. Unknown mixed ROMs preserve existing reward bytes and disable this editor.
+>
+> New collection flags or changing recurring item rules need reviewed source authoring. Older JSON exports with unchanged raw fields migrate safely. If these raw fields were previously edited, reimport and review them; Studio will not guess.
+>
+> The reviewed Yellow late-map catalogue also needs the separate sparse map-reader update to export late maps.
 
 ## Draw a character’s dialogue mugshots
 <a id="dialogue-mugshots"></a>
