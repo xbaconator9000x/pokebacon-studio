@@ -149,7 +149,7 @@ jobs:
           node scripts/test-source-evolutions-mobile.mjs pokefirered "$F/pokefirered/evolution.h" "$F/pokefirered/pokemon.h" "$F/pokefirered/species.h" "$F/pokefirered/items.h" "$F/pokefirered/pokemon.c"
           node scripts/test-source-evolutions-mobile.mjs pokeemerald "$F/pokeemerald/evolution.h" "$F/pokeemerald/pokemon.h" "$F/pokeemerald/species.h" "$F/pokeemerald/items.h" "$F/pokeemerald/pokemon.c"
           node scripts/test-source-economy-options-mobile.mjs pokefirered "$F/pokefirered/battle_script_commands.c" "$F/pokefirered/overworld.c" "$F/pokefirered/money.c"
-          node scripts/test-source-economy-options-mobile.mjs pokeemerald "$F/pokeemerald/battle_script_commands.c" "$F/pokeemerald/overworld.c" "$F/pokeemerald/money.c"
+          node scripts/test-source-economy-options-mobile.mjs pokeemerald "$F/pokeemerald/battle_script_commands.c" "$F/pokeemerald/overworld.c" "$F/pokeemerald/money.c" "$F/pokeemerald/pokemon.c" "$F/pokeemerald/pokemon-main.h" "$F/pokeemerald/flags.h" "$F/pokeemerald/event_data.c"
           node scripts/test-source-growth-options-mobile.mjs pokefirered "$F/pokefirered/pokemon.h" "$F/pokefirered/pokemon.c" "$F/pokefirered/pokemon-main.h" "$F/pokefirered/battle_script_commands.c" "$F/pokefirered/battle_controllers.c" "$F/pokefirered/battle_controller_player.c" "$F/pokefirered/battle_controllers.h"
           node scripts/test-source-growth-options-mobile.mjs pokeemerald "$F/pokeemerald/pokemon.h" "$F/pokeemerald/pokemon.c" "$F/pokeemerald/pokemon-main.h" "$F/pokeemerald/battle_script_commands.c" "$F/pokeemerald/battle_controllers.c" "$F/pokeemerald/battle_controller_player.c" "$F/pokeemerald/battle_controllers.h"
   decomp-toolchain:

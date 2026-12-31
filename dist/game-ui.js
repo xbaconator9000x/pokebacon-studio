@@ -1,3 +1,4 @@
+import {blackoutControl,blackoutValueLabel,bindBlackoutControl,syncBlackoutControl} from './blackout-control.js';
 import{nativeEncounterWeightsSupported,nativeEncounterWeightTableAvailable,nativeWeightTotals,validateNativeWeights,customNativeWeights}from'./native-encounter-weights.js';
 import{readableEncounterName,nativeEncounterAvatar,paintEncounterAvatar,nativeEncounterMapInfo,encounterMapMatches}from'./encounter-avatars.js';
 import{bindNativeMovePreview}from'./move-animation-preview.js';
@@ -31,6 +32,7 @@ const ENGINE_SETTING_GROUPS=Object.freeze([
  ]],
  ['Progression & new game',[
   ['national-mode-new-game','National Pokédex from the start','national dex pokedex new game regional unlock'],
+  ['blackout-money-loss','Money lost on blackout','blackout whiteout defeat wallet money loss badge badges highest level penalty'],
   ['global-rules','Global game rules','badge badges gym gyms traded pokemon obedience level caps starting money cash']
  ]],
  ['Pokémon summary & display',[
@@ -76,9 +78,9 @@ export function gameWorkshop(api){
   const rom=state.context.reader.bytes,list=findRomConstants(rom),ed=edits().romConstants||{};
   let rules=null;try{rules=readGameRules(state.context.reader,state.context.hash);}catch{}
   const groups=engineSettingCatalogue(list,!!rules),current=new Map(list.map(c=>[c.id,ed[c.id]??c.value]));
-  const valueLabel=(c,v)=>c.min===0&&c.max===1?(v===1?'On':'Off'):c.id==='shiny-odds'?(65536%v?'≈ ':'')+'1 in '+Math.round(65536/v).toLocaleString('en-AU'):String(v)+(c.unit?' '+c.unit:'');
+  const valueLabel=(c,v)=>c.blackoutMode?blackoutValueLabel(v):c.min===0&&c.max===1?(v===1?'On':'Off'):c.id==='shiny-odds'?(65536%v?'≈ ':'')+'1 in '+Math.round(65536/v).toLocaleString('en-AU'):String(v)+(c.unit?' '+c.unit:'');
   const control=c=>{const v=current.get(c.id),boolean=c.min===0&&c.max===1;
-   const field=boolean?`<select id="const_${esc(c.id)}"><option value="0" ${v===0?'selected':''}>Off</option><option value="1" ${v===1?'selected':''}>On</option></select>`:`<input id="const_${esc(c.id)}" type="number" min="${c.min}" max="${c.max}" step="1" value="${v}">`;
+   const field=c.blackoutMode?blackoutControl(v,'id="const_'+esc(c.id)+'"',c.max):boolean?`<select id="const_${esc(c.id)}"><option value="0" ${v===0?'selected':''}>Off</option><option value="1" ${v===1?'selected':''}>On</option></select>`:`<input id="const_${esc(c.id)}" type="number" min="${c.min}" max="${c.max}" step="1" value="${v}">`;
    return `<details class="engine-setting-card" data-engine-setting="${esc(c.id)}"><summary><span class="engine-setting-label">${esc(c.label)}</span><span class="engine-setting-value" data-engine-value="${esc(c.id)}">${esc(valueLabel(c,v))}${v!==c.value?' · edited':''}</span></summary><label>${esc(c.label)}${!boolean&&c.unit?' ('+esc(c.unit)+')':''}${field}</label><p>${esc(c.description)}</p><p class="hint-line">Source value: ${esc(valueLabel(c,c.value))}</p><div class="smart-actions"><button type="button" class="primary" aria-label="Save ${esc(c.label)}" data-const-save="${esc(c.id)}">Save</button><button type="button" aria-label="Restore ${esc(c.label)} source value" data-const-reset="${esc(c.id)}">Restore source value</button></div><p class="hint-line engine-setting-feedback" data-engine-feedback="${esc(c.id)}" role="status" hidden></p></details>`;
   };
   const ruleRow=c=>`<div data-engine-setting="${esc(c.id)}" class="engine-rule-row"><button id="engineGlobalRules" type="button"><span><b>Global game rules</b><small>Traded Pokémon obedience${rules.money!==null?' and new-game starting money':''}</small></span><i aria-hidden="true">›</i></button></div>`;
@@ -88,8 +90,8 @@ export function gameWorkshop(api){
   const update=id=>{const c=list.find(x=>x.id===id),v=current.get(id),dirty=field(id).value.trim()===''||Number(field(id).value)!==v;
    const n=Number(field(id).value),valid=field(id).value.trim()!==''&&Number.isInteger(n)&&n>=c.min&&n<=c.max;t.querySelector('[data-engine-value="'+id+'"]').textContent=dirty?(valid?valueLabel(c,n):'Invalid value')+' · unsaved':valueLabel(c,v)+(v!==c.value?' · edited':'');};
   const saveConstant=(id,n)=>{const c=list.find(x=>x.id===id);try{romConstantWrites(rom,{[id]:n});}catch(e){feedback(id).hidden=false;feedback(id).textContent=e.message;api.toast(e.message);return;}
-   api.change(()=>{const e=editsFor(api.project(),state.context.hash,true);e.romConstants={...(e.romConstants||{})};if(n===c.value)delete e.romConstants[id];else e.romConstants[id]=n;});current.set(id,n);field(id).value=n;update(id);feedback(id).hidden=false;feedback(id).textContent='Saved to project.';api.toast(c.label+' saved.');};
-  for(const c of list){field(c.id).addEventListener('input',()=>{update(c.id);feedback(c.id).hidden=true;});
+   api.change(()=>{const e=editsFor(api.project(),state.context.hash,true);e.romConstants={...(e.romConstants||{})};if(n===c.value)delete e.romConstants[id];else e.romConstants[id]=n;});current.set(id,n);field(id).value=n;syncBlackoutControl(field(id));update(id);feedback(id).hidden=false;feedback(id).textContent='Saved to project.';api.toast(c.label+' saved.');};
+  for(const c of list){bindBlackoutControl(field(c.id),()=>{update(c.id);feedback(c.id).hidden=true;});field(c.id).addEventListener('input',()=>{update(c.id);feedback(c.id).hidden=true;});
    t.querySelector('[data-const-save="'+c.id+'"]').onclick=()=>{const value=field(c.id).value.trim();if(!value){feedback(c.id).hidden=false;feedback(c.id).textContent='Enter a value.';api.toast('Enter a value.');return;}saveConstant(c.id,Number(value));};
    t.querySelector('[data-const-reset="'+c.id+'"]').onclick=()=>saveConstant(c.id,c.value);}
   const filter=()=>{const q=t.querySelector('#engineSettingSearch').value,visible=available.filter(c=>engineSettingMatches(c,q)),missing=unavailable.filter(c=>engineSettingMatches(c,q)),ids=new Set([...visible,...missing].map(c=>c.id));
@@ -100,7 +102,7 @@ export function gameWorkshop(api){
    t.querySelector('#engineSettingsEmpty').hidden=!!visible.length;};
   t.querySelector('#engineSettingSearch').oninput=filter;filter();
   const dirty=()=>list.some(c=>field(c.id).value.trim()===''||Number(field(c.id).value)!==current.get(c.id));
-  const requestLeave=action=>{if(!dirty()){action();return;}const warning=t.querySelector('#engineUnsaved');warning.hidden=false;warning.scrollIntoView({block:'nearest'});t.querySelector('#engineKeepEditing').onclick=()=>warning.hidden=true;t.querySelector('#engineDiscardDraft').onclick=()=>{list.forEach(c=>{field(c.id).value=current.get(c.id);update(c.id);feedback(c.id).hidden=true;});warning.hidden=true;action();};};
+  const requestLeave=action=>{if(!dirty()){action();return;}const warning=t.querySelector('#engineUnsaved');warning.hidden=false;warning.scrollIntoView({block:'nearest'});t.querySelector('#engineKeepEditing').onclick=()=>warning.hidden=true;t.querySelector('#engineDiscardDraft').onclick=()=>{list.forEach(c=>{field(c.id).value=current.get(c.id);syncBlackoutControl(field(c.id));update(c.id);feedback(c.id).hidden=true;});warning.hidden=true;action();};};
   $('#engineSettingsBack').onclick=()=>requestLeave(()=>{state.tab='overview';render();});
   if(rules)t.querySelector('#engineGlobalRules').onclick=()=>requestLeave(()=>gameRulesWorkshop({...api,session:()=>({reader:state.context.reader,id:state.context.hash})}).open());
   if(api.source)t.querySelector('#engineSourceFeatures').onclick=()=>requestLeave(()=>api.source().open('features').catch(api.error));

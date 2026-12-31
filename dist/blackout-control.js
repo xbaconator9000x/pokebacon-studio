@@ -1,0 +1,8 @@
+// Shared numeric persistence: 50 native, 0 no loss, 1–100 fixed, 101 formula.
+export function blackoutValueLabel(v){return v===101?'FireRed-style':v===50?'Native · half wallet':v===0?'No loss':v+'% wallet';}
+export function blackoutControl(value,attributes,max=101){
+ const mode=value===101?'formula':value===50?'native':value===0?'none':'fixed';
+ return `<span data-blackout-control><select aria-label="Money loss mode" data-blackout-mode><option value="native" ${mode==='native'?'selected':''}>Native default (half wallet)</option><option value="none" ${mode==='none'?'selected':''}>No money lost</option><option value="fixed" ${mode==='fixed'?'selected':''}>Fixed percentage</option>${max===101?`<option value="formula" ${mode==='formula'?'selected':''}>FireRed-style (party level + badges)</option>`:''}</select><span data-blackout-percent ${mode==='fixed'?'':'hidden'}>Wallet lost (%) <input ${attributes} type="number" min="0" max="100" step="1" value="${value}" aria-label="Wallet lost percentage"></span></span>`;
+}
+export function syncBlackoutControl(field){const root=field?.closest('[data-blackout-control]');if(!root)return;const v=Number(field.value),mode=root.querySelector('[data-blackout-mode]');mode.value=v===101?'formula':v===50?'native':v===0?'none':'fixed';root.querySelector('[data-blackout-percent]').hidden=mode.value!=='fixed';}
+export function bindBlackoutControl(field,onchange){const root=field?.closest('[data-blackout-control]');if(!root)return;root.querySelector('[data-blackout-mode]').onchange=e=>{const mode=e.target.value;field.value=mode==='native'?50:mode==='none'?0:mode==='formula'?101:25;root.querySelector('[data-blackout-percent]').hidden=mode!=='fixed';onchange();};}

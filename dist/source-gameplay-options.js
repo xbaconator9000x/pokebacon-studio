@@ -50,8 +50,8 @@ const definitions={
  ...Object.fromEntries(EXP_OPTIONS.map((id,i)=>[id,{id,path:BATTLE_COMMANDS,name:id.split('::')[1],category:'Pokémon & growth',type:'number',min:1,max:500,locked:false,label:(i?'Trainer':'Wild')+' battle experience (%)',description:'Reviewed stock FireRed/Emerald source. 100 restores the original amount. Scales final per-Pokémon battle EXP once, after native participation, Exp. Share, Lucky Egg and traded bonuses. Positive amounts remain at least 1; edited reward is capped at 32,767 to fit the native signed EXP controller. Does not change EV yield, level caps, scripted rewards or excluded battle types.'}])),
 
  [PRIZE_MONEY]:{id:PRIZE_MONEY,path:BATTLE_COMMANDS,name:'POKEBACON_TRAINER_PRIZE_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Trainer battle prize money (%)',description:'Reviewed stock FireRed/Emerald source. 100 restores the native prize exactly; 0 disables prize money; 200 doubles it. Includes native class, levels, double-battle and held-item multipliers first. Custom amounts are capped at 99,999 to fit the native five-digit message. Pay Day, wallet limit, shops and other rewards are unchanged.'},
- [FR_WHITEOUT]:{id:FR_WHITEOUT,path:OVERWORLD,name:'POKEBACON_FR_WHITEOUT_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Whiteout: native money penalty (%)',description:'Reviewed FireRed source. 100 keeps the native highest-level/badge penalty; 0 loses nothing; 200 doubles it. The same calculation is used for the loss message and actual wallet deduction. Cannot lose more than the wallet contains.'},
- [EM_WHITEOUT]:{id:EM_WHITEOUT,path:OVERWORLD,name:'POKEBACON_EM_WHITEOUT_WALLET_PERCENT',category:'Economy',type:'number',min:0,max:100,locked:false,label:'Whiteout: wallet lost (%)',description:'Reviewed Emerald source. 50 keeps the native half-wallet loss. 0 keeps all money; 100 loses all. Remaining money rounds down, as in the stock game. Healing, respawn and story flags stay native.'},
+ [FR_WHITEOUT]:{id:FR_WHITEOUT,path:OVERWORLD,name:'POKEBACON_FR_WHITEOUT_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Money lost on blackout: native penalty scale (%)',description:'Reviewed FireRed source. 100 keeps the native highest-level/badge penalty; 0 loses nothing; 200 doubles it. The same calculation is used for the loss message and actual wallet deduction. Cannot lose more than the wallet contains.'},
+ [EM_WHITEOUT]:{id:EM_WHITEOUT,path:OVERWORLD,name:'POKEBACON_EM_WHITEOUT_WALLET_PERCENT',category:'Economy',type:'number',min:0,max:101,locked:false,label:'Money lost on blackout',description:'Native Emerald loses half the wallet. Set a different penalty without changing healing or respawn.',details:'FireRed-style is available with the verified stock Pokémon, badge and wallet functions. It uses the highest valid non-egg party level × 4 × badge multiplier (2, 4, 6, 9, 12, 16, 20, 25, 30). Losing never exceeds the wallet. Fixed percentages round the remaining balance down, preserving native Emerald rounding.'},
 
  ...Object.fromEntries(REPEL_IDS.map((id,i)=>[id,{id,path:ITEM_USE,name:id.split('::')[1],category:'Encounters & Repels',type:'number',min:0,max:65535,locked:false,label:['Repel','Super Repel','Max Repel'][i]+' duration override (steps)',description:'Reviewed stock FireRed/Emerald source. 0 uses this item’s existing game data (normally '+[100,200,250][i]+'); 1–65535 overrides the duration on its next use. Consumption, already-active refusal and existing saves remain native.'}])),
  [REPEL_ALL]:{id:REPEL_ALL,path:WILD,name:'POKEBACON_REPEL_ALL_LEVELS',category:'Encounters & Repels',type:'boolean',locked:false,label:'Repel blocks all wild levels',description:'While a Repel is active, blocks every level of encounter that already checks Repel, including roaming Pokémon where applicable. Does not add Repel to scripted or fishing encounters that bypass the native check. Original item duration and step countdown remain intact.'},
@@ -724,6 +724,33 @@ function repelAnchor(files,engine,id){
 // Guard the actual wallet primitives, the two distinct reward calculators
 // and whiteout paths. The generated percentage is reversible exactly;
 // changes to native calculation or adjacent caller code refuse admission.
+const BLACKOUT_FORMULA=101;
+const formulaSourceReady=files=>{
+ const verified=[['include/pokemon.h',20366,0xe5c529dc],['include/constants/flags.h',114673,0x0c07eca0],['src/event_data.c',5663,0x08a89459],['src/pokemon.c',249763,0x24cc0517]];
+ return verified.every(([p,len,hash])=>files.has(p)&&bodyFingerprint(normal(sourceText(files.get(p))),len,hash));
+};
+const blackoutFormulaSource=`    // PokeBacon: wallet loss percent 101
+    {
+        static const u8 badgeMultipliers[] = {2, 4, 6, 9, 12, 16, 20, 25, 30};
+        static const u16 badgeFlags[] = {FLAG_BADGE01_GET, FLAG_BADGE02_GET, FLAG_BADGE03_GET, FLAG_BADGE04_GET, FLAG_BADGE05_GET, FLAG_BADGE06_GET, FLAG_BADGE07_GET, FLAG_BADGE08_GET};
+        u8 badges = 0, highest = 1;
+        u32 money = GetMoney(&gSaveBlock1Ptr->money), loss;
+        s32 i;
+        for (i = 0; i < NELEMS(badgeFlags); i++)
+            if (FlagGet(badgeFlags[i]))
+                badges++;
+        for (i = 0; i < PARTY_SIZE; i++)
+        {
+            if (GetMonData(&gPlayerParty[i], MON_DATA_SANITY_HAS_SPECIES, NULL) == 1 && !GetMonData(&gPlayerParty[i], MON_DATA_SANITY_IS_EGG, NULL))
+            {
+                u8 level = GetMonData(&gPlayerParty[i], MON_DATA_LEVEL, NULL);
+                if (level > highest)
+                    highest = level;
+            }
+        }
+        loss = highest * 4 * badgeMultipliers[badges];
+        SetMoney(&gSaveBlock1Ptr->money, loss >= money ? 0 : money - loss);
+    }`;
 function economyAnchor(files,engine,id){
  if(!['pokefirered','pokeemerald'].includes(engine)||!files.has(MONEY))return null;
  const em=engine==='pokeemerald',prize=id===PRIZE_MONEY;
@@ -743,9 +770,9 @@ function economyAnchor(files,engine,id){
   transform=v=>v===base?old:indent+'// PokeBacon: '+marker+' '+v+'\n'+
    (v===0?indent+'moneyReward = 0;\n':indent+'if (moneyReward > '+Math.floor(9999900/v)+')\n'+indent+'    moneyReward = 99999;\n'+indent+'else\n'+indent+'    moneyReward = moneyReward * '+v+' / 100;\n')+old;
  }else if(em){
-  path=OVERWORLD;sig='void DoWhiteOut(void)';base=50;limit=100;marker='wallet loss percent';stockLen=276;stockCrc=0x4189f478;
+  path=OVERWORLD;sig='void DoWhiteOut(void)';base=50;limit=formulaSourceReady(files)?101:100;marker='wallet loss percent';stockLen=276;stockCrc=0x4189f478;
   old='    SetMoney(&gSaveBlock1Ptr->money, GetMoney(&gSaveBlock1Ptr->money) / 2);';
-  transform=v=>v===base?old:'    // PokeBacon: '+marker+' '+v+'\n    SetMoney(&gSaveBlock1Ptr->money, GetMoney(&gSaveBlock1Ptr->money) * '+(100-v)+' / 100);';
+  transform=v=>v===base?old:v===BLACKOUT_FORMULA?blackoutFormulaSource:'    // PokeBacon: '+marker+' '+v+'\n    SetMoney(&gSaveBlock1Ptr->money, GetMoney(&gSaveBlock1Ptr->money) * '+(100-v)+' / 100);';
  }else{
   if(!checked(MONEY,'void RemoveMoney(u32 *moneyPtr, u32 toSub)',239,0x354d50dc)||
      !checked(OVERWORLD,'static void DoWhiteOut(void)',284,0x655b172e)||
@@ -769,7 +796,7 @@ function economyAnchor(files,engine,id){
  const stock=a.body.replace(current,old);
  if(!bodyFingerprint(stock,stockLen,stockCrc))return null;
  const fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
- return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>fmt(stock.replace(old,transform(v)))};
+ return {original:a.original,value,originalPart:fmt(a.body),replacement:v=>{if(v>limit)throw Error('This source lacks the verified stock badge and party functions for the FireRed formula.');return fmt(stock.replace(old,transform(v)));}};
 }
 // The shiny predicate also drives palette selection and native no-shiny
 // creation. Guard all four sites before changing the shared threshold.
@@ -841,7 +868,7 @@ export function sourceGameplayOptions(files,engine,rows=[]){
   if(id===RUN_INDOORS&&rows.some(r=>r.name==='CAN_RUN_IN_BUILDINGS'))return [];
   if(id===SAFARI_ID&&rows.some(r=>r.name==='SAFARI_ZONE_MAX_STEPS'))return [];
   if(id===SAFARI_BALLS_ID&&rows.some(r=>['SAFARI_ZONE_BALL_START','MAX_SAFARI_BALLS'].includes(r.name)))return [];
-  const a=anchor(id,files,engine);return a?[{...definitions[id],value:a.value}]:[];
+  const a=anchor(id,files,engine);return a?[{...definitions[id],value:a.value,...(id===EM_WHITEOUT?{max:formulaSourceReady(files)?101:100,blackoutMode:true}: {})}]:[];
  });
 }
 export function applySourceGameplayOptions(files,engine,changes){
