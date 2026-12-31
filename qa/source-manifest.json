@@ -2166,7 +2166,7 @@
     "dist/rom-geometry.js": "0c4989690d2b35e838e84cd783a6482c3088a690af765bff30d0e1dfac6a868b",
     "dist/rom-import.js": "d0bd511eba98bc15d7ebc769cab9d072127a63948eee724b40258bfdbaa75d65",
     "dist/rom-items.js": "05bebacf8e19db16e1b45a549f0d4be3aebb16fbbcaf38a33834e8bab1db925b",
-    "dist/rom-native-trainer-placement.js": "bde686bb502952682d5d7753ceddb5d1eccc7d3d9a8e6d82427ac451c8bae449",
+    "dist/rom-native-trainer-placement.js": "b31a56a48aad795cdb84d886b428dbf6cf642de2c19c57b657e3a6b8e735e65e",
     "dist/rom-native-trainer-profile.js": "6292c44a0484c66448804502a496511bf0ac90e0a7f9a4c142bdf9d6d445ec4a",
     "dist/rom-native-trainer-ui.js": "9067410bd5dbefce1ebfda782a4cc0cf7dafcff36392a04dfa2481c554f00011",
     "dist/rom-npc-profile.js": "783bed1dc9d920c7803706a5bb8dc8feb553818289b19ca1a6c834e03732b190",
