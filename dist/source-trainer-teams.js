@@ -1,5 +1,6 @@
 // Reviewed base-campaign trainerproc teams. Native trainer IDs, class, AI,
 // flags, battle scripts and advanced pool/difficulty records are not rewritten.
+import{trainerNativeMoves,sourceTrainerLearnMethods}from'./source-trainer-learn-methods.js';
 import{sha256Small}from'./sha256.js';
 const PARTY='src/data/trainers_pikayellow.party',HEADER='src/data/trainers_pikayellow.h';
 const REVIEWED_PROFILE=Object.freeze({id:'pikayellow-trainerproc-base-v1',extraItems:Object.freeze({'src/data/items.h':'d8d199c3f69111198c434898e348d33ab3d50388aa0a4094f6bc2ab91927886a','include/constants/items.h':'313650e37dd3f88c93c87803a984900673819d9dfdc36b720d1184c6d94d3c64'}),files:Object.freeze({'trainer_rules.mk':'f40a0ac28c04d6fd710b85b39f2058c12aad0d1cab482078bfde69c6e5c7eb37','tools/trainerproc/main.c':'a39ad0602d193b98c9a0eb7b8c30945644792a4c9a92873120ffb8cb9c67fb04','src/data.c':'27883fd7b8fc21100535b85f1b046ff0c080aabec31b3f81bc6a7a11c4a72f77','include/constants/species.h':'7c5e339da7a1d6e6a9e885dd2db3b5fb382b5165de126bafe2fbbf35b6e38443','include/constants/moves.h':'70b94d464e71b5c3ce3eeb0ba00480e11763f4d5577e35e3a36646af3d4363d2','include/constants/items.h':'313650e37dd3f88c93c87803a984900673819d9dfdc36b720d1184c6d94d3c64'})});
@@ -19,21 +20,24 @@ function nativeToken(s,p){
  return nativeId(id,p)?id:null;
 }
 const ivsOK=x=>Array.isArray(x)&&x.length===6&&x.every(n=>Number.isInteger(n)&&n>=0&&n<=31);
-const validMember=m=>m&&Object.keys(m).every(k=>['species','level','item','moves','ivs','ability','nature'].includes(k))&&(!('ability'in m)||nativeId(m.ability,'ABILITY'))&&(!('nature'in m)||nativeId(m.nature,'NATURE'))&&nativeId(m.species,'SPECIES')&&Number.isInteger(m.level)&&m.level>=1&&m.level<=100&&(m.item===null||nativeId(m.item,'ITEM'))&&Array.isArray(m.moves)&&m.moves.length<=4&&m.moves.every(x=>nativeId(x,'MOVE'))&&new Set(m.moves).size===m.moves.length&&ivsOK(m.ivs);
+export const trainerEvsOK=x=>Array.isArray(x)&&x.length===6&&x.every(n=>Number.isInteger(n)&&n>=0&&n<=252)&&x.reduce((a,b)=>a+b,0)<=510;
+const validMember=m=>m&&Object.keys(m).every(k=>['species','level','item','moves','ivs','ability','nature','evs','allowNonstandard'].includes(k))&&(m.allowNonstandard===undefined||typeof m.allowNonstandard==='boolean')&&(m.evs===undefined||trainerEvsOK(m.evs))&&(!('ability'in m)||nativeId(m.ability,'ABILITY'))&&(!('nature'in m)||nativeId(m.nature,'NATURE'))&&nativeId(m.species,'SPECIES')&&Number.isInteger(m.level)&&m.level>=1&&m.level<=100&&(m.item===null||nativeId(m.item,'ITEM'))&&Array.isArray(m.moves)&&m.moves.length<=4&&m.moves.every(x=>nativeId(x,'MOVE'))&&new Set(m.moves).size===m.moves.length&&ivsOK(m.ivs);
 const validTeam=a=>Array.isArray(a)&&a.length>=1&&a.length<=6&&a.every(validMember);
 const stats=a=>a.map((n,i)=>n+' '+['HP','Atk','Def','SpA','SpD','Spe'][i]).join(' / ');
+const evPattern=/^EVs: (\d{1,3}) HP \/ (\d{1,3}) Atk \/ (\d{1,3}) Def \/ (\d{1,3}) SpA \/ (\d{1,3}) SpD \/ (\d{1,3}) Spe$/;
 const ivPattern=/^IVs: (\d{1,2}) HP \/ (\d{1,2}) Atk \/ (\d{1,2}) Def \/ (\d{1,2}) SpA \/ (\d{1,2}) SpD \/ (\d{1,2}) Spe$/;
 function parseMember(m){
  const lines=m.split('\n'),head=lines[0].split(' @ '),attrs=new Map(),layout={lineCount:lines.length,moves:undefined};
- if(head.length>2||lines.length<3||lines.length>9)return null;
+ if(head.length>2||lines.length<3||lines.length>10)return null;
  const raw={species:head[0],item:head[1]??null,moves:[]};
  const member={species:nativeToken(head[0],'SPECIES'),level:0,item:head.length===2?nativeToken(head[1],'ITEM'):null,moves:[],ivs:[]};
  for(let i=1;i<lines.length;i++){
   const l=lines[i];
   if(l.startsWith('- ')){if(layout.moves===undefined)layout.moves=i;const mv=nativeToken(l.slice(2),'MOVE');if(!mv)return null;member.moves.push(mv);raw.moves.push(l.slice(2));continue;}
   if(layout.moves!==undefined)return null;
-  const split=l.match(/^(Level|IVs|Ability|Nature): (.*)$/);if(!split||attrs.has(split[1]))return null;attrs.set(split[1],split[2]);
+  const split=l.match(/^(Level|IVs|EVs|Ability|Nature): (.*)$/);if(!split||attrs.has(split[1]))return null;attrs.set(split[1],split[2]);
   if(split[1]==='Level'){if(!/^[1-9][0-9]?$|^100$/.test(split[2]))return null;member.level=Number(split[2]);layout.level=i;}
+  if(split[1]==='EVs'){const evs=l.match(evPattern);if(!evs)return null;member.evs=evs.slice(1).map(Number);layout.evs=i;}
   if(split[1]==='IVs'){const ivs=l.match(ivPattern);if(!ivs)return null;member.ivs=ivs.slice(1).map(Number);layout.ivs=i;}
   if(split[1]==='Ability'){member.ability=nativeToken(split[2],'ABILITY');raw.ability=split[2];layout.ability=i;}
   if(split[1]==='Nature'){member.nature=nativeToken(split[2],'NATURE');raw.nature=split[2];layout.nature=i;}
@@ -42,11 +46,12 @@ function parseMember(m){
  return{member,raw,layout,lineCount:lines.length};
 }
 function defaultLayout(m){
- let off=3;const l={level:1,ivs:2};if(m.ability)l.ability=off++;if(m.nature)l.nature=off++;if(m.moves.length)l.moves=off;l.lineCount=off+m.moves.length;return l;
+ let off=3;const l={level:1,ivs:2};if(m.evs)l.evs=off++;if(m.ability)l.ability=off++;if(m.nature)l.nature=off++;if(m.moves.length)l.moves=off;l.lineCount=off+m.moves.length;return l;
 }
 function cMember(m,line,layout=defaultLayout(m)){
  let s='            {\n#line '+line+'\n            .species = '+m.species+',\n            .gender = TRAINER_MON_RANDOM_GENDER,\n';
  if(m.item)s+='#line '+line+'\n            .heldItem = '+m.item+',\n';
+ if(m.evs)s+='#line '+(line+layout.evs)+'\n            .ev = TRAINER_PARTY_EVS('+[m.evs[0],m.evs[1],m.evs[2],m.evs[5],m.evs[3],m.evs[4]].join(', ')+'),\n';
  s+='#line '+(line+layout.ivs)+'\n            .iv = TRAINER_PARTY_IVS('+[m.ivs[0],m.ivs[1],m.ivs[2],m.ivs[5],m.ivs[3],m.ivs[4]].join(', ')+'),\n';
  if(m.ability)s+='#line '+(line+layout.ability)+'\n            .ability = '+m.ability+',\n';
  s+='#line '+(line+layout.level)+'\n            .lvl = '+m.level+',\n            .ball = POKEBALL_COUNT,\n';
@@ -101,7 +106,8 @@ function catalog(source,header,f,profile){
    movesBySpecies.set('SPECIES_'+name,known);for(const id of known){const old=moves.get(id);if(!old)moves.set(id,id);if(!moveCanonical.has(id)){let n=id,seen=new Set();while(aliases.has(n)&&!seen.has(n)){seen.add(n);n=aliases.get(n);}moveCanonical.set(id,n);}}
   }
  }
- return {species,moves,items,moveCanonical,ability,nature,abilityBySpecies,movesBySpecies};
+ const nativeMoves=trainerNativeMoves(f);for(const id of nativeMoves){if(!moves.has(id))moves.set(id,id);if(!moveCanonical.has(id))moveCanonical.set(id,id);}
+ return {species,moves,items,moveCanonical,ability,nature,abilityBySpecies,movesBySpecies,nativeMoves,learnMethods:id=>sourceTrainerLearnMethods(f,id)};
 }
 function supportedFiles(f,engine,profile){return engine==='pokeemerald'&&f instanceof Map&&Object.entries(profile.files).every(([p,h])=>hash(f.get(p))===h)&&f.has(PARTY)&&f.has(HEADER);}
 function inspect(f,engine,profile){
@@ -128,9 +134,9 @@ const publicGroup=g=>({trainer:g.trainer,name:g.name,role:g.role,members:g.membe
 const nameFor=(map,id)=>map.get(id)||id;
 function memberSource(m,cat,old){
  const keep=(key,id,lookup)=>old&&old.member[key]===id?old.raw[key]:nameFor(lookup,id);
- return keep('species',m.species,cat.species)+(m.item?' @ '+keep('item',m.item,cat.items):'')+'\nLevel: '+m.level+'\nIVs: '+stats(m.ivs)+(m.ability?'\nAbility: '+keep('ability',m.ability,cat.ability):'')+(m.nature?'\nNature: '+keep('nature',m.nature,cat.nature):'')+m.moves.map((v,i)=>'\n- '+(old&&old.member.moves[i]===v?old.raw.moves[i]:nameFor(cat.moves,v))).join('');
+ return keep('species',m.species,cat.species)+(m.item?' @ '+keep('item',m.item,cat.items):'')+'\nLevel: '+m.level+'\nIVs: '+stats(m.ivs)+(m.evs?'\nEVs: '+stats(m.evs):'')+(m.ability?'\nAbility: '+keep('ability',m.ability,cat.ability):'')+(m.nature?'\nNature: '+keep('nature',m.nature,cat.nature):'')+m.moves.map((v,i)=>'\n- '+(old&&old.member.moves[i]===v?old.raw.moves[i]:nameFor(cat.moves,v))).join('');
 }
-function legal(team,cat){return validTeam(team)&&team.every(m=>cat.species.has(m.species)&&(!m.item||cat.items.has(m.item))&&(!m.ability||(cat.ability.has(m.ability)&&cat.abilityBySpecies.get(m.species)?.has(m.ability)))&&(!m.nature||cat.nature.has(m.nature))&&(!(m.ability||m.nature)||m.moves.every(x=>cat.movesBySpecies.get(m.species)?.has(x)))&&m.moves.every(x=>cat.moves.has(x))&&new Set(m.moves.map(x=>cat.moveCanonical.get(x)||x)).size===m.moves.length);}
+function legal(team,cat){return validTeam(team)&&team.every(m=>cat.species.has(m.species)&&(!m.item||cat.items.has(m.item))&&(!m.ability||(cat.ability.has(m.ability)&&cat.abilityBySpecies.get(m.species)?.has(m.ability)))&&(!m.nature||cat.nature.has(m.nature))&&(m.allowNonstandard?m.moves.every(x=>cat.nativeMoves.has(cat.moveCanonical.get(x)||x)):(!(m.ability||m.nature)||m.moves.every(x=>cat.learnMethods(m.species)?.labels.has(x)||cat.movesBySpecies.get(m.species)?.has(x))))&&m.moves.every(x=>cat.moves.has(x))&&new Set(m.moves.map(x=>cat.moveCanonical.get(x)||x)).size===m.moves.length);}
 export function trainerTeamTools(profile){
  function supported(f,engine){return supportedFiles(f,engine,profile);}
  function view(f,engine){const p=inspect(f,engine,profile);return p?{groups:p.groups.map(publicGroup),unsupported:p.unsupported,catalog:p.catalog,partyDigest:p.partyDigest,headerDigest:p.headerDigest}:null;}
@@ -152,7 +158,7 @@ export function trainerTeamTools(profile){
   for(const e of edits){source+=p.source.slice(sourceAt,e.membersStart)+e.newSource;sourceAt=e.recordEnd;header+=shiftHeader(p.header.slice(headerAt,e.headerStart))+cParty(e.after,e.startLine+offset);headerAt=e.headerEnd;offset+=e.delta;}
   source+=p.source.slice(sourceAt);header+=shiftHeader(p.header.slice(headerAt));
   const out=new Map(files);out.set(PARTY,enc(source));out.set(HEADER,enc(header));
-  const checked=inspect(out,engine,profile);if(!checked||q.edits.some(e=>!equal(checked.groups.find(g=>g.trainer===e.trainer)?.members,e.after)))fail('The rebuilt normal-party source and header do not match. Nothing was written.');return out;
+  const checked=inspect(out,engine,profile);if(!checked||q.edits.some(e=>!equal(checked.groups.find(g=>g.trainer===e.trainer)?.members,e.after.map(({allowNonstandard,...m})=>m))))fail('The rebuilt normal-party source and header do not match. Nothing was written.');return out;
  }
  return{supported,view,validate,queue,apply};
 }
@@ -162,6 +168,6 @@ export const sourceTrainerTeamsSupported=reviewed.supported,inspectSourceTrainer
 // Shared source record encoder for new trainer placement and existing roster authoring.
 export function reviewedPlacementMember(f,engine,m,line){
  const cat=inspectSourceTrainerTeams(f,engine)?.catalog;if(!cat||!legal([m],cat))fail('Choose reviewed member data; unsupported species metadata stays native-default.');
- if(m.moves.length&&cat.movesBySpecies.has(m.species)&&!m.moves.every(x=>cat.movesBySpecies.get(m.species).has(x)))fail('Move is absent from the reviewed native learnset.');
+ if(!m.allowNonstandard&&m.moves.length&&(cat.learnMethods(m.species)||cat.movesBySpecies.has(m.species))&&!m.moves.every(x=>cat.learnMethods(m.species)?.labels.has(x)||cat.movesBySpecies.get(m.species)?.has(x)))fail('Move is absent from the reviewed native learnset. Enable non-standard moves intentionally to override.');
  return {source:memberSource(m,cat,null),header:cMember(m,line)};
 }
