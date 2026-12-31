@@ -9,6 +9,8 @@ const REVIEWED_SHA256=new Set([
  'a67786126bb477190b1fe6334f2af04f8bfe04b8a1dfc0dc0b2237ae9e796a74', // C27 Flash warning repair (BPYE)
  '73c6ffde2e7cf043a241234b8a03a26416118ce2bb71af3d477792c14fb39a64', // same candidate, BPEE header only
  '74b8d622f91cc697c44e0456af203090afd6ded9fdda9e5e8969f0c536f99d78', // C27 BPEE stable cave revision, exact packed records verified
+ '3e8608721d876e17cb483402ce1b77b900c21ea8db3fd0c3ae4d0f7a39da3550', // exact Hall-fixed build, all 329 native reward records verified
+ '80746bd2e94d874f6931cbafcb99316440c72a1c9e09a55daf52d1cef3651790', // exact independent collection and Coin Case repair, all native records verified
  '0c5864506554695c8fac1d5154f193bf1bb3c8fef3093461766ab2050dffd949' // C27 BPEE save-label revision, exact packed records verified
 ]);
 const CANDIDATE_TITLES=new Set(['PIKA YELLOW','POKEMON HNS']),maxItem=900,flagBase=0xea;

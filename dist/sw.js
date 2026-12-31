@@ -148,3 +148,6 @@ CORE.push('./manual-img/blackout-money-practice-source-4.84.0.png');
 CORE.push('./hidden-item-codec.js');
 
 CORE.push('./manual-img/hidden-packed-practice-4.84.0.png');
+
+CORE.push('./source-native-item-events.js','./source-native-item-events-ui.js','./rom-native-item-events.js');
+CORE.push('./manual-img/native-item-visible-practice-4.85.0.png','./manual-img/native-item-hidden-practice-4.85.0.png','./manual-img/native-item-installed-practice-4.85.0.png');
