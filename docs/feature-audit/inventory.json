@@ -2079,7 +2079,8 @@
         "dist/event-model.js",
         "dist/game-edits.js",
         "dist/decomp-project.js",
-        "dist/source-ui.js"
+        "dist/source-ui.js",
+        "dist/trainer-class-presets.js"
       ],
       "testEvidence": [
         "tests/npc-mixer.test.js",
@@ -2087,7 +2088,8 @@
         "tests/game-tools.test.js",
         "tests/rom-items.test.js",
         "tests/field.test.js",
-        "tests/source-map-porymap.test.js"
+        "tests/source-map-porymap.test.js",
+        "tests/custom-animation-trainer-presets.test.js"
       ],
       "dependencies": [
         "EVT"
@@ -2109,7 +2111,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "EVT",
-      "implementationNotes": " Bounded same-map ordinary source NPC append with unique native local ID and verified plain included message; see PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Native gameplay unverified."
+      "implementationNotes": " Bounded same-map ordinary source NPC append with unique native local ID and verified plain included message; see PORYMAP_NATIVE_NPC_DUPLICATE_DEV.md. Native gameplay unverified. Custom animation / linked native trainer class presets draft: see CUSTOM_ANIMATION_TRAINER_PRESETS_DEV.md; model and private-source catalogue checks only, no new native execution or release claim."
     },
     {
       "id": "NPC02",
@@ -2137,12 +2139,14 @@
         "dist/npc-picker.js",
         "dist/rom-npc-profile.js",
         "dist/event-model.js",
-        "dist/game-edits.js"
+        "dist/game-edits.js",
+        "dist/trainer-class-presets.js"
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
         "tests/rom-items.test.js",
-        "tests/field.test.js"
+        "tests/field.test.js",
+        "tests/custom-animation-trainer-presets.test.js"
       ],
       "dependencies": [
         "EVT"
@@ -2163,7 +2167,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "EVT"
+      "backlogGroup": "EVT",
+      "implementationNotes": " Custom animation / linked native trainer class presets draft: see CUSTOM_ANIMATION_TRAINER_PRESETS_DEV.md; model and private-source catalogue checks only, no new native execution or release claim."
     },
     {
       "id": "NPC03",
@@ -3337,7 +3342,8 @@
         "tests/sprite-workbench.test.js",
         "tests/sprite-reference-validation.test.js",
         "tests/palette-conversion.test.js",
-        "scripts/test-release-mobile-browser.mjs"
+        "scripts/test-release-mobile-browser.mjs",
+        "tests/custom-animation-trainer-presets.test.js"
       ],
       "dependencies": [
         "REL"
@@ -3358,7 +3364,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " Custom animation / linked native trainer class presets draft: see CUSTOM_ANIMATION_TRAINER_PRESETS_DEV.md; model and private-source catalogue checks only, no new native execution or release claim."
     },
     {
       "id": "ART06",
@@ -3497,7 +3504,8 @@
       "testEvidence": [
         "tests/sprite-workbench.test.js",
         "tests/sprite-reference-validation.test.js",
-        "tests/palette-conversion.test.js"
+        "tests/palette-conversion.test.js",
+        "tests/custom-animation-trainer-presets.test.js"
       ],
       "dependencies": [
         "REL"
@@ -3518,7 +3526,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "REL"
+      "backlogGroup": "REL",
+      "implementationNotes": " Custom animation / linked native trainer class presets draft: see CUSTOM_ANIMATION_TRAINER_PRESETS_DEV.md; model and private-source catalogue checks only, no new native execution or release claim."
     },
     {
       "id": "AUD01",
