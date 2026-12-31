@@ -1,18 +1,18 @@
 # PokéBacon Studio stats
 
-Last snapshot: 2026-12-30. Change is since the previous snapshot. History is in [history.csv](history.csv).
+Last snapshot: 2026-12-31. Change is since the previous snapshot. History is in [history.csv](history.csv).
 
 | | Now | Change |
 | --- | --- | --- |
-| APK downloads, all releases | 666 |  (+41) |
-| APK downloads, latest release (v4.83.4) | 11 |  (+4) |
+| APK downloads, all releases | 698 |  (+32) |
+| APK downloads, latest release (v4.86.0) | 10 |  (-1) |
 | Stars | 14 |  (0) |
 | Forks | 0 |  (0) |
-| Open issues | 81 |  (+15) |
-| Repo views, last 14 days | 3002 |  (+186) |
-| Unique visitors, last 14 days | 255 |  (+16) |
-| Clones, last 14 days | 4510 |  (+487) |
-| Visits from Reddit, last 14 days | 221 |  (+2) |
+| Open issues | 99 |  (+18) |
+| Repo views, last 14 days | 3459 |  (+457) |
+| Unique visitors, last 14 days | 270 |  (+15) |
+| Clones, last 14 days | 5060 |  (+550) |
+| Visits from Reddit, last 14 days | 229 |  (+8) |
 
 Views, clones and Reddit visits need a TRAFFIC_TOKEN secret. Reddit post views themselves are not available to any API, so note those by hand.
 
@@ -20,12 +20,12 @@ Views, clones and Reddit visits need a TRAFFIC_TOKEN secret. Reddit post views t
 
 | Source | Views | Unique |
 | --- | --- | --- |
-| Google | 747 | 45 |
-| reddit.com | 194 | 42 |
-| com.reddit.frontpage | 27 | 17 |
-| github.com | 21 | 17 |
-| chatgpt.com | 9 | 5 |
+| Google | 756 | 51 |
+| reddit.com | 204 | 47 |
+| github.com | 27 | 20 |
+| com.reddit.frontpage | 25 | 16 |
+| chatgpt.com | 10 | 6 |
 | DuckDuckGo | 3 | 2 |
-| l.meta.ai | 2 | 1 |
 | Baidu | 1 | 1 |
+| Bing | 1 | 1 |
 | feuniverse.us | 1 | 1 |
