@@ -66,6 +66,7 @@ jobs:
         run: |
           export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
           node scripts/test-release-mobile-browser.mjs
+          node scripts/test-startup-update-browser.mjs
           node scripts/test-sprite-rotation-browser.mjs
           node scripts/test-sprite-selection-browser.mjs
           node scripts/test-relative-palette-browser.mjs
@@ -79,12 +80,15 @@ jobs:
           node scripts/test-pallet-land-encounters-mobile.mjs
           node scripts/test-hidden-item-packed-mobile.mjs
           node scripts/test-source-attachment-recovery-mobile.mjs
+          node scripts/test-source-trainer-teams-mobile.mjs
+          node scripts/test-source-trainer-placement-mobile.mjs
           node scripts/test-exact-frame-strip-browser.mjs
           node scripts/test-source-assigned-metatiles-browser.mjs
           node scripts/test-berry-soil-browser.mjs
           node scripts/test-source-line-mobile.mjs
           node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-source-map-draft-mobile.mjs
+          node scripts/test-source-native-item-events-mobile.mjs
           node scripts/test-engine-settings-browser.mjs
       - name: Keep synthetic palette guide screenshots
         if: always()

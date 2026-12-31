@@ -175,7 +175,7 @@ export const TUTORIALS=[
  intro:'Updating is a normal APK install over the top. Your projects stay where they are.',
  why:'Projects are stored on the device, not on a server, so there is nothing to sync. That also means a backup is your job.',
  steps:[
- 'Open Projects → Check for updates. Check the installed version and its release date, then review the latest release. Choose Official release to view GitHub or Download update on Android. Android asks for installation permission if needed, then confirms the update. You can also download the APK manually.',
+ 'When Studio starts, it quietly checks the latest stable release. Dismiss the update notice to keep working; it will not reappear during that launch. You can still open Projects → Check for updates. Check the installed version and its release date, then review the latest release. Choose Official release to view GitHub or Download update on Android. Android asks for installation permission if needed, then confirms the update. You can also download the APK manually.',
  'Before you do anything risky, export your project from the project menu and keep the file somewhere else.',
  'If the web editor looks out of date, close and reopen it once so it picks up the new version.'],
  notes:['Clearing app or browser data deletes saved projects.']},

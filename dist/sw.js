@@ -148,3 +148,16 @@ CORE.push('./manual-img/blackout-money-practice-source-4.84.0.png');
 CORE.push('./hidden-item-codec.js');
 
 CORE.push('./manual-img/hidden-packed-practice-4.84.0.png');
+
+CORE.push('./source-native-item-events.js','./source-native-item-events-ui.js','./rom-native-item-events.js');
+CORE.push('./manual-img/native-item-visible-practice-4.85.0.png','./manual-img/native-item-hidden-practice-4.85.0.png','./manual-img/native-item-installed-practice-4.85.0.png');
+
+CORE.push('./manual-img/startup-update-practice-mobile.png');
+
+CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./source-trainer-placement.js','./source-trainer-placement-ui.js');
+
+CORE.push('./manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png');
+
+CORE.push('./rom-native-trainer-profile.js','./rom-native-trainer-placement.js','./rom-native-trainer-ui.js');
+
+CORE.push('./manual-img/strength-native-controls-4.85.0.png');

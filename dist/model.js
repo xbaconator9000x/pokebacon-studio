@@ -1,3 +1,6 @@
+import {validateBinaryPickupProject} from './rom-native-item-events.js';
+import {compiledTrainerMarker,validateCompiledTrainerMarker,validateCompiledTrainerReservations} from './rom-native-trainer-placement.js';
+import {COMPILED_TRAINER_PROFILES} from './rom-native-trainer-profile.js';
 import {validatePaletteMerges} from './palette-meter.js';
 import {validateHexStudio} from './native-hex-workspace.js';
 import{validateNativeEventSuppressions}from'./native-event-suppression.js';
@@ -137,6 +140,7 @@ export function validateProject(p, catalog = []) {
   upgradeFormat(p,FORMAT,0x199556ed);
   if(p&&formatFingerprint(p.name)===0x133eb465)p.name='PokéBacon · map workshop';
   if (!p || p.format !== FORMAT || p.version !== VERSION) fail('Choose a PokéBacon Studio v1 project (.pokebacon.json).');
+  validateCompiledTrainerReservations(p);
   if (!Array.isArray(p.maps) || p.maps.length < 1 || p.maps.length > MAX_MAPS) fail('A project needs 1–300 maps.');
   for(const m of p.maps){validateGeneratedEncounters(m);validateWarpRemovals(m);validateNativeEventSuppressions(m);}
   if (!Array.isArray(p.assets) || p.assets.length > 512 || !Array.isArray(p.links) || p.links.length > 2000) fail('This project has too many assets or connections.');
@@ -163,7 +167,8 @@ export function validateProject(p, catalog = []) {
       for (const t of m.layers[k]) if (t && (!assetIds.has(t.a) || !Number.isFinite(t.sx) || !Number.isFinite(t.sy) || !Number.isFinite(t.size) || t.size < 1 || t.size > 128)) fail('A tile references a missing image or invalid crop.');
     }
     for(const n of m.markers)if(n.creatureGift&&(!/^[a-f0-9]{64}$/.test(n.creatureGift.hash)||!p.spriteStudio?.groups?.some(g=>g.id===n.creatureGift.groupId)||!n.runtime))fail('A custom Pokémon gift is invalid.');
-    for(const n of m.markers)if(n.npc&&(!assetIds.has(n.npc.assetId)||!['down','up','left','right'].includes(n.npc.facing)||!n.runtime||!n.npc.customOnly&&(typeof n.npc.sourceId!=='string'||!/^\d+\.\d+$/.test(n.npc.mapKey)||!Number.isInteger(n.npc.index)||n.npc.index<0||n.npc.index>254||!Number.isInteger(n.npc.graphics)||n.npc.graphics<16||n.npc.graphics>91)))fail('A character template is invalid.');
+    for(const n of m.markers){const t=compiledTrainerMarker(n);if(t){validateCompiledTrainerMarker(n);const c=COMPILED_TRAINER_PROFILES[t.sourceId].classes[t.class];if(!p.nativeTrainerReservations?.some(r=>r.markerId===n.id&&r.sourceId===t.sourceId&&r.slot===t.slot)||m.rom?.sourceId!==t.sourceId||!n.npc||!assetIds.has(n.npc.assetId)||n.npc.sourceId!==t.sourceId||n.npc.graphics!==c.gfx||n.npc.mapKey!==c.art.mapKey||n.npc.index!==c.art.index||n.npc.facing!==t.facing)fail('Native trainer source or reservation is invalid.');}}
+    for(const n of m.markers)if(n.npc&&!compiledTrainerMarker(n)&&(!assetIds.has(n.npc.assetId)||!['down','up','left','right'].includes(n.npc.facing)||!n.runtime||!n.npc.customOnly&&(typeof n.npc.sourceId!=='string'||!/^\d+\.\d+$/.test(n.npc.mapKey)||!Number.isInteger(n.npc.index)||n.npc.index<0||n.npc.index>254||!Number.isInteger(n.npc.graphics)||n.npc.graphics<16||n.npc.graphics>91)))fail('A character template is invalid.');
     for (const o of m.objects) if (!o || typeof o.id !== 'string' || !assetIds.has(o.assetId) || ![o.x,o.y,o.w,o.h,o.sx,o.sy,o.sw,o.sh].every(Number.isFinite) || o.w <= 0 || o.h <= 0 || o.w > 512 || o.h > 512 || o.sw <= 0 || o.sh <= 0 || Math.abs(o.x) > 10000 || Math.abs(o.y) > 10000) fail('An object has an invalid image, crop or size.');
     for (const n of m.markers) if (!n || typeof n.id !== 'string' || !inBounds(m, n.x, n.y) || typeof n.title !== 'string' || typeof n.text !== 'string') fail('A note has an invalid tile position or text.');
     if (m.reference && (!assetIds.has(m.reference.assetId) || ![m.reference.x,m.reference.y,m.reference.w,m.reference.h,m.reference.opacity].every(Number.isFinite) || m.reference.w <= 0 || m.reference.h <= 0)) fail('A reference image is invalid.');
@@ -182,7 +187,7 @@ export function validateProject(p, catalog = []) {
   if (!ids.has(p.activeMapId)) p.activeMapId = p.maps[0].id;
   validateHexStudio(p.hexStudio);
   validateRegionEdits(p.regionMaps);validateWorldMapStudio(p.worldMapStudio,assetIds);validateTravelEdits(p.travelEdits);validateTilesetAnimations(p.tilesetAnimations);validateDoorAnimations(p.doorAnimations);validateCryEdits(p.cryEdits);validateHMRules(p);validateSpriteStudio(p,assetIds);validatePortableSpeciesProject(p);for(const g of p.spriteStudio?.groups||[])if(g.creature)validateCreature(creatureDefaults(g));for(const e of Object.values(p.romEdits||{}))for(const f of e.forms||[])if(!p.spriteStudio?.groups?.some(g=>g.id===f.groupId))throw Error('A native form references a missing sprite group.');if(p.developer!==undefined&&(!p.developer||typeof p.developer.enabled!=='boolean'))throw Error('Invalid developer mode.');if(p.textEdits!==undefined&&(!p.textEdits||Array.isArray(p.textEdits)||JSON.stringify(p.textEdits).length>8e6||Object.keys(p.textEdits).some(h=>!(/^[a-f0-9]{64}$/).test(h))))throw Error('Invalid dialogue edits.');validateQuests(p);validateGameEdits(p);for(const m of p.maps)lockMapRenderIntent(m);validateRenderIntents(p);validateAssemblies(p,assetIds);validateSmart(p,assetIds);validateWorld(p,assetIds);validateSeams(p);validateBuilder(p,assetIds);
-  validateAbilityStudio(p);validateSourceSettings(p.sourceEngine);validateAuthoring(p);validateStory(p);validateNativeStory(p);return p;
+  validateAbilityStudio(p);validateSourceSettings(p.sourceEngine);validateAuthoring(p);validateStory(p);validateNativeStory(p);validateBinaryPickupProject(p);return p;
 }
 
 const MAX_MAPS=300;

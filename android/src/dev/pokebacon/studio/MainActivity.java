@@ -227,6 +227,16 @@ public class MainActivity extends Activity {
             if("light".equals(theme)||"dark".equals(theme))runOnUiThread(()->applyAppearance(theme));
         }
         @JavascriptInterface public void checkForUpdates(){updateChecker.check();}
+        @JavascriptInterface public void checkForUpdatesSilently(){
+            updateChecker.checkSilently(release->{
+                if(web==null)return;
+                JSONObject info=new JSONObject();
+                try{
+                    if(release!=null){info.put("version",release.version);info.put("page",release.page);}
+                    web.evaluateJavascript("window.dispatchEvent(new CustomEvent('native-update-result',{detail:"+info.toString()+"}))",null);
+                }catch(Exception ignored){}
+            });
+        }
         @JavascriptInterface public void saveFile(String name,String encoded,String type){export(name,encoded,type,false);}
         @JavascriptInterface public void shareFile(String name,String encoded,String type){export(name,encoded,type,true);}
     }

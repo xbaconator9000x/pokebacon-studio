@@ -22,6 +22,10 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Place a visible or hidden item](#native-item-pickups)
+  - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
+  - [Make a trainer battle from source](#source-trainer-workshop)
+  - [Place a native Strength boulder](#native-strength-puzzle)
   - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
   - [Use a credited community mugshot reference](#community-mugshot-references)
@@ -112,7 +116,7 @@ Parity with HexManiac Advance is the long term goal. It is not claimed yet. Wher
 ## Install, open and find your way around
 <a id="setup"></a>
 
-The Android app and the web editor are the same editor. The app works offline once installed. To check updates, open Projects → Check for updates. It shows your installed version and release date, and lets you open the GitHub release or choose a verified APK update; Android asks for confirmation.
+The Android app and the web editor are the same editor. The app works offline once installed. On launch, Studio checks the official release in the background. If a newer stable version is available, a small notice appears; dismiss it and it stays gone for that session. Offline launches stay quiet. To check manually, open Projects → Check for updates. It shows your installed version and release date, and lets you open the GitHub release or choose a verified APK update; Android asks for confirmation.
 
 
 ### Install and open Studio
@@ -124,6 +128,11 @@ The Android app and the web editor are the same editor. The app works offline on
 *A quick tour: map editor, hub, Pokémon and sprites, Game maker, Story, Interface designer, Engine and source, build and export.*
 
 _Capture: Studio v4.74.6 · refreshed manual capture_
+
+![An unobtrusive startup update notice](../../dist/manual-img/startup-update-practice-mobile.png)
+*A newer version is available. Tap View update, or close the notice with ×. It will not return during this launch. The version shown here is a test response, not a release.*
+
+_Capture: Studio v4.85.0 · unreleased startup update draft; actual 412×915 browser with synthetic newer release_
 
 
 ### Find the tools you need
@@ -589,6 +598,143 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
 
+## Place a visible or hidden item
+<a id="native-item-pickups"></a>
+
+I do not want to write the same two dialogue boxes every time I place a Poké Ball. These presets let the game handle the pickup, the item name, the correct pocket and whether it has already been collected.
+
+
+### Choose the pickup and reward
+
+1. Open your original ROM, import the map with its events, then choose Events → Events & triggers. Select Visible item (Poké Ball) or Hidden item (invisible) and tap the tile. If your map is copied from source, this opens the source pickup form instead.
+2. With an attached source project, you can also open Engine & source → Source maps. Choose the map, tap its tile or enter X and Y, expand Item pickups, and tap Add or edit pickup on selected tile.
+3. Search by the item name, choose its quantity and leave the extra dialogue blank if you just want the normal pickup. A visible item needs ordinary walkable ground. Hidden items still need an accessible adjacent tile. The purple marker is only an editor guide; nothing renders on that tile in-game.
+
+![Choose the visible Poké Ball](../../dist/manual-img/native-item-visible-practice-4.85.0.png)
+*PokéBacon Studio 4.85.0 development draft, synthetic practice source. Select the item and quantity; leave the optional dialogue blank.*
+
+_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
+
+![A hidden item is invisible in-game](../../dist/manual-img/native-item-hidden-practice-4.85.0.png)
+*PokéBacon Studio 4.85.0 development draft, synthetic practice source. It uses the same native reward checks without a visible Poké Ball.*
+
+_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
+
+
+### Queue, export and test
+
+4. Tap Place pickup in the ROM editor or Queue pickup in the source editor. The preset creates its own saved collection flag; it is not linked to another item. To change a queued pickup, open the event and choose Edit.
+5. Export an edited GBA copy, or in source choose Review & build → Export source ZIP and reattach the exported source before building. Test the pickup, save, close the emulator, reopen the save and make sure it cannot be claimed twice.
+
+![Reopen the native pickups](../../dist/manual-img/native-item-installed-practice-4.85.0.png)
+*PokéBacon Studio 4.85.0 development draft, synthetic practice source. Red and dashed purple markers distinguish installed visible and hidden events.*
+
+_Capture: Studio v4.85.0 · development draft; actual 412×915 synthetic source practice browser controls_
+
+
+### Optional extra dialogue
+
+For a reviewed source visible Poké Ball, expand Optional extra dialogue. Enter one short box per line either before or after the pickup. The normal found-item and pocket messages are still shown. Post-pickup text only runs if the item was collected. Leave both fields empty to use just the game’s own messages. Extra dialogue for hidden items and compiled native pickups is not supported by this preset.
+
+1. To create a different item, Open Custom Item creator takes you to the existing item workshop. Only an ordinary item already installed in the reviewed source or ROM is selectable; creating a design does not install it automatically.
+
+> Native creation is currently reviewed for the exact Hall-fixed and independent-collection compiled Yellow Heart & Soul builds, and the exact corresponding repaired source profiles. Other builds deliberately refuse instead of guessing. The original Hall build’s unrelated existing collection flags are not repaired by this tool.
+>
+> Ordinary items only, quantities 1–127; key items and TM/HM need their own progression-aware tools. The reviewed source/ROM collection bank has sixteen append-only pickup slots. Editing a reward keeps its original collection flag; it does not make an already-collected item respawn. Keep the matching editable project.
+>
+> The ROM writer and native pickup behaviour were checked on disposable maps, not by altering a player’s existing save. Compiled pickups, reviewed trainers and native Strength boulders can share a map if their positions and sight lines do not overlap. With attached source, export and reattach queued trainer or map changes before queuing native pickups.
+
+## Make a trainer battle from a matching GBA
+<a id="compiled-trainer-workshop"></a>
+
+If I am working from an editable Yellow map JSON, I open the matching original GBA first. Studio checks the actual native trainer table rather than assuming all games store trainers the same way.
+
+**Why it works this way.** The reviewed Hall, hidden-item and underfoot Yellow BPEE builds have two unused native trainer IDs. Other builds need source. This is a normal-mode trainer authored in the existing engine, not a separate NPC plus a disconnected team.
+
+1. Open the matching original GBA with your editable map project. In Events & triggers, choose Trainer battle · matching GBA (also available in NPC Workshop).
+2. Tap an empty, ordinary walkable tile. Choose Hiker, Gambler (native Gamer) or Super Nerd, name the trainer, choose the facing direction and a sight range of 0–3. Pink tiles show the trainer’s sight; zero means you need to speak to them.
+3. Add one to six Pokémon. Search by species and choose the level. Expand the details to set its ability, nature, held item and supported native level-up moves. Leaving moves blank uses the game’s native default.
+4. Write the introduction, defeat line and dialogue they say afterwards. Expand Battle behaviour & rewards for simple AI and optional trainer bag items. Prize money and loss behaviour use the native class and battle script.
+5. Save the trainer. Reopen it from the Events list or the map, or use Undo. Save a full editable project JSON: the trainer ID stays reserved even if the event is removed, so old saves cannot defeat a new trainer by accident.
+6. Export a separate GBA from that same original, and test by walking through the sightline. Win, talk again, save and reload. Do not use the newly patched GBA as the original for further edits.
+
+> Source is necessary for more than two new compiled trainers, arbitrary AI, custom art, native rematches, changing the prize or loss policy, existing NPC conversion and unsupported binary layouts.
+>
+> This chapter documents the 4.85.0 trainer development draft; the guide will be revised when the feature is released.
+
+## Make a trainer battle from source
+<a id="source-trainer-workshop"></a>
+
+I start with the map and the character. Rather than make a second NPC record just to add a battle, Studio makes one native trainer record and links it to the map event.
+
+**Why it works this way.** This tool needs the attached, reviewed Heart & Soul-derived Yellow source ZIP and a free native trainer slot. For a compiled Yellow build, use the matching GBA workflow explained above instead. A map JSON alone does not contain the native trainer table. Other builds and existing NPC conversions still require reviewed source.
+
+
+### Choose a trainer and its native position
+
+1. Open Engine & source → Import source ZIP. Attach your reviewed project, then choose Source maps. Select the map and tap the tile where the trainer should stand. Open Add event: Trainer battle. NPC Workshop → Trainer workshop · attached source opens the same tool.
+2. Choose the class and name. Review the native battle front and overworld sheet where present. Choose the facing direction and sight distance (0 means talking only). Pink cells show the straight sightline. Keep the approach free of obstacles, warps and other events.
+3. To convert an existing NPC, select the ordinary NPC in Source maps → Existing events and choose Convert this NPC to trainer. Its original local identity and position stay unchanged. Only reviewed stationary, non-progression NPCs that do nothing or just talk can be converted; incompatible scripts are refused rather than removed.
+
+![Place the trainer and face the right way](../../dist/manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png)
+*Synthetic practice map. Blue is my trainer and pink is the straight direction it can see.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+
+
+### Build the team and dialogue
+
+4. Add one to six Pokémon and set their levels. Expand a member for reviewed held item, moves, ability and nature. If the profile does not offer a setting, leave the native default rather than guess.
+5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. Standard whiteout and the native class-based prize formula apply. Custom AI code, rematch scripts, arbitrary sprite assignment and different loss/prize scripts are not enabled by this preset.
+
+![Build the Pokémon team](../../dist/manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png)
+*Add one to six Pokémon. Expand a Pokémon to see the supported held item, moves, nature and ability controls.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+
+
+### Queue, edit, export and test
+
+6. Tap Queue trainer placement. To make a change, choose Edit this trainer in the queued list. That edits the existing record, not another NPC. Keep your work in source ZIP exports; after reattaching, reviewed authored trainer teams remain editable from the linked event or Trainer teams.
+7. Open Review & build and export the source ZIP. Rebuild with the supported project toolchain. Test walking into the sightline, winning the fight and talking again afterwards. Save and reload independently before using it in your main project.
+
+![Reopen a trainer without adding a duplicate](../../dist/manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png)
+*The queued list lets me edit the same record. This is an actual phone-size test, not a mock-up.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+
+
+> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art.
+>
+> The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
+>
+> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. Full post-reattach event authoring, generic compiled trainer creation, arbitrary prize or loss scripts and custom rematches require further reviewed adapters.
+
+## Place a native Strength boulder
+<a id="native-strength-puzzle"></a>
+
+I place boulders as field objects, not as ground tiles. The existing engine handles the push, collision and Strength requirements.
+
+
+### Place the boulder and test the puzzle
+
+1. Open the original supported ROM, import the map with its events and open HMs & ledges → Boulders & trees.
+2. Tap Place under Strength boulder and tap a walkable elevation-3 floor tile. Leave the ground under it walkable, with a clear tile behind the boulder for pushing.
+3. The activation field is locked to Native campaign requirements on the reviewed Yellow Heart & Soul builds. Tap Place object. Use Undo if you need to change the placement, or edit the object to move it.
+4. To add a one-way ledge separately, open Jump ledges and choose the direction the player may jump. Keep the landing tile clear. Export a separate GBA copy and play the puzzle in the real game.
+
+![Place a native Strength boulder](../../dist/manual-img/strength-native-controls-4.85.0.png)
+*Choose a floor tile. This exact native profile uses the campaign requirements and resets the boulder on re-entry.*
+
+_Capture: Studio v4.85.0 · development draft, actual 412×915 native ROM editor controls only; no game artwork_
+
+
+> Verified on the exact Hall-fixed and independent-collection compiled Yellow Heart & Soul builds. The game uses the native boulder sprite, correct badge, HM04 receipt and learned Strength. A visit-local push resets when leaving and returning.
+>
+> This exact profile cannot author a permanent boulder, bypass requirements or replace existing objects. Unknown ROMs are not assumed compatible. Other supported FireRed-family profiles retain their existing field options.
+>
+> Quick Play check is only a preview. Test real native Strength, each push, reverse ledge refusal, re-entry reset and ordinary save in your emulator.
+
 ## Change an existing hidden item reward
 <a id="native-hidden-rewards"></a>
 
@@ -611,7 +757,7 @@ _Capture: Studio v4.84.0 · pre-release capture for v4.85.0 packed hidden reward
 
 > This is a reviewed compiled-ROM tool, not a universal item format. Unknown mixed ROMs preserve existing reward bytes and disable this editor.
 >
-> New collection flags or changing recurring item rules need reviewed source authoring. Older JSON exports with unchanged raw fields migrate safely. If these raw fields were previously edited, reimport and review them; Studio will not guess.
+> New collection flags use the reviewed native pickup preset on supported source or compiled profiles. Recurring item rules need reviewed source authoring. Older JSON exports with unchanged raw fields migrate safely. If these raw fields were previously edited, reimport and review them; Studio will not guess.
 >
 > The reviewed Yellow late-map catalogue also needs the separate sparse map-reader update to export late maps.
 
