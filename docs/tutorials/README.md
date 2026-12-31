@@ -26,6 +26,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Draw a layered GBA title canvas](#title-workshop-canvas) (5 min)
 - [Arrange title layers, effects and cues](#title-workshop-timeline) (10 min)
 - [Replace a title layer in a compiled ROM](#compiled-title) (10 min)
+- [Check save compatibility before exporting a ROM](#save-compatibility) (5 min)
 - [Prepare an opening movie from PNG frames](#title-workshop-opening) (10 min)
 - [Import a native opening storyboard](#native-opening) (10 min)
 - [Change the native title screen](#native-title) (10 min)
@@ -413,6 +414,22 @@ Edit a static title layer without a source compiler on a reviewed original ROM.
 - Reviewed originals: FireRed US 1.0 and 1.1 (foreground), Emerald US (background), Heart & Soul 2.0.6 (background), and the exact Yellow C27 BPYE/BPEE Flash-fixed builds (background). Other revisions remain locked.
 - The preview is the edited layer, not a composite of the original title. Other native layers and timing remain. In Yellow, logos or text already drawn into the background are replaced with it; the final opening title background is synchronised automatically so the handoff stays seamless. The full title timeline and opening movie remain unsupported for compiled-ROM writes.
 - A layer must fit the original reviewed compressed or raw graphic slots and native tile budget. No silent relocation or ROM expansion. No game assets are bundled.
+
+## Check save compatibility before exporting a ROM
+<a id="save-compatibility"></a>
+
+I want the game to save properly in the emulator people actually use, without changing the save system or sacrificing functionality.
+
+**Why it works this way.** A GBA ROM has an internal four-letter game code. Some emulators use it when choosing save memory. A save-driver marker can give a clue, but it does not prove what memory an emulator will provide.
+
+1. Open your original ROM in Studio. Go to Export → Save playable ROM (.gba). The Save compatibility section shows the game code, header checksum and recognised save-driver markers.
+2. Keep the original header unless a reviewed option applies. If you opened the exact older Yellow C27 BPYE build, choose the reviewed BPEE compatibility option only if you want the canonical Yellow identity. This changes the letter and header checksum, not the game or its 128 KiB Flash save driver.
+3. If you built from source, check the Save compatibility section before Save ROM file. The build keeps its configured source header. For a custom game code, verify the source game's intended save hardware instead of assuming the marker tells the whole story.
+4. Save a separate ROM copy. Back up your existing saves, launch the exported ROM normally in the intended emulator, make an in-game save, close the game and cold Continue. Do not use only an old save state for this test.
+
+- Yellow's exact BPYE C27 build had the same FLASH1M marker as BPEE, but PizzaBoy supplied 64 KiB to BPYE. The user-tested BPEE build keeps 128 KiB and is canonical. Unknown hacks are never silently rewritten to BPEE.
+- A marker is evidence only. Mixed or missing markers cannot confirm save type. A valid header does not guarantee emulator support. If a compatibility option is unavailable, inspect the native source and target emulator before changing identifiers.
+- External link or Mystery Gift compatibility can depend on the game code; the reviewed correction applies only to the exact legacy Yellow C27 ROM. Keep the original ROM and saves.
 
 ## Prepare an opening movie from PNG frames
 <a id="title-workshop-opening"></a>
