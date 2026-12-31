@@ -22,6 +22,16 @@ test('move labels come from exact method, with save-dependent level defaults',()
  const bad=new Map(fx.files);bad.set('src/pokemon.c',new Uint8Array(1));
  assert.equal(l.sourceTrainerLearnMethods(bad,species),null);
 });
+test('later verified family files resolve the same native methods without borrowing another species',()=>{
+ const later='SPECIES_PRACTICEBIRD',a=l.sourceTrainerLearnMethods(fx.files,later);
+ assert.deepEqual(a.labels.get('MOVE_TEST_SPLASH'),['Lv 4 · Modern','TM01']);
+ assert.deepEqual(a.labels.get('MOVE_TUTOR_DEMO'),['Tutor']);
+ assert.deepEqual(a.labels.get('MOVE_EGG_DEMO'),['Egg · Modern']);
+ const changed=new Map(fx.files);changed.set('src/data/pokemon/species_info/gen_4_families.h',new Uint8Array(8));
+ assert.equal(l.sourceTrainerLearnMethods(changed,later),null);
+ assert.ok(l.sourceTrainerLearnMethods(changed,species));
+ assert.equal(l.sourceTrainerLearnMethods(fx.files,'SPECIES_UNKNOWN'),null);
+});
 test('native party plan preserves IV/EV field order, default moves and intentional override',()=>{
  const x={...base,members:[{species,level:7,ivs:[1,2,3,4,5,6],evs:[4,252,0,0,0,252],moves:['MOVE_STRANGE_DEMO'],allowNonstandard:true},{species,level:8,ivs:[0,0,0,0,0,0]}]};
  const q=m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',x);
