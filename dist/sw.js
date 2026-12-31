@@ -155,9 +155,13 @@ CORE.push('./manual-img/native-item-visible-practice-4.85.0.png','./manual-img/n
 CORE.push('./manual-img/startup-update-practice-mobile.png');
 
 CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./source-trainer-placement.js','./source-trainer-placement-ui.js');
+CORE.push('./source-trainer-policy.js','./source-trainer-policy-ui.js','./source-trainer-class.js','./source-trainer-learn-methods.js','./source-trainer-party-ui.js');
+CORE.push('./manual-img/trainer-move-methods-4.85.0-draft.png');
 
 CORE.push('./manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png');
 
 CORE.push('./rom-native-trainer-profile.js','./rom-native-trainer-placement.js','./rom-native-trainer-ui.js');
 
 CORE.push('./manual-img/strength-native-controls-4.85.0.png');
+
+CORE.push('./manual-img/trainer-battle-artwork-front-4.85.0.png','./manual-img/trainer-battle-artwork-back-4.85.0.png','./source-trainer-artwork.js','./source-trainer-artwork-ui.js','./manual-img/native-rematch-config-4.85.0.png','./manual-img/native-rematch-reattached-4.85.0.png','./source-rematch-catalog.js','./source-rematch-runtime.js','./source-native-rematches.js','./source-native-rematch-ui.js');

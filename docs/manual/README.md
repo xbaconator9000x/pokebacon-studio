@@ -25,6 +25,8 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Place a visible or hidden item](#native-item-pickups)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
+  - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
+  - [Import your trainer’s battle artwork](#trainer-battle-artwork)
   - [Place a native Strength boulder](#native-strength-puzzle)
   - [Change an existing hidden item reward](#native-hidden-rewards)
   - [Draw a character’s dialogue mugshots](#dialogue-mugshots)
@@ -673,7 +675,7 @@ I start with the map and the character. Rather than make a second NPC record jus
 ### Choose a trainer and its native position
 
 1. Open Engine & source → Import source ZIP. Attach your reviewed project, then choose Source maps. Select the map and tap the tile where the trainer should stand. Open Add event: Trainer battle. NPC Workshop → Trainer workshop · attached source opens the same tool.
-2. Choose the class and name. Review the native battle front and overworld sheet where present. Choose the facing direction and sight distance (0 means talking only). Pink cells show the straight sightline. Keep the approach free of obstacles, warps and other events.
+2. Name the trainer and choose an artwork and music template. Pick the existing game class or create a new class with a name and payout factor. The class can be reused after I reattach the exported source. Review the native battle front and overworld sheet where present. Choose the facing direction and sight distance (0 means talking only). Pink cells show the straight sightline. Keep the approach free of obstacles, warps and other events.
 3. To convert an existing NPC, select the ordinary NPC in Source maps → Existing events and choose Convert this NPC to trainer. Its original local identity and position stay unchanged. Only reviewed stationary, non-progression NPCs that do nothing or just talk can be converted; incompatible scripts are refused rather than removed.
 
 ![Place the trainer and face the right way](../../dist/manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png)
@@ -684,13 +686,13 @@ _Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 9
 
 ### Build the team and dialogue
 
-4. Add one to six Pokémon and set their levels. Expand a member for reviewed held item, moves, ability and nature. If the profile does not offer a setting, leave the native default rather than guess.
-5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. Standard whiteout and the native class-based prize formula apply. Custom AI code, rematch scripts, arbitrary sprite assignment and different loss/prize scripts are not enabled by this preset.
+4. Add one to six Pokémon and set their levels. Expand a member to set held item, IVs, EVs, ability or nature. I leave Moveset on Level-up to let the game use that Pokémon’s level and save rules. For a hand-built party, I switch to Custom moves and check the verified method on the right. I can allow non-standard moves deliberately if the battle calls for one.
+5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. The normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. With a full bag, make room and talk to the trainer to claim it. Read the AI flag descriptions before using advanced switching.
 
-![Build the Pokémon team](../../dist/manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png)
-*Add one to six Pokémon. Expand a Pokémon to see the supported held item, moves, nature and ability controls.*
+![Read a move’s learning method](../../dist/manual-img/trainer-move-methods-4.85.0-draft.png)
+*The move is on the left. Its verified level, machine, tutor or egg method appears on the right.*
 
-_Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
+_Capture: Studio v4.85.0 · unreleased advanced trainer draft · actual 412 × 915 synthetic source exercise_
 
 
 ### Queue, edit, export and test
@@ -708,7 +710,75 @@ _Capture: Studio v4.85.0 · unreleased Trainer Workshop draft · actual 412 × 9
 >
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
-> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. Full post-reattach event authoring, generic compiled trainer creation, arbitrary prize or loss scripts and custom rematches require further reviewed adapters.
+> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. A compiled ROM does not gain class creation, custom loss rules or per-stat authoring just by opening it in the app. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
+
+## Give an existing trainer a Vs Seeker rematch
+<a id="native-rematches"></a>
+
+I can give a trainer a stronger rematch team without changing their first battle. In this example I use Yasu on Route 11.
+
+**Why it works this way.** Each rematch is a separate native trainer record, with its own team and badge requirement. This keeps the original battle and the later Match Call system separate.
+
+
+### Choose and queue a rematch
+
+1. Attach the reviewed Yellow Heart & Soul source ZIP in Engine & source. Open Tools → Native rematches. You can also start from the linked trainer in Source maps. A compiled ROM or map JSON does not have the source needed for this tool.
+2. Find the trainer by name or route. Check the map and coordinates so you know you are editing the right person. Choose the number of available stages and the Kanto badge requirement for each. Later stages cannot ask for fewer badges than earlier ones.
+3. Tap Queue rematches. To adjust the team, tap Edit this stage’s team on that stage. Set the team for that rematch, then tap Queue trainer team. An empty moveset uses the game’s normal level-up moves. The original trainer stays as they were.
+
+![Choose the trainer and badge requirements](../../dist/manual-img/native-rematch-config-4.85.0.png)
+*I set the first stage at three badges and the next at eight. The row shows the native first fight separately.*
+
+_Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915 source controls_
+
+
+### Export, check, then playtest
+
+4. Open Review & build and export a source ZIP. Reattach a copy to check the selected stages, badges and team persisted, then rebuild the game.
+5. Play the original fight, walk 100 steps with a Vs Seeker in your bag, and use it near the trainer. Talk to them after they respond to start the rematch. Save, reload and test again. The previous fight must be won before the next stage becomes available. The last eligible stage can repeat after a recharge.
+
+![Reattach the source ZIP and check the installed stage](../../dist/manual-img/native-rematch-reattached-4.85.0.png)
+*After reattaching, the edited Lv 23 lead is still there. The first battle remains Lv 17.*
+
+_Capture: Studio v4.85.0 · unreleased native rematch draft · actual 412 × 915 source controls_
+
+
+> Only trainers with reviewed, distinct source rematch records appear. Studio does not invent a replacement when a trainer has no reviewed rematch.
+>
+> The controlled Route 11 test used a disposable source copy. The first battle stayed Lv 17 and the edited rematch lead became Lv 23. No live game or save was replaced.
+
+## Import your trainer’s battle artwork
+<a id="trainer-battle-artwork"></a>
+
+A trainer’s battle picture is separate from how they look on the map. I use this tool when I want one trainer to have their own picture without changing everyone in their class.
+
+
+### Import and check the front picture
+
+1. For an opponent, first queue the trainer in Trainer Workshop. Then open Engine & source → Tools → Trainer battle artwork. Studio binds the picture to that queued trainer. I can also pick an already installed trainer.
+2. Select the trainer for an opponent front picture, or a reviewed battle partner for a back picture. The back is used when the character fights on your side, not when you face them as an opponent.
+3. Choose a transparent PNG. Use one 64 × 64 front frame, or four 64 × 64 back frames in a 256 × 64 row or 64 × 256 column. Use up to 15 opaque colours plus transparency; if shades merge into the same colour on GBA, merge them deliberately in the palette editor first.
+
+![Preview a private opponent front](../../dist/manual-img/trainer-battle-artwork-front-4.85.0.png)
+*This test pattern is a single 64 × 64 transparent frame. It is assigned to one opponent only.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
+
+
+### Queue, export and test
+
+4. Check the preview and tap Queue trainer artwork. I can undo this, or remove the queued change to keep the existing picture. Shared class art and the overworld sprite stay untouched.
+5. Export the source ZIP from Review & build and rebuild. Reattach the ZIP to check the picture survived. Test the actual battle introduction, or the partner animation in a paired battle.
+
+![Check all four partner frames after reattachment](../../dist/manual-img/trainer-battle-artwork-back-4.85.0.png)
+*I can see that all four frames and their order have been retained after exporting and reattaching.*
+
+_Capture: Studio v4.85.0 · unreleased Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
+
+
+> This source-only tool uses reviewed authored opponents and existing supported ally records. It does not create a new partner, add an NPC overworld sprite or patch a compiled ROM.
+>
+> The example is a simple disposable test pattern so I can spot the exact native palette and frame. The real artwork is whatever you import into your project.
 
 ## Place a native Strength boulder
 <a id="native-strength-puzzle"></a>
