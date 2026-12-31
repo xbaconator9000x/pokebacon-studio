@@ -14,6 +14,20 @@ export function imageFromRGBA(rgba,w,h){
  return {width:w,height:h,palette,pixels:pixels.join('')};
 }
 export function rgbaFromImage(a){const out=new Uint8ClampedArray(a.width*a.height*4);for(let i=0;i<a.width*a.height;i++){const ix=parseInt(a.pixels.slice(i*2,i*2+2),16),c=a.palette[ix];if(!ix)continue;out.set([Math.round((c&31)*255/31),Math.round((c>>5&31)*255/31),Math.round((c>>10&31)*255/31),255],i*4);}return out;}
+// A logo bake uses the native canvas and one selected static text layer. The
+// input image remains untouched until the separately reviewed result is applied.
+export function bakeTitleLogoRGBA(base,rect,mask,colour){
+ const length=TITLE_WIDTH*TITLE_HEIGHT*4;
+ if(!(base instanceof Uint8Array||base instanceof Uint8ClampedArray)||base.length!==length||!(mask instanceof Uint8Array||mask instanceof Uint8ClampedArray)||mask.length!==length)throw Error('Use two native 240 × 160 canvases.');
+ if(!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isInteger)||!/^#[0-9a-f]{6}$/i.test(colour))throw Error('Invalid logo erase area or text colour.');
+ const [x,y,w,h]=rect;if(x<0||y<0||w<0||h<0||x+w>TITLE_WIDTH||y+h>TITLE_HEIGHT||(w===0)!==(h===0))throw Error('Keep the optional erase area inside the title canvas, or set both dimensions to zero.');
+ const out=new Uint8ClampedArray(base);for(let i=3;i<out.length;i+=4)if(out[i]!==0&&out[i]!==255)throw Error('Use binary transparency in the source logo.');
+ if(w)for(let py=y;py<y+h;py++)out.fill(0,(py*TITLE_WIDTH+x)*4,(py*TITLE_WIDTH+x+w)*4);
+ const rgb=[1,3,5].map(i=>parseInt(colour.slice(i,i+2),16));let pixels=0;
+ for(let i=0;i<mask.length;i+=4)if(mask[i+3]>=128){out.set([...rgb,255],i);pixels++;}
+ if(!pixels)throw Error('Text has no visible pixels inside the canvas.');
+ return out;
+}
 function validateImage(a){if(!a||!fit(a.width,1,240)||!fit(a.height,1,160)||!Array.isArray(a.palette)||!fit(a.palette.length,1,256)||a.palette.some(c=>!fit(c,0,32767))||a.palette[0]!==0||typeof a.pixels!=='string'||a.pixels.length!==a.width*a.height*2||!hex.test(a.pixels))throw Error('Invalid indexed artwork.');for(let i=0;i<a.pixels.length;i+=2)if(parseInt(a.pixels.slice(i,i+2),16)>=a.palette.length)throw Error('Image references a missing colour.');}
 export function validateTitleDesign(d){
  if(d===undefined)return;

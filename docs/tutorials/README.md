@@ -410,14 +410,16 @@ Edit a static title layer without a source compiler on a reviewed original ROM.
 
 1. Open your own supported original ROM, then Workspaces → Title Workshop. Scroll to Compiled ROM and check the recognised build. FireRed US 1.0 and 1.1 support all three roles.
 2. For the visible game name, choose logo under Original native artwork and Import original layer. Export selected layer PNG if you want to keep the existing logo and change the words in a drawing tool. Import the edited PNG into a logo layer (240 × 160). This is not the internal GBA header name.
-3. For Charizard, import or draw a single transparent foreground PNG. For the native FireRed background, use the background role with its existing shared palette and simple repeated art. Import the original background as a colour reference.
-4. Select the layer, keep it static and visible for the whole timeline, then Review selected static native layer. Check the converted preview; Queue reviewed ROM layer. Repeat for each role you intend to change.
-5. Export → Save playable ROM (.gba) → Compile & review, then save a new ROM or BPS. Test the complete native title and START in an emulator. Keep your original ROM.
+3. To change only the words in Studio, add an empty text layer, enter the new words and colour, set the same X/Y and end X/Y (or tap the canvas), and Apply layer. Select the logo again, open Change visible logo text in Studio, choose that text layer, drag a tight erase rectangle over old wording, Review baked logo, and Apply baked logo to design. This is an undoable design change; you still need to review and queue the native layer.
+4. For Charizard, import or draw a single transparent foreground PNG. For the native FireRed background, use the background role with its existing shared palette and simple repeated art. Import the original background as a colour reference.
+5. Select the layer, keep it static and visible for the whole timeline, then Review selected static native layer. Check the converted preview; Queue reviewed ROM layer. Repeat for each role you intend to change.
+6. Export → Save playable ROM (.gba) → Compile & review, then save a new ROM or BPS. Test the complete native title and START in an emulator. Keep your original ROM.
 
 - FireRed logo: 207 visible BGR555 colours plus transparency, 256 tiles including blank, fixed LZ slots. Foreground: 15 visible colours plus transparency; 135 tiles including blank. Background: four tiles including blank, original palette shared with other graphics. It cannot replace native animated flames, Press Start, copyright or title timing.
 - Emerald US and Heart & Soul 2.0.6 support the static background only. The exact Yellow C27 Flash-fixed BPYE/BPEE and reviewed BPEE cave revision background uses up to 254 non-white colours plus white, 161 tiles and synchronises its final opening frames. Original layer import is currently reviewed for FireRed only.
 - When data does not fit the original compressed or raw slots, simplify the artwork. Unknown builds are locked. No silent relocation or ROM expansion. No bundled game art.
 - Illustrated, printable walkthrough: title-workshop-guide.html (in the Studio website files).
+- The in-app static logo bake is reviewed only for FireRed US 1.0/1.1. It uses the existing 10px title text font, opaque GBA pixels and a transparent erase area. The native 207 visible colour, 256 tile and compressed-space limits still apply.
 
 ## Check save compatibility before exporting a ROM
 <a id="save-compatibility"></a>
