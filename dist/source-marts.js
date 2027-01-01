@@ -1,5 +1,5 @@
 const enc=new TextEncoder(), dec=new TextDecoder();
-const scriptPath=/^data\/(?:maps\/[\w]+\/scripts|scripts\/[\w/-]+)\.inc$/;
+const scriptPath=/^data\/(?:(?:pikayellow\/)?maps\/[\w]+\/scripts|scripts\/[\w/-]+)\.inc$/;
 const dynamicPath='src/shop.c';
 const dynamicLabel=/^sShopInventory_(?:ZeroBadges|OneBadge|TwoBadges|ThreeBadges|FourBadges|FiveBadges|SixBadges|SevenBadges|EightBadges)(?:_PC)?$/;
 const dynamicArg=/^(?:0|0x0+)$/;
@@ -7,6 +7,43 @@ const symbol=/^[A-Za-z_]\w*$/, item=/^ITEM_[A-Z0-9_]+$/;
 const fail=m=>{throw Error(m);}, same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const utf=(files,p)=>dec.decode(files.get(p)||new Uint8Array());
 export function martItemName(id){return id.replace(/^ITEM_/,'').toLowerCase().replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase()).replace(/\b(Tm|Hm)(?=\d)/g,m=>m.toUpperCase()).replace(/^Poke Ball$/,'Poké Ball');}
+function nativeShopScripts(files){
+ const root='data/event_scripts.s', main=utf(files,root);
+ if(!main.includes('data/pikayellow/maps/'))return null;
+ const makefile=utf(files,'Makefile');
+ if(!files.has('include/constants/pikayellow_campaign.h')||!makefile.includes('BUILD_NAME := pikayellow'))return new Set();
+ const result=new Set(),visited=new Set(),values={IS_PIKAYELLOW:true,PIKAYELLOW:true,IS_HNS:true,IS_FRLG:false};
+ function condition(expr){
+  expr=expr.trim();if(expr==='1')return true;if(expr==='0')return false;
+  const m=expr.match(/^(!)?([A-Z0-9_]+)$/);
+  return m&&Object.hasOwn(values,m[2])?(m[1]?!values[m[2]]:values[m[2]]):null;
+ }
+ function scan(path){
+  if(visited.has(path)||!files.has(path))return;
+  visited.add(path);if(scriptPath.test(path))result.add(path);
+  const stack=[];let active=true;
+  for(const l of utf(files,path).split(/\r?\n/)){
+   const directive=l.trim().match(/^[.#]\s*(if|ifdef|ifndef|elseif|elif|else|endif)\b(?:\s+([^@]*?))?\s*$/);
+   if(directive){
+    const [,kind,expr='']=directive;
+    if(kind==='endif'){if(stack.length)active=stack.pop().parent;}
+    else if(kind==='else'||kind==='elseif'||kind==='elif'){
+     const top=stack.at(-1);if(!top)continue;
+     const value=kind==='else'?true:condition(expr);
+     active=top.parent&&top.seen===false&&value===true;
+     if(top.seen===false)top.seen=value;
+    }else{
+     const val=condition((kind==='ifndef'?'!':'')+expr);
+     stack.push({parent:active,seen:val});active=active&&val===true;
+    }
+    continue;
+   }
+   const child=active&&l.match(/^\s*\.include\s+"(data\/[A-Za-z0-9_./-]+)"\s*$/);
+   if(child&&!child[1].includes('..'))scan(child[1]);
+  }
+ }
+ scan(root);return result;
+}
 export function inspectSourceMarts(files){
  const items=new Map(), existingOnly=new Set(), meta=new Map(), header=utf(files,'include/constants/items.h');
  for(const m of header.matchAll(/^\s*#define[ \t]+(ITEM_[A-Z0-9_]+)[ \t]+(0x[\da-fA-F]+|\d+)\b([^\r\n]*)/gm)){
@@ -45,14 +82,14 @@ export function inspectSourceMarts(files){
   meta.set(m[1],{name,icon});
  }
  if(!items.size)return {items,existingOnly,meta,shops:[],tables:new Map(),refs:new Map()};
- const shops=[],tables=new Map(),refs=new Map();
+ const shops=[],tables=new Map(),refs=new Map(),included=nativeShopScripts(files),roots=new Map(),actors=[];
  for(const [path,bytes] of files){
-  if(!scriptPath.test(path))continue;
-  const src=dec.decode(bytes), map=path.match(/^data\/maps\/(\w+)\//)?.[1];
+  if(!scriptPath.test(path)||(included&&!included.has(path)))continue;
+  const src=dec.decode(bytes), map=path.match(/^data\/(?:pikayellow\/)?maps\/(\w+)\//)?.[1];
   let label='', offset=0, ordinal=0, active=null;
-  const roots=new Map(),actors=[],calls=[];
+  const calls=[];
   if(map){
-   try{for(const [i,o] of (JSON.parse(utf(files,'data/maps/'+map+'/map.json')).object_events||[]).entries())if(symbol.test(o.script||''))actors.push({script:o.script,number:i+1,x:o.x,y:o.y,graphics:o.graphics_id});}catch{}
+   try{for(const [i,o] of (JSON.parse(utf(files,'data/maps/'+map+'/map.json')).object_events||[]).entries())if(symbol.test(o.script||''))actors.push({map,script:o.script,number:i+1,x:o.x,y:o.y,graphics:o.graphics_id});}catch{}
   }
   for(const line of src.match(/[^\n]*\n|[^\n]+$/g)||[]){
    const s=line.replace(/(?:@|\/\/|;).*/,'').trim();
@@ -79,16 +116,20 @@ export function inspectSourceMarts(files){
    if(goto&&roots.has(label))roots.get(label).add(goto[1]);
    offset+=line.length;
   }
-  for(const a of actors){
-   const reached=new Set(),queue=[a.script];
-   while(queue.length){const l=queue.pop();if(reached.has(l))continue;reached.add(l);queue.push(...(roots.get(l)||[]));}
-   for(const c of calls)if(reached.has(c.label))c.actors.push(a);
-  }
   shops.push(...calls);
+ }
+ const byLabel=new Map();
+ for(const c of shops){if(!byLabel.has(c.label))byLabel.set(c.label,[]);byLabel.get(c.label).push(c);}
+ for(const a of actors){
+  const reached=new Set(),queue=[a.script];
+  while(queue.length){const l=queue.pop();if(reached.has(l))continue;reached.add(l);
+   for(const c of byLabel.get(l)||[])c.actors.push(a);
+   queue.push(...(roots.get(l)||[]));
+  }
  }
  const csrc=utf(files,dynamicPath);
  const nativeDynamic=/sMartInfo\.itemList\s*=\s*sShopInventories\[badgeCount\];/.test(csrc)&&/sMartInfo\.itemList\s*=\s*sShopInventories_PC\[badgeCount\];/.test(csrc)&&/if\s*\(items\s*==\s*NULL\)/.test(csrc);
- if(nativeDynamic){
+ if(nativeDynamic&&included?.size!==0){
   const dynamicCalls=shops.filter(x=>dynamicArg.test(x.arg)), known=dynamicCalls.length;
   for(const m of csrc.matchAll(/^static const u16 (sShopInventory_\w+)\[\]\s*=\s*\{[^\S\n]*\n([\s\S]*?)^};/gm)){
    if(!dynamicLabel.test(m[1])||!new RegExp('^ +'+m[1]+',?$', 'm').test(csrc))continue;

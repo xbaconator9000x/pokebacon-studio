@@ -55,3 +55,19 @@ test('fails closed for unknown item, stale input, duplicate shared edits, bad pa
  assert.throws(()=>validateSourceMartEdits({sourceMartEdits:[{...edit(c,['ITEM_POTION'],'shared'),key:'../bad#Label#0'}]}),/Invalid/);
  f.delete('src/shop.c');assert.equal(call(f,'Alternate').stock,null);
 });
+
+test('Yellow uses the active conditional include and leaves the byte-identical FRLG fallback alone',()=>{
+ const f=fixtures(), overlay='data/pikayellow/maps/Cerulean_Mart/scripts.inc';
+ const e=new TextEncoder();
+ f.set('Makefile',e.encode('    BUILD_NAME := pikayellow\n'));
+ f.set('include/constants/pikayellow_campaign.h',new Uint8Array());
+ f.set('data/event_scripts.s',e.encode('.if IS_PIKAYELLOW\n .include "'+overlay+'"\n.elseif IS_FRLG\n .include "'+hall+'"\n.endif\n'));
+ f.set(overlay,e.encode(text(f,hall).replace('ITEM_POTION','ITEM_MAX_POTION')));
+ const c=call(f,'First');
+ assert.equal(c.path,overlay);
+ assert.equal(c.actors[0].script,'First');
+ assert.equal(c.stock[0],'ITEM_MAX_POTION');
+ const out=apply(f,edit(c,['ITEM_SUPER_POTION'],'isolated'));
+ assert.deepEqual(call(out,'First').stock,['ITEM_SUPER_POTION']);
+ assert.deepEqual(out.get(hall),f.get(hall));
+});
