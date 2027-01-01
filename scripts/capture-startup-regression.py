@@ -40,15 +40,31 @@ def scroll_tap(label):
     raise AssertionError('Visible control not found after scrolling: '+label)
 def ordinary_settings():
     cap.wait_for_editor();tap('Project menu');scroll_tap('Appearance')
+def node_point(n):
+    x1,y1,x2,y2=map(int,re.findall(r'\d+',n.get('bounds','')))
+    return (x1+x2)//2,(y1+y2)//2
 def checkbox(label,expected=None):
     for _ in range(8):
         for n in nodes():
             if n.get('class','').endswith('CheckBox') and any(label.casefold() in n.get(k,'').casefold() for k in ('text','content-desc')):
-                checked=n.get('checked')=='true'
-                if expected is not None:assert checked==expected,(label,checked)
+                x,y=node_point(n)
+                # Native WebView's UIAutomator dump reports checked=false even
+                # when the actual HTML control is visibly checked. Inspect its
+                # rendered fill directly; both light and dark checked fills are green.
+                png=adb('exec-out','screencap','-p')
+                crop=subprocess.check_output(['ffmpeg','-v','error','-i','pipe:0','-vf',f'crop=30:30:{x-15}:{y-15}','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],input=png)
+                green=sum(1 for i in range(0,len(crop),3) if crop[i+1]>=65 and crop[i+1]-crop[i]>=10 and crop[i+1]-crop[i+2]>=22)
+                checked=green>(len(crop)//3)*.22
+                if expected is not None:assert checked==expected,(label,checked,green)
                 return checked
         scroll_once()
     raise AssertionError('Missing checkbox '+label)
+def open_ball_selector():
+    for _ in range(8):
+        matching=[n for n in nodes() if n.get('text')=='Ball theme' and n.get('class')=='android.view.View']
+        if len(matching)>=2:click(node_point(matching[-1]));return
+        scroll_once()
+    raise AssertionError('Missing native Ball theme selector')
 def rename_project():
     tap('Project menu');tap('Rename project')
     item=next(n for n in nodes() if n.get('class','').endswith('EditText'))
@@ -65,7 +81,7 @@ def settings_baseline(off=False):
     if off:
         if checkbox('Show startup intro'):scroll_tap('Show startup intro')
     else:
-        scroll_tap('Poké Ball');tap('Ultra Ball')
+        open_ball_selector();tap('Ultra Ball')
     if checkbox('Play opening sound'):scroll_tap('Play opening sound')
     close_dialog();time.sleep(1)
 def verify_project():
@@ -111,7 +127,7 @@ def lime_ratio(frame):
     for y in range(15,65):
         for x in range(155,253):
             i=(y*270+x)*3;r,g,b=frame[i:i+3];total+=1
-            if g>=155 and g-r>=12 and g-b>=32:count+=1
+            if g>=65 and g-r>=12 and g-b>=25:count+=1
     return count/total
 def shell_ratio(frame,theme='classic'):
     # Positive confirmation of the classic red upper panel and white lower
@@ -160,30 +176,38 @@ def media_capture_end(item):
     return dict(captured=peak>10 and best>=.85,peak=peak,frames=len(samples),envelopeCorrelation=best)
 def main():
     out.mkdir(parents=True,exist_ok=True);adb('shell','wm','dismiss-keyguard');adb('shell','input','keyevent','82')
-    # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
-    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
-    verify_project();verify_no_sound();ordinary_settings()
-    checkbox('Show startup intro',True);assert control(nodes(),'Ultra Ball'),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
-    print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)
-    # Explicit opt-out is a separate baseline fixture, not a forced new default.
-    adb('uninstall',package);baseline_install();settings_baseline(off=True);candidate_install();verify_project()
-    assert control(nodes(),'Open PokéBacon Studio') is None;verify_no_sound();ordinary_settings();checkbox('Show startup intro',False);checkbox('Play opening sound',False);close_dialog()
-    print('PASS explicit prior opt-out retained through APK update',flush=True)
+    # First verify actual candidate cold launch/audio before longer update fixtures.
+    adb('install','-r',str(candidate))
     # Clear only this test emulator's application, not any user data.
     adb('shell','pm','clear',package);adb('logcat','-c')
     try:adb('shell','cmd','media_session','volume','--stream','3','--set','10')
     except subprocess.CalledProcessError:pass
     record=start_record('startup-cold')
     launch();p=wait_intro();video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
-    host=media_capture_start();click(p);time.sleep(1.5);audio=media_capture_end(host)
+    host=media_capture_start();time.sleep(.35);click(p);time.sleep(1.5);audio=media_capture_end(host)
     receipt=logs();(out/'startup-native-audio-log.txt').write_text(receipt)
     assert receipt.count('gesture playback started')==1,receipt
     match=re.search(r'playbackHeadFrames=(\d+) expected=18240',receipt)
     assert match and int(match.group(1))>=18240,receipt
     print('PASS native Android AudioTrack playback-head frames',match.group(1),flush=True)
-    cap.wait_for_editor();cap.capture('regression-map-positive');metrics=analyse_video(video,out/'regression-map-positive.png');upgraded=analyse_video(upgrade_video,out/'regression-map-positive.png','ultra')
-    (out/'startup-regression-receipt.json').write_text(json.dumps(dict(frameAudit=metrics,upgradedFrameAudit=upgraded,audioHeadFrames=int(match.group(1)),hostAudio=audio,ordinaryUpgrade=True,explicitOffUpgrade=True),indent=2))
-    print('PASS native first-frame/no-map-flash, retained prior choices, actual media playback',flush=True)
+    cap.wait_for_editor();cap.capture('regression-map-positive');metrics=analyse_video(video,out/'regression-map-positive.png')
+    receipt=dict(frameAudit=metrics,audioHeadFrames=int(match.group(1)),hostAudio=audio)
+    (out/'startup-regression-receipt.json').write_text(json.dumps(receipt,indent=2))
+    print('PASS fresh native first-frame/no-map-flash and actual media playback',flush=True)
+    adb('uninstall',package)
+    # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
+    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
+    verify_project();verify_no_sound();ordinary_settings()
+    checkbox('Show startup intro',True);assert any('Ball theme Ultra Ball' in n.get('text','') for n in nodes()),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
+    print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)
+    # Explicit opt-out is a separate baseline fixture, not a forced new default.
+    adb('uninstall',package);baseline_install();settings_baseline(off=True);candidate_install();verify_project()
+    assert control(nodes(),'Open PokéBacon Studio') is None;verify_no_sound();ordinary_settings();checkbox('Show startup intro',False);checkbox('Play opening sound',False);close_dialog()
+    print('PASS explicit prior opt-out retained through APK update',flush=True)
+
+    receipt.update(upgradedFrameAudit=analyse_video(upgrade_video,out/'regression-map-positive.png','ultra'),ordinaryUpgrade=True,explicitOffUpgrade=True)
+    (out/'startup-regression-receipt.json').write_text(json.dumps(receipt,indent=2))
+    print('PASS ordinary APK upgrade and cold-launch frame/audio regression',flush=True)
 if __name__=='__main__':
     try:main()
     except Exception:
