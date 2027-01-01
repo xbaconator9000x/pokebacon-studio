@@ -1,0 +1,74 @@
+#studioStartupIntro {
+  width:min(92vw,420px); max-width:420px; margin:auto; padding:0;
+  border:2px solid #db708a; border-radius:24px; color:#fff3f6;
+  background:#1b1523; box-shadow:0 18px 66px #100c19af;
+  --intro-top:#ef4965; --intro-shine:#ffadb7; --intro-accent:#ff89a6;
+  --intro-card:#261a2b; --intro-line:#4a263c;
+}
+#studioStartupIntro[data-style=emerald] {
+  border-color:#65d3ab; --intro-top:#279b76; --intro-shine:#a1f3d1;
+  --intro-accent:#9aefd0; --intro-card:#152f31; --intro-line:#264b48;
+}
+#studioStartupIntro[data-style=dusk] {
+  border-color:#a68ce2; --intro-top:#7b56ca; --intro-shine:#cbb1ff;
+  --intro-accent:#dac6ff; --intro-card:#231b37; --intro-line:#3a2957;
+}
+#studioStartupIntro::backdrop {background:#11111bed;}
+.studio-intro-card {
+  display:grid; justify-items:center; gap:10px; padding:24px 16px 16px;
+  overflow:auto; max-height:calc(100dvh - 28px);
+  background:repeating-linear-gradient(0deg,transparent 0 13px,var(--intro-line) 13px 14px),var(--intro-card);
+}
+.studio-intro-header {
+  display:grid; justify-items:center; gap:4px; font:900 clamp(20px,6vw,27px)/1 system-ui;
+  letter-spacing:.15em; color:var(--intro-accent); text-shadow:2px 3px #10131c;
+}
+.studio-intro-header span+span {font-size:11px;letter-spacing:.45em;color:#f1eef6;}
+#studioStartupIntro .studio-intro-open {
+  display:grid; justify-items:center; gap:1px; min-height:44px; padding:3px 20px 10px;
+  background:#100f19bc; border:1px solid var(--intro-line); border-radius:17px;
+  color:#fff; font-weight:800; cursor:pointer;
+}
+.studio-intro-open svg {width:clamp(82px,29vw,128px);height:auto;overflow:visible;}
+#studioStartupIntro .studio-intro-skip {min-height:44px;padding:8px 18px;color:#fff;background:#191523;border:1px solid var(--intro-line);border-radius:14px;}
+#studioStartupIntro button:focus-visible {outline:3px solid var(--intro-accent);outline-offset:3px;}
+.studio-intro-open .intro-top {fill:var(--intro-top);}
+.studio-intro-open .intro-glint {fill:var(--intro-shine);}
+.studio-intro-open .intro-spark {fill:var(--intro-accent);}
+.studio-intro-open .intro-shadow {fill:#12121d;}
+.studio-intro-open .intro-lower {fill:#fbebef;}
+.studio-intro-open .intro-lower-shadow {fill:#c9b8cb;}
+.studio-intro-open .intro-band,.studio-intro-open .intro-catch {fill:#242238;}
+.studio-intro-open .intro-button {fill:#fff6fa;}
+.studio-intro-open .intro-outline {fill:none;stroke:#242238;stroke-width:2;}
+.studio-intro-open .intro-lid {transition:transform 180ms ease-out;}
+.intro-opening .intro-lid {transform:translateY(-10px);}
+.studio-intro-settings {margin-block-start:20px;padding-block-start:10px;border-block-start:1px solid var(--line);}
+.studio-intro-settings .studio-intro-sound {display:flex;align-items:center;gap:9px;margin-block:10px;}
+@media (max-height:430px) {
+  .studio-intro-card {gap:4px;padding-block:12px 7px;}
+  .studio-intro-open svg {width:74px;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .studio-intro-open .intro-lid {transition:none;}
+  .intro-opening .intro-lid {transform:none;}
+}
+/* Isolate the illustration from Studio's generic toolbar icon stroke. */
+#studioStartupIntro svg :is(path,ellipse):not(.intro-outline) {stroke:none;}
+#studioStartupIntro[data-style=emerald] .studio-intro-card {
+  background:repeating-linear-gradient(90deg,transparent 0 13px,var(--intro-line) 13px 14px),
+             repeating-linear-gradient(0deg,transparent 0 13px,var(--intro-line) 13px 14px),var(--intro-card);
+}
+#studioStartupIntro[data-style=dusk] .studio-intro-card {
+  background:radial-gradient(circle,var(--intro-line) 1px,transparent 2px) 0 0/16px 16px,
+             linear-gradient(155deg,#2d2144,var(--intro-card) 74%);
+}
+.studio-intro-guide {margin:0;background:#1b1523;color:#fff3f6;font:16px/1.55 system-ui,sans-serif;}
+.studio-intro-guide main {max-width:720px;margin:auto;padding:20px;}
+.studio-intro-guide h1 {line-height:1.1;}
+.studio-intro-guide li+li {margin-block-start:8px;}
+.studio-intro-guide a {color:#ffadc7;}
+.studio-intro-guide section {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;}
+.studio-intro-guide figure {margin:0;}
+.studio-intro-guide img {display:block;width:100%;height:auto;border-radius:14px;}
+.studio-intro-guide figcaption {padding:4px 0 10px;color:#e8cddb;font-size:.85rem;}

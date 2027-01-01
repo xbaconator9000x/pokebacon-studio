@@ -83,3 +83,11 @@ Battle AI/effect/animation scripting, arbitrary fonts/native menu code, comprehe
 ## No automatic completion
 
 “Implemented” requires a code path; “tested” names exact fixtures/stages; “integrated” requires inclusion in the canonical source; “released” requires the delivered build identity and user-facing acceptance. Update each independently. Existing green CI is evidence for that commit, not all future branches or game engines.
+
+### Reusable asset-set ZIPs and Workshop template copies (draft)
+
+The shared library can export selected templates and all referenced lossless PNG files with an explicit manifest. Import reuses project/library validation; arbitrary image-only archives are not treated as trusted template manifests. Visual-copy painting and recolouring are independent of a source asset. Placement defaults travel with a copied template. Native stamp copying uses the existing source atlas, native planes and exact recorded default collision/elevation/behaviour, with compatible placement and no automatic native graphics allocation. A Plant category does not create a scripted berry patch. Native artwork and source-map recompilation of arbitrary pixel edits remain separate acceptance work.
+
+### Native shop stocks (source-only draft)
+
+Engine & source → PokéMart stock covers readable native assembler stock tables, with a separate explicit shared badge/challenge tier list for the reviewed Heart & Soul C dispatcher. Yellow’s active conditional map-script graph is resolved before offering edits; inactive FireRed fallbacks are left alone. An isolated script branch copies a static list; a dynamic clerk receives a fixed list only on an expressly queued local edit. Unrecognised stock formats are inspect-only. No compiled-ROM adapter or price changes. Acceptance: fixture parse and validation, mobile queue/undo/export/reimport, exact native shop code/records assembled and real purchases with a linked or independent untouched comparison. Do not count a fixture or assembly as an in-game purchase.

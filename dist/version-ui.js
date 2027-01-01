@@ -1,3 +1,4 @@
+import {installStartupIntro} from './startup-intro.js';
 import {attachUpdateButton,startStartupUpdateCheck} from './update-check.js';
 // Keep install/help surfaces in sync with the generated Android asset.
 const oldVersion='4.34.5',newVersion='4.86.0';
@@ -6,3 +7,5 @@ const refreshVersionUI=()=>{update();attachUpdateButton(newVersion);};
 new MutationObserver(refreshVersionUI).observe(document.body,{childList:true,subtree:true});refreshVersionUI();
 
 startStartupUpdateCheck(newVersion);
+
+installStartupIntro();

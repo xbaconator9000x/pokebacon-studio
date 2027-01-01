@@ -68,10 +68,12 @@ jobs:
           node scripts/test-release-mobile-browser.mjs
           node scripts/test-startup-update-browser.mjs
           node scripts/test-sprite-rotation-browser.mjs
+          node scripts/test-custom-animation-browser.mjs
           node scripts/test-sprite-selection-browser.mjs
           node scripts/test-relative-palette-browser.mjs
           node scripts/test-palette-optimiser-browser.mjs
           node scripts/test-app-appearance-browser.mjs
+          node scripts/test-startup-intro-browser.mjs
           node scripts/test-viewport-more-browser.mjs
           node scripts/test-npc-workshop-browser.mjs
           node scripts/test-cry-workshop-browser.mjs
@@ -81,6 +83,8 @@ jobs:
           node scripts/test-hidden-item-packed-mobile.mjs
           node scripts/test-source-attachment-recovery-mobile.mjs
           node scripts/test-source-trainer-teams-mobile.mjs
+          node scripts/test-source-marts-mobile.mjs
+          node scripts/test-asset-set-mobile.mjs
           node scripts/test-source-trainer-placement-mobile.mjs
           node scripts/test-source-trainer-policy-mobile.mjs
           node scripts/test-source-trainer-party-mobile.mjs

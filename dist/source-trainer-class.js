@@ -1,3 +1,4 @@
+import {TRAINER_CLASS_CHOICES} from './trainer-class-presets.js';
 import {artworkEnumBase} from './source-trainer-artwork.js';
 // Append-only class IDs and their names/payout factors in the exact reviewed source.
 // New classes reuse a reviewed portrait/overworld/music template; no unrelated class is changed.
@@ -13,7 +14,7 @@ const legal=/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*$/;
 export const authoredClassId=name=>'TRAINER_CLASS_PB_'+name.toUpperCase().replaceAll(' ','_');
 const same=(s,part,replacement)=>{const at=s.indexOf(part);if(at<0||s.indexOf(part,at+part.length)>=0)throw Error('Class source marker missing or ambiguous.');return s.slice(0,at)+replacement+s.slice(at+part.length);};
 export function validateAuthoredClass(c){
- if(!c||Object.keys(c).length!==3||typeof c.name!=='string'||c.name.length>12||!legal.test(c.name)||typeof c.template!=='string'||!['Hiker','Gambler','Super Nerd','Youngster'].includes(c.template)||!Number.isInteger(c.money)||c.money<0||c.money>255)throw Error('Custom class needs 1–12 letters, digits or spaces, reviewed artwork and a payout factor from 0–255.');
+ if(!c||Object.keys(c).length!==3||typeof c.name!=='string'||c.name.length>12||!legal.test(c.name)||typeof c.template!=='string'||!Object.hasOwn(TRAINER_CLASS_CHOICES,c.template)||!Number.isInteger(c.money)||c.money<0||c.money>255)throw Error('Custom class needs 1–12 letters, digits or spaces, reviewed artwork and a payout factor from 0–255.');
 }
 function blocks(cs){
  const defs=cs.map(c=>'    '+authoredClassId(c.name)+',\n').join('');
