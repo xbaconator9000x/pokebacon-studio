@@ -63,3 +63,12 @@
   background:radial-gradient(circle,var(--intro-line) 1px,transparent 2px) 0 0/16px 16px,
              linear-gradient(155deg,#2d2144,var(--intro-card) 74%);
 }
+.studio-intro-guide {margin:0;background:#1b1523;color:#fff3f6;font:16px/1.55 system-ui,sans-serif;}
+.studio-intro-guide main {max-width:720px;margin:auto;padding:20px;}
+.studio-intro-guide h1 {line-height:1.1;}
+.studio-intro-guide li+li {margin-block-start:8px;}
+.studio-intro-guide a {color:#ffadc7;}
+.studio-intro-guide section {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;}
+.studio-intro-guide figure {margin:0;}
+.studio-intro-guide img {display:block;width:100%;height:auto;border-radius:14px;}
+.studio-intro-guide figcaption {padding:4px 0 10px;color:#e8cddb;font-size:.85rem;}

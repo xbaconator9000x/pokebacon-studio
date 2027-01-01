@@ -167,3 +167,4 @@ CORE.push('./manual-img/strength-native-controls-4.85.0.png');
 CORE.push('./manual-img/trainer-battle-artwork-front-4.85.0.png','./manual-img/trainer-battle-artwork-back-4.85.0.png','./source-trainer-artwork.js','./source-trainer-artwork-ui.js','./manual-img/native-rematch-config-4.85.0.png','./manual-img/native-rematch-reattached-4.85.0.png','./source-rematch-catalog.js','./source-rematch-runtime.js','./source-native-rematches.js','./source-native-rematch-ui.js');
 
 CORE.push('./startup-intro.js','./startup-intro.css','./startup-intro-guide.html');
+CORE.push('./manual-img/startup-intro-preview-classic.png','./manual-img/startup-intro-preview-emerald.png','./manual-img/startup-intro-preview-dusk.png');
