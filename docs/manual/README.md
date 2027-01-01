@@ -692,7 +692,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 
 ### Build the team and dialogue
 
-4. Add one to six Pokémon and set their levels. Expand a member to set held item, IVs, EVs, ability or nature. I leave Moveset on Level-up to let the game use that Pokémon’s level and save rules. For a hand-built party, I switch to Custom moves and check the verified method on the right. I can allow non-standard moves deliberately if the battle calls for one.
+4. Add one to six Pokémon and set their levels. Expand a member to set held item, IVs, EVs, ability or nature. I leave Moveset on Level-up to let the game use that Pokémon’s level and save rules. For a hand-built party, I switch to Custom moves and check the verified method on the right. Type the move name or learning method to filter live; Enter runs the search without closing the workshop. I can allow non-standard moves deliberately if the battle calls for one.
 5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. The normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. With a full bag, make room and talk to the trainer to claim it. Read the AI flag descriptions before using advanced switching.
 
 ![Read a move’s learning method](../../dist/manual-img/trainer-move-methods-4.85.0-draft.png)
@@ -717,6 +717,8 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
 > A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. Matching reviewed compiled Yellow builds also let you set a new trainer’s individual IVs and EVs under Individual stats. Untouched fields retain the native defaults. Enable Allow nonstandard native moves if you want to set a move outside that Pokémon’s verified level-up list. The compiled picker marks those entries Override; attach source for TM, tutor and egg methods. Use the source ZIP for custom classes, custom loss, authored rematches and the full move-method catalogue. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
+>
+> If I need to leave before queuing a trainer, I can reopen the same draft via Engine & source → Resume trainer draft. This is saved on this device for this project and source ZIP, not exported into the game until I queue it. Discard draft removes that unfinished trainer.
 
 ## Give an existing trainer a Vs Seeker rematch
 <a id="native-rematches"></a>
