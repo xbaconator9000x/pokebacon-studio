@@ -33,7 +33,7 @@ export function trainerNativeMoves(f) {
  // Official runtime move entries: explicit numeric IDs, not aliases, sentinels or synthetic Z moves.
  return new Set([...txt(f,'include/constants/moves.h').split('    MOVES_COUNT_GEN9,')[0].matchAll(/^\s*(MOVE_[A-Z0-9_]+)\s*=\s*(?:[1-9]\d*|MOVES_COUNT_GEN[1-8]),[^\n]*$/gm)].map(m=>m[1]).filter(id=>runtime.has(id)));
 }
-const plainBlock=(s,id)=>id&&s.match(new RegExp('\\b'+id+'\\[\\] = \\{\\n([\\s\\S]*?)\\n\\};'))?.[1];
+const plainBlock=(s,id)=>id&&s?.match(new RegExp('\\b'+id+'\\[\\] = \\{\\n([\\s\\S]*?)\\n\\};'))?.[1];
 const simple=(s,id)=>{const v=plainBlock(s,id);return v&&!/^\s*#/m.test(v)?v:null;};
 const moves=s=>new Set([...(s??'').matchAll(/^\s*(MOVE_[A-Z0-9_]+),/gm)].map(m=>m[1]).filter(x=>x!=='MOVE_UNAVAILABLE'));
 const table=(s,id)=>s.match(new RegExp('^\\s*\\['+id+'\\] = (s[A-Za-z0-9_]+),','m'))?.[1];
@@ -51,16 +51,90 @@ function speciesBindings(f) {
  }
  return byId;
 }
+// This exact configuration permits both a full and a curated Yellow build. Only
+// add a new species if its actual family record is enabled in both, not merely
+// present in constants or inactive C source. Observed trainer species remain
+// available through the existing reviewed trainer records.
+const speciesConfigPin='3ee382a5cc206e518d57d929ba8809377e34ba9920b049f54526ea6133614b82';
+const speciesMetadataCache=new WeakMap();
+function activeLines(text,macros){
+ const stack=[],out=[];let active=true;
+ const value=(s,seen=new Set())=>{s=s.trim();if(s==='TRUE'||s==='GEN_LATEST')return s==='TRUE'?1:9;if(s==='FALSE')return 0;if(/^GEN_[1-9]$/.test(s))return Number(s.slice(4));if(/^\d+$/.test(s))return +s;if(seen.has(s)||!macros.has(s))return null;seen.add(s);return value(macros.get(s),seen);};
+ const condition=s=>{
+  s=s.trim();if(s.startsWith('!')){const n=condition(s.slice(1));return n===null?null:!n;}
+  const m=s.match(/^([A-Z0-9_]+)\s*(>=|<=|==|!=|>|<)\s*([A-Z0-9_]+)$/);
+  if(m){const a=value(m[1]),b=value(m[3]);if(a===null||b===null)return null;return ({'>=':a>=b,'<=':a<=b,'==':a===b,'!=':a!==b,'>':a>b,'<':a<b})[m[2]];}
+  const a=value(s);return a===null?null:Boolean(a);
+ };
+ for(const line of text.split('\n')){
+  const directive=line.trim().replace(/\s*\/\/.*$/,'');
+  const d=directive.match(/^#\s*(if|ifdef|ifndef|elif|else|endif|define|undef)\b\s*(.*)$/);
+  if(!d){if(active)out.push(line);continue;}
+  const [,kind,arg]=d;
+  if(kind==='if'||kind==='ifdef'||kind==='ifndef'){
+   const test=kind==='if'?condition(arg):kind==='ifdef'?macros.has(arg):!macros.has(arg);
+   stack.push({parent:active,remaining:test===false});active=active&&test===true;
+  }else if(kind==='elif'){const f=stack.at(-1);if(!f)return '';const test=condition(arg);active=f.parent&&f.remaining&&test===true;f.remaining=f.remaining&&test===false;}
+  else if(kind==='else'){const f=stack.at(-1);if(!f)return '';active=f.parent&&f.remaining;f.remaining=false;}
+  else if(kind==='endif'){const f=stack.pop();if(!f)return '';active=f.parent;}
+  else if(active){if(kind==='undef')macros.delete(arg);else{const m=arg.match(/^([A-Z_][A-Z0-9_]*)\s+(.*)$/);if(m)macros.set(m[1],m[2]);else if(/^[A-Z_][A-Z0-9_]*$/.test(arg))macros.set(arg,'1');}}
+ }
+ return stack.length?'':out.join('\n');
+}
+export function sourceTrainerSpeciesMetadata(f){
+ if(speciesMetadataCache.has(f))return speciesMetadataCache.get(f);
+ const result=new Map();speciesMetadataCache.set(f,result);
+ if(!pinned(f,'include/config/species_enabled.h',speciesConfigPin)||!pinned(f,'include/config/pokemon.h',pins['include/config/pokemon.h']))return result;
+ const config=txt(f,'include/config/species_enabled.h'),pokemon=txt(f,'include/config/pokemon.h');
+ if(!/^#define P_UPDATED_ABILITIES\s+GEN_LATEST\b/m.test(pokemon))return result;
+ const builds=[];
+ for(const curated of [false,true]){
+  const all=new Map(),global=new Map([['P_UPDATED_ABILITIES','GEN_LATEST']]);if(curated)global.set('PIKAYELLOW_CURATED_DEX','1');
+  activeLines(config,global);
+  for(const [k,h]of Object.entries(pins)){
+   if(!familyPath.test(k)||!pinned(f,k,h))continue;
+   const macros=new Map(global),actual=activeLines(txt(f,k),macros);
+   for(const m of actual.matchAll(/^    \[(SPECIES_[A-Z0-9_]+)\] =\s*\{\n([\s\S]*?)^    \},/gm)){
+    const raw=[...m[2].matchAll(/^\s*\.abilities\s*=\s*([^\n]+),\s*$/gm)];
+    const a=raw.length===1?(macros.get(raw[0][1].trim())||raw[0][1]).trim():'';
+    const ids=/^\{\s*ABILITY_[A-Z0-9_]+(?:\s*,\s*ABILITY_[A-Z0-9_]+){0,2}\s*\}$/.test(a)?[...a.matchAll(/ABILITY_[A-Z0-9_]+/g)].map(x=>x[0]).filter(x=>x!=='ABILITY_NONE'):[];
+    all.set(m[1],all.has(m[1])?null:new Set(ids));
+   }
+  }
+  builds.push(all);
+ }
+ for(const [id,a]of builds[0]){const b=builds[1].get(id);if(a&&b)result.set(id,new Set([...a].filter(v=>b.has(v))));}
+ return result;
+}
+// Source ZIP exports omit generated teachable/tutor C headers. Reproduce the
+// exact reviewed helper from shipped JSON, teaching types and scripts instead
+// of dropping the whole level-up and egg catalogue when those files are absent.
+const generatedInputs={
+ 'src/data/pokemon/all_learnables.json':'0fc29d1a27902b76bffd190398a8772cd6e3904ec8685c8c452f2a10c06d7cb7',
+ 'src/data/pokemon/special_movesets.json':'53de014e83e7ada13015d3c13ebc609bb755d926bd9b2863e9a8f40a485042cf',
+ 'tools/learnset_helpers/make_teachables.py':'b9b69d826e4b139788a14294cd31ebed7690b5fb2c7527e32fab646df19310a0',
+ 'tools/learnset_helpers/make_tutors.py':'f3ce43541d4c4936a23d236dea983c92d05c387944ed6fb4db9be23231cd58ef',
+ 'tools/learnset_helpers/make_teaching_types.py':'4f69656f7150c59fc0c1e6ba8839cbea477eae5149b19b630423646998d44c6a'
+};
+const generatedPaths=new Set([p+'teachable_learnsets.h','src/data/tutor_moves.h']);
+function generatedTeachables(f){
+ if(!Object.entries(generatedInputs).every(([k,h])=>pinned(f,k,h))||!/^#define P_LEARNSET_HELPER_TEACHABLE\s+TRUE\b/m.test(txt(f,'include/config/pokemon.h')))return null;
+ const learnables=JSON.parse(txt(f,p+'all_learnables.json')),special=JSON.parse(txt(f,p+'special_movesets.json')),tutors=new Set(special.extraTutors);
+ for(const [k,b]of f){if(!/^data\/(?:scripts\/[^/]+\.inc|maps\/[^/]+\/scripts\.inc)$/.test(k))continue;const text=new TextDecoder().decode(b);if(!/special ChooseMonForMoveTutor|chooseboxmon SELECT_PC_MON_MOVE_TUTOR/.test(text))continue;for(const m of text.matchAll(/(?:setvar VAR_0x8005, |move_tutor )(MOVE_[A-Z_]*)/g))tutors.add(m[1]);}
+ const literacy=/^#define P_TM_LITERACY\s+GEN_LATEST\b/m.test(txt(f,'include/config/pokemon.h'));
+ return {learnables,special,tutors,literacy};
+}
 export function sourceTrainerLearnMethods(f,id){
  if(!/^SPECIES_[A-Z0-9_]+$/.test(id))return null;
  let x=cache.get(f);
  if(x===undefined) {
-  if(!Object.entries(pins).every(([k,h])=>familyPath.test(k)||pinned(f,k,h))) {cache.set(f,null);return null;}
+  if(!Object.entries(pins).every(([k,h])=>familyPath.test(k)||generatedPaths.has(k)||pinned(f,k,h))) {cache.set(f,null);return null;}
+  const generated=Object.entries(pins).every(([k,h])=>!generatedPaths.has(k)||pinned(f,k,h))?null:generatedTeachables(f);
   const tm=txt(f,'include/constants/tms_hms.h').split('#else')[0];
   const index=(type)=>new Map([...(tm.match(new RegExp('#define FOREACH_'+type+'\\(F\\) (.*(?:\\n[ \\t]+F.*)+)'))?.[1]??'').matchAll(/F\(([A-Z0-9_]+)\)/g)].map((m,i)=>['MOVE_'+m[1],type+String(i+1).padStart(2,'0')]));
   // The pinned H&S branch controls item numbering for this Yellow target.
   const sources=new Map(Object.keys(pins).filter(k=>!familyPath.test(k)).map(k=>[k,txt(f,k)]));
-  x={tm:index('TM'),hm:index('HM'),species:speciesBindings(f),tutor:moves(sources.get('src/data/tutor_moves.h')),source:k=>sources.get(p+k),entries:new Map()};
+  x={tm:index('TM'),hm:index('HM'),species:speciesBindings(f),tutor:generated?.tutors??(pinned(f,'src/data/tutor_moves.h',pins['src/data/tutor_moves.h'])?moves(sources.get('src/data/tutor_moves.h')):new Set()),generated,source:k=>generatedPaths.has(p+k)&&!pinned(f,p+k,pins[p+k])?null:sources.get(p+k),entries:new Map()};
   cache.set(f,x);
  }
  if(!x)return null;
@@ -74,11 +148,15 @@ export function sourceTrainerLearnMethods(f,id){
  const gen3=actualLevel(simple(x.source('level_up_learnsets/gen_3.h'),table(x.source('level_up_learnsets_gen3.c'),id)));
  const gen7=actualLevel(simple(x.source('level_up_learnsets/gen_7.h'),raw('levelUpLearnset')));
  const teach=simple(x.source('teachable_learnsets.h'),raw('teachableLearnset'));
+ let taught=moves(teach);
+ if(!teach&&x.generated){const ref=raw('teachableLearnset')?.match(/^s([A-Za-z0-9_]+)TeachableLearnset$/)?.[1],key=ref?.replace(/(?!^)([A-Z]+)/g,'_$1').toUpperCase(),types=[...s.matchAll(/^\s*\.teachingType\s*=\s*([A-Z_]+),/gm)].map(m=>m[1]),type=types.length===0?'DEFAULT_LEARNING':types.length===1?types[0]:null,g=x.generated;
+  if(key&&key!=='NONE'&&type){const all=new Set([...x.tm.keys(),...x.hm.keys(),...x.tutor]),source=g.learnables[key];let legal=null;if(type==='ALL_TEACHABLES')legal=new Set([...all].filter(m=>!g.special.signatureTeachables.includes(m)));else if(Array.isArray(source)&&type==='DEFAULT_LEARNING')legal=new Set([...source,...g.special.universalMoves]);else if(Array.isArray(source)&&type==='TM_ILLITERATE')legal=new Set(g.literacy?source:source.filter(m=>!g.special.universalMoves.includes(m)));if(legal)taught=new Set([...all].filter(m=>legal.has(m)&&(key!=='TERAPAGOS'||m!=='MOVE_TERA_BLAST')));}
+ }
  const egg3=moves(simple(x.source('egg_moves_gen3.h'),table(x.source('egg_moves_gen3.c'),id)));
  const egg7=moves(simple(x.source('egg_moves.h'),raw('eggMoveLearnset')));
  const labels=new Map(),add=(move,label)=>{if(!labels.has(move))labels.set(move,[]);if(!labels.get(move).includes(label))labels.get(move).push(label);};
  for(const [list,mode] of [[gen3,'Classic'],[gen7,'Modern']])for(const a of list??[])add(a.move,(a.level?'Lv '+a.level:'Evolution')+' · '+mode);
- for(const move of moves(teach)){if(x.tm.has(move))add(move,x.tm.get(move));if(x.hm.has(move))add(move,x.hm.get(move));if(x.tutor.has(move))add(move,'Tutor');}
+ for(const move of taught){if(x.tm.has(move))add(move,x.tm.get(move));if(x.hm.has(move))add(move,x.hm.get(move));if(x.tutor.has(move))add(move,'Tutor');}
  for(const move of new Set([...egg3,...egg7]))add(move,egg3.has(move)&&egg7.has(move)?'Egg move':egg3.has(move)?'Egg · Classic':'Egg · Modern');
  const result=gen3||gen7||labels.size?{gen3,gen7,labels}:null;x.entries.set(id,result);return result;
 }

@@ -1,6 +1,6 @@
 // Reviewed base-campaign trainerproc teams. Native trainer IDs, class, AI,
 // flags, battle scripts and advanced pool/difficulty records are not rewritten.
-import{trainerNativeMoves,sourceTrainerLearnMethods}from'./source-trainer-learn-methods.js';
+import{trainerNativeMoves,sourceTrainerLearnMethods,sourceTrainerSpeciesMetadata}from'./source-trainer-learn-methods.js';
 import{sha256Small}from'./sha256.js';
 import{inspectNativeRematches}from'./source-native-rematches.js';
 import{rematchBaseFile}from'./source-rematch-runtime.js';
@@ -88,7 +88,7 @@ function catalog(source,header,f,profile){
  const aliases=new Map([...read(f,'include/constants/moves.h').matchAll(/^[ \t]*(MOVE_[A-Z0-9_]+)[ \t]*=[ \t]*(MOVE_[A-Z0-9_]+),/gm)].map(m=>[m[1],m[2]])),moveCanonical=new Map();
  for(const id of moves.keys()){let n=id,seen=new Set();while(aliases.has(n)&&!seen.has(n)){seen.add(n);n=aliases.get(n);}moveCanonical.set(id,n);}
  const ability=new Map(),nature=new Map(),abilityBySpecies=new Map(),movesBySpecies=new Map();
- const metadataFiles={'include/constants/abilities.h':'87d2c966858834ba5a4d3f723a1b996e1a55290ab8dc99461db339e4633f25f7','include/constants/pokemon.h':'b27332e0b339ee2056334183734e1f713f23b83463caf1be80d80fb9e8c9c379','src/data/pokemon/species_info/gen_1_families.h':'39f450900200427031629cf30812a53f555a52594a13d6fb42ef5af51ce22cde','src/data/pokemon/level_up_learnsets/gen_7.h':'1334ce9f27c4843a69bbaf43bc39c79cffa281b5ab306acb9c4583bc9e2eb768','src/data/pokemon/level_up_learnsets/gen_3.h':'204133fa36d4a7c984b51ea0cd205fab432f9558572bc3d302aa57bb06f55c05','src/data/pokemon/teachable_learnsets.h':'f6bb214aa855b6e1da4e9e9dca403692518002e7ee3164875123a55963eb81b3','include/config/pokemon.h':'dd9d746661d18a81dce3539603858eabe48e174213b6e1f7c67350b75b4030e2'};
+ const metadataFiles={'include/constants/abilities.h':'87d2c966858834ba5a4d3f723a1b996e1a55290ab8dc99461db339e4633f25f7','include/constants/pokemon.h':'b27332e0b339ee2056334183734e1f713f23b83463caf1be80d80fb9e8c9c379','src/data/pokemon/species_info/gen_1_families.h':'39f450900200427031629cf30812a53f555a52594a13d6fb42ef5af51ce22cde','src/data/pokemon/level_up_learnsets/gen_7.h':'1334ce9f27c4843a69bbaf43bc39c79cffa281b5ab306acb9c4583bc9e2eb768','src/data/pokemon/level_up_learnsets/gen_3.h':'204133fa36d4a7c984b51ea0cd205fab432f9558572bc3d302aa57bb06f55c05','include/config/pokemon.h':'dd9d746661d18a81dce3539603858eabe48e174213b6e1f7c67350b75b4030e2'};
  if(Object.entries(metadataFiles).every(([p,h])=>hash(f.get(p))===h)){
   const ab=read(f,'include/constants/abilities.h'),na=read(f,'include/constants/pokemon.h'),sp=read(f,'src/data/pokemon/species_info/gen_1_families.h');
   for(const m of ab.matchAll(/^(?:#define[ \t]+|[ \t]+)(ABILITY_[A-Z0-9_]+)(?:[ \t]+(?:=|[^\n])|,)/gm))if(m[1]!=='ABILITY_NONE')ability.set(m[1],m[1]);
@@ -98,7 +98,7 @@ function catalog(source,header,f,profile){
    if(name==='EEVEE') {if(!sp.includes('#define EEVEE_ABILITIES { ABILITY_RUN_AWAY, ABILITY_ADAPTABILITY, ABILITY_ANTICIPATION }')||!read(f,'include/config/pokemon.h').includes('#define P_UPDATED_ABILITIES         GEN_LATEST'))continue;arr=['ABILITY_RUN_AWAY','ABILITY_ADAPTABILITY','ABILITY_ANTICIPATION'];}
    else {const idx=sp.indexOf('['+id+']');if(idx<0)continue;const end=sp.indexOf('[SPECIES_',idx+id.length+2);const block=sp.slice(idx,end<0?undefined:end),m=block.match(/\.abilities\s*=\s*\{([^}]+)\}/);if(!m)continue;arr=m[1].split(',').map(v=>v.trim());}
    abilityBySpecies.set(id,new Set(arr.filter(v=>ability.has(v))));}
-  const learn7=read(f,'src/data/pokemon/level_up_learnsets/gen_7.h'),learn3=read(f,'src/data/pokemon/level_up_learnsets/gen_3.h'),teach=read(f,'src/data/pokemon/teachable_learnsets.h');
+  const learn7=read(f,'src/data/pokemon/level_up_learnsets/gen_7.h'),learn3=read(f,'src/data/pokemon/level_up_learnsets/gen_3.h'),teach=read(f,'src/data/pokemon/teachable_learnsets.h')||'';
   const nativeMoves=new Set([...read(f,'include/constants/moves.h').matchAll(/^[ \t]*(MOVE_[A-Z0-9_]+)[ \t]*=/gm)].map(m=>m[1]));
   const predecessors={FEAROW:['Spearow'],SANDSLASH:['Sandshrew'],RATICATE:['Rattata'],KADABRA:['Abra'],ALAKAZAM:['Abra','Kadabra'],CLOYSTER:['Shellder'],NINETALES:['Vulpix'],MAGNETON:['Magnemite'],EXEGGUTOR:['Exeggcute'],VAPOREON:['Eevee'],JOLTEON:['Eevee'],FLAREON:['Eevee']};
   for(const name of wanted){
@@ -109,6 +109,10 @@ function catalog(source,header,f,profile){
    movesBySpecies.set('SPECIES_'+name,known);for(const id of known){const old=moves.get(id);if(!old)moves.set(id,id);if(!moveCanonical.has(id)){let n=id,seen=new Set();while(aliases.has(n)&&!seen.has(n)){seen.add(n);n=aliases.get(n);}moveCanonical.set(id,n);}}
   }
  }
+ // Expand the picker from actual enabled family records, not only previously
+ // observed trainer species or the original 25-species metadata whitelist.
+ const actualSpecies=sourceTrainerSpeciesMetadata(f),speciesConstants=new Set([...read(f,'include/constants/species.h').matchAll(/^#define\s+(SPECIES_[A-Z0-9_]+)\s+[1-9]\d*\b/gm)].map(m=>m[1]));
+ for(const [id,abilities]of actualSpecies){if(!speciesConstants.has(id))continue;if(!species.has(id))species.set(id,id);if(ability.size)abilityBySpecies.set(id,new Set([...abilities].filter(x=>ability.has(x))));}
  const nativeMoves=trainerNativeMoves(f);for(const id of nativeMoves){if(!moves.has(id))moves.set(id,id);if(!moveCanonical.has(id))moveCanonical.set(id,id);}
  return {species,moves,items,moveCanonical,ability,nature,abilityBySpecies,movesBySpecies,nativeMoves,learnMethods:id=>sourceTrainerLearnMethods(f,id)};
 }
