@@ -36,3 +36,11 @@ test('native copy survives set import and template placement with edited collisi
  const result=await importAssetSet(new Uint8Array(await zip.arrayBuffer())),restored=result.romObjects[0];
  assert.deepEqual(restored,copy);p.romObjects=[restored];placeAssembly(p,m,restored,4,4);const i=4*m.width+4;assert.equal(m.movement[i].collision,1);assert.equal(m.movement[i].elevation,5);assert.deepEqual(m.layers.ground[i],copy.layers.ground[0]);assert.deepEqual(m.layers.details[i],copy.layers.details[0]);assert.deepEqual(t,original);
 });
+import{captureNativeAssembly}from'../dist/native-assemblies.js';
+test('native map cell capture retains local movement overrides instead of bank defaults',()=>{
+ const m=newMap('Native',16,16),rule={mode:'walk',collision:0,elevation:1,behavior:0,layerType:1};
+ m.rom={sourceId:'reviewed',atlasId:'atlas',layerAtlasIds:['lo','hi'],metatileLayers:2,nativeLayerSplit:true,engine:'frlg',key:'1.2',tileDefaults:[rule],attributes:[0x20000000],originalWidth:16,originalHeight:16,originalBlocks:Array(256).fill(0x1000)};
+ for(let i=0;i<256;i++){m.layers.ground[i]={a:'lo',sx:0,sy:0,size:16};m.layers.details[i]={a:'hi',sx:0,sy:0,size:16};}
+ m.movement=Array(256).fill(null);m.movement[17]={...rule,collision:1,mode:'block',elevation:4};const source=JSON.stringify(m);
+ const t=captureNativeAssembly(m,{x:1,y:1,w:1,h:1});assert.deepEqual(t.rules,[m.movement[17]]);assert.deepEqual(t.sourceRect,{x:1,y:1,w:1,h:1});assert.equal(t.layers.details[0].a,'hi');assert.equal(JSON.stringify(m),source);
+});
