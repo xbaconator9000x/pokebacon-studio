@@ -90,8 +90,10 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sudo apt-get update -q
           sudo apt-get install -y -q ffmpeg pulseaudio pulseaudio-utils
-          pulseaudio --start --exit-idle-time=-1 || true
-          pactl load-module module-null-sink sink_name=pbqa || true
+          pulseaudio -n --daemonize=yes --exit-idle-time=-1 --load="module-native-protocol-unix socket=/tmp/pbqa-pulse.sock auth-anonymous=1" --load="module-null-sink sink_name=pbqa" || true
+          export PULSE_SERVER=unix:/tmp/pbqa-pulse.sock
+          echo "PULSE_SERVER=$PULSE_SERVER" >> "$GITHUB_ENV"
+          pactl info || true
           pactl set-default-sink pbqa || true
       - uses: reactivecircus/android-emulator-runner@v2
         env:

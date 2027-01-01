@@ -27,14 +27,27 @@ def wait_home():
         time.sleep(.5)
     raise AssertionError('Home did not open')
 def close_dialog():adb('shell','input','keyevent','4');time.sleep(1)
+def scroll_once():
+    w,h=map(int,re.findall(r'(\d+)x(\d+)',adb('shell','wm','size').decode())[-1])
+    adb('shell','input','swipe',str(w//2),str(int(h*.73)),str(w//2),str(int(h*.32)),'450');time.sleep(.45)
+def scroll_tap(label):
+    # The native WebView only exposes visible accessibility nodes; ordinary
+    # menus/settings extend beyond the viewport. Scroll as a normal user would.
+    for _ in range(12):
+        point=control(nodes(),label)
+        if point:click(point);return
+        scroll_once()
+    raise AssertionError('Visible control not found after scrolling: '+label)
 def ordinary_settings():
-    cap.wait_for_editor();tap('Project menu');tap('Appearance')
+    cap.wait_for_editor();tap('Project menu');scroll_tap('Appearance')
 def checkbox(label,expected=None):
-    for n in nodes():
-        if n.get('class','').endswith('CheckBox') and any(label.casefold() in n.get(k,'').casefold() for k in ('text','content-desc')):
-            checked=n.get('checked')=='true'
-            if expected is not None:assert checked==expected,(label,checked)
-            return checked
+    for _ in range(8):
+        for n in nodes():
+            if n.get('class','').endswith('CheckBox') and any(label.casefold() in n.get(k,'').casefold() for k in ('text','content-desc')):
+                checked=n.get('checked')=='true'
+                if expected is not None:assert checked==expected,(label,checked)
+                return checked
+        scroll_once()
     raise AssertionError('Missing checkbox '+label)
 def rename_project():
     tap('Project menu');tap('Rename project')
@@ -48,12 +61,12 @@ def rename_project():
     adb('shell','input','keyevent','4');time.sleep(.7)
     tap('Save');time.sleep(2)
 def settings_baseline(off=False):
-    cap.wait_for_editor();rename_project();tap('Project menu');tap('Appearance')
-    if checkbox('Play opening sound'):tap('Play opening sound')
+    cap.wait_for_editor();rename_project();tap('Project menu');assert any('PBStartupUpgrade' in n.get('text','') for n in nodes()),'Baseline project rename did not save';scroll_tap('Appearance')
     if off:
-        if checkbox('Show startup intro'):tap('Show startup intro')
+        if checkbox('Show startup intro'):scroll_tap('Show startup intro')
     else:
-        tap('Poké Ball');tap('Ultra Ball')
+        scroll_tap('Poké Ball');tap('Ultra Ball')
+    if checkbox('Play opening sound'):scroll_tap('Play opening sound')
     close_dialog();time.sleep(1)
 def verify_project():
     rows=wait_home()
@@ -150,7 +163,7 @@ def main():
     # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
     baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
     verify_project();verify_no_sound();ordinary_settings()
-    assert control(nodes(),'Ultra Ball'),'Legacy chosen theme not retained';checkbox('Play opening sound',False);checkbox('Show startup intro',True);close_dialog()
+    checkbox('Show startup intro',True);assert control(nodes(),'Ultra Ball'),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
     print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)
     # Explicit opt-out is a separate baseline fixture, not a forced new default.
     adb('uninstall',package);baseline_install();settings_baseline(off=True);candidate_install();verify_project()

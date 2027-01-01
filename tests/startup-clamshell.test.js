@@ -31,7 +31,7 @@ test('release sample has deterministic non-silent sound at 44.1/48 kHz and safe 
 test('Android static PCM is exactly the original sample rendered at 48kHz and 90 percent gain',()=>{
  const data=makeReleaseSamples(48000),native=fs.readFileSync('dist/assets/startup-release.pcm');
  assert.equal(native.length,data.length*2);
- for(let i=0;i<data.length;i++)assert.equal(native.readInt16LE(i*2),Math.round(Math.max(-1,Math.min(1,data[i]*.9))*32767));
+ for(let i=0;i<data.length;i++)assert.equal(native.readInt16LE(i*2),Math.round(Math.max(-1,Math.min(1,data[i]*.9))*32767)||0);
  const apk=fs.readFileSync('android/src/dev/pokebacon/studio/StartupSound.java','utf8');
  assert.ok(apk.includes('FRAMES=18240')&&apk.includes('RATE=48000'));
 });
