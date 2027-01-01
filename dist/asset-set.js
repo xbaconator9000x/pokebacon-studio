@@ -87,13 +87,13 @@ export async function importRawArtwork(bytes,name='PNG artwork pack',catalog=[])
 }
 export async function exportRawArtwork({selection,lookup,readImage}){
  if(!Array.isArray(selection)||!selection.length||selection.length>RAW_LIMIT)throw Error('Select 1–2048 artwork templates.');
- const ids=[...new Set(selection.flatMap(({key,item})=>definitionAssets(key,item)))];if(!ids.length||ids.length>4096)throw Error('Choose fewer unique images.');
- const entries=[],used=new Set(),references=[];let total=0;
+ const ids=[...new Set(selection.flatMap(({key,item})=>definitionAssets(key,item)))];if(!ids.length||ids.length>RAW_LIMIT)throw Error('Choose 1–2048 unique PNG images so this pack can be reimported.');
+ const entries=[],used=new Set(),references=[];let total=0,pixels=0;
  for(const id of ids){
   const a=lookup(id);if(!a)throw Error('Missing source PNG: '+id);const bytes=await readImage(a),d=png(bytes);if(d[0]!==a.width||d[1]!==a.height)throw Error('Source image dimensions changed: '+a.name);
-  total+=bytes.length;if(total>RAW_BYTES)throw Error('PNG export exceeds 70 MB.');
+  if(d[0]<1||d[1]<1||d[0]>2048||d[1]>2048||d[0]*d[1]>1048576)throw Error('PNG exceeds the native artwork limit: '+a.name);pixels+=d[0]*d[1];if(pixels>32*1024*1024)throw Error('PNG export exceeds the 32 million pixel limit. Split the artwork into smaller packs.');total+=bytes.length;if(total>RAW_BYTES)throw Error('PNG export exceeds 70 MB.');
   let path=a.provenance?.sourcePath;if(!archivePath(path)||!/\.png$/i.test(path)||used.has(path))path='Images/'+safe(a.category)+'/'+String(entries.length+1).padStart(4,'0')+'-'+safe(a.name)+'.png';
   if(used.has(path))throw Error('Duplicate PNG export path.');used.add(path);entries.push([path,bytes]);const nativeReference=safeNativeReference(a.provenance?.nativeReference);if(nativeReference)references.push({path,crc32:crc32(bytes),nativeReference});
  }
- if(references.length)entries.unshift(['artwork-references.json',JSON.stringify({format:'pokebacon-png-references-1',images:references},null,2)]);return makeZip(entries);
+ if(references.length)entries.unshift(['artwork-references.json',JSON.stringify({format:'pokebacon-png-references-1',images:references},null,2)]);const blob=makeZip(entries);if(blob.size>90*1024*1024)throw Error('PNG ZIP exceeds the permitted size.');return blob;
 }

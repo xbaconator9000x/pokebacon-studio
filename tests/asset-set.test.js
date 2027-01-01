@@ -65,3 +65,7 @@ test('native artwork reference data survives raw export without becoming movemen
  assert.equal(round.prefabs[0].artworkOnly,true);
  const unsafe=makeZip([['../escape.png',image]]);await assert.rejects(importRawArtwork(new Uint8Array(await unsafe.arrayBuffer())),/Unsafe source path/);
 });
+test('raw PNG export refuses packs beyond its own reimport bounds',async()=>{
+ const b=Buffer.from(image);b.writeUInt32BE(2048,16);b.writeUInt32BE(2048,20);
+ await assert.rejects(exportRawArtwork({selection:[{key:'prefabs',item:{assetId:'too-large'}}],lookup:()=>({name:'Large',width:2048,height:2048}),readImage:async()=>b}),/native artwork limit/);
+});
