@@ -81,7 +81,7 @@ export function sourceWorkshop(api){
   }catch(e){if(sourceAttachmentScopeCurrent(api,scope)){clear();state.attachmentError=e.message;}return false;}
  }
  function leaveSourceMapDraft(){if(state.tab==='sourceMarts')state.martCanLeave?.();if(state.tab==='trainerArtwork')state.trainerArtworkCanLeave?.();if(state.tab==='nativeRematches')state.rematchCanLeave?.();if(state.tab==='sourceTrainerPlacement')state.trainerPlacementCanLeave?.();if(state.tab==='sourceTrainerTeams')state.trainerTeamCanLeave?.();if(state.tab==='maps')state.mapCanLeave?.();if(state.tab==='mapAdditions')state.mapAdditionsCanLeave?.();}
- async function open(tab=state.tab){leaveSourceMapDraft();state.tab=tab;await attached();if(tab==='sourceTrainerPlacement'&&!sourceTrainerPlacementSupported(state.files,settings()?.engine))api.toast('New native trainers need a reviewed attached source with a free trainer slot. Import the source ZIP; a compiled ROM or map JSON alone is not enough.');render();}
+ async function open(tab=state.tab){leaveSourceMapDraft();state.tab=tab;await attached();if(tab==='sourceTrainerPlacement'&&!sourceTrainerPlacementProfileSupported(state.files,settings()?.engine))api.toast('New native trainers need a reviewed attached source with a free trainer slot. Import the source ZIP; a compiled ROM or map JSON alone is not enough.');render();}
  async function openEncounters(){state.wildStage='routes';state.wildReturnMap=null;await open('sourceWild');}
  async function encounterAvailable(){return await attached()&&sourceWildSupported(state.files);}
  async function attach(entries,name,options){
