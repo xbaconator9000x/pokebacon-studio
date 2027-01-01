@@ -6,19 +6,19 @@
   background:transparent; color:#fff; box-shadow:none;
   --shell-a:#e76861; --shell-b:#c1363e; --shell-c:#811d30;
   --stripe-a:#f3aaa0; --stripe-b:#c4404b; --stripe-edge:#ffdbcb;
-  --accent:#ffd6bc; --edition:#ffe7da;
+  --accent:#ffd6bc;
   --seam:#111b24; --seam-light:#64717a;
   --latch:clamp(88px,31.5vw,130px); --band:clamp(15px,2.5vh,23px);
 }
 #studioStartupIntro[data-style=great] {
   --shell-a:#5e87c9; --shell-b:#2d529a; --shell-c:#142955;
   --stripe-a:#f17574; --stripe-b:#b9273e; --stripe-edge:#ffc0ad;
-  --accent:#ffb9b3; --edition:#e8edf9;
+  --accent:#ffb9b3;
 }
 #studioStartupIntro[data-style=ultra] {
   --shell-a:#525b66; --shell-b:#272e38; --shell-c:#14191f;
   --stripe-a:#f9df83; --stripe-b:#c79519; --stripe-edge:#ffecb2;
-  --accent:#f1c84d; --edition:#f6d67a;
+  --accent:#f1c84d;
 }
 #studioStartupIntro::backdrop {background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;}
 .studio-intro-top,.studio-intro-bottom {
@@ -48,11 +48,10 @@
 #studioStartupIntro .intro-stripe-start {stop-color:var(--stripe-a);}
 #studioStartupIntro .intro-stripe-end {stop-color:var(--stripe-b);}
 #studioStartupIntro .intro-stripe-edge {fill:none;stroke:var(--stripe-edge);stroke-width:1.6;opacity:.65;}
-.intro-edition {
-  position:absolute;top:10%;inset-inline:0;text-align:center;color:var(--edition);
-  font:600 clamp(8px,2.4vw,10px)/1.3 ui-monospace,monospace;letter-spacing:.2em;
+.intro-speaker {
+  position:absolute;top:10%;left:50%;transform:translateX(-50%);
+  background:#ffffff41;width:30%;max-width:122px;height:4px;border-radius:4px;
 }
-.intro-edition i {display:block;margin:0 auto 18px;background:#ffffff41;width:30%;max-width:122px;height:4px;border-radius:4px;}
 .studio-intro-header {
   position:absolute;bottom:13%;inset-inline:0;display:grid;justify-items:center;
   text-align:center;gap:5px;color:#fff;
@@ -71,10 +70,18 @@
 #studioStartupIntro .intro-latch-rim {fill:#26333c;stroke:#101a20;stroke-width:3;}
 #studioStartupIntro .intro-latch-steel {fill:#d4dbe0;stroke:#526573;stroke-width:3;}
 #studioStartupIntro .intro-latch-face {fill:#f9faf7;stroke:#87949a;stroke-width:1.5;}
-#studioStartupIntro .intro-latch-track {fill:none;stroke:#a7b4b9;stroke-width:1.1;}
-#studioStartupIntro .intro-latch-light {fill:#eef2f3;stroke:none;animation:intro-latch-pulse 2.7s ease-in-out infinite;}
+#studioStartupIntro .intro-latch-track {fill:none;stroke:#a7b4b9;stroke-width:1.1;animation:intro-latch-ring 2.4s ease-in-out infinite;}
+#studioStartupIntro .intro-latch-light {fill:#eef2f3;stroke:none;animation:intro-latch-pulse 2.4s ease-in-out infinite;}
 #studioStartupIntro .intro-latch-glint {fill:#ffffff;stroke:none;opacity:.38;}
-@keyframes intro-latch-pulse {0%,16%,100%{fill:#eef2f3;}46%,59%{fill:#e99b9c;}}
+@keyframes intro-latch-pulse {
+  0%,15%,100%{fill:#eef2f3;}
+  40%,65%{fill:#ed263a;}
+  90%{fill:#eef2f3;}
+}
+@keyframes intro-latch-ring {
+  0%,15%,90%,100%{stroke:#a7b4b9;stroke-width:1.1;}
+  40%,65%{stroke:#bf1f35;stroke-width:3.4;}
+}
 .intro-prompt {
   position:absolute;top:17%;inset-inline:0;display:grid;justify-items:center;gap:12px;text-align:center;
 }
@@ -98,12 +105,12 @@
 #studioStartupIntro.intro-opening .studio-intro-top {animation:intro-shell-up 620ms cubic-bezier(.24,.75,.32,1) both;}
 #studioStartupIntro.intro-opening .studio-intro-bottom {animation:intro-shell-down 620ms cubic-bezier(.24,.75,.32,1) both;}
 #studioStartupIntro.intro-opening .intro-latch-light {animation:none;fill:#fff6f3;}
+#studioStartupIntro.intro-opening .intro-latch-track {animation:none;stroke:#a7b4b9;stroke-width:1.1;}
 @keyframes intro-shell-up {from{transform:translateY(0)}to{transform:translateY(calc(-100% - var(--latch)/2 - 8px))}}
 @keyframes intro-shell-down {from{transform:translateY(0)}to{transform:translateY(calc(100% + 8px))}}
 @media(max-height:540px) {
   #studioStartupIntro {--latch:88px;--band:15px;}
-  .intro-edition {top:5%;}
-  .intro-edition i{margin-bottom:5px;}
+  .intro-speaker {top:5%;}
   .studio-intro-header {bottom:25%;gap:2px;}
   #studioStartupIntro .studio-intro-header h1 {font-size:20px;}
   .studio-intro-header span {font-size:11px;}
@@ -116,7 +123,7 @@
   .intro-vents {display:none;}
 }
 @media(prefers-reduced-motion:reduce) {
-  #studioStartupIntro .intro-latch-light {animation:none;}
+  #studioStartupIntro :is(.intro-latch-light,.intro-latch-track) {animation:none;}
   #studioStartupIntro.intro-opening :is(.studio-intro-top,.studio-intro-bottom) {animation:none;}
 }
 .studio-intro-settings {margin-block-start:20px;padding-block-start:10px;border-block-start:1px solid var(--line);}

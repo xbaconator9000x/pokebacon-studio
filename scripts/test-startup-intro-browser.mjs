@@ -58,9 +58,28 @@ try{
   await android.goto(url,{waitUntil:'commit'});await ready(android);assert.equal(await startup.count(),0);
   await notice.waitFor();await notice.getByRole('button',{name:'Dismiss update notice'}).click();
   await appearance.click();assert.equal(await style.inputValue(),'off');assert.equal(await preview.isDisabled(),true);
+  assert.deepEqual(await style.locator('option').allTextContents(),['Off','Poké Ball','Great Ball','Ultra Ball']);
   for(const variant of ['classic','great','ultra']){
     await style.selectOption(variant);await preview.click();await startup.waitFor();
     assert.equal(await startup.getAttribute('data-style'),variant);assert.equal(await android.evaluate(()=>__introAudio),0);
+    assert.equal(await startup.getByText('FIELD EDITION',{exact:true}).count(),0);
+    const pulse=await startup.evaluate(async e=>{
+      const a=e.getAnimations({subtree:true}).filter(a=>/intro-latch-(pulse|ring)/.test(a.animationName));
+      if(a.length!==2)throw Error('Missing red pulse and ring animations');
+      for(const anim of a)anim.pause();
+      await Promise.all(a.map(anim=>anim.ready));
+      const fill=()=>getComputedStyle(e.querySelector('.intro-latch-light')).fill;
+      const ring=()=>getComputedStyle(e.querySelector('.intro-latch-track')).stroke;
+      for(const anim of a)anim.currentTime=0;
+      const rest=fill();
+      for(const anim of a)anim.currentTime=1200;
+      const peak=fill();const stroke=ring();
+      return {rest,peak,stroke};
+    });
+    assert.equal(pulse.rest,'rgb(238, 242, 243)');
+    assert.equal(pulse.peak,'rgb(237, 38, 58)');
+    assert.equal(pulse.stroke,'rgb(191, 31, 53)');
+
     if(process.env.MAP_STUDIO_SCREENSHOTS){
       fs.mkdirSync(process.env.MAP_STUDIO_SCREENSHOTS,{recursive:true});
       await android.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS,'startup-intro-preview-'+variant+'.png')});
@@ -73,6 +92,21 @@ try{
   const buttonBox=await open().boundingBox();
   const skipBox=await startup.getByRole('button',{name:'Skip intro'}).boundingBox();
   assert.equal(await startup.evaluate(e=>getComputedStyle(e,'::backdrop').backdropFilter),'none');
+  if(process.env.MAP_STUDIO_PULSE_SCREENSHOTS){
+    fs.mkdirSync(process.env.MAP_STUDIO_PULSE_SCREENSHOTS,{recursive:true});
+    await startup.evaluate(async e=>{
+      window.__introPulseAnimations=e.getAnimations({subtree:true}).filter(a=>/intro-latch-(pulse|ring)/.test(a.animationName));
+      for(const a of __introPulseAnimations)a.pause();
+      await Promise.all(__introPulseAnimations.map(a=>a.ready));
+    });
+    for(let frame=0;frame<=36;frame++){
+      await startup.evaluate((e,t)=>{for(const a of __introPulseAnimations)a.currentTime=t;},frame*1000/15);
+      await android.screenshot({path:path.join(process.env.MAP_STUDIO_PULSE_SCREENSHOTS,`pulse-${String(frame).padStart(2,'0')}.png`)});
+    }
+    // Leave the latch at its saturated red peak before the tap.
+    await startup.evaluate(()=>{for(const a of __introPulseAnimations)a.currentTime=1200;});
+  }
+
   assert.ok(buttonBox.width>=48&&buttonBox.height>=48&&skipBox.height>=48);
   if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS)fs.mkdirSync(process.env.MAP_STUDIO_MOTION_SCREENSHOTS,{recursive:true});
   // A paused timeline is deliberately not progressing in real time. Extend

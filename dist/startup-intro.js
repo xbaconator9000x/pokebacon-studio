@@ -86,7 +86,7 @@ function showIntro(style, preview = false) {
         <path class="intro-stripe" d="M0 0H94L113 31V225L78 260H0ZM412 0H318L299 31V225L334 260H412Z"/>
         <path class="intro-stripe-edge" d="M0 11H80L99 39V223L71 248H0M412 11H332L313 39V223L341 248H412"/>
       </svg>
-      <div class="intro-edition" aria-hidden="true"><i></i>FIELD EDITION</div>
+      <div class="intro-speaker" aria-hidden="true"></div>
       <header class="studio-intro-header">
         <h1 id="studioIntroTitle">POKÉBACON</h1>
         <span>STUDIO</span><i></i><small>POKÉMON ROM EDITOR</small>
