@@ -4,3 +4,16 @@
 @media(orientation:landscape) and (max-height:560px){.source-tool-header{margin-bottom:4px}.source-tool-chooser h3{margin:8px 0 4px}.source-tool-list{grid-template-columns:repeat(2,minmax(0,1fr))}.source-tool-list button{padding:6px 9px;min-height:41px}}
 
 #sourceLineOptions:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0}#sourceLineOptions .check{margin:0;flex:1 1 auto}#sourceLineOptions button{min-height:34px;padding:6px 10px}#sourceLineOptions[hidden],#sourceLineCancel[hidden]{display:none!important}
+
+/* Native trainer coverage: bounded phone-sized list and readable status labels. */
+#auditRows{display:grid;gap:6px;max-height:220px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:8px;padding:4px;margin:6px 0 12px} .trainer-audit-row{display:flex!important;flex-direction:column;align-items:flex-start!important;text-align:left;width:100%;min-width:0;gap:3px;padding:8px!important;overflow-wrap:anywhere} .trainer-audit-row[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 3px 0 var(--accent)} .trainer-audit-row small,.trainer-audit-team small{display:block;overflow-wrap:anywhere} .trainer-audit-state{display:inline-block;font-size:.78em;font-weight:650;line-height:1.3;padding:2px 5px;border:1px solid var(--line);border-radius:5px;vertical-align:middle} .trainer-audit-state[data-status=configured]{color:#238343;background:color-mix(in srgb,#238343 10%,var(--field))} .trainer-audit-state[data-status=pending]{color:#ad6210;background:color-mix(in srgb,#ad6210 9%,var(--field))} .trainer-audit-team{padding:9px!important;margin:6px 0} .trainer-audit-team ul{padding-left:18px;margin:5px 0} .trainer-audit-team li{margin:5px 0} #auditDetail{overflow-wrap:anywhere;scroll-margin-top:8px} #auditDetail h4{margin:12px 0 5px} #auditDetail details summary{cursor:pointer}
+/* Existing studio records are horizontal flex rows; the audit details are
+   intentionally stacked cards and must not inherit that layout on a phone. */
+#auditDetail .studio-record{display:block!important;width:100%;min-width:0;max-width:100%;overflow-wrap:anywhere}
+#auditDetail details.studio-record>summary{display:block;width:100%;min-width:0;line-height:1.35}
+#auditDetail .trainer-audit-team>p,#auditDetail .trainer-audit-team>ul,#auditDetail .trainer-audit-team li{display:block!important;width:auto;min-width:0;max-width:100%}
+#auditDetail .trainer-audit-team li{list-style-position:inside}
+.trainer-audit-state[data-status=configured]{color:var(--ink);border-color:#238343}
+.trainer-audit-state[data-status=pending]{color:var(--ink);border-color:#ad6210}
+
+#auditDetail details.studio-record>summary>span,#auditDetail details.studio-record>summary>small{display:block;max-width:100%;white-space:normal} #auditDetail details.studio-record>summary>small{font-weight:500;margin-top:3px;color:var(--muted)}

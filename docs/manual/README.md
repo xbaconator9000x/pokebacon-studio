@@ -25,6 +25,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Place a visible or hidden item](#native-item-pickups)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
+  - [Audit trainer teams before building a new roster](#trainer-source-coverage)
   - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
   - [Import your trainer’s battle artwork](#trainer-battle-artwork)
   - [Place a native Strength boulder](#native-strength-puzzle)
@@ -717,6 +718,42 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
 > A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. Matching reviewed compiled Yellow builds also let you set a new trainer’s individual IVs and EVs under Individual stats. Untouched fields retain the native defaults. Enable Allow nonstandard native moves if you want to set a move outside that Pokémon’s verified level-up list. The compiled picker marks those entries Override; attach source for TM, tutor and egg methods. Use the source ZIP for custom classes, custom loss, authored rematches and the full move-method catalogue. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
+
+## Audit trainer teams before building a new roster
+<a id="trainer-source-coverage"></a>
+
+Before I change a trainer, I want to see what the source already contains. Trainer coverage gives me a read-only list of the native trainer records, including their separate Normal and Hard teams and the rematch chains I still need to finish.
+
+**Why it works this way.** This is an audit of the attached source, not the current state of a save or proof that a battle works. A native ID stays the same. I can see which source party records agree with the generated trainer table, what still needs work, and where the editor has not verified an engine or map binding.
+
+
+### Find and inspect a native trainer
+
+1. Open Engine & source and import the original source ZIP or folder. Choose Tools → Trainer coverage (or the coverage shortcut inside Trainer workshop, Trainer teams or Native rematches). This needs the native Yellow / Heart & Soul party source; a normal ROM or map JSON cannot establish this matrix.
+2. Search for the trainer by name, class, native ID or map. Use the region and filter controls to find incomplete Hard records, native contacts, linked stage records or unresolved map links. The counter counts native records, not unique people. A stage has its parent trainer link, so I can see why it exists.
+3. Open a trainer and compare its Normal and Hard source rows. Configured source means the native identity, species, count and levels match the generated table; Pending means no separate row exists. Unverified means the generated record or linkage is missing, ambiguous or stale. It is not a battle test. Where the existing editor has verified support, Open reviewed team editor links the record directly.
+
+![Compare the two initial team records](../../dist/manual-img/trainer-coverage-initial-4.88.0-draft.png)
+*In this synthetic example the two source records are separate. The engine still has its Hard difficulty variable disabled, so having a Hard row does not mean it is playable.*
+
+_Capture: Studio v4.88.0 · development preview · actual 412 × 915 mobile browser with synthetic trainer records_
+
+
+### Distinguish phone, ordinary rematch and Johto route coverage
+
+4. Check Ordinary progression / VS Seeker separately from Native phone contact. Normal progression can naturally unlock several standard teams; a repeated stage ID means the same team is reused. A candidate stage is not a verified active schedule. A phone contact shows the source registration command and linked native stages where located. Separate special phone upgrades and the permanent minimum tier after winning still require explicit native support and gameplay checks. VS Seeker should challenge the current ordinary team, not create the phone upgrade.
+5. For Johto-associated records, the native initial roster is shown separately from the unverified New Trainer route binding and pending Champion teams. Check each applicable Champion Normal and Hard rematch stage separately; a native ordinary rematch or a high-level team is not proof of a Champion roster. Not applicable means there is no currently configured contact or route in the inspected source, not that a future design decision has been approved.
+6. Download coverage JSON if I want to keep a review record. Edit using the existing reviewed tools, export and reattach the new source before auditing again. The audit does not write trainer data, allocate IDs, alter progression or infer the current phone tier from a save.
+
+![Read the registered native phone chain](../../dist/manual-img/trainer-coverage-phone-4.88.0-draft.png)
+*A separate native Normal rematch row is present but Hard is pending. The next tiers use the same native ID, so I do not make duplicate teams just to fill the table.*
+
+_Capture: Studio v4.88.0 · development preview · actual 412 × 915 mobile browser with synthetic trainer records_
+
+
+> A configured row is not proof of a legal competitive team, an active Hard mode, a real phone registration, a completed rematch or a safe save migration. The audit makes these gaps visible instead of substituting a Normal team for a missing Hard one.
+>
+> The screenshots use made-up trainer and Pokémon names. The same controls were independently exercised using a real attached native source ZIP, including source report download without modifying the attachment.
 
 ## Give an existing trainer a Vs Seeker rematch
 <a id="native-rematches"></a>

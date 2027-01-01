@@ -17,6 +17,7 @@ const GROUPS=[
   ['sourceMarts','PokéMart stock','Edit what a shop clerk sells and shared badge stock'],
   ['sourceTrainerPlacement','Trainer workshop','Create and place a new native trainer in one editable record'],
   ['sourceTrainerTeams','Trainer teams','Inspect and edit existing reviewed native trainer parties'],
+  ['sourceTrainerAudit','Trainer coverage','Audit native initial Normal and Hard, standard and phone rematches, and Johto routes'],
   ['trainerArtwork','Trainer battle artwork','Import a unique opponent front or a battle partner back sheet'],
  ['nativeRematches','Native rematches','Choose distinct native rematch stages and badge requirements'],
   ['mapAdditions','Map event additions','Add paired doors, roaming Pokémon and NPC movement'],

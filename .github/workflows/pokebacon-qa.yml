@@ -83,6 +83,7 @@ jobs:
           node scripts/test-hidden-item-packed-mobile.mjs
           node scripts/test-source-attachment-recovery-mobile.mjs
           node scripts/test-source-trainer-teams-mobile.mjs
+          node scripts/test-source-trainer-audit-mobile.mjs
           node scripts/test-source-marts-mobile.mjs
           node scripts/test-asset-set-mobile.mjs
           node scripts/test-raw-artwork-mobile.mjs
