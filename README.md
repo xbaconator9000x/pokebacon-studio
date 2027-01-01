@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.87.0** ([release notes](release-notes/v4.87.0.md))
+**Current release: 4.88.0** ([release notes](release-notes/v4.88.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,7 +47,15 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## What's new in 4.87.0
+## What's new in 4.88.0
+
+- Import large collections of individual PNGs as artwork ZIPs (up to 2,048 images in one pack). Keep the original files, folders, palettes and transparency, and search the collection without filling the whole object gallery.
+- Turn imported artwork into a new reusable object, tile or plant template. Set its walking rules and visual layer in Asset Workshop without changing the original artwork.
+- Export a raw PNG pack or an editable Studio asset set. Supplied, validated native plane and palette references are retained, but an image-only ZIP doesn't tell Studio how to assign native ROM tiles or collision automatically.
+
+See the [reusable asset sets guide](https://xbaconator9000x.github.io/pokebacon-studio/asset-set-guide.html) for the new workflow.
+
+## Previously in 4.87.0
 
 - Asset Workshop can now copy artwork directly from a tile bank or an existing map object. Edit the copy's colours, pixels, collision and layering, then save it as a reusable template. Export selected assets as individual PNGs and editable metadata in a ZIP.
 - Added 18 native Trainer class presets for the reviewed Yellow Heart & Soul source. Choose Hiker, Pokémaniac or another available class and Studio links the battle portrait, overworld sprite and encounter music automatically.
