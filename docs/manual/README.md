@@ -41,6 +41,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Pokémon, moves and trainers](#pokemon-moves)
   - [Making a new Pokémon or form](#new-pokemon)
   - [Sprite maker](#sprites)
+  - [Make and import a custom frame animation](#custom-sprite-animation)
   - [Music](#music)
 - **Part 5. Source, playtest and export**
   - [Source projects and building on the phone](#source-build)
@@ -675,8 +676,13 @@ I start with the map and the character. Rather than make a second NPC record jus
 ### Choose a trainer and its native position
 
 1. Open Engine & source → Import source ZIP. Attach your reviewed project, then choose Source maps. Select the map and tap the tile where the trainer should stand. Open Add event: Trainer battle. NPC Workshop → Trainer workshop · attached source opens the same tool.
-2. Name the trainer and choose an artwork and music template. Pick the existing game class or create a new class with a name and payout factor. The class can be reused after I reattach the exported source. Review the native battle front and overworld sheet where present. Choose the facing direction and sight distance (0 means talking only). Pink cells show the straight sightline. Keep the approach free of obstacles, warps and other events.
+2. Choose the Trainer class preset (for example Hiker or Pokémaniac) and name the trainer. Studio selects the native class, front portrait, overworld sprite and encounter music for me. No separate assignment is needed. If I want a different existing game class or a new class with a name and payout factor, use the optional Class type menu. The authored class can be reused after I reattach the exported source. Review the native battle front and overworld sheet where present. Choose the facing direction and sight distance (0 means talking only). Pink cells show the straight sightline. Keep the approach free of obstacles, warps and other events.
 3. To convert an existing NPC, select the ordinary NPC in Source maps → Existing events and choose Convert this NPC to trainer. Its original local identity and position stay unchanged. Only reviewed stationary, non-progression NPCs that do nothing or just talk can be converted; incompatible scripts are refused rather than removed.
+
+![Pick a linked native class](../../dist/manual-img/trainer-preset-practice-4.86.0.png)
+*Choose Pokémaniac, enter the name and choose a free map position. The native portrait, overworld graphics and encounter music are linked for you.*
+
+_Capture: Studio v4.86.0 · development preview · actual 412 × 915 mobile browser with synthetic practice content_
 
 ![Place the trainer and face the right way](../../dist/manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png)
 *Synthetic practice map. Blue is my trainer and pink is the straight direction it can see.*
@@ -706,7 +712,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, advanced trainer dra
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
 
 
-> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art.
+> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art. The reviewed source profile now recognises 18 native presets. Additional compiled-ROM presets are not enabled without their own exact pointer and battle checks. If the reviewed reserved slots are all used, export and reattach the source to edit existing linked trainer records; Studio will not invent new trainer IDs.
 >
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
@@ -1215,6 +1221,37 @@ Coverage depends on the game’s tables. Sprite workshop can also browse verifie
 > The palette limit is a GBA limit, not a Studio one. Keep to the colours the sprite is allowed.
 >
 > To import a whole overworld sheet, use a custom Character group and choose File, then Import / resize picture. A strip of nine 16 × 32 poses is 144 × 32. Check the order in the preview before replacing the nine frames. Existing ROM NPC slots still take one frame at a time.
+
+## Make and import a custom frame animation
+<a id="custom-sprite-animation"></a>
+
+I use custom animation groups when the normal Pokémon or NPC templates do not fit the animation I want to make, such as a short prop or an HM effect.
+
+
+### Choose the size and import a frame sheet
+
+1. Open Sprite Workshop → New group. Choose Custom animation. Give it a name. Set frame width and height (multiples of 8 from 8 to 128), frame count (1–64), Horizontal or Vertical sheet layout, Loop or Ping-pong, and the frame delay in milliseconds. Create the group.
+2. Draw one frame at a time, or open File → Import / resize picture and select a transparent full sheet using the matching layout and dimensions. Choose Import full-size frames to split the sheet exactly rather than resizing. Check the number and dimensions before confirming.
+3. The whole sheet shares one 16-colour palette, including transparency. If I already painted the frames, confirm replacement only if I mean to replace them. Drawn layers, locked layers and references are protected from accidental replacement.
+
+![Set the frame geometry](../../dist/manual-img/custom-animation-practice-setup-4.86.0.png)
+*I make a three-frame practice group with 8 × 8 pixels per frame, horizontal layout and 120 ms ping-pong timing.*
+
+_Capture: Studio v4.86.0 · development preview · actual 412 × 915 mobile browser with synthetic practice content_
+
+![Split a complete sheet at original size](../../dist/manual-img/custom-animation-practice-import-4.86.0.png)
+*This simple 24 × 8 sheet becomes three 8 × 8 frames; I keep every pixel in its original place.*
+
+_Capture: Studio v4.86.0 · development preview · actual 412 × 915 mobile browser with synthetic practice content_
+
+
+### Preview and export
+
+4. Open Frames to preview the animation, adjust the delay and toggle playback. Ping-pong reverses direction at the end without repeating the endpoint.
+5. Choose File → Export animation sheet. Save the PNG artwork and JSON timing/layout metadata. Save the editable Studio project if I want to return to individual frames and layers. This is a portable animation group; it does not automatically replace a native HM or field-effect animation in a ROM.
+
+
+> Three-frame horizontal and vertical sheets were checked in the actual phone-size editor. All pixel colours and transparency survived PNG export, the timing JSON retained the ping-pong ordering, and both groups remained editable after a cold project reopen.
 
 ## Music
 <a id="music"></a>

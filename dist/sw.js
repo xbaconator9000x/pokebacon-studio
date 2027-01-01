@@ -159,6 +159,7 @@ CORE.push('./source-trainer-policy.js','./source-trainer-policy-ui.js','./source
 CORE.push('./manual-img/trainer-move-methods-4.85.0-draft.png');
 
 CORE.push('./manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png');
+CORE.push('./manual-img/trainer-preset-practice-4.86.0.png','./manual-img/custom-animation-practice-setup-4.86.0.png','./manual-img/custom-animation-practice-import-4.86.0.png');
 
 CORE.push('./rom-native-trainer-profile.js','./rom-native-trainer-placement.js','./rom-native-trainer-ui.js');
 
