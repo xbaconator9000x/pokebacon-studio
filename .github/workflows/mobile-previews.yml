@@ -42,6 +42,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           PB_EXPECT_STARTUP_INTRO: "1"
+          PB_EXPECT_STARTUP_NATIVE_AUDIO: "1"
         with:
           api-level: 35
           arch: x86_64

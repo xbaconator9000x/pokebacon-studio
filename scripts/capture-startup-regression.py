@@ -17,6 +17,11 @@ def wait_intro():
     for _ in range(30):
         rows=nodes();p=control(rows,'Open PokéBacon Studio')
         if p:return p
+        # The native first-install migration notice is expected; it is a
+        # separate system dialog, not the editor. Never bypass the actual latch.
+        action=cap.startup_action(rows)
+        if action:
+            if not control(rows,'Skip intro'):click(action);continue
         time.sleep(.5)
     raise AssertionError('Interactive startup latch did not become ready')
 def wait_home():

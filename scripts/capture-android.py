@@ -71,6 +71,14 @@ def main():
     capture('00-launch');saw_intro = wait_for_editor()
     if os.environ.get('PB_EXPECT_STARTUP_INTRO') == '1' and not saw_intro:
         raise RuntimeError('Clean Android launch did not show the default startup intro')
+    if os.environ.get('PB_EXPECT_STARTUP_NATIVE_AUDIO')=='1':
+        # Real local Android mixer receipt after the ordinary native latch tap.
+        audio=adb('logcat','-d','-s','PBStartupSound:I').decode(errors='replace')
+        (out/'startup-audio-head-receipt.txt').write_text(audio)
+        match=re.search(r'playbackHeadFrames=(\d+) expected=18240',audio)
+        if audio.count('gesture playback started')!=1 or not match or int(match.group(1))<18240:
+            raise AssertionError('Native launcher did not play the complete fixed PCM: '+audio)
+        print('PASS ordinary native launch actual AudioTrack frames '+match.group(1),flush=True)
     capture('01-map-editor');tap('Project menu');capture('02-projects')
     adb('shell', 'input', 'keyevent', '4');time.sleep(1);tap('Map editor, switch workspace');capture('03-workspaces')
     tap('Sprite Workshop');capture('04-sprites');adb('shell', 'input', 'keyevent', '4');time.sleep(1);capture('05-back-to-map')
