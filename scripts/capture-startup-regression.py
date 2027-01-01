@@ -1,0 +1,168 @@
+"""Actual native cold-launch and ordinary APK update tests on an isolated Android emulator."""
+import array, importlib.util, json, os, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+spec=importlib.util.spec_from_file_location('capture',pathlib.Path(__file__).with_name('capture-android.py'))
+cap=importlib.util.module_from_spec(spec);spec.loader.exec_module(cap)
+root=cap.root;out=cap.out;adb=cap.adb;nodes=cap.nodes;control=cap.control;tap=cap.tap;click=cap.click
+manifest=ET.parse(root/'android/AndroidManifest.xml').getroot();package=manifest.attrib['package']
+activity=manifest.find('application/activity').attrib['{http://schemas.android.com/apk/res/android}name']
+if activity.startswith('.'):activity=package+activity
+candidate=root/'dist'/('PokeBacon_Studio_v'+manifest.attrib['{http://schemas.android.com/apk/res/android}versionName']+'.apk')
+baseline=pathlib.Path(os.environ['PB_STARTUP_BASELINE_APK'])
+TAG='PBStartupSound'
+def launch():
+    adb('shell','am','force-stop',package)
+    adb('shell','am','start','-W','-n',package+'/'+activity)
+def logs():return adb('logcat','-d','-s',TAG+':I').decode(errors='replace')
+def wait_intro():
+    for _ in range(30):
+        rows=nodes();p=control(rows,'Open PokéBacon Studio')
+        if p:return p
+        time.sleep(.5)
+    raise AssertionError('Interactive startup latch did not become ready')
+def wait_home():
+    for _ in range(25):
+        rows=nodes()
+        if control(rows,'Open GBA ROM'):return rows
+        if control(rows,'Start editing'):click(control(rows,'Start editing'));continue
+        time.sleep(.5)
+    raise AssertionError('Home did not open')
+def close_dialog():adb('shell','input','keyevent','4');time.sleep(1)
+def ordinary_settings():
+    cap.wait_for_editor();tap('Project menu');tap('Appearance')
+def checkbox(label,expected=None):
+    for n in nodes():
+        if n.get('class','').endswith('CheckBox') and any(label.casefold() in n.get(k,'').casefold() for k in ('text','content-desc')):
+            checked=n.get('checked')=='true'
+            if expected is not None:assert checked==expected,(label,checked)
+            return checked
+    raise AssertionError('Missing checkbox '+label)
+def rename_project():
+    tap('Project menu');tap('Rename project')
+    item=next(n for n in nodes() if n.get('class','').endswith('EditText'))
+    x1,y1,x2,y2=map(int,re.findall(r'\d+',item.get('bounds','')))
+    click(((x1+x2)//2,(y1+y2)//2))
+    adb('shell','input','keyevent','123')
+    adb('shell','input','keyevent',*(['67']*60))
+    adb('shell','input','text','PBStartupUpgrade')
+    # Dismiss only the keyboard, leaving dialog open.
+    adb('shell','input','keyevent','4');time.sleep(.7)
+    tap('Save');time.sleep(2)
+def settings_baseline(off=False):
+    cap.wait_for_editor();rename_project();tap('Project menu');tap('Appearance')
+    if checkbox('Play opening sound'):tap('Play opening sound')
+    if off:
+        if checkbox('Show startup intro'):tap('Show startup intro')
+    else:
+        tap('Poké Ball');tap('Ultra Ball')
+    close_dialog();time.sleep(1)
+def verify_project():
+    rows=wait_home()
+    assert any('PBStartupUpgrade' in n.get('text','') for n in rows),'Existing saved project name lost after replacement APK'
+def verify_no_sound():
+    assert 'gesture playback started' not in logs(),'Muted/off/skip launch unexpectedly started native sound'
+def baseline_install():
+    adb('install','-r',str(baseline));launch()
+def candidate_install():
+    adb('install','-r',str(candidate));adb('logcat','-c');launch()
+def start_record(name):
+    remote='/sdcard/'+name+'.mp4';adb('shell','rm','-f',remote)
+    p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','4500000','--time-limit','20',remote],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    time.sleep(.65);return p,remote
+def stop_record(record,name):
+    p,remote=record
+    try:adb('shell','pkill','-2','screenrecord')
+    except subprocess.CalledProcessError:pass
+    try:p.wait(timeout=15)
+    except subprocess.TimeoutExpired:p.terminate();p.wait(timeout=5)
+    dest=out/(name+'.mp4');adb('pull',remote,str(dest));assert dest.stat().st_size>10000
+    return dest
+def rgb_frames(path):
+    # All stored video frames are inspected; downscale solely for a robust
+    # distinctive map-toolbar colour count in the exact same screen region.
+    proc=subprocess.Popen(['ffmpeg','-v','error','-i',str(path),'-vf','scale=270:600','-pix_fmt','rgb24','-f','rawvideo','-'],stdout=subprocess.PIPE)
+    size=270*600*3
+    try:
+        while True:
+            b=proc.stdout.read(size)
+            if not b:break
+            assert len(b)==size
+            yield b
+    finally:
+        proc.stdout.close();assert proc.wait(timeout=20)==0
+def lime_ratio(frame):
+    # Map toolbar contains a substantial green accent in the top-right
+    # Export button; the clamshell palettes and Android splash do not.
+    count=total=0
+    for y in range(15,65):
+        for x in range(155,253):
+            i=(y*270+x)*3;r,g,b=frame[i:i+3];total+=1
+            if g>=155 and g-r>=12 and g-b>=32:count+=1
+    return count/total
+def shell_ratio(frame):
+    # Positive confirmation of the classic red upper panel and white lower
+    # panel (excluding system bars and the centre latch).
+    red=white=total=0
+    for y in range(80,260,4):
+        for x in range(20,250,4):
+            i=(y*270+x)*3;r,g,b=frame[i:i+3];total+=1
+            if r>105 and r-g>35 and r-b>20:red+=1
+            i=((y+290)*270+x)*3;r,g,b=frame[i:i+3]
+            if min(r,g,b)>155 and max(r,g,b)-min(r,g,b)<45:white+=1
+    return red/total,white/total
+def analyse_video(video,positive):
+    scores=[lime_ratio(f) for f in rgb_frames(video)]
+    shell=[shell_ratio(f) for f in rgb_frames(video)]
+    good=next(rgb_frames(positive));reference=lime_ratio(good)
+    assert reference>.035,('Map positive control has no recognised export colour',reference)
+    assert len(scores)>=4 and any(r>.3 and w>.3 for r,w in shell),'Cold-launch clip missed clamshell'
+    assert max(scores)<reference*.65,('Editor coloured toolbar appeared before latch',max(scores),reference)
+    print('PASS native cold-launch frames',len(scores),'max pre-latch toolbar',max(scores),'map positive',reference,flush=True)
+    return dict(frames=len(scores),pre_latch_max=max(scores),map_positive=reference)
+def media_capture_start():
+    try:
+        f=(out/'startup-native-host.pcm').open('wb')
+        p=subprocess.Popen(['parec','--device=pbqa.monitor','--format=s16le','--rate=48000','--channels=1','--raw'],stdout=f,stderr=subprocess.DEVNULL)
+        return p,f
+    except OSError:return None
+def media_capture_end(item):
+    if item is None:return dict(captured=False)
+    p,f=item;p.terminate()
+    try:p.wait(timeout=10)
+    except subprocess.TimeoutExpired:p.kill();p.wait()
+    f.close();data=(out/'startup-native-host.pcm').read_bytes()
+    samples=array.array('h');samples.frombytes(data[:len(data)//2*2]);peak=max(map(abs,samples),default=0)
+    print('Host audio monitor peak',peak,'frames',len(samples),flush=True)
+    return dict(captured=peak>10,peak=peak,frames=len(samples))
+def main():
+    out.mkdir(parents=True,exist_ok=True);adb('shell','wm','dismiss-keyguard');adb('shell','input','keyevent','82')
+    # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
+    baseline_install();settings_baseline();candidate_install();p=wait_intro();cap.capture('regression-upgraded-ultra');click(p)
+    verify_project();verify_no_sound();ordinary_settings()
+    assert control(nodes(),'Ultra Ball'),'Legacy chosen theme not retained';checkbox('Play opening sound',False);checkbox('Show startup intro',True);close_dialog()
+    print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)
+    # Explicit opt-out is a separate baseline fixture, not a forced new default.
+    adb('uninstall',package);baseline_install();settings_baseline(off=True);candidate_install();verify_project()
+    assert control(nodes(),'Open PokéBacon Studio') is None;verify_no_sound();ordinary_settings();checkbox('Show startup intro',False);checkbox('Play opening sound',False);close_dialog()
+    print('PASS explicit prior opt-out retained through APK update',flush=True)
+    # Clear only this test emulator's application, not any user data.
+    adb('shell','pm','clear',package);adb('logcat','-c')
+    try:adb('shell','cmd','media_session','volume','--stream','3','--set','10')
+    except subprocess.CalledProcessError:pass
+    record=start_record('startup-cold')
+    launch();p=wait_intro();video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
+    host=media_capture_start();click(p);time.sleep(1.5);audio=media_capture_end(host)
+    receipt=logs();(out/'startup-native-audio-log.txt').write_text(receipt)
+    assert receipt.count('gesture playback started')==1,receipt
+    match=re.search(r'playbackHeadFrames=(\d+) expected=18240',receipt)
+    assert match and int(match.group(1))>=18240,receipt
+    print('PASS native Android AudioTrack playback-head frames',match.group(1),flush=True)
+    cap.wait_for_editor();cap.capture('regression-map-positive');metrics=analyse_video(video,out/'regression-map-positive.png')
+    (out/'startup-regression-receipt.json').write_text(json.dumps(dict(frameAudit=metrics,audioHeadFrames=int(match.group(1)),hostAudio=audio,ordinaryUpgrade=True,explicitOffUpgrade=True),indent=2))
+    print('PASS native first-frame/no-map-flash, retained prior choices, actual media playback',flush=True)
+if __name__=='__main__':
+    try:main()
+    except Exception:
+        out.mkdir(parents=True,exist_ok=True)
+        try:cap.capture('startup-regression-failure');(out/'startup-regression-failure-logcat.txt').write_bytes(adb('logcat','-d','-t','4000'))
+        except Exception:pass
+        raise

@@ -22,6 +22,8 @@ let preferredTheme = choice === 'off' ? normaliseIntroStyle(get(THEME)) : choice
 if (preferredTheme === 'off') preferredTheme = 'classic';
 let muted = get(MUTE) === '1';
 let launchChecked = false;
+const introMarkup = globalThis.document?.getElementById('studioStartupBoot')?.innerHTML || '';
+function releaseBoot(){window.PBStartupBoot?.finish();document.getElementById('studioStartupBoot')?.remove();}
 
 // Original, non-musical synthetic release effect: a mechanical pop and a
 // short expanding air burst. No game recording or external sample is used.
@@ -85,36 +87,8 @@ function showIntro(style, preview = false) {
   dialog.className = 'studio-startup-intro';
   dialog.dataset.style = style;
   dialog.setAttribute('aria-labelledby', 'studioIntroTitle');
-  dialog.innerHTML = `
-    <section class="studio-intro-top" aria-label="Upper shell">
-      <svg class="studio-intro-stripes" aria-hidden="true" viewBox="0 0 412 260" preserveAspectRatio="none">
-        <defs><linearGradient id="introStripeGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop class="intro-stripe-start" offset="0%"/><stop class="intro-stripe-end" offset="100%"/></linearGradient></defs>
-        <path class="intro-stripe" d="M0 0H94L113 31V225L78 260H0ZM412 0H318L299 31V225L334 260H412Z"/>
-        <path class="intro-stripe-edge" d="M0 11H80L99 39V223L71 248H0M412 11H332L313 39V223L341 248H412"/>
-      </svg>
-      <div class="intro-speaker" aria-hidden="true"></div>
-      <header class="studio-intro-header">
-        <h1 id="studioIntroTitle">POKÉBACON</h1>
-        <span>STUDIO</span><i></i><small>POKÉMON ROM EDITOR</small>
-      </header>
-      <button type="button" class="studio-intro-open" aria-label="Open PokéBacon Studio" autofocus>
-        <svg aria-hidden="true" viewBox="0 0 130 130" width="130" height="130">
-          <circle class="intro-latch-rim" cx="65" cy="65" r="63"/>
-          <circle class="intro-latch-steel" cx="65" cy="65" r="52"/>
-          <circle class="intro-latch-face" cx="65" cy="65" r="43"/>
-          <circle class="intro-latch-track" cx="65" cy="65" r="35"/>
-          <circle class="intro-latch-light" cx="65" cy="65" r="29"/>
-          <circle class="intro-latch-glint" cx="55" cy="51" r="8"/>
-        </svg>
-      </button>
-    </section>
-    <section class="studio-intro-bottom" aria-label="Lower shell">
-      <div class="intro-prompt"><strong>TAP TO OPEN</strong><span>Your workshop is ready.</span></div>
-      <p class="intro-offline">OFFLINE READY</p>
-      <div class="intro-privacy">Projects stay on your device.</div>
-      <button type="button" class="studio-intro-skip">${preview ? 'Close preview' : 'Skip intro'}</button>
-      <div class="intro-vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    </section>`;
+  dialog.innerHTML = introMarkup;
+  dialog.querySelector('.studio-intro-skip').textContent=preview?'Close preview':'Skip intro';
   const open = dialog.querySelector('.studio-intro-open');
   let pending = false, timer;
   const active = () => dialog.isConnected && dialog.open;
@@ -125,11 +99,16 @@ function showIntro(style, preview = false) {
     // Fallback only: animation end removes the modal once both halves clear.
     timer = setTimeout(() => { if(active()) dialog.close(); }, 780);
   };
-  open.onclick = () => {
+  open.onclick = event => {
     if (pending) return;
     pending = true;
-    if (!muted) openWithSound(begin,active);
-    else begin();
+    if (muted) {begin();return;}
+    // The Android wrapper uses its media stream directly: WebView resume
+    // latency can exceed the gesture timing window on a real phone.
+    if(event.isTrusted && typeof window.NativeBridge?.playStartupIntroSound==='function'){
+      try {if(window.NativeBridge.playStartupIntroSound()){begin();return;}} catch {}
+    }
+    openWithSound(begin,active);
   };
   dialog.querySelector('.studio-intro-bottom').addEventListener('animationend', event => {
     if (event.animationName === 'intro-shell-down' && active()) dialog.close();
@@ -179,8 +158,9 @@ export function installStartupIntro() {
     launchChecked = true;
     // Same bundled UI on Android and the installed/browser web app. Audio
     // still requires a deliberate latch gesture; no autoplay or permission.
-    showIntro(choice);
+    try {showIntro(choice);} finally {releaseBoot();}
   };
   if (window.mapStudioStartupReady) show();
   else window.addEventListener('studio-workshop-ready', show, {once:true});
+  window.addEventListener('studio-workshop-failed', releaseBoot,{once:true});
 }

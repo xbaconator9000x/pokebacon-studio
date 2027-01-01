@@ -4,12 +4,42 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#17181c"><meta name="description" content="A phone-first ROM hack workshop. Build maps, draw scenes, paint sprites, make items and import music.">
   <link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png"><link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png">
-  <title>PokéBacon Studio</title><script src="app-appearance.js"></script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="authoring.css"><link rel="stylesheet" href="editor-controls.css"><link rel="stylesheet" href="story.css">
+  <title>PokéBacon Studio</title><script src="startup-boot.js"></script><style>html[data-startup-boot]{background:#17181c}html[data-startup-boot] #app,html[data-startup-boot] #dialog,html[data-startup-boot] #toast,html[data-startup-boot] #dialog::backdrop{visibility:hidden!important}</style><script src="app-appearance.js"></script><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="authoring.css"><link rel="stylesheet" href="editor-controls.css"><link rel="stylesheet" href="story.css">
 <link rel="stylesheet" href="gba-theme.css">
 <link rel="stylesheet" href="install.css">
 <link rel="stylesheet" href="startup-intro.css">
 </head>
 <body>
+<div id="studioStartupBoot" class="studio-startup-intro" inert aria-hidden="true">
+    <section class="studio-intro-top" aria-label="Upper shell">
+      <svg class="studio-intro-stripes" aria-hidden="true" viewBox="0 0 412 260" preserveAspectRatio="none">
+        <defs><linearGradient id="introStripeGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop class="intro-stripe-start" offset="0%"/><stop class="intro-stripe-end" offset="100%"/></linearGradient></defs>
+        <path class="intro-stripe" d="M0 0H94L113 31V225L78 260H0ZM412 0H318L299 31V225L334 260H412Z"/>
+        <path class="intro-stripe-edge" d="M0 11H80L99 39V223L71 248H0M412 11H332L313 39V223L341 248H412"/>
+      </svg>
+      <div class="intro-speaker" aria-hidden="true"></div>
+      <header class="studio-intro-header">
+        <h1 id="studioIntroTitle">POKÉBACON</h1>
+        <span>STUDIO</span><i></i><small>POKÉMON ROM EDITOR</small>
+      </header>
+      <button type="button" class="studio-intro-open" aria-label="Open PokéBacon Studio" autofocus>
+        <svg aria-hidden="true" viewBox="0 0 130 130" width="130" height="130">
+          <circle class="intro-latch-rim" cx="65" cy="65" r="63"/>
+          <circle class="intro-latch-steel" cx="65" cy="65" r="52"/>
+          <circle class="intro-latch-face" cx="65" cy="65" r="43"/>
+          <circle class="intro-latch-track" cx="65" cy="65" r="35"/>
+          <circle class="intro-latch-light" cx="65" cy="65" r="29"/>
+          <circle class="intro-latch-glint" cx="55" cy="51" r="8"/>
+        </svg>
+      </button>
+    </section>
+    <section class="studio-intro-bottom" aria-label="Lower shell">
+      <div class="intro-prompt"><strong>TAP TO OPEN</strong><span>Your workshop is ready.</span></div>
+      <p class="intro-offline">OFFLINE READY</p>
+      <div class="intro-privacy">Projects stay on your device.</div>
+      <button type="button" class="studio-intro-skip">Skip intro</button>
+      <div class="intro-vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    </section></div>
 <svg class="svg-defs" aria-hidden="true"><defs>
 <symbol id="i-grid" viewBox="0 0 24 24"><g stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" fill-opacity=".28" stroke="none" d="M4 4h7v7H4zM13 13h7v7h-7z"/><path d="M5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4ZM12 4v16M4 12h16"/></g></symbol>
 <symbol id="i-brush" viewBox="0 0 24 24"><g stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" fill-opacity=".28" stroke="none" d="M5.5 14.5c2.5-.8 4.800 1.5 4 4-.8 2.4-3.600 2.800-6.500 2.200 1.800-1.800.3-5.200 2.500-6.200Z"/><path d="M20.300 3.700a2.200 2.200 0 0 0-3.100 0L9 12.500l2.500 2.5 8.800-8.200a2.200 2.200 0 0 0 0-3.100ZM5.500 14.500c2.500-.8 4.800 1.5 4 4-.8 2.400-3.600 2.800-6.500 2.2 1.8-1.800.3-5.2 2.5-6.2Z"/></g></symbol>

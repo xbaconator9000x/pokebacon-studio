@@ -192,5 +192,36 @@ try{
   const unsupported=await browser.newPage(mobile);
   await unsupported.addInitScript(()=>{const orig=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){if(this.id==='studioStartupIntro')throw Error('Unsupported introductory modal');return orig.call(this);};});
   await unsupported.goto(url,{waitUntil:'commit'});await ready(unsupported);assert.equal(await unsupported.locator('#studioStartupIntro').count(),0);
+  // Hold the actual catalog response to inspect the first rendered HTML before
+  // ordinary boot readiness. Sampling every frame must never expose the editor.
+  const early=await browser.newPage(mobile);
+  await early.addInitScript(()=>{localStorage.setItem('pokebacon-startup-intro','dusk');
+    window.__nativePlays=0;window.__webFallbacks=0;const Audio=window.AudioContext;if(Audio)window.AudioContext=class extends Audio{constructor(){super();window.__webFallbacks++;}};
+    window.NativeBridge={getSystemTheme:()=> 'dark',playStartupIntroSound:()=>{window.__nativePlays++;return true;}};
+  });
+  let unblock;const blocked=new Promise(r=>unblock=r);
+  await early.route('**/assets/catalog.json',async route=>{await blocked;await route.continue();});
+  await early.goto(url,{waitUntil:'domcontentloaded'});await early.locator('#studioStartupBoot').waitFor({state:'visible'});
+  assert.equal(await early.locator('html').getAttribute('data-startup-boot'),'ultra');
+  assert.equal(await early.locator('#app').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+  await early.evaluate(()=>new Promise((resolve,reject)=>{let n=0;const check=()=>{if(getComputedStyle(document.querySelector('#app')).visibility!=='hidden'||getComputedStyle(document.querySelector('#studioStartupBoot')).display==='none')return reject(Error('Editor exposed during early loading'));if(++n===40)return resolve();requestAnimationFrame(check);};requestAnimationFrame(check);}));
+  assert.equal(await early.evaluate(()=>__nativePlays),0,'no native audio before intentional gesture');
+  unblock();await ready(early);await early.locator('#studioStartupIntro[data-style=ultra]').waitFor();
+  assert.equal(await early.locator('#studioStartupBoot').count(),0,'prepaint shell removed after modal handoff');
+  assert.equal(await early.locator('html').getAttribute('data-startup-boot'),null);
+  await early.getByRole('button',{name:'Open PokéBacon Studio'}).click();await early.locator('#studioStartupIntro').waitFor({state:'detached'});
+  assert.deepEqual(await early.evaluate(()=>[__nativePlays,__webFallbacks]),[1,0],'native latch uses one bridge effect without WebAudio duplicate');
+  await early.locator('#workspaceAppearance').click();await early.locator('#studioIntroSound').uncheck();await early.locator('#studioIntroPreview').click();await early.getByRole('button',{name:'Open PokéBacon Studio'}).click();await early.locator('#studioStartupIntro').waitFor({state:'detached'});assert.deepEqual(await early.evaluate(()=>[__nativePlays,__webFallbacks]),[1,0]);
+  await early.close();
+  const disabled=await browser.newPage(mobile);await disabled.addInitScript(()=>localStorage.setItem('pokebacon-startup-intro','off'));
+  let releaseDisabled;const blockedDisabled=new Promise(r=>releaseDisabled=r);
+  await disabled.route('**/assets/catalog.json',async route=>{await blockedDisabled;await route.continue();});
+  await disabled.goto(url,{waitUntil:'domcontentloaded'});assert.equal(await disabled.locator('html').getAttribute('data-startup-boot'),null);
+  assert.equal(await disabled.locator('#studioStartupBoot').isVisible(),false);
+  assert.equal(await disabled.locator('#app').evaluate(e=>getComputedStyle(e).visibility),'visible');
+  releaseDisabled();await ready(disabled);assert.equal(await disabled.locator('#studioStartupIntro').count(),0);await disabled.close();
+  const failing=await browser.newPage(mobile);await failing.route('**/assets/catalog.json',route=>route.abort());
+  await failing.goto(url);await failing.locator('#retryBoot').waitFor({state:'visible'});assert.equal(await failing.locator('html').getAttribute('data-startup-boot'),null);await failing.close();
+  console.log('PASS first-paint guard during delayed boot, legacy Ultra handoff, native bridge gesture only, explicit opt-out and boot error recovery');
   console.log('PASS actual mobile Chromium: default-on clean Android/web launches, separate disable/mute and theme recall; three previews; Escape/keyboard/skip; prior off preserved, reduced motion, landscape and unsupported modal fail-open; tap-only audio; unaffected update notice and offline web preview.');
 }finally{await browser?.close();server.close();}

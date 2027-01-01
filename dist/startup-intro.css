@@ -1,6 +1,6 @@
 /* Full-bleed two-piece launcher shell. The seam and latch travel with the
    actual upper/lower panels instead of leaving an outline above the editor. */
-#studioStartupIntro {
+:is(#studioStartupIntro,#studioStartupBoot) {
   position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
   margin:0; padding:0; border:0; border-radius:0; overflow:hidden;
   background:transparent; color:#fff; box-shadow:none;
@@ -10,17 +10,17 @@
   --seam:#111b24; --seam-light:#64717a;
   --latch:clamp(88px,31.5vw,130px); --band:clamp(15px,2.5vh,23px);
 }
-#studioStartupIntro[data-style=great] {
+:is(#studioStartupIntro,#studioStartupBoot)[data-style=great],html[data-startup-boot=great] #studioStartupBoot {
   --shell-a:#5e87c9; --shell-b:#2d529a; --shell-c:#142955;
   --stripe-a:#f17574; --stripe-b:#b9273e; --stripe-edge:#ffc0ad;
   --accent:#ffb9b3;
 }
-#studioStartupIntro[data-style=ultra] {
+:is(#studioStartupIntro,#studioStartupBoot)[data-style=ultra],html[data-startup-boot=ultra] #studioStartupBoot {
   --shell-a:#525b66; --shell-b:#272e38; --shell-c:#14191f;
   --stripe-a:#f9df83; --stripe-b:#c79519; --stripe-edge:#ffecb2;
   --accent:#f1c84d;
 }
-#studioStartupIntro::backdrop {background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;}
+:is(#studioStartupIntro,#studioStartupBoot)::backdrop {background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;}
 .studio-intro-top,.studio-intro-bottom {
   position:absolute; inset-inline:0; height:50%; box-sizing:border-box;
   isolation:isolate; font-family:system-ui,sans-serif;
@@ -44,10 +44,10 @@
   content:"";position:absolute;top:-6px;inset-inline:0;height:2px;background:#0b1115;pointer-events:none;
 }
 .studio-intro-stripes {position:absolute;inset:0 0 auto;width:100%;height:60%;pointer-events:none;}
-#studioStartupIntro .intro-stripe {fill:url(#introStripeGradient);stroke:none;}
-#studioStartupIntro .intro-stripe-start {stop-color:var(--stripe-a);}
-#studioStartupIntro .intro-stripe-end {stop-color:var(--stripe-b);}
-#studioStartupIntro .intro-stripe-edge {fill:none;stroke:var(--stripe-edge);stroke-width:1.6;opacity:.65;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-stripe {fill:url(#introStripeGradient);stroke:none;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-stripe-start {stop-color:var(--stripe-a);}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-stripe-end {stop-color:var(--stripe-b);}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-stripe-edge {fill:none;stroke:var(--stripe-edge);stroke-width:1.6;opacity:.65;}
 .intro-speaker {
   position:absolute;top:10%;left:50%;transform:translateX(-50%);
   background:#ffffff41;width:30%;max-width:122px;height:4px;border-radius:4px;
@@ -56,23 +56,23 @@
   position:absolute;bottom:13%;inset-inline:0;display:grid;justify-items:center;
   text-align:center;gap:5px;color:#fff;
 }
-#studioStartupIntro .studio-intro-header h1 {margin:0;color:#fff;font:800 clamp(21px,7.8vw,33px)/1.1 system-ui;letter-spacing:.025em;}
+:is(#studioStartupIntro,#studioStartupBoot) .studio-intro-header h1 {margin:0;color:#fff;font:800 clamp(21px,7.8vw,33px)/1.1 system-ui;letter-spacing:.025em;}
 .studio-intro-header span {font:650 clamp(11px,3.8vw,16px)/1.1 system-ui;letter-spacing:.3em;color:#dce0e5;}
 .studio-intro-header i {display:block;height:1.5px;width:36%;max-width:148px;margin:8px auto 4px;background:var(--accent);}
 .studio-intro-header small {font:500 9px/1.3 ui-monospace,monospace;letter-spacing:.16em;color:#edf0f4;}
-#studioStartupIntro .studio-intro-open {
+:is(#studioStartupIntro,#studioStartupBoot) .studio-intro-open {
   position:absolute;z-index:3;width:var(--latch);height:var(--latch);
   bottom:calc(-1 * (var(--latch)/2 + var(--band)));
   left:50%;transform:translateX(-50%);border:0;padding:0;min-width:48px;min-height:48px;
   border-radius:50%;background:transparent;box-shadow:none;cursor:pointer;
 }
 .studio-intro-open svg {display:block;width:100%;height:100%;overflow:visible;}
-#studioStartupIntro .intro-latch-rim {fill:#26333c;stroke:#101a20;stroke-width:3;}
-#studioStartupIntro .intro-latch-steel {fill:#d4dbe0;stroke:#526573;stroke-width:3;}
-#studioStartupIntro .intro-latch-face {fill:#f9faf7;stroke:#87949a;stroke-width:1.5;}
-#studioStartupIntro .intro-latch-track {fill:none;stroke:#a7b4b9;stroke-width:1.1;animation:intro-latch-ring 2.4s ease-in-out infinite;}
-#studioStartupIntro .intro-latch-light {fill:#eef2f3;stroke:none;animation:intro-latch-pulse 2.4s ease-in-out infinite;}
-#studioStartupIntro .intro-latch-glint {fill:#ffffff;stroke:none;opacity:.38;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-latch-rim {fill:#26333c;stroke:#101a20;stroke-width:3;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-latch-steel {fill:#d4dbe0;stroke:#526573;stroke-width:3;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-latch-face {fill:#f9faf7;stroke:#87949a;stroke-width:1.5;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-latch-track {fill:none;stroke:#a7b4b9;stroke-width:1.1;animation:intro-latch-ring 2.4s ease-in-out infinite;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-latch-light {fill:#eef2f3;stroke:none;animation:intro-latch-pulse 2.4s ease-in-out infinite;}
+:is(#studioStartupIntro,#studioStartupBoot) .intro-latch-glint {fill:#ffffff;stroke:none;opacity:.38;}
 @keyframes intro-latch-pulse {
   0%,15%,100%{fill:#eef2f3;}
   40%,65%{fill:#ed263a;}
@@ -94,37 +94,37 @@
 }
 .intro-offline::before {content:"";display:inline-block;width:6px;height:6px;background:#27686d;border-radius:50%;margin-right:7px;vertical-align:1px;}
 .intro-privacy {position:absolute;top:64%;inset-inline:0;text-align:center;font:500 12px/1.3 system-ui;color:#43535b;}
-#studioStartupIntro .studio-intro-skip {
+:is(#studioStartupIntro,#studioStartupBoot) .studio-intro-skip {
   position:absolute;top:70%;left:50%;transform:translateX(-50%);min-width:112px;min-height:48px;
   border:0;background:transparent;box-shadow:none;color:#24363f;font:700 13px/1 system-ui;cursor:pointer;
 }
-#studioStartupIntro .studio-intro-skip::after {content:" ›";}
-#studioStartupIntro button:focus-visible {outline:3px solid #498b92;outline-offset:4px;}
+:is(#studioStartupIntro,#studioStartupBoot) .studio-intro-skip::after {content:" ›";}
+:is(#studioStartupIntro,#studioStartupBoot) button:focus-visible {outline:3px solid #498b92;outline-offset:4px;}
 .intro-vents {position:absolute;bottom:11%;inset-inline:0;display:flex;gap:5px;justify-content:center;}
 .intro-vents i {width:12px;height:3px;border-radius:3px;background:#8a989e;opacity:.5;}
-#studioStartupIntro.intro-opening .studio-intro-top {animation:intro-shell-up 620ms cubic-bezier(.24,.75,.32,1) both;}
-#studioStartupIntro.intro-opening .studio-intro-bottom {animation:intro-shell-down 620ms cubic-bezier(.24,.75,.32,1) both;}
-#studioStartupIntro.intro-opening .intro-latch-light {animation:none;fill:#fff6f3;}
-#studioStartupIntro.intro-opening .intro-latch-track {animation:none;stroke:#a7b4b9;stroke-width:1.1;}
+:is(#studioStartupIntro,#studioStartupBoot).intro-opening .studio-intro-top {animation:intro-shell-up 620ms cubic-bezier(.24,.75,.32,1) both;}
+:is(#studioStartupIntro,#studioStartupBoot).intro-opening .studio-intro-bottom {animation:intro-shell-down 620ms cubic-bezier(.24,.75,.32,1) both;}
+:is(#studioStartupIntro,#studioStartupBoot).intro-opening .intro-latch-light {animation:none;fill:#fff6f3;}
+:is(#studioStartupIntro,#studioStartupBoot).intro-opening .intro-latch-track {animation:none;stroke:#a7b4b9;stroke-width:1.1;}
 @keyframes intro-shell-up {from{transform:translateY(0)}to{transform:translateY(calc(-100% - var(--latch)/2 - 8px))}}
 @keyframes intro-shell-down {from{transform:translateY(0)}to{transform:translateY(calc(100% + 8px))}}
 @media(max-height:540px) {
-  #studioStartupIntro {--latch:88px;--band:15px;}
+  :is(#studioStartupIntro,#studioStartupBoot) {--latch:88px;--band:15px;}
   .intro-speaker {top:5%;}
   .studio-intro-header {bottom:25%;gap:2px;}
-  #studioStartupIntro .studio-intro-header h1 {font-size:20px;}
+  :is(#studioStartupIntro,#studioStartupBoot) .studio-intro-header h1 {font-size:20px;}
   .studio-intro-header span {font-size:11px;}
   .studio-intro-header i {margin:3px 0 2px;}
   .studio-intro-header small {font-size:8px;}
   .intro-prompt {top:22%;gap:3px;}
   .intro-offline {top:50%;padding-top:7px;}
   .intro-privacy {display:none;}
-  #studioStartupIntro .studio-intro-skip {top:auto;bottom:0;}
+  :is(#studioStartupIntro,#studioStartupBoot) .studio-intro-skip {top:auto;bottom:0;}
   .intro-vents {display:none;}
 }
 @media(prefers-reduced-motion:reduce) {
-  #studioStartupIntro :is(.intro-latch-light,.intro-latch-track) {animation:none;}
-  #studioStartupIntro.intro-opening :is(.studio-intro-top,.studio-intro-bottom) {animation:none;}
+  :is(#studioStartupIntro,#studioStartupBoot) :is(.intro-latch-light,.intro-latch-track) {animation:none;}
+  :is(#studioStartupIntro,#studioStartupBoot).intro-opening :is(.studio-intro-top,.studio-intro-bottom) {animation:none;}
 }
 .studio-intro-settings {margin-block-start:20px;padding-block-start:10px;border-block-start:1px solid var(--line);}
 .studio-intro-settings .studio-intro-sound {display:flex;align-items:center;gap:9px;margin-block:10px;}
@@ -137,3 +137,11 @@
 .studio-intro-guide figure {margin:0;}
 .studio-intro-guide img {display:block;width:100%;height:auto;border-radius:14px;}
 .studio-intro-guide figcaption {padding:4px 0 10px;color:#e8cddb;font-size:.85rem;}
+
+/* Initial HTML shell covers startup before the editor module has loaded.
+   The same markup and layered artwork become the interactive modal once ready. */
+#studioStartupBoot{display:none;z-index:2147483647;pointer-events:none}
+html[data-startup-boot] #studioStartupBoot{display:block}
+#studioStartupBoot .intro-prompt span{font-size:0}
+#studioStartupBoot .intro-prompt span::after{content:"Opening your workshop…";font-size:13px}
+#studioStartupBoot .studio-intro-skip{visibility:hidden}
