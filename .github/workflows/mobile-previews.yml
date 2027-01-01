@@ -40,6 +40,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PB_EXPECT_STARTUP_INTRO: "1"
         with:
           api-level: 35
           arch: x86_64

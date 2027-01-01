@@ -1,3 +1,4 @@
+import {studioQAPage} from './qa-browser-fixture.mjs';
 // Actual mobile source encounter authoring. Requires user-authorized exact source,
 // never imports or commits original donor files or a compiled ROM.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import os from 'node:os';import{execFileSync}from'node:child_process';import{createRequire}from'node:module';
@@ -11,7 +12,7 @@ const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'pb-source-tools-')),screens=
 try{
  const archive=path.join(scratch,'ReviewedSource.zip');fs.writeFileSync(archive,Buffer.from(await makeZip([...files]).arrayBuffer()));
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--single-process','--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- const page=await browser.newPage({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});const ready=()=>page.waitForFunction(()=>globalThis.__wildQA&&document.querySelector('#loading')?.hidden,{},{timeout:60000});
+ const page=await studioQAPage(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});const ready=()=>page.waitForFunction(()=>globalThis.__wildQA&&document.querySelector('#loading')?.hidden,{},{timeout:60000});
  const photo=async name=>{if(screens){fs.mkdirSync(screens,{recursive:true});await page.screenshot({path:path.join(screens,name),animations:'disabled'});}};
  const chooser=()=>page.locator('#sourceToolsChooser'),open=()=>page.locator('#sourceToolsToggle').click(),pick=async(id,q)=>{if(!await chooser().isVisible())await open();await page.locator('#sourceToolsSearch').fill(q||'');await page.locator('[data-source-tab="'+id+'"]').click();};
  const fit=async()=>{const r=await page.evaluate(()=>{const b=document.querySelector('#dialogBody'),v=document.querySelector('#sourceToolsChooser'),header=document.querySelector('.source-tool-header');return{overflow:b.scrollWidth-b.clientWidth,chooserOverflow:v.hidden?0:v.scrollWidth-v.clientWidth,header:header.getBoundingClientRect().height};});assert.ok(r.overflow<=2&&r.chooserOverflow<=2&&r.header<70,JSON.stringify(r));};

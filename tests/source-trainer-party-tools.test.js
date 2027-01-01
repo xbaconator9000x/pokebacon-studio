@@ -65,3 +65,29 @@ test('append class IDs, select stock classes, reuse attached classes and refuse 
  assert.equal(out2.get('include/constants/trainers.h'),fx.files.get('include/constants/trainers.h'));
  assert.throws(()=>m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...base,nativeClass:'TRAINER_CLASS_FORGED'}),/not available/);
 });
+
+test('a source ZIP without generated teachable/tutor headers still resolves exact source-derived move labels and enabled abilities',async()=>{
+ const f=trainerPartyFixture(),files=f.files,put=(k,s)=>files.set(k,new TextEncoder().encode(s)),{sha256Small}=await import('../dist/sha256.js');
+ const config='include/config/pokemon.h',family='src/data/pokemon/species_info/gen_1_families.h',enabled='include/config/species_enabled.h';
+ put(config,'#define P_LEARNSET_HELPER_TEACHABLE TRUE\n#define P_UPDATED_ABILITIES GEN_LATEST\n#define P_TM_LITERACY GEN_LATEST\n');f.learnProfile[config]=sha256Small(files.get(config));
+ const normal=read(files,family).replace('        .levelUpLearnset','    #if P_UPDATED_ABILITIES >= GEN_4\n        .abilities = { ABILITY_PRACTICE, ABILITY_LATER, ABILITY_NONE },\n    #else\n        .abilities = { ABILITY_PRACTICE, ABILITY_NONE, ABILITY_NONE },\n    #endif\n        .levelUpLearnset');
+ put(family,'#if P_FAMILY_PRACTICE\n'+normal+'#endif\n#if P_FAMILY_DISABLED\n'+normal.replace('SPECIES_PRACTICEFOX','SPECIES_DISABLED')+'#endif\n');
+ f.learnProfile[family]=sha256Small(files.get(family));
+ put(enabled,'#define P_FAMILY_PRACTICE TRUE\n#ifdef PIKAYELLOW_CURATED_DEX\n#define P_FAMILY_DISABLED FALSE\n#else\n#define P_FAMILY_DISABLED TRUE\n#endif\n');
+ const inputs={'src/data/pokemon/all_learnables.json':JSON.stringify({FOX:['MOVE_TEST_SPLASH','MOVE_TUTOR_DEMO']}),'src/data/pokemon/special_movesets.json':JSON.stringify({universalMoves:[],signatureTeachables:[],extraTutors:[]}),'tools/learnset_helpers/make_teachables.py':'# synthetic generator','tools/learnset_helpers/make_tutors.py':'# synthetic tutor generator','tools/learnset_helpers/make_teaching_types.py':'# synthetic teaching type generator'};
+ for(const [k,v]of Object.entries(inputs))put(k,v);
+ put('data/scripts/practice.inc','special ChooseMonForMoveTutor\nsetvar VAR_0x8005, MOVE_TUTOR_DEMO\n');
+ files.delete('src/data/pokemon/teachable_learnsets.h');files.delete('src/data/tutor_moves.h');
+ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'pb-trainer-headerless-'));fs.writeFileSync(path.join(folder,'package.json'),'{"type":"module"}');fs.copyFileSync('dist/sha256.js',path.join(folder,'sha256.js'));
+ const raw=rewriteTrainerPartyFixture('source-trainer-learn-methods.js',fs.readFileSync('dist/source-trainer-learn-methods.js','utf8'),f)
+   .replace(/const generatedInputs=\{[\s\S]*?\n\};/,'const generatedInputs='+JSON.stringify(Object.fromEntries(Object.keys(inputs).map(k=>[k,sha256Small(files.get(k))])))+';')
+   .replace(/const speciesConfigPin='[^']+'/,"const speciesConfigPin='"+sha256Small(files.get(enabled))+"'");
+ fs.writeFileSync(path.join(folder,'source-trainer-learn-methods.js'),raw);
+ const mod=await import(pathToFileURL(path.join(folder,'source-trainer-learn-methods.js'))),methods=mod.sourceTrainerLearnMethods(files,species),metadata=mod.sourceTrainerSpeciesMetadata(files);
+ assert.deepEqual(methods.labels.get('MOVE_TEST_SPLASH'),['Lv 8 · Classic','Lv 4 · Modern','TM01']);
+ assert.deepEqual(methods.labels.get('MOVE_TUTOR_DEMO'),['Tutor']);assert.deepEqual(methods.labels.get('MOVE_EGG_DEMO'),['Egg move']);
+ assert.deepEqual([...metadata.get(species)],['ABILITY_PRACTICE','ABILITY_LATER']);assert.ok(!metadata.has('SPECIES_DISABLED'));
+ const customGenerated=new Map(files);customGenerated.set('src/data/pokemon/teachable_learnsets.h',new Uint8Array([1]));assert.ok(!mod.sourceTrainerLearnMethods(customGenerated,species).labels.has('MOVE_TUTOR_DEMO'));
+ const damaged=new Map(files);damaged.set('src/data/pokemon/all_learnables.json',new Uint8Array(2));
+ const verified=mod.sourceTrainerLearnMethods(damaged,species);assert.ok(!verified.labels.has('MOVE_TUTOR_DEMO'));assert.deepEqual(verified.labels.get('MOVE_TEST_SPLASH'),['Lv 8 · Classic','Lv 4 · Modern']);
+});

@@ -1,3 +1,4 @@
+import {studioQAContext} from './qa-browser-fixture.mjs';
 // Actual editor modules/CSS with authorized stock FireRed and native imported maps.
 // Instrumentation exists only in the HTTP test response, never in the APK.
 import fs from 'node:fs';
@@ -27,7 +28,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 // Desktop/CI Chrome must use its normal process/GPU configuration instead.
 const localBrowser=!process.env.MAP_STUDIO_CHROMIUM;
 const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||'/tmp/chromium',headless:true,args:localBrowser?['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--single-process']:['--disable-dev-shm-usage']});
-const context=await browser.newContext({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[],pending=new Set();
+const context=await studioQAContext(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[],pending=new Set();
 page.on('request',r=>pending.add(r.url()));page.on('requestfinished',r=>pending.delete(r.url()));page.on('requestfailed',r=>{pending.delete(r.url());errors.push(r.url()+': '+r.failure()?.errorText);});
 page.on('pageerror',e=>errors.push(e.message));
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});

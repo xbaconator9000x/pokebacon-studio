@@ -1,3 +1,4 @@
+import {studioQAPage} from './qa-browser-fixture.mjs';
 // Real mobile Studio entry point; original synthetic 8x8 three-frame artwork.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';
@@ -9,7 +10,7 @@ const server=http.createServer((req,res)=>{const n=decodeURIComponent(new URL(re
  res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(f)]||'application/octet-stream');
  const b=fs.readFileSync(f);res.end(n==='app.js'?b.toString()+'\nglobalThis.__animationQA={project:()=>project,openWorkspace};':b);
 });await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
-const page=await browser.newPage({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+const page=await studioQAPage(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const ready=()=>page.waitForFunction(()=>window.__animationQA&&document.querySelector('#loading')?.hidden,{}, {timeout:60000});
 const readGroup=name=>page.evaluate(n=>window.__animationQA.project().spriteStudio.groups.find(g=>g.name===n),name);
 const url='http://127.0.0.1:'+server.address().port;

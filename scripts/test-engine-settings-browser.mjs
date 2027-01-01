@@ -1,3 +1,4 @@
+import {studioQAPage} from './qa-browser-fixture.mjs';
 // Actual app mobile UI and history, using non-game synthetic map/code guard fixtures.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import http from 'node:http';
@@ -20,7 +21,7 @@ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://lo
 let browser;
 try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.MAP_STUDIO_CHROMIUM==='/tmp/chromium'||process.env.PB_SERVERLESS?['--single-process','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[])]});
- const page=await browser.newPage({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,acceptDownloads:true,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await studioQAPage(browser,{viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,acceptDownloads:true,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const photo=async name=>{if(screens){fs.mkdirSync(screens,{recursive:true});await page.screenshot({path:path.join(screens,name),animations:'disabled'});}};
  const ready=async()=>page.waitForFunction(()=>globalThis.__rulesQA&&document.querySelector('#loading')?.hidden);
  const attach=async()=>page.evaluate(async hash=>{const {GbaMaps}=await import('/rom.js');const fixture=new Uint8Array(await(await fetch('/__fixture.gba')).arrayBuffer());const reader=await new GbaMaps(fixture,'Synthetic settings fixture.gba').discover();__rulesQA.attachROM(reader,hash);await __rulesQA.openWorkspace('game');},hash);

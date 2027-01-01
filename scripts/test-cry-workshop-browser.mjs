@@ -1,3 +1,4 @@
+import {studioQAContext} from './qa-browser-fixture.mjs';
 import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import assert from 'node:assert/strict';import {createRequire} from 'node:module';
 const runtime=process.env.MAP_STUDIO_QA_RUNTIME||'/opt/codex/runtimes/codex-primary-runtime/dependencies/node';
 const {chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright'),root=path.resolve('dist');
@@ -18,7 +19,7 @@ const server=http.createServer((req,res)=>{const f=new URL(req.url,'http://local
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--mute-audio']});
 try{
- const context=await browser.newContext({viewport:{width:412,height:915},hasTouch:true,isMobile:true,deviceScaleFactor:1,acceptDownloads:true});
+ const context=await studioQAContext(browser,{viewport:{width:412,height:915},hasTouch:true,isMobile:true,deviceScaleFactor:1,acceptDownloads:true});
  const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready);
  const get=id=>page.locator('#'+id),set=async(id,value)=>get(id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));},value);
  await context.setOffline(true);await get('cryDeep').click();await get('cryFxWave').waitFor();assert(await page.evaluate(()=>{const pad=document.querySelector('#cryFxPad'),dot=pad.querySelector('i'),p=pad.getBoundingClientRect(),d=dot.getBoundingClientRect();return d.left>=p.left&&d.top>=p.top&&d.right<=p.right&&d.bottom<=p.bottom;}),'Zero-depth vibrato dot stays entirely inside the pad');

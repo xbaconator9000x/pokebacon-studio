@@ -20,6 +20,7 @@ export const TRAINER_CLASS_CHOICES=Object.freeze({
  Scientist:row('Scientist Frlg','Scientist Frlg','Suspicious','SCIENTIST','scientist_frlg','scientist'),
  Channeler:row('Channeler Frlg','Channeler Frlg','Suspicious','CHANNELER','channeler_frlg','channeler'),
  Burglar:row('Burglar Frlg','Burglar Frlg','Suspicious','SUPER_NERD','burglar_frlg','super_nerd'),
+ Twins:row('Twins Frlg','Twins Frlg','Twins','TWIN','twins_frlg','twin'),
  'Ruin Maniac':row('Ruin Maniac Frlg','Ruin Maniac Frlg','Hiker','HIKER_FRLG','ruin_maniac_frlg','hiker_frlg')
 });
 const token=s=>s.toUpperCase().replaceAll(' ','_');

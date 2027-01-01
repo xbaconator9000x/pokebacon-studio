@@ -1,3 +1,4 @@
+import {studioQAContext} from './qa-browser-fixture.mjs';
 // Actual 412-pixel app on a synthetic HTTPS origin. Only the public release
 // metadata response and Android Java callback are substituted, never the UI.
 import fs from 'node:fs';
@@ -18,7 +19,7 @@ const screens=process.env.MAP_STUDIO_SCREENSHOTS;
 const args=process.env.PB_QA_LOCAL_CHROMIUM?['--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--no-zygote','--use-gl=angle','--use-angle=swiftshader']:['--disable-dev-shm-usage'];
 const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args});
 const open=async(mode,opts={})=>{
-  const context=await browser.newContext({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block',offline:false});
+  const context=await studioQAContext(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block',offline:false});
   let calls=0;const errors=[];
   await context.route(origin+'/**',async route=>{
     const file=path.resolve(root,decodeURIComponent(new URL(route.request().url()).pathname.slice(1))||'index.html');

@@ -1,3 +1,4 @@
+import {studioQAPage} from './qa-browser-fixture.mjs';
 // Actual mobile chrome, device theme changes and a real JSON download beyond
 // the former undo-count limit, using a fresh synthetic editor project.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';
@@ -7,7 +8,7 @@ const hook='\nglobalThis.__appearanceQA={project:()=>project,history:()=>history
 const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(name==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');return res.end('null');}const f=path.resolve(root,name);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(f)]||'application/octet-stream');const raw=fs.readFileSync(f);res.end(name==='app.js'?raw.toString()+hook:raw);});
 let browser;try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
- const page=await browser.newPage({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,acceptDownloads:true,serviceWorkers:'block',colorScheme:'dark'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await studioQAPage(browser,{viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,acceptDownloads:true,serviceWorkers:'block',colorScheme:'dark'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const ready=()=>page.waitForFunction(()=>globalThis.__appearanceQA&&document.querySelector('#loading')?.hidden,{},{timeout:60000});
  const photo=async n=>{if(screens){fs.mkdirSync(screens,{recursive:true});await page.screenshot({path:path.join(screens,n),animations:'disabled'});}};
  const appearance=()=>page.locator('#workspaceAppearance').click();

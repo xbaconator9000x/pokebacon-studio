@@ -1,41 +1,81 @@
 // Optional device preference; never part of a project or cartridge.
 const KEY = 'pokebacon-startup-intro';
 const MUTE = 'pokebacon-startup-intro-muted';
+const THEME = 'pokebacon-startup-intro-theme';
 export const INTRO_STYLES = Object.freeze({
   off: 'Off',
-  classic: 'Classic Red',
-  emerald: 'Emerald Grid',
-  dusk: 'Twilight',
+  classic: 'Poké Ball',
+  great: 'Great Ball',
+  ultra: 'Ultra Ball',
 });
+const aliases = Object.freeze({emerald:'great', dusk:'ultra'});
+export function normaliseIntroStyle(value) {
+  return Object.hasOwn(INTRO_STYLES, value) ? value : (Object.hasOwn(aliases, value) ? aliases[value] : 'off');
+}
 const get = key => { try { return localStorage.getItem(key); } catch { return null; } };
 const put = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
-let choice = get(KEY);
-if (!Object.hasOwn(INTRO_STYLES, choice)) choice = 'off';
+// Only an absent preference means the new-device default. Explicit old
+// 'off' and malformed stored values remain disabled, not silently reset.
+const savedChoice = get(KEY);
+let choice = savedChoice === null ? 'classic' : normaliseIntroStyle(savedChoice);
+let preferredTheme = choice === 'off' ? normaliseIntroStyle(get(THEME)) : choice;
+if (preferredTheme === 'off') preferredTheme = 'classic';
 let muted = get(MUTE) === '1';
 let launchChecked = false;
 
-// Original synthesized latch-and-sweep. Runs only from the Open button gesture;
-// no external files, game audio, looping, autoplay or permission prompt.
-function playLatch(style) {
+// Original, non-musical synthetic release effect: a mechanical pop and a
+// short expanding air burst. No game recording or external sample is used.
+export function makeReleaseSamples(rate) {
+  const samples = new Float32Array(Math.ceil(rate * .38));
+  let noise = 0x53c7e2a9, smooth = 0, phase = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const t = i / rate;
+    noise ^= noise << 13; noise ^= noise >>> 17; noise ^= noise << 5;
+    const white = (noise >>> 0) / 2147483648 - 1;
+    smooth += (white - smooth) * .12;
+    const click = (white - smooth) * .26 * Math.exp(-t * 95);
+    const airTime = Math.max(0, t-.018);
+    const air = (white * .13 + smooth * .48) * Math.min(1, airTime/.014) * Math.exp(-airTime * 11);
+    phase += 2 * Math.PI * (160 + 1000 * Math.exp(-t * 20)) / rate;
+    const thump = Math.sin(phase) * .17 * Math.min(1, t/.003) * Math.exp(-t*36);
+    samples[i] = (click + air + thump) * Math.min(1, (samples.length-i)/(rate*.035));
+  }
+  return samples;
+}
+
+// Resume inside the trusted gesture. Schedule samples only once the context
+// is running, rather than starting a tiny oscillator on a suspended clock.
+// A failing/slow device audio path never holds the workshop for more than 90ms.
+function openWithSound(begin, isActive) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) { begin(); return; }
+  let audio, settled = false, timer;
+  const finish = sound => {
+    if (settled) return;
+    settled = true;
+    clearTimeout(timer);
+    if (!isActive()) { audio?.close().catch(()=>{}); return; }
+    if (sound) {
+      try {
+        const samples = makeReleaseSamples(audio.sampleRate);
+        const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+        buffer.getChannelData(0).set(samples);
+        const voice = audio.createBufferSource();
+        const level = audio.createGain();
+        voice.buffer = buffer;
+        level.gain.value = .9;
+        voice.connect(level).connect(audio.destination);
+        voice.onended = () => audio.close().catch(()=>{});
+        voice.start();
+      } catch { audio?.close().catch(()=>{}); }
+    } else audio?.close().catch(()=>{});
+    begin();
+  };
   try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    const audio = new Ctx();
-    const voice = audio.createOscillator(), level = audio.createGain();
-    const t = audio.currentTime;
-    voice.type = 'square';
-    voice.frequency.setValueAtTime(156, t);
-    voice.frequency.setValueAtTime(310, t + .028);
-    voice.frequency.exponentialRampToValueAtTime(style === 'dusk' ? 505 : 730, t + .106);
-    voice.frequency.exponentialRampToValueAtTime(166, t + .19);
-    level.gain.setValueAtTime(.001, t);
-    level.gain.linearRampToValueAtTime(.05, t + .009);
-    level.gain.exponentialRampToValueAtTime(.001, t + .195);
-    voice.connect(level).connect(audio.destination);
-    voice.onended = () => audio.close().catch(() => {});
-    audio.resume().catch(() => audio.close().catch(() => {}));
-    voice.start(t); voice.stop(t + .2);
-  } catch {} // Audio is an optional effect, never a blocker.
+    audio = new Ctx();
+    timer = setTimeout(() => finish(false), 90);
+    audio.resume().then(() => finish(audio.state === 'running'), () => finish(false));
+  } catch { finish(false); }
 }
 
 function showIntro(style, preview = false) {
@@ -46,33 +86,56 @@ function showIntro(style, preview = false) {
   dialog.dataset.style = style;
   dialog.setAttribute('aria-labelledby', 'studioIntroTitle');
   dialog.innerHTML = `
-    <section class="studio-intro-card">
-      <div class="studio-intro-header"><span>POKÉBACON</span><span>STUDIO</span></div>
+    <section class="studio-intro-top" aria-label="Upper shell">
+      <svg class="studio-intro-stripes" aria-hidden="true" viewBox="0 0 412 260" preserveAspectRatio="none">
+        <defs><linearGradient id="introStripeGradient" x1="0%" y1="0%" x2="100%" y2="100%"><stop class="intro-stripe-start" offset="0%"/><stop class="intro-stripe-end" offset="100%"/></linearGradient></defs>
+        <path class="intro-stripe" d="M0 0H94L113 31V225L78 260H0ZM412 0H318L299 31V225L334 260H412Z"/>
+        <path class="intro-stripe-edge" d="M0 11H80L99 39V223L71 248H0M412 11H332L313 39V223L341 248H412"/>
+      </svg>
+      <div class="intro-speaker" aria-hidden="true"></div>
+      <header class="studio-intro-header">
+        <h1 id="studioIntroTitle">POKÉBACON</h1>
+        <span>STUDIO</span><i></i><small>POKÉMON ROM EDITOR</small>
+      </header>
       <button type="button" class="studio-intro-open" aria-label="Open PokéBacon Studio" autofocus>
-        <svg aria-hidden="true" viewBox="0 0 80 94" width="128" height="150" shape-rendering="crispEdges">
-          <ellipse class="intro-shadow" cx="40" cy="82" rx="26" ry="5"/>
-          <path class="intro-spark" d="M7 17h3v6h6v3h-6v6H7v-6H1v-3h6Zm61 31h3v4h4v3h-4v4h-3v-4h-4v-3h4Z"/>
-          <path class="intro-lower" d="M12 41h56v11h-4v9h-6v6H48v4H32v-4H22v-6h-6v-9h-4Z"/>
-          <path class="intro-lower-shadow" d="M16 53h7v8h10v5h14v-5h10v-8h7v8h-6v6H48v4H32v-4H22v-6h-6Z"/>
-          <g class="intro-lid"><path class="intro-top" d="M12 41v-9h4v-9h6v-6h10v-4h16v4h10v6h6v9h4v9Z"/>
-          <path class="intro-glint" d="M24 23h10v-4h11v4H34v4H24v7h-5v-7h5Z"/>
-          <path class="intro-band" d="M12 38h56v7H12Z"/></g>
-          <path class="intro-outline" d="M12 41v-9h4v-9h6v-6h10v-4h16v4h10v6h6v9h4v20h-4v9h-6v6H48v4H32v-4H22v-6h-6v-9h-4Z"/>
-          <path class="intro-catch" d="M34 34h12v4h4v10h-4v4H34v-4h-4V38h4Z"/>
-          <path class="intro-button" d="M37 38h6v3h3v4h-3v3h-6v-3h-3v-4h3Z"/>
+        <svg aria-hidden="true" viewBox="0 0 130 130" width="130" height="130">
+          <circle class="intro-latch-rim" cx="65" cy="65" r="63"/>
+          <circle class="intro-latch-steel" cx="65" cy="65" r="52"/>
+          <circle class="intro-latch-face" cx="65" cy="65" r="43"/>
+          <circle class="intro-latch-track" cx="65" cy="65" r="35"/>
+          <circle class="intro-latch-light" cx="65" cy="65" r="29"/>
+          <circle class="intro-latch-glint" cx="55" cy="51" r="8"/>
         </svg>
-        <span id="studioIntroTitle">${preview ? 'Preview · ' + INTRO_STYLES[style] : 'Open Studio'}</span>
       </button>
+    </section>
+    <section class="studio-intro-bottom" aria-label="Lower shell">
+      <div class="intro-prompt"><strong>TAP TO OPEN</strong><span>Your workshop is ready.</span></div>
+      <p class="intro-offline">OFFLINE READY</p>
+      <div class="intro-privacy">Projects stay on your device.</div>
       <button type="button" class="studio-intro-skip">${preview ? 'Close preview' : 'Skip intro'}</button>
+      <div class="intro-vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     </section>`;
-  dialog.querySelector('.studio-intro-open').onclick = () => {
-    if (dialog.classList.contains('intro-opening')) return;
-    if (!muted) playLatch(style);
+  const open = dialog.querySelector('.studio-intro-open');
+  let pending = false, timer;
+  const active = () => dialog.isConnected && dialog.open;
+  const begin = () => {
+    if (!active()) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dialog.close(); return; }
     dialog.classList.add('intro-opening');
-    setTimeout(() => { if (dialog.open) dialog.close(); }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220);
+    // Fallback only: animation end removes the modal once both halves clear.
+    timer = setTimeout(() => { if(active()) dialog.close(); }, 780);
   };
+  open.onclick = () => {
+    if (pending) return;
+    pending = true;
+    if (!muted) openWithSound(begin,active);
+    else begin();
+  };
+  dialog.querySelector('.studio-intro-bottom').addEventListener('animationend', event => {
+    if (event.animationName === 'intro-shell-down' && active()) dialog.close();
+  });
   dialog.querySelector('.studio-intro-skip').onclick = () => dialog.close();
-  dialog.addEventListener('close', () => dialog.remove(), {once:true});
+  dialog.addEventListener('close', () => { clearTimeout(timer); dialog.remove(); }, {once:true});
   try {
     document.body.append(dialog);
     dialog.showModal();
@@ -84,21 +147,29 @@ export function mountIntroSettings(host) {
   const settings = document.createElement('section');
   settings.className = 'studio-intro-settings';
   settings.innerHTML = `<h3>Startup intro</h3>
-    <p>Optional on Android. Plays once on each cold launch, not when you reopen a project.</p>
-    <label for="studioIntroStyle">Intro style</label>
-    <select id="studioIntroStyle">${Object.entries(INTRO_STYLES).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+    <p>Plays once when you start Studio, not when you reopen a project.</p>
+    <label class="studio-intro-sound"><input type="checkbox" id="studioIntroEnabled"> Show startup intro</label>
+    <label for="studioIntroStyle">Ball theme</label>
+    <select id="studioIntroStyle">${Object.entries(INTRO_STYLES).filter(([id])=>id!=='off').map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
     <label class="studio-intro-sound"><input type="checkbox" id="studioIntroSound"> Play opening sound</label>
     <button type="button" id="studioIntroPreview">Preview intro</button>
     <p><a href="startup-intro-guide.html" target="_blank" rel="noopener">Startup intro guide</a></p>`;
-  const select = settings.querySelector('select'), volume = settings.querySelector('input');
+  const select = settings.querySelector('select');
+  const enabled = settings.querySelector('#studioIntroEnabled'), volume = settings.querySelector('#studioIntroSound');
   const preview = settings.querySelector('#studioIntroPreview');
-  select.value = choice; volume.checked = !muted; preview.disabled = choice === 'off';
+  select.value = preferredTheme; enabled.checked = choice !== 'off'; volume.checked = !muted;
+  enabled.onchange = () => {
+    choice = enabled.checked ? preferredTheme : 'off';
+    put(KEY, choice); put(THEME, preferredTheme);
+  };
   select.onchange = () => {
-    choice = Object.hasOwn(INTRO_STYLES, select.value) ? select.value : 'off';
-    put(KEY, choice); preview.disabled = choice === 'off';
+    const next=normaliseIntroStyle(select.value);
+    if (next === 'off') return;
+    preferredTheme = next; put(THEME, preferredTheme);
+    if (enabled.checked) { choice = preferredTheme; put(KEY, choice); }
   };
   volume.onchange = () => { muted = !volume.checked; put(MUTE, muted ? '1' : '0'); };
-  preview.onclick = () => showIntro(choice, true);
+  preview.onclick = () => showIntro(preferredTheme, true);
   host.append(settings);
 }
 
@@ -106,8 +177,9 @@ export function installStartupIntro() {
   const show = () => {
     if (launchChecked) return;
     launchChecked = true;
-    // getSystemTheme is the existing Android-only native bridge capability.
-    if (typeof window.NativeBridge?.getSystemTheme === 'function') showIntro(choice);
+    // Same bundled UI on Android and the installed/browser web app. Audio
+    // still requires a deliberate latch gesture; no autoplay or permission.
+    showIntro(choice);
   };
   if (window.mapStudioStartupReady) show();
   else window.addEventListener('studio-workshop-ready', show, {once:true});

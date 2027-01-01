@@ -1,3 +1,4 @@
+import {studioQAPage} from './qa-browser-fixture.mjs';
 // Private native ROM acceptance; no ROM or donor artwork is committed.
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import{createRequire}from'node:module';
 import{createHash}from'node:crypto';
@@ -10,7 +11,7 @@ import {findOptionsScreen,optionsRect,installOptionsScreen} from '../dist/option
 import {findTrainerCard,cardRect,installTrainerCard} from '../dist/trainer-card.js';
 let browser;const screenshots=process.env.MAP_STUDIO_SCREENSHOTS,original=fs.readFileSync(rom);
 assert.equal(createHash('sha256').update(original).digest('hex'),'3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac');
-try{await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--single-process','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const page=await browser.newPage({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});const ready=()=>page.waitForFunction(()=>globalThis.__layoutQA&&document.querySelector('#loading')?.hidden);
+try{await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--single-process','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const page=await studioQAPage(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGE ERROR',e.message);});const ready=()=>page.waitForFunction(()=>globalThis.__layoutQA&&document.querySelector('#loading')?.hidden);
  const attach=async()=>{if(await page.locator('#closeDialog').isVisible())await page.locator('#closeDialog').click();await page.locator('#romInput').setInputFiles(rom);await page.locator('#romMapsList').waitFor({timeout:120000});await page.locator('#closeDialog').click();};
  await page.goto('http://127.0.0.1:'+server.address().port,{waitUntil:'commit'});await ready();await attach();
  const screens=[['start','startCanvas','[data-start="left"]','startSaveROM'],['options','optionsCanvas','[data-options="title.top"]','optionsSaveROM'],['card','cardCanvas','[data-card="picture.left"]','cardSaveROM']];

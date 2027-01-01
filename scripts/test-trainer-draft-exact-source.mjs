@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {readSourceZip} from '../dist/source-archive.js';
+import {sourceTrainerSpeciesMetadata,sourceTrainerLearnMethods,trainerNativeMoves} from '../dist/source-trainer-learn-methods.js';
+import {inspectSourceTrainerTeams} from '../dist/source-trainer-teams.js';
+const zip=process.env.TRAINER_QA_ZIP;if(!zip)throw Error('Supply TRAINER_QA_ZIP to the reviewed private source archive.');
+const files=await readSourceZip(new Uint8Array(fs.readFileSync(zip))),m=sourceTrainerLearnMethods(files,'SPECIES_MAGNEZONE'),meta=sourceTrainerSpeciesMetadata(files),cat=inspectSourceTrainerTeams(files,'pokeemerald')?.catalog;
+assert.ok(meta.size>=599);assert.deepEqual([...meta.get('SPECIES_MAGNEZONE')],['ABILITY_MAGNET_PULL','ABILITY_STURDY','ABILITY_ANALYTIC']);
+assert.equal(cat.nature.size,25);assert.deepEqual([...cat.abilityBySpecies.get('SPECIES_MAGNEZONE')],[...meta.get('SPECIES_MAGNEZONE')]);assert.ok(cat.species.size>=601);
+assert.equal(trainerNativeMoves(files).size,847);assert.equal(m.labels.size,61);assert.deepEqual(m.labels.get('MOVE_THUNDERBOLT'),['TM24']);assert.deepEqual(m.labels.get('MOVE_FLASH_CANNON'),['Lv 33 · Modern','TM91']);
+const changedFamily=new Map(files);changedFamily.set('src/data/pokemon/species_info/gen_1_families.h',new Uint8Array([1]));
+const edited=inspectSourceTrainerTeams(changedFamily,'pokeemerald')?.catalog;assert.equal(edited.nature.size,25);assert.equal(edited.abilityBySpecies.get('SPECIES_MAGNEZONE'),undefined);assert.ok(edited.abilityBySpecies.get('SPECIES_BAGON')?.size);
+console.log('PASS exact source: generated-header-free Magnezone, native moves and species metadata; changed unrelated family does not disable verified nature/ability enums.');
