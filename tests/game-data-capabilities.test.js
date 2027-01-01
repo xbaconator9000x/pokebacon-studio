@@ -159,7 +159,7 @@ test('Pokémon edit opens level-up moves with an inline table and hides the acti
   assert.equal(unsupported.profile.speciesLayout.learnsetPtr,undefined);
   assert.equal(noMoves.profile.moveCount,0);
   const old=globalThis.document;
-  const elements=new Map(), select=s=>{if(!elements.has(s))elements.set(s,{});return elements.get(s);};
+  const elements=new Map(), select=s=>{if(!elements.has(s))elements.set(s,{classList:{add(){}},addEventListener(){}});return elements.get(s);};
   globalThis.document={
     querySelector:select,getElementById:id=>elements.get('#'+id),
     createElement:()=>({dataset:{}}),body:{append:el=>elements.set('#'+el.id,el)},
@@ -173,6 +173,7 @@ test('Pokémon edit opens level-up moves with an inline table and hides the acti
       elements.clear();
       ui.state.context=c;
       ui.editSpecies(1);
+      assert.match(select('#monBaseRadar').innerHTML,/class="ps-radar"/);
       assert.equal(select('#monLearnset').disabled,disabled);
       if(!disabled){
         select('#monLearnset').onclick();
