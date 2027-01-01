@@ -5,6 +5,7 @@ const mp='data/maps/'+map+'/map.json',original=JSON.parse(new TextDecoder().deco
 const server=http.createServer((req,res)=>{const n=decodeURIComponent(new URL(req.url,'http://localhost').pathname.slice(1))||'index.html';if(n==='fixture.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify([...files].map(([k,v])=>[k,Buffer.from(v).toString('base64')])));}if(n==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');return res.end('null');}let f=path.resolve(root,n);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end();}res.setHeader('Content-Type',({'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(f)]||'application/octet-stream');let b=fs.readFileSync(f);if(n==='app.js')return res.end(b.toString()+'\nglobalThis.__trainerQA={source:()=>sourceTools,project:()=>project,undo,redo,openWorkspace,persist,modal};');if(n.startsWith('source-trainer-')&&n.endsWith('.js'))return res.end(rewriteTrainerPartyFixture(n,b.toString(),fixture));res.end(b);});let browser;
 try{await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});let page=await studioQAPage(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block',acceptDownloads:true});let errors=[];page.on('pageerror',e=>{errors.push(e.message);console.log('PAGEERROR',e.message)});await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>globalThis.__trainerQA&&document.querySelector('#loading')?.hidden,{},{timeout:40000});await page.locator('#closeDialog').click();await page.evaluate(async()=>{const r=await(await fetch('/fixture.json')).json();await __trainerQA.source().attach(new Map(r.map(([p,b])=>[p,Uint8Array.from(atob(b),c=>c.charCodeAt(0))])),'Synthetic reviewed practice source');await __trainerQA.source().open('maps');});await page.locator('#sourceMapAddTrainer').click();await page.locator('#placementMap').waitFor({timeout:30000});const screenshots=process.env.MAP_STUDIO_SCREENSHOTS;
 
+ if(process.env.MAP_STUDIO_QA_DARK==='1')await page.emulateMedia({colorScheme:'dark'});
  await page.locator('#placementName').fill('Practice');await page.locator('#placementX').fill('3');await page.locator('#placementY').fill('4');await page.locator('#placementFace').selectOption('down');for(const [id,t] of [['placementIntro','Ready?'],['placementDefeat','Well done!'],['placementPost','Thank you!']])await page.locator('#'+id).fill(t);
  await page.locator('#placementClassType').selectOption('new');await page.locator('#placementClassName').fill('Trail Scout');await page.locator('#placementClassMoney').fill('13');
  await page.locator('[data-placement-species="0"]').selectOption('SPECIES_PRACTICEFOX');
@@ -12,8 +13,27 @@ try{await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.
  const moved=page.locator('[data-party-moves="0"]');
  assert.equal(await moved.locator('[data-party-mode]').inputValue(),'level');
  assert.match(await moved.innerText(),/Classic: Quick Hop.*Modern: Quick Hop, Test Splash/s);
- await page.locator('[data-party-stats="0"] [data-party-stat="ivs"][data-party-stat-index="0"]').fill('31');
- await page.locator('[data-party-stats="0"] [data-party-stat="evs"][data-party-stat-index="1"]').fill('252');
+ const stats=page.locator('[data-party-stats="0"]');
+ assert.match(await stats.locator('svg.ps-radar').getAttribute('aria-label'),/HP: calculated unavailable, base 45/);
+ await stats.locator('[data-ps-fixed="ivs"]').check();await stats.locator('[data-ps-fixed="evs"]').check();
+ await page.locator('[data-member-field="nature"][data-member="0"]').selectOption('NATURE_ADAMANT');
+ const ev=i=>stats.locator('[data-party-stat="evs"][data-party-stat-index="'+i+'"]');
+ const iv=i=>stats.locator('[data-party-stat="ivs"][data-party-stat-index="'+i+'"]');
+ await iv(0).fill('31');await ev(1).fill('252');
+ assert.match(await stats.locator('svg.ps-radar').getAttribute('aria-label'),/HP: calculated 25, base 45; Attack: calculated 19, base 65/);
+ await ev(2).fill('252');await ev(3).fill('20');assert.equal(await ev(3).inputValue(),'6');
+ assert.equal(await stats.locator('[data-ps-remaining]').innerText(),'0 left');assert.equal(await stats.locator('[data-ps-range="evs"][data-ps-index="3"]').getAttribute('max'),'252');assert.equal(await stats.locator('[data-ps-range="evs"][data-ps-index="3"]').getAttribute('data-budget-max'),'6');
+ await stats.locator('[data-ps-range="evs"][data-ps-index="3"]').focus();await page.keyboard.press('End');assert.equal(await ev(3).inputValue(),'6');
+ await stats.locator('[data-ps-random="evs"]').click();assert.equal(await stats.locator('[data-party-ev-total]').innerText(),'EVs 510 / 510');assert.equal(await stats.locator('[data-ps-remaining]').innerText(),'0 left');
+ await stats.locator('[data-ps-random="ivs"]').click();assert.ok(await iv(0).evaluate(e=>Number(e.value)>=0&&Number(e.value)<=31));
+ await stats.locator('[data-ps-zero]').click();for(const [i,v] of [[0,6],[1,252],[5,252]])await ev(i).fill(String(v));
+ for(let j=0;j<6;j++)await iv(j).fill('31');
+ const level=page.locator('[data-placement-level="0"]');await level.fill('50');
+ if(screenshots){fs.mkdirSync(screenshots,{recursive:true});await stats.locator('.ps-header').evaluate(e=>e.scrollIntoView({block:'start'}));await page.screenshot({path:path.join(screenshots,'trainer-stats-4.90.0-dev.png')});
+ await stats.locator('.ps-rows').evaluate(e=>e.scrollIntoView({block:'start'}));await page.screenshot({path:path.join(screenshots,'trainer-stats-fields-4.90.0-dev.png')});}
+ await stats.locator('[data-ps-zero]').click();await ev(1).fill('252');
+ for(let j=0;j<6;j++)await iv(j).fill(j===0?'31':'0');
+ await level.fill('7');assert.match(await stats.locator('svg.ps-radar').getAttribute('aria-label'),/HP: calculated 25, base 45/);
  await moved.locator('[data-party-mode]').selectOption('custom');await moved.locator('details').first().locator('summary').click();
  const label = moved.locator('[data-party-move-option="MOVE_TEST_SPLASH"]');
  assert.match(await label.innerText(),/Lv 8 · Classic.*Lv 4 · Modern.*TM01/s);
@@ -42,6 +62,7 @@ try{await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.
  assert.equal(await page.locator('#placementName').inputValue(),'Practice');assert.equal(await page.locator('[data-placement-level="0"]').inputValue(),'7');
  await page.locator('#placementMembers details').first().locator(':scope > summary').click();
  assert.match(await moved.locator('details').first().locator('summary').innerText(),/Strange Demo/);
+ assert.equal(await stats.locator('[data-party-stat="ivs"][data-party-stat-index="0"]').inputValue(),'31');assert.equal(await stats.locator('[data-party-stat="evs"][data-party-stat-index="1"]').inputValue(),'252');
  // Normal modal submissions are still permitted.
  await page.evaluate(()=>{window.ordinarySubmitted=0;__trainerQA.modal('Ordinary form','<input id="ordinaryText" type="text">',()=>{window.ordinarySubmitted++;});});
  await page.locator('#ordinaryText').fill('ordinary');await page.locator('#ordinaryText').press('Enter');assert.equal(await page.evaluate(()=>window.ordinarySubmitted),1);

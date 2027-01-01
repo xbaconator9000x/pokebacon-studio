@@ -1,10 +1,12 @@
+import {sourcePokemonStats} from './pokemon-stat-panel.js';
+import {sourceEncounterAvatar} from './encounter-avatars.js';
 import{trainerStatMarkup,bindTrainerStats,mountTrainerMoves}from'./source-trainer-party-ui.js';
 import{inspectSourceTrainerTeams,queueSourceTrainerTeamEdit}from'./source-trainer-teams.js';
 const clone=v=>structuredClone(v),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const friendly=id=>id?({SPECIES_NIDORAN_F:'Nidoran ♀',SPECIES_NIDORAN_M:'Nidoran ♂',SPECIES_MR_MIME:'Mr. Mime',SPECIES_FARFETCHD:"Farfetch’d"}[id]||id.replace(/^(SPECIES|MOVE|ITEM|ABILITY|NATURE)_/,'').toLowerCase().replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase())):'None';
 const titles=id=>id.replace(/^TRAINER_PY_FRLG_(?:LEADER_|RIVAL_)/,'').toLowerCase().replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
 export function sourceTrainerTeamsUI(api,{files,settings,content,actions,button,state,status}){
- const p=inspectSourceTrainerTeams(files,settings.engine),esc=api.esc;
+ const p=inspectSourceTrainerTeams(files,settings.engine),esc=api.esc,panelStats=sourcePokemonStats(files);
  if(!p?.groups.length){content.innerHTML='<p class="callout">No exact reviewed normal-mode party definitions with matching generated trainer records were found. Source is unchanged.</p>';actions('');return;}
  const requested=state.trainerTeamId,missing=requested&&!p.groups.some(g=>g.trainer===requested);let group=p.groups.find(g=>g.trainer===requested)||p.groups.find(g=>g.role==='Gym leader')||p.groups[0],draft=[],baseline=[],slot=0;
  const active=()=>settings.sourceTrainerTeamEdits?.edits.find(e=>e.trainer===group.trainer);
@@ -21,7 +23,7 @@ export function sourceTrainerTeamsUI(api,{files,settings,content,actions,button,
   $('teamMoveSearch').closest('label').hidden=true;
   mountTrainerMoves($('teamMoves'),{member:m,catalog:p.catalog,esc,onChange:sync});
   $('teamIVs').innerHTML=trainerStatMarkup(m,esc);
-  bindTrainerStats($('teamIVs'),m,sync);
+  bindTrainerStats($('teamIVs'),m,sync,{fixedIvs:true,defaultNature:'NATURE_HARDY',getBaseStats:mon=>panelStats.stats.get(mon.species)||null,getIcon:mon=>sourceEncounterAvatar(files,mon.species),evMax:Math.min(252,panelStats.evMax??252),evTotal:Math.min(510,panelStats.evTotal??510),ivMax:Math.min(31,panelStats.ivMax??31)});
  }else $('teamIVs').textContent='Native IVs retained: '+m.ivs.join(' / ')+' (HP, Atk, Def, SpA, SpD, Spe).';
  function sync(){const dirty=!same(draft,baseline);a('teamQueue').disabled=!dirty;a('teamDiscard').disabled=!dirty;}
 

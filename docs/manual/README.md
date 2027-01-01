@@ -25,6 +25,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Place a visible or hidden item](#native-item-pickups)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
+  - [Set IVs and EVs for a trainer Pokémon](#pokemon-individual-stats)
   - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
   - [Import your trainer’s battle artwork](#trainer-battle-artwork)
   - [Place a native Strength boulder](#native-strength-puzzle)
@@ -719,6 +720,43 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 > A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. Matching reviewed compiled Yellow builds also let you set a new trainer’s individual IVs and EVs under Individual stats. Untouched fields retain the native defaults. Enable Allow nonstandard native moves if you want to set a move outside that Pokémon’s verified level-up list. The compiled picker marks those entries Override; attach source for TM, tutor and egg methods. Use the source ZIP for custom classes, custom loss, authored rematches and the full move-method catalogue. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
 >
 > If I need to leave before queuing a trainer, I can reopen the same draft via Engine & source → Resume trainer draft. This is saved on this device for this project and source ZIP, not exported into the game until I queue it. Discard draft removes that unfinished trainer.
+
+## Set IVs and EVs for a trainer Pokémon
+<a id="pokemon-individual-stats"></a>
+
+I use the stat graph to see how a team member actually looks at its chosen level, before I start tweaking the spread.
+
+**Why it works this way.** The large numbers are calculated stats at the selected level and nature. The smaller numbers underneath are the native base stats, taken from the attached source or a reviewed ROM. The two shapes share the same scale. A missing or unreviewed base value is not guessed.
+
+
+### Read the graph and select fixed values
+
+1. Open the Trainer Workshop, choose a Pokémon and level, and expand the stat settings beneath it. Select a nature if the native adapter includes one. A separate editable base-stat screen in Pokémon Workshop shows the species shape only.
+2. Enable Set IVs or Set EVs to author explicit individual values. If you leave a setting off, Studio retains the native generation rules, rather than silently selecting fixed values for you. On reviewed native trainer source tables which require IVs, the existing IVs stay fixed.
+
+![A trainer Pokémon’s stat graph and EV budget](../../dist/manual-img/trainer-stats-practice-4.90.0-dev.png)
+*Practicefox is synthetic, level 50 and Adamant. I have allocated 510 EVs and set all six IVs to 31.*
+
+_Capture: Studio v4.90.0 · development preview · actual 412 × 915 mobile synthetic source exercise_
+
+
+### Allocate the EV budget and save the trainer
+
+3. Use the sliders or numeric values to adjust each stat. The EV counter shows the total used and how many are left. When you run out of available EVs, an attempt to add more is clamped to the remaining budget. You can reduce one stat to free up EVs for another.
+4. Random EVs creates a legal spread within the total budget, Random IVs chooses six valid values, and Clear EVs sets all six EVs to zero. These are deliberate edits to the current member only.
+5. Queue and export the trainer as usual. The graph is a normal-stat preview; challenge mode, save-specific settings and other battle modifiers can change the result in the game. If a source or compiled format only stores IV quality or native defaults, the graph remains read-only and the existing native controls are retained.
+
+![Adjust the EV and IV fields independently](../../dist/manual-img/trainer-stats-practice-fields-4.90.0-dev.png)
+*The sliders keep their full scale. Here 6 HP EVs is a small part of the 252-EV range, while Attack is fully allocated.*
+
+_Capture: Studio v4.90.0 · development preview · actual 412 × 915 mobile synthetic source exercise_
+
+
+> The reviewed Heart & Soul trainer source supports 31 IVs, 252 EVs per stat, and 510 total EVs. Studio respects the reviewed writer limits for each format.
+>
+> Base stat values belong to the species. Individual stats are calculated from that base, level, nature, and explicit IV and EV values. A native engine-generated value is not assumed.
+>
+> Shedinja has 1 HP in the normal stat preview. There is no Hyper Training control in this trainer authoring workflow.
 
 ## Give an existing trainer a Vs Seeker rematch
 <a id="native-rematches"></a>

@@ -1,15 +1,10 @@
+import {mountPokemonStatPanel} from './pokemon-stat-panel.js';
 import {trainerDefaultMoves} from './source-trainer-learn-methods.js';
 export const trainerMoveName=s=>s?.replace(/^MOVE_/,'').toLowerCase().replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase())||'None';
-const statNames=['HP','Atk','Def','SpA','SpD','Spe'];
-export function trainerStatMarkup(member,esc){
- return '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem">'+['ivs','evs'].flatMap(kind=>statNames.map((n,i)=>'<label style="min-width:0">'+n+' '+kind.toUpperCase().slice(0,-1)+'<input style="width:100%;min-width:0" type="number" inputmode="numeric" min="0" max="'+(kind==='ivs'?31:252)+'" step="1" data-party-stat="'+kind+'" data-party-stat-index="'+i+'" value="'+esc(member[kind]?.[i]??0)+'"></label>')).join('')+'</div><p data-party-ev-total class="hint-line">EV total: '+(member.evs??[]).reduce((a,b)=>a+b,0)+' / 510</p>';
-}
-export function bindTrainerStats(node,member,onChange){
- for(const input of node.querySelectorAll('[data-party-stat]'))input.oninput=()=>{
-  const {partyStat:k,partyStatIndex:j}=input.dataset;
-  const a=member[k]?.slice()??[0,0,0,0,0,0];a[+j]=input.valueAsNumber;
-  member[k]=a;node.querySelector('[data-party-ev-total]').textContent='EV total: '+(member.evs??[]).reduce((t,v)=>t+v,0)+' / 510';onChange();
- };
+// Keep the existing two-stage mount API for trainer and gift authoring.
+export function trainerStatMarkup(){return '<div class="ps-panel-slot"></div>';}
+export function bindTrainerStats(node,member,onChange,options={}){
+ return mountPokemonStatPanel(node,{getMember:()=>member,onChange,getBaseStats:()=>null,...options});
 }
 export function mountTrainerMoves(node,{member,catalog,esc,onChange}){
  let custom=Boolean(member.moves?.length||member.allowNonstandard); const methods=catalog.learnMethods(member.species),known=new Set([...(methods?.labels.keys()??[]),...(catalog.movesBySpecies.get(member.species)??[])]);
