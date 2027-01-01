@@ -1,4 +1,4 @@
-const CACHE='pokebacon-map-studio-v4.86.0';
+const CACHE='pokebacon-map-studio-v4.86.0-intro-draft1';
 // Every recovered module remains available after an offline restart.
 const RECOVERED_CORE=['./source-held-rules.js','./source-held-rules-ui.js','./source-held-rule-items.js','./source-move-effects-ui.js','./emerald-source-custom-move.js','./emerald-source-custom-move-ui.js','./emerald-source-ability.js','./source-held-form.js','./source-move-effects.js','./move-animation-reuse.js','./move-animation-selector.js','./move-impact-studio.js','./move-animation-preview.js','./move-animation-demo-route.js','./hns206-tile-animation.js','./menu-donor-catalog.js','./menu-studio-model.js','./menu-party-palette.js','./menu-screen-palette.js','./menu-studio-ui.js','./ui-text-colours.js','./ui-rom-assets.js','./bag-art.js','./bag-library.js','./battle-bars.js','./bag-art-ui.js','./bag-screen.js','./bag-screen-ui.js','./start-menu.js','./start-menu-ui.js','./trainer-card.js','./trainer-card-ui.js','./trainer-badges.js','./trainer-badge-profiles.js','./options-screen.js','./options-screen-ui.js','./battle-menu.js','./battle-menu-ui.js','./health-boxes.js','./health-box-ui.js','./battle-panel.js','./battle-panel-ui.js','./rom-screen-check.js','./rom-screen-check-ui.js','./long-notes.js','./map-pins.js','./wardrobe-native.js','./wardrobe-palette.js','./sha256.js','./ui-engine-source.js','./ui-native.js','./ui-screen-catalog.js','./ui-source-editor.js','./ui-theme.js','./ui-preview.js','./ui-gba.js','./sprite-mobile.js','./sprite-mobile.css'];
 // Continuous route boundaries and explicit portal arrival directions.
@@ -154,7 +154,7 @@ CORE.push('./manual-img/native-item-visible-practice-4.85.0.png','./manual-img/n
 
 CORE.push('./manual-img/startup-update-practice-mobile.png');
 
-CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./source-trainer-placement.js','./source-trainer-placement-ui.js');
+CORE.push('./pokemart-stock-guide.html','./manual-img/source-pokemart-stock-4.86.0-draft.png','./source-marts.js','./source-marts-ui.js','./source-trainer-teams.js','./source-trainer-teams-ui.js','./source-trainer-placement.js','./source-trainer-placement-ui.js');
 CORE.push('./source-trainer-policy.js','./source-trainer-policy-ui.js','./source-trainer-class.js','./source-trainer-learn-methods.js','./source-trainer-party-ui.js');
 CORE.push('./manual-img/trainer-move-methods-4.85.0-draft.png');
 
@@ -165,3 +165,6 @@ CORE.push('./rom-native-trainer-profile.js','./rom-native-trainer-placement.js',
 CORE.push('./manual-img/strength-native-controls-4.85.0.png');
 
 CORE.push('./manual-img/trainer-battle-artwork-front-4.85.0.png','./manual-img/trainer-battle-artwork-back-4.85.0.png','./source-trainer-artwork.js','./source-trainer-artwork-ui.js','./manual-img/native-rematch-config-4.85.0.png','./manual-img/native-rematch-reattached-4.85.0.png','./source-rematch-catalog.js','./source-rematch-runtime.js','./source-native-rematches.js','./source-native-rematch-ui.js');
+
+CORE.push('./startup-intro.js','./startup-intro.css','./startup-intro-guide.html');
+CORE.push('./manual-img/startup-intro-preview-classic.png','./manual-img/startup-intro-preview-emerald.png','./manual-img/startup-intro-preview-dusk.png');
