@@ -1,3 +1,4 @@
+import {studioQAPage} from './qa-browser-fixture.mjs';
 // Private, loopback-only test of the actual game workshop mobile component.
 // Supply a legally held supported ROM; no ROM or output is uploaded.
 import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import assert from 'node:assert/strict';
@@ -21,7 +22,7 @@ await ui.open('overview');globalThis.__ready=true;
 </script></body></html>`;
 const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(name==='index.html'){res.setHeader('Content-Type','text/html');res.end(html);return;}if(name==='__rom'){res.setHeader('Content-Type','application/octet-stream');res.end(raw);return;}const p=path.resolve(root,decodeURIComponent(name));if(!p.startsWith(root+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);res.end();return;}res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png'})[path.extname(p)]||'application/octet-stream');res.end(fs.readFileSync(p));});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
-const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.PB_SERVERLESS?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--single-process']:[])]});const page=await browser.newPage({viewport:{width:412,height:915},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.PB_SERVERLESS?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--single-process']:[])]});const page=await studioQAPage(browser,{viewport:{width:412,height:915},isMobile:true,hasTouch:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>globalThis.__ready,{},{timeout:30000});
  await page.locator('#gameEngineSettings').click();

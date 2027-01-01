@@ -98,9 +98,11 @@ Separate artwork-only ZIP import/export retains individually named PNGs, origina
 
 ### Optional mobile startup clamshell draft (4.89.0 base)
 
-Replace the old preview card with three full-screen ball-shell themes. Keep
-Off by default, migrate the previous theme keys, preserve device-local mute,
-and keep the web app preview-only. The two panels physically separate to
+Replace the old preview card with three full-screen ball-shell themes. A clean
+Android or web launch defaults to Poké Ball with sound enabled on tap. Preserve
+explicit prior opt-out/mute, migrate the previous theme keys, and let users
+disable the intro separately from sound. Non-intro QA fixtures choose Off
+explicitly; the dedicated startup test checks actual clean launch defaults. The two panels physically separate to
 reveal the actual editor, with their seam and latch travelling with them.
 A short original synthesized non-musical effect is scheduled only after a
 user gesture and a resumed audio context; a slow/failed context cannot

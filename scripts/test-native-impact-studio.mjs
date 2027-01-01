@@ -1,3 +1,4 @@
+import {studioQAContext} from './qa-browser-fixture.mjs';
 // Actual phone-width Sprite workshop and native export. Serve only a private
 // exact stock Emerald or FireRed fixture on loopback and never write the compiled ROM.
 import fs from 'node:fs';
@@ -38,7 +39,7 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
  browser=await chromium.launch({headless:true,executablePath:process.env.PBS_PREVIEW_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']});
- const ctx=await browser.newContext({viewport:{width:412,height:915},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+ const ctx=await studioQAContext(browser,{viewport:{width:412,height:915},isMobile:true,hasTouch:true,serviceWorkers:'block'});
  const page=await ctx.newPage(),errors=[];
  page.on('pageerror',e=>{errors.push(e.message);console.log('BROWSER ERROR',e.message);});page.on('console',m=>{if(m.type()==='error')console.log('BROWSER CONSOLE',m.text());});
  await page.goto('http://127.0.0.1:'+server.address().port);

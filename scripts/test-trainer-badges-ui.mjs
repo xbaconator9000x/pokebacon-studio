@@ -1,3 +1,4 @@
+import {studioQAPage} from './qa-browser-fixture.mjs';
 /* Private local browser test: actual Trainer Card editor at phone size.
  * The original legally held ROM is never included in the repository.
  */
@@ -29,7 +30,7 @@ const server=http.createServer((req,res)=>{const name=new URL(req.url,'http://lo
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.PB_SERVERLESS?['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--single-process']:[])]});
 try{
- const page=await browser.newPage({viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const page=await studioQAPage(browser,{viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1}),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);await page.waitForFunction(()=>window.ready,{},{timeout:30000});
  if(await page.locator('#cardBadges').count())await page.locator('#cardBadges').click();await page.locator('[data-badge="0"]').click();
  const before=await page.evaluate(()=>QA.source.frames[0]);

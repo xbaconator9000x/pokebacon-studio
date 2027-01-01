@@ -1,3 +1,4 @@
+import {studioQAContext} from './qa-browser-fixture.mjs';
 // Actual 412px editor, local synthetic species only. Run with Playwright and
 // Chromium installed; no original ROM or external site needed.
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ const server=http.createServer((req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||undefined,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader',...(process.env.PB_SINGLE_PROCESS?['--single-process']:[])]});
-const context=await browser.newContext({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[];
+const context=await studioQAContext(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[];
 page.on('pageerror',e=>{errors.push(e.message);console.log('pageerror',e.message);});page.on('requestfailed',r=>console.log('failed request',r.url(),r.failure()?.errorText));
 const screenshots=process.env.MAP_STUDIO_SCREENSHOTS;if(screenshots)fs.mkdirSync(screenshots,{recursive:true});
 const snap=async name=>{if(screenshots)await page.screenshot({path:path.join(screenshots,name),animations:'disabled'});};

@@ -1,6 +1,7 @@
 // Optional device preference; never part of a project or cartridge.
 const KEY = 'pokebacon-startup-intro';
 const MUTE = 'pokebacon-startup-intro-muted';
+const THEME = 'pokebacon-startup-intro-theme';
 export const INTRO_STYLES = Object.freeze({
   off: 'Off',
   classic: 'Poké Ball',
@@ -13,7 +14,12 @@ export function normaliseIntroStyle(value) {
 }
 const get = key => { try { return localStorage.getItem(key); } catch { return null; } };
 const put = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
-let choice = normaliseIntroStyle(get(KEY));
+// Only an absent preference means the new-device default. Explicit old
+// 'off' and malformed stored values remain disabled, not silently reset.
+const savedChoice = get(KEY);
+let choice = savedChoice === null ? 'classic' : normaliseIntroStyle(savedChoice);
+let preferredTheme = choice === 'off' ? normaliseIntroStyle(get(THEME)) : choice;
+if (preferredTheme === 'off') preferredTheme = 'classic';
 let muted = get(MUTE) === '1';
 let launchChecked = false;
 
@@ -141,21 +147,29 @@ export function mountIntroSettings(host) {
   const settings = document.createElement('section');
   settings.className = 'studio-intro-settings';
   settings.innerHTML = `<h3>Startup intro</h3>
-    <p>Optional on Android. Plays once on each cold launch, not when you reopen a project.</p>
+    <p>Plays once when you start Studio, not when you reopen a project.</p>
+    <label class="studio-intro-sound"><input type="checkbox" id="studioIntroEnabled"> Show startup intro</label>
     <label for="studioIntroStyle">Ball theme</label>
-    <select id="studioIntroStyle">${Object.entries(INTRO_STYLES).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
+    <select id="studioIntroStyle">${Object.entries(INTRO_STYLES).filter(([id])=>id!=='off').map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select>
     <label class="studio-intro-sound"><input type="checkbox" id="studioIntroSound"> Play opening sound</label>
     <button type="button" id="studioIntroPreview">Preview intro</button>
     <p><a href="startup-intro-guide.html" target="_blank" rel="noopener">Startup intro guide</a></p>`;
-  const select = settings.querySelector('select'), volume = settings.querySelector('input');
+  const select = settings.querySelector('select');
+  const enabled = settings.querySelector('#studioIntroEnabled'), volume = settings.querySelector('#studioIntroSound');
   const preview = settings.querySelector('#studioIntroPreview');
-  select.value = choice; volume.checked = !muted; preview.disabled = choice === 'off';
+  select.value = preferredTheme; enabled.checked = choice !== 'off'; volume.checked = !muted;
+  enabled.onchange = () => {
+    choice = enabled.checked ? preferredTheme : 'off';
+    put(KEY, choice); put(THEME, preferredTheme);
+  };
   select.onchange = () => {
-    choice = normaliseIntroStyle(select.value);
-    put(KEY, choice); preview.disabled = choice === 'off';
+    const next=normaliseIntroStyle(select.value);
+    if (next === 'off') return;
+    preferredTheme = next; put(THEME, preferredTheme);
+    if (enabled.checked) { choice = preferredTheme; put(KEY, choice); }
   };
   volume.onchange = () => { muted = !volume.checked; put(MUTE, muted ? '1' : '0'); };
-  preview.onclick = () => showIntro(choice, true);
+  preview.onclick = () => showIntro(preferredTheme, true);
   host.append(settings);
 }
 
@@ -163,8 +177,9 @@ export function installStartupIntro() {
   const show = () => {
     if (launchChecked) return;
     launchChecked = true;
-    // getSystemTheme is the existing Android-only native bridge capability.
-    if (typeof window.NativeBridge?.getSystemTheme === 'function') showIntro(choice);
+    // Same bundled UI on Android and the installed/browser web app. Audio
+    // still requires a deliberate latch gesture; no autoplay or permission.
+    showIntro(choice);
   };
   if (window.mapStudioStartupReady) show();
   else window.addEventListener('studio-workshop-ready', show, {once:true});
