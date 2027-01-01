@@ -19,15 +19,28 @@ let browser;
 try{
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const url='http://127.0.0.1:'+server.address().port;
-  browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM,headless:true,ignoreDefaultArgs:['--mute-audio'],args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   const mobile={viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'};
   const android=await browser.newPage(mobile),errors=[];
   android.on('pageerror',e=>errors.push(e.message));
   const next=JSON.parse(fs.readFileSync("package.json","utf8")).version.split(".").map(Number);next[2]++;
   await android.addInitScript(newer=>{
-    window.__introAudio=0;
+    window.__introAudio=0;window.__introAudioData=[];window.__introAudioPeak=0;window.__introAudioRate=0;window.__introAudioStart=null;
     const Audio=window.AudioContext;
-    if(Audio)window.AudioContext=class extends Audio {constructor(){super();window.__introAudio++;}};
+    if(Audio)window.AudioContext=class extends Audio {
+      constructor(){super();window.__introAudio++;window.__introAudioRate=this.sampleRate;}
+      createGain(){
+        const gain=super.createGain();
+        const tap=this.createScriptProcessor(256,1,1);
+        gain.connect(tap);tap.connect(this.destination);
+        tap.onaudioprocess=e=>{
+          const frames=e.inputBuffer.getChannelData(0);
+          if(window.__introAudioStart===null && frames.some(n=>Math.abs(n)>.0001))window.__introAudioStart=performance.now();
+          for(const n of frames){window.__introAudioPeak=Math.max(window.__introAudioPeak,Math.abs(n));window.__introAudioData.push(n);}
+        };
+        return gain;
+      }
+    };
     window.NativeBridge={
       getSystemTheme:()=> 'dark',
       checkForUpdatesSilently:()=>setTimeout(()=>window.dispatchEvent(new CustomEvent('native-update-result',{detail:{
@@ -45,7 +58,7 @@ try{
   await android.goto(url,{waitUntil:'commit'});await ready(android);assert.equal(await startup.count(),0);
   await notice.waitFor();await notice.getByRole('button',{name:'Dismiss update notice'}).click();
   await appearance.click();assert.equal(await style.inputValue(),'off');assert.equal(await preview.isDisabled(),true);
-  for(const variant of ['classic','emerald','dusk']){
+  for(const variant of ['classic','great','ultra']){
     await style.selectOption(variant);await preview.click();await startup.waitFor();
     assert.equal(await startup.getAttribute('data-style'),variant);assert.equal(await android.evaluate(()=>__introAudio),0);
     if(process.env.MAP_STUDIO_SCREENSHOTS){
@@ -54,21 +67,87 @@ try{
     }
     await android.keyboard.press('Escape');await hidden();
   }
-  await sound.uncheck();await boot();await startup.waitFor();assert.equal(await startup.getAttribute('data-style'),'dusk');
+  // Every 60Hz frame of the true CSS motion, check seam separation and latch
+  // co-travel. Pause only for deterministic screenshots; actual click is used.
+  await style.selectOption('ultra');await sound.uncheck();await boot();await startup.waitFor();
+  const buttonBox=await open().boundingBox();
+  const skipBox=await startup.getByRole('button',{name:'Skip intro'}).boundingBox();
+  assert.equal(await startup.evaluate(e=>getComputedStyle(e,'::backdrop').backdropFilter),'none');
+  assert.ok(buttonBox.width>=48&&buttonBox.height>=48&&skipBox.height>=48);
+  if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS){
+    fs.mkdirSync(process.env.MAP_STUDIO_MOTION_SCREENSHOTS,{recursive:true});
+    // Stretch only the fallback timeout in inspection mode, not the CSS
+    // animations, so a compositor screenshot can be captured at every frame.
+    await android.evaluate(()=>{const orig=window.setTimeout;window.__introNativeTimeout=orig;window.setTimeout=(fn,ms,...args)=>orig(fn,ms===780?30000:ms,...args);});
+  }
+  await startup.evaluate(e=>new Promise(resolve=>{
+    const observer=new MutationObserver(async()=>{
+      if(!e.classList.contains('intro-opening'))return;
+      observer.disconnect();
+      const animations=e.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith('intro-shell-'));
+      if(animations.length!==2)throw Error('Expected both moving shell animations, got '+animations.length);
+      for(const a of animations)a.pause();
+      await Promise.all(animations.map(a=>a.ready));
+      window.__introFrameAnimations=animations;
+      resolve();
+    });
+    observer.observe(e,{attributes:true,attributeFilter:['class']});
+    e.querySelector('.studio-intro-open').click();
+  }));
+  const frames=[];
+  for(let frame=0;frame<=37;frame++){
+    const ms=Math.min(619,frame*1000/60);
+    const state=await startup.evaluate((e,t)=>{
+      for(const a of __introFrameAnimations)a.currentTime=t;
+      const top=e.querySelector('.studio-intro-top').getBoundingClientRect(),bottom=e.querySelector('.studio-intro-bottom').getBoundingClientRect(),latch=e.querySelector('.studio-intro-open').getBoundingClientRect();
+      return {ms:t,top:top.bottom,bottom:bottom.top,latch:latch.top-top.top,width:e.clientWidth,viewport:innerWidth};
+    },ms);
+    if(frames.length){assert.ok(state.top<=frames.at(-1).top+1,JSON.stringify([frames.at(-1),state]));assert.ok(state.bottom>=frames.at(-1).bottom-1);assert.ok(Math.abs(state.latch-frames[0].latch)<1);}
+    assert.ok(state.top<=state.bottom+1&&state.width===state.viewport);
+    frames.push(state);
+    if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS)await android.screenshot({path:path.join(process.env.MAP_STUDIO_MOTION_SCREENSHOTS,`frame-${String(frame).padStart(2,'0')}.png`)});
+  }
+  // The fallback timer is intentionally not affected by paused animation;
+  // gather geometry quickly, then exercise real motion on the next cold launch.
+  console.log('PASS audited shell geometry at',frames.length,'60Hz frames');
+  await android.keyboard.press('Escape');await hidden();
+  if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS)await android.evaluate(()=>{window.setTimeout=window.__introNativeTimeout;});
+  await boot();await startup.waitFor();assert.equal(await startup.getAttribute('data-style'),'ultra');
   await open().press('Enter');await hidden();assert.equal(await android.evaluate(()=>__introAudio),0);
   await boot();await startup.waitFor();await startup.getByRole("button",{name:"Skip intro"}).click();await hidden();assert.equal(await android.evaluate(()=>__introAudio),0);
   await notice.waitFor();await notice.getByRole('button',{name:'Dismiss update notice'}).click();
-  await appearance.click();assert.equal(await sound.isChecked(),false);await sound.check();await style.selectOption('emerald');
-  await android.setViewportSize({width:915,height:412});await android.emulateMedia({reducedMotion:'reduce'});
+  await appearance.click();assert.equal(await sound.isChecked(),false);await sound.check();await style.selectOption('great');
   await boot();await startup.waitFor();
-  assert.equal(await startup.getAttribute('data-style'),'emerald');
-  assert.ok(await startup.evaluate(e=>e.scrollWidth-e.clientWidth<=2&&e.getBoundingClientRect().bottom<=innerHeight));
+  assert.equal(await startup.getAttribute('data-style'),'great');
+  await startup.evaluate(e=>{const observer=new MutationObserver(()=>{
+    if(e.classList.contains('intro-opening')){window.__introVisualStart=performance.now();observer.disconnect();}
+  });observer.observe(e,{attributes:true,attributeFilter:['class']});});
   await open().click();await hidden();assert.equal(await android.evaluate(()=>__introAudio),1);
+  await android.waitForFunction(()=>__introAudioPeak>.1&&__introAudioData.length>=__introAudioRate*.29);
+  const audio=await android.evaluate(()=>({samples:__introAudioData,peak:__introAudioPeak,rate:__introAudioRate,timing:__introAudioStart-__introVisualStart}));
+  assert.ok(audio.samples.filter(x=>Math.abs(x)>.001).length>audio.rate*.12,'Recorded actual output PCM');
+  assert.ok(audio.peak>.1&&audio.peak<1);
+  assert.ok(Math.abs(audio.timing)<120,'Audio begins as the moving shell begins: '+audio.timing+'ms');
+  console.log('Actual rendered audio PCM peak',audio.peak,'frames',audio.samples.length,'rate',audio.rate,'audio/visual onset difference ms',audio.timing);
+  if(process.env.MAP_STUDIO_SCREENSHOTS) {
+    const out=Buffer.alloc(44+audio.samples.length*2); out.write('RIFF');out.writeUInt32LE(out.length-8,4);out.write('WAVEfmt ',8);
+    out.writeUInt32LE(16,16);out.writeUInt16LE(1,20);out.writeUInt16LE(1,22);out.writeUInt32LE(audio.rate,24);out.writeUInt32LE(audio.rate*2,28);out.writeUInt16LE(2,32);out.writeUInt16LE(16,34);out.write('data',36);out.writeUInt32LE(audio.samples.length*2,40);
+    audio.samples.forEach((n,i)=>out.writeInt16LE(Math.round(Math.max(-1,Math.min(1,n))*32767),44+i*2));
+    fs.writeFileSync(path.join(process.env.MAP_STUDIO_SCREENSHOTS,'startup-audio-receipt.wav'),out);
+  }
+  await appearance.click();await sound.uncheck();
+  await android.setViewportSize({width:915,height:412});await android.emulateMedia({reducedMotion:'reduce'});
+  await boot();await startup.waitFor();assert.ok(await startup.evaluate(e=>e.scrollWidth-e.clientWidth<=2&&e.getBoundingClientRect().bottom<=innerHeight));
+  await open().click();await hidden();assert.equal(await android.evaluate(()=>__introAudio),0);
   await appearance.click();await style.selectOption('off');await boot();assert.equal(await startup.count(),0);
+  const legacy=await browser.newPage(mobile);
+  await legacy.addInitScript(()=>{localStorage.setItem('pokebacon-startup-intro','dusk');window.NativeBridge={getSystemTheme:()=> 'dark'};});
+  await legacy.goto(url,{waitUntil:'commit'});await ready(legacy);await legacy.locator('#studioStartupIntro[data-style=ultra]').waitFor();
+  await legacy.getByRole('button',{name:'Skip intro'}).click();await legacy.close();
   const web=await browser.newPage(mobile);
   await web.addInitScript(()=>localStorage.setItem('pokebacon-startup-intro','classic'));
   await web.goto(url,{waitUntil:'commit'});await ready(web);assert.equal(await web.locator('#studioStartupIntro').count(),0);
-  await web.locator('#workspaceAppearance').click();await web.locator('#studioIntroPreview').click();await web.locator('#studioStartupIntro').waitFor();
+  await web.locator('#workspaceAppearance').click();await web.context().setOffline(true);await web.locator('#studioIntroPreview').click();await web.locator('#studioStartupIntro').waitFor();
   await web.getByRole('button',{name:'Close preview'}).click();assert.deepEqual(errors,[]);
   console.log('PASS actual mobile Chromium: disabled by default; three previews; Escape/keyboard/skip; persisted native-launch opt-in, mute, reduced motion, landscape; tap-only audio; unaffected update notice; web preview-only.');
 }finally{await browser?.close();server.close();}

@@ -95,3 +95,16 @@ Engine & source → PokéMart stock covers readable native assembler stock table
 ### Large raw PNG artwork packs (draft)
 
 Separate artwork-only ZIP import/export retains individually named PNGs, original image bytes, safe source paths and validated supplied native plane/palette references. Artwork is not placeable until a separate editable template has explicit walking and visual-layer rules. The gallery pages large collections and supports path/collection search. This is not automatic native metatile allocation, movement-rule inference or a compiled-ROM converter. Acceptance includes raw and typed export roundtrips, large bounded collections, actual mobile rule-only assignment and map model placement, independent shadows and solid bases. Native source/ROM proof requires the actual compatible native map and banks; image-only archive metadata is insufficient.
+
+### Optional mobile startup clamshell draft (4.89.0 base)
+
+Replace the old preview card with three full-screen ball-shell themes. Keep
+Off by default, migrate the previous theme keys, preserve device-local mute,
+and keep the web app preview-only. The two panels physically separate to
+reveal the actual editor, with their seam and latch travelling with them.
+A short original synthesized non-musical effect is scheduled only after a
+user gesture and a resumed audio context; a slow/failed context cannot
+block entry. See the version-labelled Startup intro guide and bounded tests
+in `tests/startup-clamshell.test.js` and
+`scripts/test-startup-intro-browser.mjs`. This does not certify physical
+Android playback or the wider accessibility roadmap, and is not a release.

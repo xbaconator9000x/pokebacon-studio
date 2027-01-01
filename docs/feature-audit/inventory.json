@@ -4348,12 +4348,16 @@
         "dist/release-audit.js",
         "dist/toolbar-ui.js",
         "dist/engine-install.js",
-        "dist/sw.js"
+        "dist/sw.js",
+        "dist/startup-intro.js",
+        "dist/startup-intro.css"
       ],
       "testEvidence": [
         "tests/release-audit.test.js",
         "tests/modal-back.test.js",
-        "tests/offline-install.test.js"
+        "tests/offline-install.test.js",
+        "tests/startup-clamshell.test.js",
+        "scripts/test-startup-intro-browser.mjs"
       ],
       "dependencies": [
         "REL"
@@ -4367,6 +4371,7 @@
         "Perform an interaction audit; avoid shrinking controls merely to fit more buttons.",
         "Complete applicable Import → Inspect → Edit → Save → Reopen → Export → Execute → Reimport → Validate checks; keep unsupported bytes unchanged."
       ],
+      "implementationNotes": "Optional startup clamshell draft only. Full-screen keyed theme migration, independent panel and latch movement, keyboard/skip/reduced motion and gesture-only original sound. Mobile Chromium evidence is limited to this intro; no general accessibility or physical Android claim.",
       "verification": {
         "implemented": false,
         "tested": "Listed tests establish only bounded fixture/model/native-byte claims; see acceptance matrix.",
