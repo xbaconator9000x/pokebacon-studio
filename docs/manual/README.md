@@ -2682,10 +2682,15 @@ _Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 
 
 ### Edit Elm’s news
 
-3. Choose one of Elm’s milestones from the dropdown, read the gate shown just below it and change the dialogue. For example, his Pewter news is only used after the Boulder Badge. His required early Johto lab directions are kept.
+3. Choose one of Elm’s milestones from the dropdown, read the gate shown just below it and change the dialogue. For example, his Pewter news is only used after the Boulder Badge. The later Kanto bridge message is separate from the Johto welcome, so Elm does not refer to your Johto arrival or give the required lab directions until you are actually in Johto.
 
 ![Edit milestone dialogue](../../dist/manual-img/professor-phone-elm-4.90.0-draft.png)
 *Choose an Elm milestone and see the corresponding native progression gate.*
+
+_Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 mobile source controls_
+
+![Keep later Kanto separate](../../dist/manual-img/professor-phone-elm-later-kanto-4.90.0-draft.png)
+*Elm invites you to Johto without acting as if you are already there.*
 
 _Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 mobile source controls_
 
@@ -2702,7 +2707,7 @@ _Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 
 _Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 mobile source controls_
 
 
-> This is a source-only reviewed Yellow/H&S profile, not a general phone installer for other engines or compiled ROMs. The first native tests confirmed the normal parcel-to-Dex sequence, an existing Dex save, Kanto, Johto and National ratings, Elm’s early Kanto and later Egg news, and the existing required Mr Pokémon directions. Ordinary native Save and cold Continue retained Oak without duplicate registration. The same Mum contact was tested for Red and Green in all three regional contexts and after an existing incoming gift call, a normal Save and cold Continue. Existing trainer phone, VS Seeker and Mum savings data are unchanged.
+> This is a source-only reviewed Yellow/H&S profile, not a general phone installer for other engines or compiled ROMs. The first native tests confirmed the normal parcel-to-Dex sequence, an existing Dex save, Kanto, Johto and National ratings, Elm’s early Kanto and later Egg news, and the existing required Mr Pokémon directions, and the later Kanto bridge message even if the Johto lab variable was already set. Ordinary native Save and cold Continue retained Oak without duplicate registration. The same Mum contact was tested for Red and Green in all three regional contexts and after an existing incoming gift call, a normal Save and cold Continue. Existing trainer phone, VS Seeker and Mum savings data are unchanged.
 
 ## Yellow Heart & Soul: frame an exclamation and retain item sounds
 <a id="yellow-elm-reaction"></a>

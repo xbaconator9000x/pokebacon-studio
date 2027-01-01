@@ -33,20 +33,21 @@ export const PROFESSOR_PHONE_FIELDS=[
  ['fossil','Elm: Mt. Moon fossil','After the original Mt. Moon fossil choice.','ELM: You found a fossil? I wonder what we can learn from it!\\pHere in Johto, I am studying how Pokémon hatch.'],
  ['silph','Elm: after Silph','After the original Silph reward.','ELM: The news of trouble at Silph reached us in Johto.\\pI am glad the company is safe.'],
  ['champion','Elm: Kanto Champion','After the mapped first League victory.','ELM: Congratulations, CHAMPION! Professor Oak must be proud.\\pI hope you will visit Johto someday.'],
- ['laterStart','Elm: later era','Only a later native map after the warehouse quest.','ELM: Welcome to Johto! Keep an eye out for Pokémon you did not see in Kanto.'],
+ ['laterStart','Elm: Johto arrival','Only a later native Johto map after the warehouse quest.','ELM: Welcome to Johto! Keep an eye out for Pokémon you did not see in Kanto.'],
  ['violet','Elm: after Falkner','After the native Violet Gym milestone.','ELM: A Flying-type Gym can teach you quite a lot about your team.'],
  ['egg','Elm: after the Togepi Egg','After the native Egg receipt, until shown.','ELM: Keep that Egg with your party. I will be interested in anything you discover!'],
  ['togepi','Elm: after showing Togepi','After the native shown-Togepi milestone.','ELM: Seeing your Togepi reminded me how much we still have to learn about Pokémon Eggs.'],
  ['azalea','Elm: after Azalea Gym','After the native Azalea Gym milestone.','ELM: Kurt knows an awful lot about Apricorns. You might want to talk to him in Azalea.'],
  ['mumKanto','Mum: early Kanto','Your existing Pallet contact, before the later era.','MOM: Hi, sweetie! I am doing well back home in Pallet Town.\\pTake care of yourself and your Pokémon!'],
  ['mumLaterKanto','Mum: later Kanto','Your Pallet contact, on a later native Kanto map.','MOM: Lovely to hear from you! Pallet Town is still home, you know.\\pCome and see me when you have time.'],
- ['mumJohto','Mum: Johto trip','Your Pallet contact, on a later native Johto map.','MOM: How is your trip to Johto? I am thinking of you back in Pallet Town.\\pDo not forget to rest!']
+ ['mumJohto','Mum: Johto trip','Your Pallet contact, on a later native Johto map.','MOM: How is your trip to Johto? I am thinking of you back in Pallet Town.\\pDo not forget to rest!'],
+ ['elmLaterKanto','Elm: later Kanto','Only a later native map outside Johto after the warehouse quest.','ELM: I hear there have been quite a few changes in Kanto!\\pI hope you will visit me in Johto when you have the chance.']
 ];
-const fieldNames=PROFESSOR_PHONE_FIELDS.map(x=>x[0]),v1Names=fieldNames.filter(k=>!k.startsWith('mum'));
-const namesFor=s=>s.version===1?v1Names:fieldNames;
+const fieldNames=PROFESSOR_PHONE_FIELDS.map(x=>x[0]),v2Names=fieldNames.filter(k=>k!=='elmLaterKanto'),v1Names=v2Names.filter(k=>!k.startsWith('mum'));
+const namesFor=s=>s.version===1?v1Names:s.version===2?v2Names:fieldNames;
 function phoneMetrics(files){const field=readFieldDialogueMetrics(files);if(!field)err('Native dialogue font metrics are unavailable.');const gfx=get(files,CALL_GFX);if(!/sCallMsgBoxWindowTemplate\s*=\s*\{[^}]+\.width\s*=\s*28\b/s.test(gfx)||!gfx.includes('AddTextPrinterParameterized(gfx->msgBoxWindowId, FONT_NORMAL, str, 32, 1, speed, NULL)'))err('Native phone window does not match the reviewed geometry.');return{field,phone:{...field,width:184}};}
-function checkDialogue(f,settings){if(!settings||![1,2].includes(settings.version)||!settings.dialogue||Object.keys(settings.dialogue).length!==namesFor(settings).length)err('Invalid saved phone settings.');const m=phoneMetrics(f),charmap=get(f,'charmap.txt');for(const k of namesFor(settings)){let v=settings.dialogue[k];if(typeof v!=='string'||v.length>480||!v.trim()||/[\r\n\t]/.test(v)||/\\(?![nlp"'$])|\{[^}]*\}|(^|[^\\])\$/.test(v))err('Unsupported character or effect in '+k+'. Keep this phone text plain.');validateDialogueText(v,charmap);assertFieldDialogueLayout(v,m.phone);}return settings;}
-export function validateProfessorPhoneSettings(s){if(s===undefined)return;if(!s||![1,2].includes(s.version)||!s.dialogue||Object.keys(s.dialogue).length!==namesFor(s).length||namesFor(s).some(k=>typeof s.dialogue[k]!=='string'||s.dialogue[k].length>480))err('Invalid phone project settings.');}
+function checkDialogue(f,settings){if(!settings||![1,2,3].includes(settings.version)||!settings.dialogue||Object.keys(settings.dialogue).length!==namesFor(settings).length)err('Invalid saved phone settings.');const m=phoneMetrics(f),charmap=get(f,'charmap.txt');for(const k of namesFor(settings)){let v=settings.dialogue[k];if(typeof v!=='string'||v.length>480||!v.trim()||/[\r\n\t]/.test(v)||/\\(?![nlp"'$])|\{[^}]*\}|(^|[^\\])\$/.test(v))err('Unsupported character or effect in '+k+'. Keep this phone text plain.');validateDialogueText(v,charmap);assertFieldDialogueLayout(v,m.phone);}return settings;}
+export function validateProfessorPhoneSettings(s){if(s===undefined)return;if(!s||![1,2,3].includes(s.version)||!s.dialogue||Object.keys(s.dialogue).length!==namesFor(s).length||namesFor(s).some(k=>typeof s.dialogue[k]!=='string'||s.dialogue[k].length>480))err('Invalid phone project settings.');}
 export function defaultProfessorPhoneDialogue(files){const m=phoneMetrics(files);return Object.fromEntries(PROFESSOR_PHONE_FIELDS.map(([k,,,v])=>[k,fitFieldDialogue(v,m.phone)]));}
 // Each deterministic fixed-source insertion is reversible for exact attachment validation.
 const transforms=[
@@ -91,7 +92,7 @@ static const struct MatchCallBirch sPBOakMatchCallHeader =
     .name = COMPOUND_STRING("PROF. OAK")
 };
 ${ratings.map(([k,v])=>`extern const u8 PokedexRating_Text_${k}[];\nstatic const u8 sPBOakPhone_${k}[] = ${cstr(v)};`).join('\n')}
-${PROFESSOR_PHONE_FIELDS.filter(x=>!x[0].startsWith('oak')&&!x[0].startsWith('mum')).map(([k])=>`static const u8 sPBElmNews_${k}[] = ${cstr(d[k])};`).join('\n')}
+${PROFESSOR_PHONE_FIELDS.filter(x=>!x[0].startsWith('oak')&&!x[0].startsWith('mum')&&namesFor(s).includes(x[0])).map(([k])=>`static const u8 sPBElmNews_${k}[] = ${cstr(d[k])};`).join('\n')}
 static bool32 PBProfessorLaterEra(void)
 {
     unsigned map = (u8)gSaveBlock1Ptr->location.mapNum | ((unsigned)(u8)gSaveBlock1Ptr->location.mapGroup << 8);
@@ -150,7 +151,13 @@ static void PBBuildElmPhoneNews(u8 *dest)
 {
     const u8 *text;
     if (PBProfessorLaterEra())
-    {
+    {${s.version===3?`
+        // A later-era Kanto map is not Johto; do not reveal Johto lab prompts early.
+        if (GetCurrentRegion() != REGION_JOHTO)
+        {
+            StringExpandPlaceholders(dest, sPBElmNews_elmLaterKanto);
+            return;
+        }`:''}
         // Keep the original required lab/Mr. Pokémon and robbery prompts.
         if (VarGet(VAR_NEWBARKTOWN_LABSTATE) == 3 || VarGet(VAR_NEWBARKTOWN_LABSTATE) == 4)
         {
@@ -170,7 +177,7 @@ static void PBBuildElmPhoneNews(u8 *dest)
     else text = sPBElmNews_kantoStart;
     StringExpandPlaceholders(dest, text);
 }
-${s.version===2?`${PROFESSOR_PHONE_FIELDS.filter(x=>x[0].startsWith('mum')).map(([k])=>`static const u8 sPBMum_${k}[] = ${cstr(d[k])};`).join('\n')}
+${s.version>=2?`${PROFESSOR_PHONE_FIELDS.filter(x=>x[0].startsWith('mum')).map(([k])=>`static const u8 sPBMum_${k}[] = ${cstr(d[k])};`).join('\n')}
 static void PBBuildMumPhoneNews(u8 *dest)
 {
     const u8 *text = sPBMum_mumKanto;
@@ -206,7 +213,7 @@ function reservePhoneFlag(files,installed){
  if(files.has('studio/native-gift-registry.json')){const r=JSON.parse(get(files,'studio/native-gift-registry.json'));if(!Array.isArray(r.entries)||r.entries.some(e=>!Number.isInteger(e.slot)||e.slot<0||e.slot>2))err('Gift registration may overlap the reviewed phone flag.');}
 }
 const inspections=new WeakMap();
-function withMum(files,settings){return settings.version===2?settings:{version:2,dialogue:{...defaultProfessorPhoneDialogue(files),...settings.dialogue}};}
-function inspectStrict(files,engine){if(engine!=='pokeemerald'||!(files instanceof Map))err('Use the reviewed Yellow H&S source attachment.');const installed=files.has(REGISTRY);if(installed!==files.has(NATIVE)||installed!==files.has(LAB_NATIVE))err('Incomplete phone installation.');reservePhoneFlag(files,installed);let reg;if(installed){try{reg=JSON.parse(get(files,REGISTRY));}catch{err('Invalid installed phone registry.');}if(reg.profile!==PROFESSOR_PHONE_PROFILE.id)err('Unreviewed phone registry.');validateProfessorPhoneSettings(reg.settings);}const selected=installed&&reg.settings.version===2?[...transforms,...mumTransforms]:transforms;const reverse=installed?fixedSources(files,true,selected):new Map();for(const [p,h] of Object.entries({...PROFESSOR_PHONE_PROFILE.files,...mumProfileFiles})){const b=reverse.get(p)||files.get(p);if(!b||hash(b)!==h)err('Unreviewed native phone source: '+p);}if(installed){const s=checkDialogue(files,reg.settings);if(get(files,NATIVE)!==generatedC(files,s)||get(files,LAB_NATIVE)!==generatedLab(s))err('Installed phone source does not match its recorded settings.');return{installed,installedVersion:s.version,settings:withMum(files,s)};}return{installed,settings:{version:2,dialogue:defaultProfessorPhoneDialogue(files)}};}
+function withMum(files,settings){return settings.version===3?settings:{version:3,dialogue:{...defaultProfessorPhoneDialogue(files),...settings.dialogue}};}
+function inspectStrict(files,engine){if(engine!=='pokeemerald'||!(files instanceof Map))err('Use the reviewed Yellow H&S source attachment.');const installed=files.has(REGISTRY);if(installed!==files.has(NATIVE)||installed!==files.has(LAB_NATIVE))err('Incomplete phone installation.');reservePhoneFlag(files,installed);let reg;if(installed){try{reg=JSON.parse(get(files,REGISTRY));}catch{err('Invalid installed phone registry.');}if(reg.profile!==PROFESSOR_PHONE_PROFILE.id)err('Unreviewed phone registry.');validateProfessorPhoneSettings(reg.settings);}const selected=installed&&reg.settings.version>=2?[...transforms,...mumTransforms]:transforms;const reverse=installed?fixedSources(files,true,selected):new Map();for(const [p,h] of Object.entries({...PROFESSOR_PHONE_PROFILE.files,...mumProfileFiles})){const b=reverse.get(p)||files.get(p);if(!b||hash(b)!==h)err('Unreviewed native phone source: '+p);}if(installed){const s=checkDialogue(files,reg.settings);if(get(files,NATIVE)!==generatedC(files,s)||get(files,LAB_NATIVE)!==generatedLab(s))err('Installed phone source does not match its recorded settings.');return{installed,installedVersion:s.version,settings:withMum(files,s)};}return{installed,settings:{version:3,dialogue:defaultProfessorPhoneDialogue(files)}};}
 export function inspectProfessorPhone(files,engine){if(!(files instanceof Map)||engine!=='pokeemerald')return null;if(inspections.has(files))return inspections.get(files);let result=null;try{result=inspectStrict(files,engine);}catch{}inspections.set(files,result);return result;}
 export function applyProfessorPhone(original,files,engine,settings){if(!settings.sourceProfessorPhone)return files;const profile=inspectStrict(original,engine),s=withMum(original,checkDialogue(original,settings.sourceProfessorPhone));checkDialogue(original,s);const fixed=profile.installed?(profile.installedVersion===1?fixedSources(original,false,mumTransforms):new Map()):fixedSources(original,false,[...transforms,...mumTransforms]);for(const p of new Set([...transforms.map(t=>t[0]),...mumTransforms.map(t=>t[0]),NATIVE,LAB_NATIVE,REGISTRY])){const old=original.get(p),current=files.get(p);if((old===undefined)!==(current===undefined)||(old&&hash(old)!==hash(current)))err('Another queued tool already changed '+p+'. Export it first and reattach reviewed source.');}const out=new Map(files);for(const [p,b]of fixed)out.set(p,b);out.set(NATIVE,bytes(generatedC(original,s)));out.set(LAB_NATIVE,bytes(generatedLab(s)));out.set(REGISTRY,bytes(JSON.stringify({profile:PROFESSOR_PHONE_PROFILE.id,settings:s},null,2)+'\n'));return out;}
