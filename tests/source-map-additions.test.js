@@ -88,3 +88,10 @@ test('the grouped source chooser offers map event additions only when the source
  assert.deepEqual(sourceToolGroups(tabs,[],'paired doors').flatMap(g=>g.items.map(r=>r.id)),['mapAdditions']);
  assert.deepEqual(sourceToolGroups([tabs[0]],[],'paired doors'),[]);
 });
+test('event-only roaming may share visual layout but not event owners or warp geometry',()=>{
+ const f=fixture(),other=read(f,mp(B)),original=read(f,mp(A));other.layout=original.layout;json(f,mp(B),other);
+ const only={version:1,pairs:[],roaming:[],objects:[{map:A,species:'TESTMON',x:4,y:4,mode:'MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT',rx:1,ry:0}]};
+ const out=apply(f,only);assert.equal(read(out,mp(A)).object_events.length,1);assert.deepEqual(out.get(mp(B)),f.get(mp(B)));assert.deepEqual(out.get(gp(A)),f.get(gp(A)));assert.deepEqual(out.get(gp(B)),f.get(gp(B)));
+ assert.throws(()=>apply(f,staged()),/Shared map/);
+ original.shared_events_map='MAP_ALIAS';json(f,mp(A),original);assert.throws(()=>apply(f,only),/Shared map/);
+});
