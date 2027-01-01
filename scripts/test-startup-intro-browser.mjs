@@ -74,12 +74,11 @@ try{
   const skipBox=await startup.getByRole('button',{name:'Skip intro'}).boundingBox();
   assert.equal(await startup.evaluate(e=>getComputedStyle(e,'::backdrop').backdropFilter),'none');
   assert.ok(buttonBox.width>=48&&buttonBox.height>=48&&skipBox.height>=48);
-  if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS){
-    fs.mkdirSync(process.env.MAP_STUDIO_MOTION_SCREENSHOTS,{recursive:true});
-    // Stretch only the fallback timeout in inspection mode, not the CSS
-    // animations, so a compositor screenshot can be captured at every frame.
-    await android.evaluate(()=>{const orig=window.setTimeout;window.__introNativeTimeout=orig;window.setTimeout=(fn,ms,...args)=>orig(fn,ms===780?30000:ms,...args);});
-  }
+  if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS)fs.mkdirSync(process.env.MAP_STUDIO_MOTION_SCREENSHOTS,{recursive:true});
+  // A paused timeline is deliberately not progressing in real time. Extend
+  // only the shell fallback during this inspection, even on slower CI.
+  // Restore the real timeout before exercising the ordinary open gesture.
+  await android.evaluate(()=>{const orig=window.setTimeout;window.__introNativeTimeout=orig;window.setTimeout=(fn,ms,...args)=>orig(fn,ms===780?30000:ms,...args);});
   await startup.evaluate(e=>new Promise(resolve=>{
     const observer=new MutationObserver(async()=>{
       if(!e.classList.contains('intro-opening'))return;
@@ -107,11 +106,10 @@ try{
     frames.push(state);
     if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS)await android.screenshot({path:path.join(process.env.MAP_STUDIO_MOTION_SCREENSHOTS,`frame-${String(frame).padStart(2,'0')}.png`)});
   }
-  // The fallback timer is intentionally not affected by paused animation;
-  // gather geometry quickly, then exercise real motion on the next cold launch.
+  // Resume ordinary timeout semantics before exercising real motion.
   console.log('PASS audited shell geometry at',frames.length,'60Hz frames');
   await android.keyboard.press('Escape');await hidden();
-  if(process.env.MAP_STUDIO_MOTION_SCREENSHOTS)await android.evaluate(()=>{window.setTimeout=window.__introNativeTimeout;});
+  await android.evaluate(()=>{window.setTimeout=window.__introNativeTimeout;});
   await boot();await startup.waitFor();assert.equal(await startup.getAttribute('data-style'),'ultra');
   await open().press('Enter');await hidden();assert.equal(await android.evaluate(()=>__introAudio),0);
   await boot();await startup.waitFor();await startup.getByRole("button",{name:"Skip intro"}).click();await hidden();assert.equal(await android.evaluate(()=>__introAudio),0);
