@@ -692,8 +692,8 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 
 ### Build the team and dialogue
 
-4. Add one to six Pokémon and set their levels. Expand a member to set held item, IVs, EVs, ability or nature. I leave Moveset on Level-up to let the game use that Pokémon’s level and save rules. For a hand-built party, I switch to Custom moves and check the verified method on the right. I can allow non-standard moves deliberately if the battle calls for one.
-5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. The normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. With a full bag, make room and talk to the trainer to claim it. Read the AI flag descriptions before using advanced switching.
+4. Choose Battle format: Single battle, Double battle with one trainer sprite (for instance Pokémaniac), or Double battle with two adjacent sprites (for instance Twins). Add one to six Pokémon and set their levels; doubles need at least two, and the player must have two usable Pokémon. A paired battle uses one shared team, battle portrait and victory flag, but either actor can challenge; select the partner sprite, position, facing, sight and optional separate dialogue. Purple marks the partner. The native game only moves the actor who initiates the battle, and once the team is beaten both actors give their post-battle text. Keep both approach routes clear. Expand a member to set held item, IVs, EVs, ability or nature. I leave Moveset on Level-up to let the game use that Pokémon’s level and save rules. For a hand-built party, I switch to Custom moves and check the verified method on the right. I can allow non-standard moves deliberately if the battle calls for one.
+5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. In double battles the native whiteout and class-based reward remain unchanged. With a single battle the normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. With a full bag, make room and talk to the trainer to claim it. Read the AI flag descriptions before using advanced switching.
 
 ![Read a move’s learning method](../../dist/manual-img/trainer-move-methods-4.85.0-draft.png)
 *The move is on the left. Its verified level, machine, tutor or egg method appears on the right.*
@@ -704,7 +704,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, advanced trainer dra
 ### Queue, edit, export and test
 
 6. Tap Queue trainer placement. To make a change, choose Edit this trainer in the queued list. That edits the existing record, not another NPC. Keep your work in source ZIP exports; after reattaching, reviewed authored trainer teams remain editable from the linked event or Trainer teams.
-7. Open Review & build and export the source ZIP. Rebuild with the supported project toolchain. Test walking into the sightline, winning the fight and talking again afterwards. Save and reload independently before using it in your main project.
+7. Open Review & build and export the source ZIP. Rebuild with the supported project toolchain. Test walking into the sightline, winning the fight and talking again afterwards. For double battles try one and two usable player Pokémon; for pairs, try both actors on separate saves and verify the shared victory flag. Save and reload independently before using it in your main project.
 
 ![Reopen a trainer without adding a duplicate](../../dist/manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png)
 *The queued list lets me edit the same record. This is an actual phone-size test, not a mock-up.*
@@ -712,7 +712,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, advanced trainer dra
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
 
 
-> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art. The reviewed source profile now recognises 18 native presets. Additional compiled-ROM presets are not enabled without their own exact pointer and battle checks. If the reviewed reserved slots are all used, export and reattach the source to edit existing linked trainer records; Studio will not invent new trainer IDs.
+> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art. The reviewed source profile recognises 19 native presets, including Twins where its native artwork and identifiers are present. Additional compiled-ROM presets are not enabled without their own exact pointer and battle checks. If the reviewed reserved slots are all used, export and reattach the source to edit existing linked trainer records; Studio will not invent new trainer IDs.
 >
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
