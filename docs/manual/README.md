@@ -609,25 +609,30 @@ I do not want to write the same two dialogue boxes every time I place a Poké Ba
 
 ### Choose the pickup and reward
 
-1. Open your original ROM, import the map with its events, then choose Events → Events & triggers. Select Visible item (Poké Ball) or Hidden item (invisible) and tap the tile. If your map is copied from source, this opens the source pickup form instead.
-2. With an attached source project, you can also open Engine & source → Source maps. Choose the map, tap its tile or enter X and Y, expand Item pickups, and tap Add or edit pickup on selected tile.
+1. Open your map (a saved map JSON is fine) and choose Events → Events & triggers. Select Item pickup or Hidden item pickup and tap the tile. Search for the item, or type its name. It is collected once by default. You can see the complete standard sequence before saving, and add optional dialogue around it. No ROM is needed.
+2. Once the matching source ZIP is attached, reopen the item marker and select Review matching source. This resolves the exact item and reserves a native collection flag; a mismatched map or unsupported item remains an editable draft. You may also use Direct native pickup with an exact matching compiled ROM, or open Engine & source → Source maps. Choose the map, tap its tile or enter X and Y, expand Item pickups, and tap Add or edit pickup on selected tile.
 3. Search by the item name, choose its quantity and leave the extra dialogue blank if you just want the normal pickup. A visible item needs ordinary walkable ground. Hidden items still need an accessible adjacent tile. The purple marker is only an editor guide; nothing renders on that tile in-game.
+
+![Build the automatic event sequence](../../dist/manual-img/offline-pickup-sequence-4.90.0-draft.png)
+*PokéBacon Studio 4.90.0 development draft, synthetic practice map, no ROM or source attached. Optional dialogue surrounds the automatic native sequence.*
+
+_Capture: Studio · capture version not recorded_
 
 ![Choose the visible Poké Ball](../../dist/manual-img/native-item-visible-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. Select the item and quantity; leave the optional dialogue blank.*
 
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0; actual 412×915 synthetic source practice browser controls_
 
+
+### Queue, export and test
+
+4. Tap Save pickup to keep your editable draft in the map or project JSON. Tap Review matching source when ready; the native sequence, pocket and flag are resolved by the reviewed game source. For direct native workflows, tap Place pickup in the ROM editor or Queue pickup in the source editor. The preset creates its own saved collection flag; it is not linked to another item. To change a queued portable pickup, reopen its map marker and choose Edit draft (remove source review), then review it again.
+5. Export an edited GBA copy, or in source choose Review & build → Export source ZIP and reattach the exported source before building. Test the pickup, save, close the emulator, reopen the save and make sure it cannot be claimed twice.
+
 ![A hidden item is invisible in-game](../../dist/manual-img/native-item-hidden-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. It uses the same native reward checks without a visible Poké Ball.*
 
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0; actual 412×915 synthetic source practice browser controls_
-
-
-### Queue, export and test
-
-4. Tap Place pickup in the ROM editor or Queue pickup in the source editor. The preset creates its own saved collection flag; it is not linked to another item. To change a queued pickup, open the event and choose Edit.
-5. Export an edited GBA copy, or in source choose Review & build → Export source ZIP and reattach the exported source before building. Test the pickup, save, close the emulator, reopen the save and make sure it cannot be claimed twice.
 
 ![Reopen the native pickups](../../dist/manual-img/native-item-installed-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. Red and dashed purple markers distinguish installed visible and hidden events.*
