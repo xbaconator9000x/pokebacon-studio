@@ -1,5 +1,5 @@
 """Actual native cold-launch and ordinary APK update tests on an isolated Android emulator."""
-import array, importlib.util, json, os, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+import math, array, importlib.util, json, os, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
 spec=importlib.util.spec_from_file_location('capture',pathlib.Path(__file__).with_name('capture-android.py'))
 cap=importlib.util.module_from_spec(spec);spec.loader.exec_module(cap)
 root=cap.root;out=cap.out;adb=cap.adb;nodes=cap.nodes;control=cap.control;tap=cap.tap;click=cap.click
@@ -62,8 +62,10 @@ def verify_no_sound():
     assert 'gesture playback started' not in logs(),'Muted/off/skip launch unexpectedly started native sound'
 def baseline_install():
     adb('install','-r',str(baseline));launch()
-def candidate_install():
-    adb('install','-r',str(candidate));adb('logcat','-c');launch()
+def candidate_install(record=False):
+    adb('install','-r',str(candidate));adb('logcat','-c')
+    rec=start_record('startup-upgrade') if record else None
+    launch();return rec
 def start_record(name):
     remote='/sdcard/'+name+'.mp4';adb('shell','rm','-f',remote)
     p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','4500000','--time-limit','20',remote],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -98,20 +100,21 @@ def lime_ratio(frame):
             i=(y*270+x)*3;r,g,b=frame[i:i+3];total+=1
             if g>=155 and g-r>=12 and g-b>=32:count+=1
     return count/total
-def shell_ratio(frame):
+def shell_ratio(frame,theme='classic'):
     # Positive confirmation of the classic red upper panel and white lower
     # panel (excluding system bars and the centre latch).
     red=white=total=0
     for y in range(80,260,4):
         for x in range(20,250,4):
             i=(y*270+x)*3;r,g,b=frame[i:i+3];total+=1
-            if r>105 and r-g>35 and r-b>20:red+=1
+            if theme=='classic' and r>105 and r-g>35 and r-b>20:red+=1
+            if theme=='ultra' and max(r,g,b)<115 and abs(r-g)<34 and abs(g-b)<34:red+=1
             i=((y+290)*270+x)*3;r,g,b=frame[i:i+3]
             if min(r,g,b)>155 and max(r,g,b)-min(r,g,b)<45:white+=1
     return red/total,white/total
-def analyse_video(video,positive):
+def analyse_video(video,positive,theme="classic"):
     scores=[lime_ratio(f) for f in rgb_frames(video)]
-    shell=[shell_ratio(f) for f in rgb_frames(video)]
+    shell=[shell_ratio(f,theme) for f in rgb_frames(video)]
     good=next(rgb_frames(positive));reference=lime_ratio(good)
     assert reference>.035,('Map positive control has no recognised export colour',reference)
     assert len(scores)>=4 and any(r>.3 and w>.3 for r,w in shell),'Cold-launch clip missed clamshell'
@@ -131,12 +134,21 @@ def media_capture_end(item):
     except subprocess.TimeoutExpired:p.kill();p.wait()
     f.close();data=(out/'startup-native-host.pcm').read_bytes()
     samples=array.array('h');samples.frombytes(data[:len(data)//2*2]);peak=max(map(abs,samples),default=0)
-    print('Host audio monitor peak',peak,'frames',len(samples),flush=True)
-    return dict(captured=peak>10,peak=peak,frames=len(samples))
+    expected=array.array('h');expected.frombytes((root/'dist/assets/startup-release.pcm').read_bytes())
+    # Compare the complete RMS envelope at 2ms resolution; a tap/system
+    # notification is not considered proof of the original SFX by peak alone.
+    def envelope(values):
+        return [math.sqrt(sum(q*q for q in values[i:i+96])/96) for i in range(0,len(values)-95,96)]
+    a=envelope(expected);b=envelope(samples);norm=math.sqrt(sum(x*x for x in a));best=0.
+    for i in range(max(0,len(b)-len(a)+1)):
+        part=b[i:i+len(a)];den=norm*math.sqrt(sum(x*x for x in part))
+        if den:best=max(best,sum(x*y for x,y in zip(a,part))/den)
+    print('Host audio monitor peak',peak,'frames',len(samples),'envelope correlation',best,flush=True)
+    return dict(captured=peak>10 and best>=.85,peak=peak,frames=len(samples),envelopeCorrelation=best)
 def main():
     out.mkdir(parents=True,exist_ok=True);adb('shell','wm','dismiss-keyguard');adb('shell','input','keyevent','82')
     # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
-    baseline_install();settings_baseline();candidate_install();p=wait_intro();cap.capture('regression-upgraded-ultra');click(p)
+    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
     verify_project();verify_no_sound();ordinary_settings()
     assert control(nodes(),'Ultra Ball'),'Legacy chosen theme not retained';checkbox('Play opening sound',False);checkbox('Show startup intro',True);close_dialog()
     print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)
@@ -156,8 +168,8 @@ def main():
     match=re.search(r'playbackHeadFrames=(\d+) expected=18240',receipt)
     assert match and int(match.group(1))>=18240,receipt
     print('PASS native Android AudioTrack playback-head frames',match.group(1),flush=True)
-    cap.wait_for_editor();cap.capture('regression-map-positive');metrics=analyse_video(video,out/'regression-map-positive.png')
-    (out/'startup-regression-receipt.json').write_text(json.dumps(dict(frameAudit=metrics,audioHeadFrames=int(match.group(1)),hostAudio=audio,ordinaryUpgrade=True,explicitOffUpgrade=True),indent=2))
+    cap.wait_for_editor();cap.capture('regression-map-positive');metrics=analyse_video(video,out/'regression-map-positive.png');upgraded=analyse_video(upgrade_video,out/'regression-map-positive.png','ultra')
+    (out/'startup-regression-receipt.json').write_text(json.dumps(dict(frameAudit=metrics,upgradedFrameAudit=upgraded,audioHeadFrames=int(match.group(1)),hostAudio=audio,ordinaryUpgrade=True,explicitOffUpgrade=True),indent=2))
     print('PASS native first-frame/no-map-flash, retained prior choices, actual media playback',flush=True)
 if __name__=='__main__':
     try:main()
