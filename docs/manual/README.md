@@ -712,7 +712,17 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, advanced trainer dra
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop draft · actual 412 × 915 synthetic source exercise_
 
 
-> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art. The reviewed source profile now recognises 18 native presets. Additional compiled-ROM presets are not enabled without their own exact pointer and battle checks. If the reviewed reserved slots are all used, export and reattach the source to edit existing linked trainer records; Studio will not invent new trainer IDs.
+### Check native trainer capacity
+
+8. Reattach the exported source ZIP and reopen Trainer workshop. The counter now shows how many reserved records are actually used, even if I have no space to create another trainer. Expand Reserved trainer records to see why each ID is occupied.
+
+![Check the remaining trainer records](../../dist/manual-img/trainer-capacity-4.87.0-draft.png)
+*After exporting and reattaching my practice ZIP, four records are used and two remain available.*
+
+_Capture: Studio v4.87.0 · development preview · actual 412 × 915 mobile browser with synthetic practice content_
+
+
+> Stock class front and overworld artwork are previewed from your attached source; an unavailable image is not replaced by invented art. The reviewed source profile now recognises 18 native presets. Additional compiled-ROM presets are not enabled without their own exact pointer and battle checks. At the top of the workshop I can see used, queued and available native trainer records. Expand Reserved trainer records to see the six IDs and why each one is reserved. If the slots are all used, I can still open the workshop to see capacity, and edit existing linked trainer teams after exporting and reattaching. Studio will not treat a seemingly empty trainer-table row as safe to reuse.
 >
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >

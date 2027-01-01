@@ -9,3 +9,23 @@ test.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
 
 test('reopen queued record edits same trainer and changes native AI, not a duplicate',()=>{let q=m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',e);q=m.queueSourceTrainerPlacement({sourceTrainerPlacements:q},fx.files,'pokeemerald',{...e,name:'Edited',ai:['tryFaint','viability']},0);assert.equal(q.entries.length,1);const out=m.applySourceTrainerPlacements(fx.files,fx.files,'pokeemerald',{sourceTrainerPlacements:q});const d=JSON.parse(text(out,'data/maps/'+fx.map+'/map.json'));assert.equal(d.object_events.length,1);assert.equal(d.object_events[0].script,'PBTrainer855');assert.match(text(out,'src/data/trainers_pikayellow.h'),/AI_FLAG_CHECK_BAD_MOVE \| AI_FLAG_TRY_TO_FAINT \| AI_FLAG_CHECK_VIABILITY/);assert.throws(()=>m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...e,items:['ITEM_UNOWNED']}),/invalid/i);});
 test('ordinary stationary plain-talk NPC conversion retains its local ID and object count; scripted NPC refused',()=>{const f=new Map(fx.files),p='data/maps/'+fx.map+'/map.json',doc=JSON.parse(text(f,p));const npc={type:'object',local_id:'LOCALID_PRACTICE',graphics_id:'OBJ_EVENT_GFX_HIKER_FRLG',x:3,y:4,elevation:3,movement_type:'MOVEMENT_TYPE_FACE_RIGHT',movement_range_x:0,movement_range_y:0,trainer_type:'TRAINER_TYPE_NONE',trainer_sight_or_berry_tree_id:'0',script:'PracticeGreeting',flag:'0'};doc.object_events.push(npc);f.set(p,bytes(JSON.stringify(doc)));for(const sp of ['data/maps/'+fx.map+'/scripts.inc','data/pikayellow/maps/'+fx.map+'/scripts.inc'])f.set(sp,bytes(text(f,sp)+'\nPracticeGreeting::\n\tmsgbox PracticeText, MSGBOX_AUTOCLOSE\n\tend\n\nPracticeText::\n\t.string "Hi!$"\n'));const plan={...e,convert:{index:0,identity:JSON.stringify(npc)}};const q=m.queueSourceTrainerPlacement({},f,'pokeemerald',plan);const out=m.applySourceTrainerPlacements(f,f,'pokeemerald',{sourceTrainerPlacements:q});const nd=JSON.parse(text(out,p));assert.equal(nd.object_events.length,1);assert.equal(nd.object_events[0].local_id,'LOCALID_PRACTICE');assert.equal(nd.object_events[0].trainer_type,'TRAINER_TYPE_NORMAL');const bad=new Map(f);const sp='data/maps/'+fx.map+'/scripts.inc';bad.set(sp,bytes(text(f,sp).replace('msgbox PracticeText','setflag 1\n\tmsgbox PracticeText')));assert.throws(()=>m.queueSourceTrainerPlacement({},bad,'pokeemerald',plan),/scripted behaviour/i);});
+
+test('capacity explains six explicitly reviewed records, queued and occupied independently',()=>{
+ const before=m.inspectSourceTrainerCapacity(fx.files,'pokeemerald');assert.equal(before.total,6);assert.equal(before.remaining,6);assert.equal(before.supported,true);
+ const q=m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',e);
+ const queued=m.inspectSourceTrainerCapacity(fx.files,'pokeemerald',{sourceTrainerPlacements:q});
+ assert.deepEqual([queued.used,queued.queued,queued.remaining],[0,1,5]);assert.equal(queued.slots[0].state,'queued');
+ const out=m.applySourceTrainerPlacements(fx.files,fx.files,'pokeemerald',{sourceTrainerPlacements:q});
+ const after=m.inspectSourceTrainerCapacity(out,'pokeemerald');assert.deepEqual([after.used,after.queued,after.remaining],[1,0,5]);assert.equal(after.slots[0].state,'occupied');
+});
+test('orphaned source labels, generated records and numeric script reservations cannot be silently reused',()=>{
+ const f=new Map(fx.files);
+ f.set('data/scripts/qa_reservations.inc',bytes('PBTrainer855_Intro::\n\ttrainerbattle_single 0x358, Text, Defeat\n'));
+ f.set('src/qa_reservation.c',bytes('const int x = TRAINER_PB_CUSTOM_857;\n'));
+ const a=m.inspectSourceTrainerCapacity(f,'pokeemerald');assert.deepEqual(a.slots.map(x=>x.state),['occupied','occupied','occupied','free','free','free']);
+ const q=m.queueSourceTrainerPlacement({},f,'pokeemerald',e);
+ const out=m.applySourceTrainerPlacements(f,f,'pokeemerald',{sourceTrainerPlacements:q});assert.match(text(out,'include/constants/pikayellow_campaign.h'),/TRAINER_PB_CUSTOM_858 858/);
+ const changed=new Map(f);changed.set('data/scripts/later_reservation.inc',bytes('PBTrainer858::\n\tend\n'));
+ assert.throws(()=>m.applySourceTrainerPlacements(f,changed,'pokeemerald',{sourceTrainerPlacements:q}),/reservations changed/i);
+ assert.equal(m.inspectSourceTrainerCapacity(f,'unreviewed').supported,false);
+});
