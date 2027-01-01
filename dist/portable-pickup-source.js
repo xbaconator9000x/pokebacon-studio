@@ -40,7 +40,7 @@ export function queuePortablePickup(files,s,map,n){
 }
 export function validatePortablePickupSources(files,s,project){
  const seen=new Set(),ownerIds=new Set();
- for(const map of project.maps)for(const n of map.markers||[]){
+ for(const map of project.maps||[])for(const n of map.markers||[]){
   if(n.runtime?.action!=='pickup'||n.runtime.enabled===false)continue;
   const p=validatePortablePickup(n.runtime),b=p.binding;
   if(!b)fail('Review '+n.title+' against matching source before exporting.');
