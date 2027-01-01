@@ -2200,7 +2200,8 @@
         "dist/native-scene-import.js",
         "dist/scene-compiler.js",
         "dist/native-trainer-encounter.js",
-        "dist/native-trainer-encounter-ui.js"
+        "dist/native-trainer-encounter-ui.js",
+        "dist/source-trainer-preview.js"
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
@@ -2208,7 +2209,9 @@
         "tests/field.test.js",
         "tests/native-scene-trainer.test.js",
         "tests/native-trainer-encounter.test.js",
-        "tests/native-trainer-conditional.test.js"
+        "tests/native-trainer-conditional.test.js",
+        "tests/source-trainer-preview.test.js",
+        "scripts/test-source-trainer-preview-mobile.mjs"
       ],
       "dependencies": [
         "EVT"
@@ -2230,7 +2233,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "EVT",
-      "implementationNotes": " 14 Nov: strictly bounded native trainerbattle variant 1 with same-address post-battle continuation and set/clear trainer defeated-state commands import into visual actions; original local parameter is preserved, clones rebind. See NATIVE_TRAINER_BRIDGE_DEV.md. Gameplay and native rematch acceptance pending. Original NPC 24-byte trainer sight/patrol fields now have guarded project editor, atomic event-record export and synthetic native reindex testing. See NATIVE_TRAINER_ENCOUNTER_DEV.md. Real gameplay unverified. Source checktrainerflag/goto_if 1 native diamond now exports as typed nested trainer defeated-state branch, preview toggle and separate trainer reference graph. See NATIVE_TRAINER_DEFEATED_BRANCH_DEV.md; gameplay not proven."
+      "implementationNotes": " 14 Nov: strictly bounded native trainerbattle variant 1 with same-address post-battle continuation and set/clear trainer defeated-state commands import into visual actions; original local parameter is preserved, clones rebind. See NATIVE_TRAINER_BRIDGE_DEV.md. Gameplay and native rematch acceptance pending. Original NPC 24-byte trainer sight/patrol fields now have guarded project editor, atomic event-record export and synthetic native reindex testing. See NATIVE_TRAINER_ENCOUNTER_DEV.md. Real gameplay unverified. Source checktrainerflag/goto_if 1 native diamond now exports as typed nested trainer defeated-state branch, preview toggle and separate trainer reference graph. See NATIVE_TRAINER_DEFEATED_BRANCH_DEV.md; gameplay not proven. Trainer Workshop preview now uses matching editable map artwork and field rules, with straight cardinal sightline editing and blocked-approach annotation. Native source still independently validates its original map. See SOURCE_TRAINER_PREVIEW_DEV.md; no fresh gameplay verification."
     },
     {
       "id": "NPC04",
