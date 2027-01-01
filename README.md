@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.88.0** ([release notes](release-notes/v4.88.0.md))
+**Current release: 4.89.0** ([release notes](release-notes/v4.89.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,7 +47,13 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## What's new in 4.88.0
+## What's new in 4.89.0
+
+- Fixed placing trainers directly from a map JSON when the matching native source ZIP is attached. You no longer need to open the compiled GBA as well.
+- Native Kanto maps with custom names, including the Magnetic Cave, are available from the source Trainer Workshop. Reviewed cave floors can now receive trainer events, with the same collision and occupancy checks.
+- Studio verifies the native map identity and its original blocks against the attached source rather than guessing from the name. Your editable map JSON remains intact; native trainer changes are queued for source export.
+
+## Previously in 4.88.0
 
 - Import large collections of individual PNGs as artwork ZIPs (up to 2,048 images in one pack). Keep the original files, folders, palettes and transparency, and search the collection without filling the whole object gallery.
 - Turn imported artwork into a new reusable object, tile or plant template. Set its walking rules and visual layer in Asset Workshop without changing the original artwork.
