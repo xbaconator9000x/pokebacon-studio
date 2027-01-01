@@ -87,6 +87,7 @@ test('a source ZIP without generated teachable/tutor headers still resolves exac
  assert.deepEqual(methods.labels.get('MOVE_TEST_SPLASH'),['Lv 8 · Classic','Lv 4 · Modern','TM01']);
  assert.deepEqual(methods.labels.get('MOVE_TUTOR_DEMO'),['Tutor']);assert.deepEqual(methods.labels.get('MOVE_EGG_DEMO'),['Egg move']);
  assert.deepEqual([...metadata.get(species)],['ABILITY_PRACTICE','ABILITY_LATER']);assert.ok(!metadata.has('SPECIES_DISABLED'));
+ const customGenerated=new Map(files);customGenerated.set('src/data/pokemon/teachable_learnsets.h',new Uint8Array([1]));assert.ok(!mod.sourceTrainerLearnMethods(customGenerated,species).labels.has('MOVE_TUTOR_DEMO'));
  const damaged=new Map(files);damaged.set('src/data/pokemon/all_learnables.json',new Uint8Array(2));
  const verified=mod.sourceTrainerLearnMethods(damaged,species);assert.ok(!verified.labels.has('MOVE_TUTOR_DEMO'));assert.deepEqual(verified.labels.get('MOVE_TEST_SPLASH'),['Lv 8 · Classic','Lv 4 · Modern']);
 });

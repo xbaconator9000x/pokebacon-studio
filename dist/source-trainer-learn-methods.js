@@ -129,7 +129,8 @@ export function sourceTrainerLearnMethods(f,id){
  let x=cache.get(f);
  if(x===undefined) {
   if(!Object.entries(pins).every(([k,h])=>familyPath.test(k)||generatedPaths.has(k)||pinned(f,k,h))) {cache.set(f,null);return null;}
-  const generated=Object.entries(pins).every(([k,h])=>!generatedPaths.has(k)||pinned(f,k,h))?null:generatedTeachables(f);
+  const changedGenerated=Object.entries(pins).some(([k,h])=>generatedPaths.has(k)&&f.has(k)&&!pinned(f,k,h));
+  const generated=changedGenerated||Object.entries(pins).every(([k,h])=>!generatedPaths.has(k)||pinned(f,k,h))?null:generatedTeachables(f);
   const tm=txt(f,'include/constants/tms_hms.h').split('#else')[0];
   const index=(type)=>new Map([...(tm.match(new RegExp('#define FOREACH_'+type+'\\(F\\) (.*(?:\\n[ \\t]+F.*)+)'))?.[1]??'').matchAll(/F\(([A-Z0-9_]+)\)/g)].map((m,i)=>['MOVE_'+m[1],type+String(i+1).padStart(2,'0')]));
   // The pinned H&S branch controls item numbering for this Yellow target.
