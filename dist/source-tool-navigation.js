@@ -26,6 +26,7 @@ const GROUPS=[
   ['sourceYellowLab','Lab arrival & starter','Stage and author the single-ball starter and first rival scene'],
   ['sourcePairedBattle','Scripted pair battle','Create a reviewed two-actor native trainer encounter'],
   ['sourceYellowParcel','Viridian parcel & Pokégear','Author the native Elm parcel handoff, phone and departure'],
+  ['sourceProfessorPhone','Professor phone contacts','Register Oak, Pokédex ratings and Elm story news'],
   ['sourceNeighbour','Neighbour house','Add an independent house for the unchosen Kanto hero'],
   ['sourceWild','Encounters','Choose map, method, species, levels and percentages'],
   ['sourcePalettes','Tileset palettes','Edit or import source tileset colors'],
