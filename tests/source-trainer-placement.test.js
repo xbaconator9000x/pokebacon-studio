@@ -29,7 +29,7 @@ test('portable native map routes to source by actual group/index and original bl
 test('single-sprite native double uses a reviewed macro, starts with two opponents, and retains ordinary single records',()=>{
  const d={...e,battleMode:'double',members:[e.members[0],{species:'SPECIES_TESTFISH',level:13}]};
  assert.equal(m.sourceTrainerDoubleSupported(fx.files,'pokeemerald'),true);
- const q=m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',d),out=m.applySourceTrainerPlacements(fx.files,fx.files,'pokeemerald',{sourceTrainerPlacements:q});
+ const q=m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',d);assert.equal(q.version,2);assert.throws(()=>m.validateSourceTrainerPlacements({sourceTrainerPlacements:{...q,version:1}}),/schema v2/);const out=m.applySourceTrainerPlacements(fx.files,fx.files,'pokeemerald',{sourceTrainerPlacements:q});
  const j=JSON.parse(text(out,'data/maps/'+fx.map+'/map.json')),party=text(out,'src/data/trainers_pikayellow.party'),h=text(out,'src/data/trainers_pikayellow.h');
  assert.equal(j.object_events.length,1);assert.match(party,/=== TRAINER_PB_CUSTOM_855 ===[\s\S]*Double Battle: Yes/);assert.match(h,/\[TRAINER_PB_CUSTOM_855\][\s\S]*\.battleType = TRAINER_BATTLE_TYPE_DOUBLES/);
  for(const file of ['data/maps/'+fx.map+'/scripts.inc','data/pikayellow/maps/'+fx.map+'/scripts.inc'])assert.match(text(out,file),/trainerbattle_double TRAINER_PB_CUSTOM_855, PBTrainer855_Intro, PBTrainer855_Defeat, PBTrainer855_NeedTwo/);
@@ -39,7 +39,7 @@ test('single-sprite native double uses a reviewed macro, starts with two opponen
 });
 test('paired native doubles use two adjacent sprites with separate scripts and one trainer slot and shared native defeated flag',()=>{
  const d={...e,battleMode:'paired',name:'Duo',members:[e.members[0],{species:'SPECIES_TESTFISH',level:13}],partner:{class:'Gambler',x:3,y:5,facing:'right',sight:1,intro:'I am second!'}};
- let q=m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',d);
+ let q=m.queueSourceTrainerPlacement({},fx.files,'pokeemerald',d);assert.equal(q.version,2);
  const out=m.applySourceTrainerPlacements(fx.files,fx.files,'pokeemerald',{sourceTrainerPlacements:q}),j=JSON.parse(text(out,'data/maps/'+fx.map+'/map.json')),a=j.object_events;
  assert.deepEqual(a.map(x=>[x.x,x.y,x.script,x.trainer_sight_or_berry_tree_id,x.flag]),[[3,4,'PBTrainer855','1','0'],[3,5,'PBTrainer855_Partner','1','0']]);assert.notEqual(a[0].graphics_id,a[1].graphics_id);
  for(const p of ['data/maps/'+fx.map+'/scripts.inc','data/pikayellow/maps/'+fx.map+'/scripts.inc']){const s=text(out,p);assert.equal([...s.matchAll(/trainerbattle_double TRAINER_PB_CUSTOM_855,/g)].length,2);assert.match(s,/PBTrainer855_Partner_Intro::\n\t.string "I am second!\$"/);assert.match(s,/PBTrainer855_Partner_Post::\n\t.string "Thank you!\$"/);}
