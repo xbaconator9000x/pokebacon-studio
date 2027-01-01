@@ -680,7 +680,7 @@ _Capture: Studio v4.88.0 · unreleased gift authoring draft · actual 412 × 915
 _Capture: Studio v4.88.0 · unreleased gift authoring draft · actual 412 × 915 browser, synthetic practice source_
 
 
-> This draft supports three append-only gift flags in the exact reviewed Yellow source profile. It does not write arbitrary compiled ROMs or change existing saves. It refuses shared event owners, blocked tiles, existing target species in those land tables, overlapping native source edits and more than one rare gift species on the same map.
+> This draft supports three append-only gift flags in the exact reviewed Yellow source profile. It does not write arbitrary compiled ROMs or change existing saves. A walkable tile may still have artwork in front of a character. This tool conservatively refuses nonzero foreground tiles on the feet or head cell of the character (such as a roof or tree canopy). It refuses shared event owners, blocked tiles, existing target species in those land tables, overlapping native source edits and more than one rare gift species on the same map.
 >
 > The optional game randomizer can independently produce a species before the gift. The extra gift encounter itself is disabled until the gift succeeds, and the named story gift is not randomized.
 >

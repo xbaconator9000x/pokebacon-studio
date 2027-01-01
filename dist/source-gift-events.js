@@ -9,6 +9,7 @@ const FLAG_BASE=0xf70,MAX_GIFTS=3,CAMP='include/constants/pikayellow_campaign.h'
 const SPECIES='include/constants/species.h',GFX='include/constants/event_objects.h';
 export const REVIEWED_GIFT_PROFILE=Object.freeze({id:'yellow-hns-source-gift-v1',wild:'3ad26a5829a47106b76f93fbbe7557e5262b2708462d8700b26c93c589c07a9e',files:Object.freeze({
  'src/pokemon.c':'d96b62615eba7f2287dc1bf27d61ffb3aa3b49266896ba2b83a65d26ba07788f',
+ 'src/field_camera.c':'123e7336c9012a57f91abde03ded91c5be64b8d577933bb550b2a1d2743012d5',
  'src/event_data.c':'c759a32c8537dbbf563e26bf55726d62804763ef4c4b7ab3afabc76a8eddf525',
  'include/global.h':'dc80bf34707dddbef318ac711294160cadd590ac1212c16690927583ff736ceb',
  'include/constants/flags.h':'6288455cc2427c9e867a0d20b1c5bf41e1fae46d3c33df78544a7443fdb4e262',
@@ -116,7 +117,16 @@ function placement(f,e,d){
  const occupied=(x,y)=>['object_events','warp_events','coord_events','bg_events'].some(k=>d[k].some(o=>o.x===x&&o.y===y));
  const ordinary=(x,y)=>{if(x<0||y<0||x>=v.width||y>=v.height)return false;const b=v.blocks[y*v.width+x],r=rules.get(blockMetatile(b));return blockCollision(b)===0&&blockElevation(b)===3&&r?.behavior===0;};
  const trainerSight=(x,y)=>d.object_events.some(o=>{if(o.trainer_type!=='TRAINER_TYPE_NORMAL')return false;const n=Number(o.trainer_sight_or_berry_tree_id),dir=/^MOVEMENT_TYPE_FACE_(UP|DOWN|LEFT|RIGHT)$/.exec(o.movement_type)?.[1]?.toLowerCase();if(!int(n,1,10))return false;if(!dir)return Math.abs(x-o.x)+Math.abs(y-o.y)<=n;const [dx,dy]=delta[dir];for(let i=1;i<=n;i++)if(o.x+i*dx===x&&o.y+i*dy===y)return true;return false;});
- for(const p of [e,...(e.display?[e.display]:[])])check(ordinary(p.x,p.y)&&!occupied(p.x,p.y)&&!trainerSight(p.x,p.y),'Gift object tile '+p.x+','+p.y+' is not vacant ordinary ground outside native trainer sight.');
+ // Native BG1 covers object event sprites. Normal and split metatiles
+ // put their upper plane on BG1; covered metatiles put it on BG2 below
+ // sprites. A zero tile ID is the transparent plane in this profile.
+ // Conservatively refuse nonzero upper art on the feet or head cell rather
+ // than claim that collision-zero always means a visible gift character.
+ const clearForeground=(x,y)=>{if(x<0||y<0||x>=v.width||y>=v.height)return false;const r=rules.get(blockMetatile(v.blocks[y*v.width+x]));if(!r)return false;if(r.layer===1)return true;if(![0,2].includes(r.layer))return false;const a=String(r.art??'').split(',').map(Number);return a.length===16&&a.every(n=>int(n,0,255))&&[8,10,12,14].every(i=>((a[i]|a[i+1]<<8)&1023)===0);};
+ for(const p of [e,...(e.display?[e.display]:[])]){
+  check(ordinary(p.x,p.y)&&!occupied(p.x,p.y)&&!trainerSight(p.x,p.y),'Gift object tile '+p.x+','+p.y+' is not vacant ordinary ground outside native trainer sight.');
+  check(clearForeground(p.x,p.y)&&clearForeground(p.x,p.y-1),'Native upper artwork may hide the gift sprite at '+p.x+','+p.y+'. Choose a visible tile away from roofs or tree canopies.');
+ }
  if(e.display)check(e.x!==e.display.x||e.y!==e.display.y,'Gift NPC and display Pokémon overlap.');
  const future=(x,y)=>occupied(x,y)||(e.display&&x===e.display.x&&y===e.display.y);
  check(Object.values(delta).some(([dx,dy])=>ordinary(e.x+dx,e.y+dy)&&!future(e.x+dx,e.y+dy)),'Gift NPC has no walkable interaction approach.');
