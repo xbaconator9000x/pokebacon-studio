@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Changing PokéMart stock · PokéBacon Studio</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.6 system-ui,sans-serif}
+body{max-width:44rem;margin:2rem auto;padding:0 1rem}
+h1,h2{line-height:1.25}
+img{width:min(100%,24rem);height:auto;border:1px solid currentColor;border-radius:.5rem}
+figure{margin:1.5rem 0}figcaption{font-size:.875rem;margin:.4rem 0}
+li{margin:.5rem 0}a{color:inherit;text-underline-offset:.2em}
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">Back to PokéBacon Studio</a></p>
+<h1>Changing what a PokéMart sells</h1>
+<p>I wanted one town to sell something a bit different, without changing every Mart in the game. Here’s how I’d give that clerk their own stock.</p>
+<h2>Give a clerk a different item</h2>
+<ol>
+<li>Attach your project source. Open <strong>Engine &amp; source → Tools → PokéMart stock</strong>. This edits the source project, not a standalone <code>.gba</code>.</li>
+<li>Search for the town and pick the clerk. If one clerk has more than one stock branch, pick the branch you want to change.</li>
+<li>Click the item you want to replace, search for its replacement, and hit <strong>Replace selected</strong>. You can also add items to the end, remove an item, or change the order.</li>
+<li>Leave <strong>Just this stock branch</strong> selected if you want the other clerks left alone. Studio makes a copy of the list and points this one branch to it. Change the original table only if you want every linked branch to use the new stock.</li>
+<li>Hit <strong>Queue stock change</strong>, then <strong>Review &amp; build</strong>. Export the source ZIP and rebuild with your usual project toolchain. In-game, buy the new item and check another clerk that used the old list.</li>
+</ol>
+<figure>
+<img src="manual-img/source-pokemart-stock-4.86.0-draft.png" width="412" height="915" alt="PokéMart stock editor with Viridian’s isolated stock branch selected and two edited items queued">
+<figcaption>PokéBacon Studio 4.86.0 development draft, mobile preview. The shop is a test fixture, not a change to Yellow Heart &amp; Soul.</figcaption>
+</figure>
+<h2>Shops that change with badges</h2>
+<p>Heart &amp; Soul can stock a Mart based on your badge count and challenge settings. Pick a <strong>Shared Johto stock</strong> badge tier to change that list while keeping the normal progression. Every clerk using that shared tier gets the change.</p>
+<p>If you pick a dynamic clerk instead, Studio starts with the zero-badge list. A queued edit gives that clerk branch a fixed list: it no longer changes by badge count or challenge, and other clerks still do. If the editor can’t recognise how a shop gets its stock, it leaves it read-only.</p>
+<p>This changes availability, not price. An item costs whatever the game normally charges for it.</p>
+</main>
+</body>
+</html>
