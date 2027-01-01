@@ -14,6 +14,8 @@ const GROUPS=[
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[
   ['maps','Source maps','Edit source maps, tiles, events and connections'],
+  ['sourceTradeHouse','Relocate trade house','Move existing trade actors to a new native doorway in both eras'],
+  ['sourceGifts','Gift Pokémon events','Place a native gift with requirements and post-gift rare encounters'],
   ['sourceMarts','PokéMart stock','Edit what a shop clerk sells and shared badge stock'],
   ['sourceTrainerPlacement','Trainer workshop','Create and place a new native trainer in one editable record'],
   ['sourceTrainerTeams','Trainer teams','Inspect and edit existing reviewed native trainer parties'],

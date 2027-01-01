@@ -23,6 +23,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
   - [Place a visible or hidden item](#native-item-pickups)
+  - [Give a Pokémon and unlock rare encounters](#source-gift-events)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
   - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
@@ -646,6 +647,44 @@ For a reviewed source visible Poké Ball, expand Optional extra dialogue. Enter 
 > Ordinary items only, quantities 1–127; key items and TM/HM need their own progression-aware tools. The reviewed source/ROM collection bank has sixteen append-only pickup slots. Editing a reward keeps its original collection flag; it does not make an already-collected item respawn. Keep the matching editable project.
 >
 > The ROM writer and native pickup behaviour were checked on disposable maps, not by altering a player’s existing save. Compiled pickups, reviewed trainers and native Strength boulders can share a map if their positions and sight lines do not overlap. With attached source, export and reattach queued trainer or map changes before queuing native pickups.
+
+## Give a Pokémon and unlock rare encounters
+<a id="source-gift-events"></a>
+
+A gift Pokémon is a one-time event. I want the game to remember the actual gift, not just whether someone has spoken to the character. Here is how to set up the character, decide when they offer a Pokémon and make it appear in the wild afterwards.
+
+
+### Choose the event and reward
+
+1. Import the reviewed source ZIP in Engine & source. Open Source maps, choose the map and tap an empty, walkable tile, then Add event: Gift Pokémon. You can also search for Gift Pokémon events in Tools.
+2. Enter a name for the event, choose the Pokémon and level, and check the map and coordinates. Pick an existing native character sprite and the direction they face.
+3. Choose the requirement: no condition, exact friendship of any non-egg party Pokémon, or one of the mapped Kanto gym badges. For maximum friendship enter 255. This is not restricted to the lead Pokémon.
+4. If you want the Pokémon visible beside the character until it is received, turn on Show gift Pokémon and enter a separate vacant tile. The gift sprite disappears only after the native party or PC successfully receives the Pokémon.
+
+![Choose the gift event](../../dist/manual-img/source-gift-practice-4.88.0-draft.png)
+*The synthetic practice event gives a level 10 Bulbasaur.*
+
+_Capture: Studio v4.88.0 · unreleased gift authoring draft · actual 412 × 915 browser, synthetic practice source_
+
+
+### Set the after-gift encounters
+
+5. For rare wild Pokémon, choose the percentage and add the ordinary land encounter maps one by one. The existing encounter rate, native levels, repel and normal slot odds are retained; after receiving the gift only, the new species replaces that share of the accepted native land encounters. Leave the map list empty if you do not want an additional encounter.
+6. Write or change the offer, locked, refusal, party receipt, PC receipt, full-storage, afterwards and optional display dialogue. Studio fits the text to the reviewed field text boxes.
+7. Queue the event, then Review & build → Export source ZIP. Reattach the exported ZIP before adding more events to the same map. Installed gifts are listed separately and cannot be reused for a different Pokémon.
+8. Build with the source project toolchain. In an emulator, check the locked condition, refusal, receiving with room in the party and receiving with a full party but room in the PC. If both are full, make sure the event stays available. Save, reload and check the gift cannot be claimed twice.
+
+![Set the requirement and rare encounter](../../dist/manual-img/source-gift-rare-practice-4.88.0-draft.png)
+*The gift requires exact friendship 255 and adds a 1% ordinary land encounter after receiving it.*
+
+_Capture: Studio v4.88.0 · unreleased gift authoring draft · actual 412 × 915 browser, synthetic practice source_
+
+
+> This draft supports three append-only gift flags in the exact reviewed Yellow source profile. It does not write arbitrary compiled ROMs or change existing saves. A walkable tile may still have artwork in front of a character. This tool conservatively refuses nonzero foreground tiles on the feet or head cell of the character (such as a roof or tree canopy). It refuses shared event owners, blocked tiles, existing target species in those land tables, overlapping native source edits and more than one rare gift species on the same map.
+>
+> The optional game randomizer can independently produce a species before the gift. The extra gift encounter itself is disabled until the gift succeeds, and the named story gift is not randomized.
+>
+> For an existing native trade relocation, Tools → Relocate trade house is a separate, exact source-specific operation. Preview the two Kanto eras, queue the relocation, export the ZIP, and reattach before authoring a gift in the freed room. It moves the original actors and preserves their native trade script and completion flag; it is not a generic new-house creator.
 
 ## Make a trainer battle from a matching GBA
 <a id="compiled-trainer-workshop"></a>
