@@ -64,7 +64,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Match ground under decorations and make a two-tile side mat](#source-native-ground-mat)
   - [Review a South exit that is shared between maps](#yellow-shared-exit)
   - [Yellow Heart & Soul: give the parcel and Pokégear to the player](#yellow-elm-parcel)
-  - [Yellow Heart & Soul: give Oak his own Pokégear number](#yellow-professor-phone)
+  - [Yellow Heart & Soul: give Oak his own number and keep Mum in Pallet](#yellow-professor-phone)
   - [Yellow Heart & Soul: frame an exclamation and retain item sounds](#yellow-elm-reaction)
   - [Yellow Heart & Soul: give Green or Red their own house](#yellow-neighbour)
   - [Making the regional Pokédex follow the current region](#yellow-regional-dex)
@@ -2661,12 +2661,12 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development
 
 > The source export has been verified in a real mobile-sized Studio session. It changes only the Mart map event and campaign script; the original Pokégear bindings, item, clerk, other NPCs, layout and door are unchanged. The native map generator and ARM event-script assembly passed. The full combined native playthrough has now passed: normal entry and conversation, one parcel, actual Pokégear registration, ordinary Save and cold Continue with Professor Elm in New Bark Town, return to Oak, parcel consumed, Pokédex unlocked, second ordinary Save and cold Continue. The same Pikachu was retained. A full-Bag retry is still a separate edge-case playtest.
 
-## Yellow Heart & Soul: give Oak his own Pokégear number
+## Yellow Heart & Soul: give Oak his own number and keep Mum in Pallet
 <a id="yellow-professor-phone"></a>
 
-Elm already gives the player his number in Viridian. I want Oak to have his own contact as well, with Pokédex ratings from Oak and a bit of news from Elm as the player travels through Kanto and Johto.
+Elm already gives the player his number in Viridian. I want Oak to have his own contact as well, with Pokédex ratings from Oak and a bit of news from Elm as the player travels through Kanto and Johto. Mum should also be the player’s own parent back in Pallet, not the Johto protagonist’s mother.
 
-**Why it works this way.** A phone number should really appear in the Pokégear, not just in a dialogue box. Oak registers once when the player receives the Pokédex, or when an older save visits Oak again. Elm keeps his existing number and important story prompts. This reviewed tool changes the native phone system, not the trainer rematch events.
+**Why it works this way.** A phone number should really appear in the Pokégear, not just in a dialogue box. Oak registers once when the player receives the Pokédex, or when an older save visits Oak again. Elm keeps his existing number and important story prompts. Mum keeps the original contact slot, but her location and outgoing news reflect Pallet Town. This reviewed tool changes the native phone system, not the trainer rematch events.
 
 
 ### Set up Oak’s independent number
@@ -2680,11 +2680,9 @@ Elm already gives the player his number in Viridian. I want Oak to have his own 
 _Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 mobile source controls_
 
 
-### Edit Elm’s news and export
+### Edit Elm’s news
 
 3. Choose one of Elm’s milestones from the dropdown, read the gate shown just below it and change the dialogue. For example, his Pewter news is only used after the Boulder Badge. His required early Johto lab directions are kept.
-4. Tap Queue Oak & Elm contacts, then Review & build. Save an original source backup first, export the edited source ZIP and reattach it to confirm the contacts are installed. Use the reviewed external PikaYellow build for this combined campaign rather than the normal Emerald compiler.
-5. Start before the Pokédex handoff or load an independent older save with the Pokégear and Pokédex. Talk to Oak, check the native registration popup, then go outside and call Oak and Elm separately. Confirm the Pokédex counts and the appropriate milestone news. Save normally, cold Continue, and talk to Oak again: he must not register twice.
 
 ![Edit milestone dialogue](../../dist/manual-img/professor-phone-elm-4.90.0-draft.png)
 *Choose an Elm milestone and see the corresponding native progression gate.*
@@ -2692,7 +2690,19 @@ _Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 
 _Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 mobile source controls_
 
 
-> This is a source-only reviewed Yellow/H&S profile, not a general phone installer for other engines or compiled ROMs. The first native tests confirmed the normal parcel-to-Dex sequence, an existing Dex save, Kanto, Johto and National ratings, Elm’s early Kanto and later Egg news, and the existing required Mr Pokémon directions. Ordinary native Save and cold Continue retained Oak without duplicate registration. Existing trainer phone and VS Seeker data is unchanged.
+### Update Mum, export and playtest
+
+4. Choose one of Mum’s three contexts (early Kanto, later Kanto or Johto). Keep the same contact rather than creating another one. Her incoming savings notices and the bank settings are not changed by this editor.
+5. Tap Queue Oak, Elm & Mum contacts, then Review & build. Save an original source backup first, export the edited source ZIP and reattach it to confirm the contacts are installed. Use the reviewed external PikaYellow build for this combined campaign rather than the normal Emerald compiler.
+6. Start before the Pokédex handoff or load an independent older save with the Pokégear and Pokédex. Talk to Oak, check the native registration popup, then go outside and call Oak, Elm and Mum separately. Confirm the Pokédex counts and the appropriate milestone news. Save normally, cold Continue, and talk to Oak again: he must not register twice.
+
+![Keep your own Mum’s contact](../../dist/manual-img/professor-phone-mum-4.90.0-draft.png)
+*Edit the Johto trip dialogue for your existing Pallet Town contact.*
+
+_Capture: Studio v4.90.0 · unreleased professor phone draft, actual 412 × 915 mobile source controls_
+
+
+> This is a source-only reviewed Yellow/H&S profile, not a general phone installer for other engines or compiled ROMs. The first native tests confirmed the normal parcel-to-Dex sequence, an existing Dex save, Kanto, Johto and National ratings, Elm’s early Kanto and later Egg news, and the existing required Mr Pokémon directions. Ordinary native Save and cold Continue retained Oak without duplicate registration. The same Mum contact was tested for Red and Green in all three regional contexts and after an existing incoming gift call, a normal Save and cold Continue. Existing trainer phone, VS Seeker and Mum savings data are unchanged.
 
 ## Yellow Heart & Soul: frame an exclamation and retain item sounds
 <a id="yellow-elm-reaction"></a>

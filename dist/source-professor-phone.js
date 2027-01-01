@@ -37,12 +37,16 @@ export const PROFESSOR_PHONE_FIELDS=[
  ['violet','Elm: after Falkner','After the native Violet Gym milestone.','ELM: A Flying-type Gym can teach you quite a lot about your team.'],
  ['egg','Elm: after the Togepi Egg','After the native Egg receipt, until shown.','ELM: Keep that Egg with your party. I will be interested in anything you discover!'],
  ['togepi','Elm: after showing Togepi','After the native shown-Togepi milestone.','ELM: Seeing your Togepi reminded me how much we still have to learn about Pokémon Eggs.'],
- ['azalea','Elm: after Azalea Gym','After the native Azalea Gym milestone.','ELM: Kurt knows an awful lot about Apricorns. You might want to talk to him in Azalea.']
+ ['azalea','Elm: after Azalea Gym','After the native Azalea Gym milestone.','ELM: Kurt knows an awful lot about Apricorns. You might want to talk to him in Azalea.'],
+ ['mumKanto','Mum: early Kanto','Your existing Pallet contact, before the later era.','MOM: Hi, sweetie! I am doing well back home in Pallet Town.\\pTake care of yourself and your Pokémon!'],
+ ['mumLaterKanto','Mum: later Kanto','Your Pallet contact, on a later native Kanto map.','MOM: Lovely to hear from you! Pallet Town is still home, you know.\\pCome and see me when you have time.'],
+ ['mumJohto','Mum: Johto trip','Your Pallet contact, on a later native Johto map.','MOM: How is your trip to Johto? I am thinking of you back in Pallet Town.\\pDo not forget to rest!']
 ];
-const fieldNames=PROFESSOR_PHONE_FIELDS.map(x=>x[0]);
+const fieldNames=PROFESSOR_PHONE_FIELDS.map(x=>x[0]),v1Names=fieldNames.filter(k=>!k.startsWith('mum'));
+const namesFor=s=>s.version===1?v1Names:fieldNames;
 function phoneMetrics(files){const field=readFieldDialogueMetrics(files);if(!field)err('Native dialogue font metrics are unavailable.');const gfx=get(files,CALL_GFX);if(!/sCallMsgBoxWindowTemplate\s*=\s*\{[^}]+\.width\s*=\s*28\b/s.test(gfx)||!gfx.includes('AddTextPrinterParameterized(gfx->msgBoxWindowId, FONT_NORMAL, str, 32, 1, speed, NULL)'))err('Native phone window does not match the reviewed geometry.');return{field,phone:{...field,width:184}};}
-function checkDialogue(f,settings){if(!settings||settings.version!==1||!settings.dialogue||Object.keys(settings.dialogue).length!==fieldNames.length)err('Invalid saved phone settings.');const m=phoneMetrics(f),charmap=get(f,'charmap.txt');for(const k of fieldNames){let v=settings.dialogue[k];if(typeof v!=='string'||v.length>480||!v.trim()||/[\r\n\t]/.test(v)||/\\(?![nlp"'$])|\{[^}]*\}|(^|[^\\])\$/.test(v))err('Unsupported character or effect in '+k+'. Keep this phone text plain.');validateDialogueText(v,charmap);assertFieldDialogueLayout(v,m.phone);}return settings;}
-export function validateProfessorPhoneSettings(s){if(s===undefined)return;if(!s||s.version!==1||!s.dialogue||Object.keys(s.dialogue).length!==fieldNames.length||fieldNames.some(k=>typeof s.dialogue[k]!=='string'||s.dialogue[k].length>480))err('Invalid phone project settings.');}
+function checkDialogue(f,settings){if(!settings||![1,2].includes(settings.version)||!settings.dialogue||Object.keys(settings.dialogue).length!==namesFor(settings).length)err('Invalid saved phone settings.');const m=phoneMetrics(f),charmap=get(f,'charmap.txt');for(const k of namesFor(settings)){let v=settings.dialogue[k];if(typeof v!=='string'||v.length>480||!v.trim()||/[\r\n\t]/.test(v)||/\\(?![nlp"'$])|\{[^}]*\}|(^|[^\\])\$/.test(v))err('Unsupported character or effect in '+k+'. Keep this phone text plain.');validateDialogueText(v,charmap);assertFieldDialogueLayout(v,m.phone);}return settings;}
+export function validateProfessorPhoneSettings(s){if(s===undefined)return;if(!s||![1,2].includes(s.version)||!s.dialogue||Object.keys(s.dialogue).length!==namesFor(s).length||namesFor(s).some(k=>typeof s.dialogue[k]!=='string'||s.dialogue[k].length>480))err('Invalid phone project settings.');}
 export function defaultProfessorPhoneDialogue(files){const m=phoneMetrics(files);return Object.fromEntries(PROFESSOR_PHONE_FIELDS.map(([k,,,v])=>[k,fitFieldDialogue(v,m.phone)]));}
 // Each deterministic fixed-source insertion is reversible for exact attachment validation.
 const transforms=[
@@ -59,9 +63,21 @@ const transforms=[
  [LAB,'\tspecial SetUnlockedPokedexFlags\n\tsetvar VAR_PY_FRLG_MAP_SCENE_POKEMON_CENTER_TEALA, 1','\tspecial SetUnlockedPokedexFlags\n\tcall PBRegisterOakPhone\n\tsetvar VAR_PY_FRLG_MAP_SCENE_POKEMON_CENTER_TEALA, 1'],
  [LAB,'PikaYellow_DexRefusalText::','\t.include "data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/pb_professor_phone.inc"\n\nPikaYellow_DexRefusalText::']
 ];
+const mumProfileFiles={
+ 'include/regions.h':'bc715d17b6a51c726294449060d2f34b910c47a384e2c63e7043559342c40546',
+ 'include/constants/regions.h':'bd7bce6011562f5c29214d0e78890a5fd79d2782008a6e0101eb3b8ba0328699',
+ 'include/constants/region_map_sections.h':'56a5331e2408dbe0203c1bead1fa5424b5d70e0fe895e41dd14cb99a114f32a3',
+ 'include/overworld.h':'8e98ecd7a4ab7cef71ac7fb8b99f33fc40ba6fd540ab59de9b60a47d3c4cf659'
+};
+export const PROFESSOR_PHONE_MUM_PROFILE_FILES=mumProfileFiles;
+const mumTransforms=[
+ [DATA,'#include "pikayellow_map_gate.h"\n#endif','#include "pikayellow_map_gate.h"\n#include "overworld.h"\n#include "regions.h"\n#endif'],
+ [DATA,'static const struct MatchCallStructNPC sMomMatchCallHeader =\n{\n    .type = MC_TYPE_NPC,\n    .mapSec = MAPSEC_NEW_BARK_TOWN,\n    .flag = ALWAYS_AVAILABLE,','static const struct MatchCallStructNPC sMomMatchCallHeader =\n{\n    .type = MC_TYPE_NPC,\n#if IS_PIKAYELLOW\n    .mapSec = MAPSEC_PALLET_TOWN,\n#else\n    .mapSec = MAPSEC_NEW_BARK_TOWN,\n#endif\n    .flag = ALWAYS_AVAILABLE,'],
+ [DATA,'static void MatchCall_GetMessage_NPC(match_call_t matchCall, u8 *dest)\n{\n    MatchCall_BufferCallMessageText(matchCall.npc->textData, dest);\n}','static void MatchCall_GetMessage_NPC(match_call_t matchCall, u8 *dest)\n{\n#if IS_PIKAYELLOW\n    if (matchCall.npc == &sMomMatchCallHeader)\n    {\n        PBBuildMumPhoneNews(dest);\n        return;\n    }\n#endif\n    MatchCall_BufferCallMessageText(matchCall.npc->textData, dest);\n}']
+];
 // The relevant exact source functions/flags/registration scripts must match the reviewed profile.
 function once(s,a,b,p){const i=s.indexOf(a);if(i<0||s.indexOf(a,i+a.length)>=0)err('Expected one reviewed anchor in '+p);return s.slice(0,i)+b+s.slice(i+a.length);}
-function fixedSources(files,installed){const out=new Map();const paths=new Set(transforms.map(t=>t[0]));for(const p of paths){let s=get(files,p);for(const [q,a,b] of (installed?[...transforms].reverse():transforms))if(p===q)s=installed?once(s,b,a,p):once(s,a,b,p);out.set(p,bytes(s));}return out;}
+function fixedSources(files,installed,selected=transforms){const out=new Map();const paths=new Set(selected.map(t=>t[0]));for(const p of paths){let s=get(files,p);for(const [q,a,b] of (installed?[...selected].reverse():selected))if(p===q)s=installed?once(s,b,a,p):once(s,a,b,p);out.set(p,bytes(s));}return out;}
 const ratingLabels=Array.from({length:15},(_,i)=>'LessThan'+(i+1)*10).concat('Complete');
 function fittedRatings(f){const source=get(f,RATINGS),m=phoneMetrics(f).phone;return ratingLabels.map(k=>{const marker='PokedexRating_Text_'+k+'::';const i=source.indexOf(marker);if(i<0)err('Missing Oak rating '+k);const rest=source.slice(i+marker.length).split(/\n[^\s][^\n]*::/)[0];const text=[...rest.matchAll(/\.string\s+"([^"\n]*)"/g)].map(x=>x[1]).join('').replace(/\$$/,'');if(!text)err('Missing Oak rating text '+k);return [k,fitFieldDialogue(text,m)];});}
 const cstr=s=>'_("'+s+'")';
@@ -75,7 +91,7 @@ static const struct MatchCallBirch sPBOakMatchCallHeader =
     .name = COMPOUND_STRING("PROF. OAK")
 };
 ${ratings.map(([k,v])=>`extern const u8 PokedexRating_Text_${k}[];\nstatic const u8 sPBOakPhone_${k}[] = ${cstr(v)};`).join('\n')}
-${PROFESSOR_PHONE_FIELDS.filter(x=>!x[0].startsWith('oak')).map(([k])=>`static const u8 sPBElmNews_${k}[] = ${cstr(d[k])};`).join('\n')}
+${PROFESSOR_PHONE_FIELDS.filter(x=>!x[0].startsWith('oak')&&!x[0].startsWith('mum')).map(([k])=>`static const u8 sPBElmNews_${k}[] = ${cstr(d[k])};`).join('\n')}
 static bool32 PBProfessorLaterEra(void)
 {
     unsigned map = (u8)gSaveBlock1Ptr->location.mapNum | ((unsigned)(u8)gSaveBlock1Ptr->location.mapGroup << 8);
@@ -154,7 +170,15 @@ static void PBBuildElmPhoneNews(u8 *dest)
     else text = sPBElmNews_kantoStart;
     StringExpandPlaceholders(dest, text);
 }
-`;}
+${s.version===2?`${PROFESSOR_PHONE_FIELDS.filter(x=>x[0].startsWith('mum')).map(([k])=>`static const u8 sPBMum_${k}[] = ${cstr(d[k])};`).join('\n')}
+static void PBBuildMumPhoneNews(u8 *dest)
+{
+    const u8 *text = sPBMum_mumKanto;
+    if (PBProfessorLaterEra())
+        text = GetCurrentRegion() == REGION_JOHTO ? sPBMum_mumJohto : sPBMum_mumLaterKanto;
+    StringExpandPlaceholders(dest, text);
+}
+`:''}`;}
 function generatedLab(s){const d=s.dialogue;return `@ Generated by PokéBacon Professor Phone workshop. Native registration.
 PBRegisterOakPhone::
 \tgoto_if_unset FLAG_SYS_POKEDEX_GET, PBRegisterOakPhoneReturn
@@ -182,6 +206,7 @@ function reservePhoneFlag(files,installed){
  if(files.has('studio/native-gift-registry.json')){const r=JSON.parse(get(files,'studio/native-gift-registry.json'));if(!Array.isArray(r.entries)||r.entries.some(e=>!Number.isInteger(e.slot)||e.slot<0||e.slot>2))err('Gift registration may overlap the reviewed phone flag.');}
 }
 const inspections=new WeakMap();
-function inspectStrict(files,engine){if(engine!=='pokeemerald'||!(files instanceof Map))err('Use the reviewed Yellow H&S source attachment.');const installed=files.has(REGISTRY);if(installed!==files.has(NATIVE)||installed!==files.has(LAB_NATIVE))err('Incomplete phone installation.');reservePhoneFlag(files,installed);const reverse=installed?fixedSources(files,true):new Map();for(const [p,h] of Object.entries(PROFESSOR_PHONE_PROFILE.files)){const b=reverse.get(p)||files.get(p);if(!b||hash(b)!==h)err('Unreviewed native phone source: '+p);}if(installed){let reg;try{reg=JSON.parse(get(files,REGISTRY));}catch{err('Invalid installed phone registry.');}if(reg.profile!==PROFESSOR_PHONE_PROFILE.id)err('Unreviewed phone registry.');const s=checkDialogue(files,reg.settings);if(get(files,NATIVE)!==generatedC(files,s)||get(files,LAB_NATIVE)!==generatedLab(s))err('Installed phone source does not match its recorded settings.');return{installed,settings:s};}return{installed,settings:{version:1,dialogue:defaultProfessorPhoneDialogue(files)}};}
+function withMum(files,settings){return settings.version===2?settings:{version:2,dialogue:{...defaultProfessorPhoneDialogue(files),...settings.dialogue}};}
+function inspectStrict(files,engine){if(engine!=='pokeemerald'||!(files instanceof Map))err('Use the reviewed Yellow H&S source attachment.');const installed=files.has(REGISTRY);if(installed!==files.has(NATIVE)||installed!==files.has(LAB_NATIVE))err('Incomplete phone installation.');reservePhoneFlag(files,installed);let reg;if(installed){try{reg=JSON.parse(get(files,REGISTRY));}catch{err('Invalid installed phone registry.');}if(reg.profile!==PROFESSOR_PHONE_PROFILE.id)err('Unreviewed phone registry.');validateProfessorPhoneSettings(reg.settings);}const selected=installed&&reg.settings.version===2?[...transforms,...mumTransforms]:transforms;const reverse=installed?fixedSources(files,true,selected):new Map();for(const [p,h] of Object.entries({...PROFESSOR_PHONE_PROFILE.files,...mumProfileFiles})){const b=reverse.get(p)||files.get(p);if(!b||hash(b)!==h)err('Unreviewed native phone source: '+p);}if(installed){const s=checkDialogue(files,reg.settings);if(get(files,NATIVE)!==generatedC(files,s)||get(files,LAB_NATIVE)!==generatedLab(s))err('Installed phone source does not match its recorded settings.');return{installed,installedVersion:s.version,settings:withMum(files,s)};}return{installed,settings:{version:2,dialogue:defaultProfessorPhoneDialogue(files)}};}
 export function inspectProfessorPhone(files,engine){if(!(files instanceof Map)||engine!=='pokeemerald')return null;if(inspections.has(files))return inspections.get(files);let result=null;try{result=inspectStrict(files,engine);}catch{}inspections.set(files,result);return result;}
-export function applyProfessorPhone(original,files,engine,settings){if(!settings.sourceProfessorPhone)return files;const profile=inspectStrict(original,engine),s=checkDialogue(original,settings.sourceProfessorPhone);const fixed=profile.installed?new Map():fixedSources(original,false);for(const p of new Set([...transforms.map(t=>t[0]),NATIVE,LAB_NATIVE,REGISTRY])){const old=original.get(p),current=files.get(p);if((old===undefined)!==(current===undefined)||(old&&hash(old)!==hash(current)))err('Another queued tool already changed '+p+'. Export it first and reattach reviewed source.');}const out=new Map(files);for(const [p,b]of fixed)out.set(p,b);out.set(NATIVE,bytes(generatedC(original,s)));out.set(LAB_NATIVE,bytes(generatedLab(s)));out.set(REGISTRY,bytes(JSON.stringify({profile:PROFESSOR_PHONE_PROFILE.id,settings:s},null,2)+'\n'));return out;}
+export function applyProfessorPhone(original,files,engine,settings){if(!settings.sourceProfessorPhone)return files;const profile=inspectStrict(original,engine),s=withMum(original,checkDialogue(original,settings.sourceProfessorPhone));checkDialogue(original,s);const fixed=profile.installed?(profile.installedVersion===1?fixedSources(original,false,mumTransforms):new Map()):fixedSources(original,false,[...transforms,...mumTransforms]);for(const p of new Set([...transforms.map(t=>t[0]),...mumTransforms.map(t=>t[0]),NATIVE,LAB_NATIVE,REGISTRY])){const old=original.get(p),current=files.get(p);if((old===undefined)!==(current===undefined)||(old&&hash(old)!==hash(current)))err('Another queued tool already changed '+p+'. Export it first and reattach reviewed source.');}const out=new Map(files);for(const [p,b]of fixed)out.set(p,b);out.set(NATIVE,bytes(generatedC(original,s)));out.set(LAB_NATIVE,bytes(generatedLab(s)));out.set(REGISTRY,bytes(JSON.stringify({profile:PROFESSOR_PHONE_PROFILE.id,settings:s},null,2)+'\n'));return out;}
