@@ -1,5 +1,6 @@
 // Reviewed base-campaign trainerproc teams. Native trainer IDs, class, AI,
 // flags, battle scripts and advanced pool/difficulty records are not rewritten.
+import{inspectExtraTrainerRegistry,extraTrainerId}from'./source-trainer-registry.js';
 import{trainerNativeMoves,sourceTrainerLearnMethods}from'./source-trainer-learn-methods.js';
 import{sha256Small}from'./sha256.js';
 import{inspectNativeRematches}from'./source-native-rematches.js';
@@ -112,14 +113,14 @@ function catalog(source,header,f,profile){
  const nativeMoves=trainerNativeMoves(f);for(const id of nativeMoves){if(!moves.has(id))moves.set(id,id);if(!moveCanonical.has(id))moveCanonical.set(id,id);}
  return {species,moves,items,moveCanonical,ability,nature,abilityBySpecies,movesBySpecies,nativeMoves,learnMethods:id=>sourceTrainerLearnMethods(f,id)};
 }
-function supportedFiles(f,engine,profile){return engine==='pokeemerald'&&f instanceof Map&&Object.entries(profile.files).every(([p,h])=>hash(f.get(p))===h)&&f.has(PARTY)&&f.has(HEADER);}
+function supportedFiles(f,engine,profile){return engine==='pokeemerald'&&f instanceof Map&&Object.entries(profile.files).every(([p,h])=>hash(f.get(p))===h||(p==='src/data.c'&&profile===REVIEWED_PROFILE&&!!inspectExtraTrainerRegistry(f,engine)))&&f.has(PARTY)&&f.has(HEADER);}
 function inspect(f,engine,profile){
  if(!supportedFiles(f,engine,profile))return null;const s=read(f,PARTY),h=read(f,HEADER);
  if(!s||!h||!h.startsWith('//\n// DO NOT MODIFY THIS FILE! It is auto-generated from '+PARTY+'\n')||/^#line\s+\d+/m.test(s)||[...h.matchAll(/^#line \d+ "([^"]+)"/gm)].some(m=>m[1]!==PARTY))return null;
  const src=[...s.matchAll(/^=== (TRAINER_[A-Z0-9_]+) ===[ \t]*\n/gm)],heads=[...h.matchAll(/^#line (\d+)\n    \[DIFFICULTY_([A-Z_]+)\]\[(TRAINER_[A-Z0-9_]+)\] =\n/gm)],groups=[],unsupported=[],cat=catalog(s,h,f,profile);
- const rematches=new Set();if(profile===REVIEWED_PROFILE){try{for(const row of inspectNativeRematches(f,engine)?.catalog||[])for(const stage of row.stages)rematches.add(stage.id);}catch{ /* An unsupported registry must not break unrelated trainer editing. */ }}
+ const extra=profile===REVIEWED_PROFILE&&hash(f.get('src/data.c'))!==profile.files['src/data.c']?inspectExtraTrainerRegistry(f,engine):null;const rematches=new Set();if(profile===REVIEWED_PROFILE){try{for(const row of inspectNativeRematches(f,engine)?.catalog||[])for(const stage of row.stages)rematches.add(stage.id);}catch{ /* An unsupported registry must not break unrelated trainer editing. */ }}
  for(const [i,m]of src.entries()){
-  const id=m[1];if(!sourceBaseTrainerRole(id)&&!rematches.has(id))continue;const recordEnd=src[i+1]?.index??s.length,bodyStart=m.index+m[0].length,body=s.slice(bodyStart,recordEnd),sep=body.indexOf('\n\n');
+  const id=m[1],extraId=extraTrainerId(id),registeredExtra=extra&&extraId!==null&&extraId<1500+extra.count;if(!sourceBaseTrainerRole(id)&&!rematches.has(id)&&!registeredExtra)continue;const recordEnd=src[i+1]?.index??s.length,bodyStart=m.index+m[0].length,body=s.slice(bodyStart,recordEnd),sep=body.indexOf('\n\n');
   const bad=()=>unsupported.push(id);
   if(sep<0||src.filter(x=>x[1]===id).length!==1){bad();continue;}const prefix=body.slice(0,sep),attrs=prefix.split('\n').map(l=>l.match(/^([^:]+): (.*)$/)),keys=new Set(attrs.filter(Boolean).map(x=>x[1]));
   if(attrs.some(a=>!a||!validHeaderFields.has(a[1]))||keys.size!==attrs.length||!prefix.includes('Double Battle: No')||!keys.has('Name')||!keys.has('Class')){bad();continue;}
@@ -130,7 +131,7 @@ function inspect(f,engine,profile){
   const startLine=s.slice(0,membersStart).split('\n').length,endLine=s.slice(0,recordEnd).split('\n').length,recordLine=s.slice(0,m.index).split('\n').length;
   const members=parsed.map(p=>p.member);
   if(Number(x[1])!==recordLine||begin<0||record.indexOf(needle,begin+1)!==-1||record.slice(begin)!==cParty(members,startLine,parsed.map(p=>p.layout))||members.some(m=>!cat.species.has(m.species)||m.item&&!cat.items.has(m.item)||m.moves.some(x=>!cat.moves.has(x)))){bad();continue;}
-  groups.push({trainer:id,name:attrs.find(a=>a[1]==='Name')[2],role:rematches.has(id)?'Rematch stage':id.startsWith('TRAINER_PB_CUSTOM_')?'Authored trainer':id.includes('_LEADER_')?'Gym leader':id.includes('_CHAMPION_')?'Champion':id.includes('_BOSS_')?'Boss':'Rival branch',members,parsed,membersStart,recordEnd,startLine,endLine,headerStart:x.index+begin,headerEnd});
+  groups.push({trainer:id,name:attrs.find(a=>a[1]==='Name')[2],role:rematches.has(id)?'Rematch stage':(id.startsWith('TRAINER_PB_CUSTOM_')||registeredExtra)?'Authored trainer':id.includes('_LEADER_')?'Gym leader':id.includes('_CHAMPION_')?'Champion':id.includes('_BOSS_')?'Boss':'Rival branch',members,parsed,membersStart,recordEnd,startLine,endLine,headerStart:x.index+begin,headerEnd});
  }
  return{groups,unsupported,catalog:cat,partyDigest:hash(f.get(PARTY)),headerDigest:hash(f.get(HEADER)),source:s,header:h};
 }
@@ -144,7 +145,7 @@ function legal(team,cat){return validTeam(team)&&team.every(m=>cat.species.has(m
 export function trainerTeamTools(profile){
  function supported(f,engine){return supportedFiles(f,engine,profile);}
  function view(f,engine){const p=inspect(f,engine,profile);return p?{groups:p.groups.map(publicGroup),unsupported:p.unsupported,catalog:p.catalog,partyDigest:p.partyDigest,headerDigest:p.headerDigest}:null;}
- function validate(s){const q=s?.sourceTrainerTeamEdits;if(q===undefined)return;if(!q||Object.keys(q).length!==3||q.version!==1||q.profile!==profile.id||!Array.isArray(q.edits)||q.edits.length<1||q.edits.length>64)fail('Invalid reviewed trainer team settings.');const seen=new Set();for(const e of q.edits){if(!e||Object.keys(e).length!==5||(!sourceBaseTrainerRole(e.trainer)&&!(profile===REVIEWED_PROFILE&&looksLikeRematch(e.trainer)))||!/^([0-9a-f]{64})$/.test(e.partyDigest)||!/^([0-9a-f]{64})$/.test(e.headerDigest)||!validTeam(e.before)||!validTeam(e.after)||equal(e.before,e.after)||seen.has(e.trainer))fail('Invalid or duplicate trainer team edit.');seen.add(e.trainer);}}
+ function validate(s){const q=s?.sourceTrainerTeamEdits;if(q===undefined)return;if(!q||Object.keys(q).length!==3||q.version!==1||q.profile!==profile.id||!Array.isArray(q.edits)||q.edits.length<1||q.edits.length>64)fail('Invalid reviewed trainer team settings.');const seen=new Set();for(const e of q.edits){if(!e||Object.keys(e).length!==5||(!sourceBaseTrainerRole(e.trainer)&&!(profile===REVIEWED_PROFILE&&(looksLikeRematch(e.trainer)||extraTrainerId(e.trainer)!==null)))||!/^([0-9a-f]{64})$/.test(e.partyDigest)||!/^([0-9a-f]{64})$/.test(e.headerDigest)||!validTeam(e.before)||!validTeam(e.after)||equal(e.before,e.after)||seen.has(e.trainer))fail('Invalid or duplicate trainer team edit.');seen.add(e.trainer);}}
  function queue(s,f,engine,id,team){
   validate(s);const p=inspect(f,engine,profile),g=p?.groups.find(g=>g.trainer===id);if(!g)fail('This exact normal-mode party and generated header are not reviewed.');if(!legal(team,p.catalog))fail('Choose one to six Pokémon, level 1–100, up to four distinct reviewed moves and a reviewed held item or none.');
   const edits=(s?.sourceTrainerTeamEdits?.edits||[]).filter(e=>e.trainer!==id);if(!equal(team,g.members))edits.push({trainer:id,partyDigest:p.partyDigest,headerDigest:p.headerDigest,before:structuredClone(g.members),after:structuredClone(team)});
