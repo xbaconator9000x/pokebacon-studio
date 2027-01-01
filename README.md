@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.89.0** ([release notes](release-notes/v4.89.0.md))
+**Current release: 4.90.0** ([release notes](release-notes/v4.90.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,7 +47,17 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## What's new in 4.89.0
+## What's new in 4.90.0
+
+- Reworked the startup screen with Poké Ball, Great Ball and Ultra Ball clamshell themes, a tap-to-open animation and an optional opening sound. The intro is now on by default for new installs and web users. You can disable it or mute it separately in Appearance; your previous choices are retained.
+- Updated the app icon on Android and the web.
+- Trainer Workshop now keeps unfinished drafts when you close the window or reload your project. Search for moves by name or learn method, with clearer results for touch users.
+- See the actual map artwork, objects and obstacles when placing a trainer, and tap a tile to draw their line of sight.
+- Create double battles with one trainer or a pair of trainers in reviewed source projects. Set each trainer's position and facing on the map while sharing the same battle team and defeat flag.
+
+See the [startup guide](https://xbaconator9000x.github.io/pokebacon-studio/startup-intro-guide.html) and the [training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html). Native trainer features depend on the attached source project.
+
+## Previously in 4.89.0
 
 - Fixed placing trainers directly from a map JSON when the matching native source ZIP is attached. You no longer need to open the compiled GBA as well.
 - Native Kanto maps with custom names, including the Magnetic Cave, are available from the source Trainer Workshop. Reviewed cave floors can now receive trainer events, with the same collision and occupancy checks.
