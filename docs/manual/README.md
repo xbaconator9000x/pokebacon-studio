@@ -744,7 +744,7 @@ _Capture: Studio v4.90.0 · development preview · actual 412 × 915 mobile synt
 
 3. Use the sliders or numeric values to adjust each stat. The EV counter shows the total used and how many are left. When you run out of available EVs, an attempt to add more is clamped to the remaining budget. You can reduce one stat to free up EVs for another.
 4. Random EVs creates a legal spread within the total budget, Random IVs chooses six valid values, and Clear EVs sets all six EVs to zero. These are deliberate edits to the current member only.
-5. Queue and export the trainer as usual. The graph is a normal-stat preview; challenge mode, save-specific settings and other battle modifiers can change the result in the game. If a source or compiled format only stores IV quality or native defaults, the graph remains read-only and the existing native controls are retained.
+5. Queue and export the trainer as usual. The graph is a normal-stat preview; challenge mode, save-specific settings and other battle modifiers can change the result in the game. If a source or compiled format only stores IV quality or native defaults, the graph remains read-only and the existing native controls are retained. A compiled custom-form gift stores the species and level, while the engine generates the remaining values.
 
 ![Adjust the EV and IV fields independently](../../dist/manual-img/trainer-stats-practice-fields-4.90.0-dev.png)
 *The sliders keep their full scale. Here 6 HP EVs is a small part of the 252-EV range, while Attack is fully allocated.*
