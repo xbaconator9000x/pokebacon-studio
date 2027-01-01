@@ -10,6 +10,16 @@ class PreviewControls(unittest.TestCase):
         self.assertEqual(capture.startup_action(rows("Quickstep isn't responding",'Close app','Wait')),(60,40))
         self.assertEqual(capture.startup_action(rows('Welcome to PokéBacon Studio','START EDITING')),(60,40))
         self.assertIsNone(capture.startup_action(rows('Project menu')))
+    def test_default_clamshell_real_accessible_latch(self):
+        latch = rows('Open PokéBacon Studio')[0]
+        latch.attrib['text']='';latch.attrib['content-desc']='Open PokéBacon Studio'
+        self.assertEqual(capture.startup_action([latch]),(60,40))
+        with patch.object(capture,'nodes',side_effect=[[latch],rows('Project menu')]), patch.object(capture,'click') as click, patch.object(capture,'capture') as screenshot:
+            self.assertTrue(capture.wait_for_editor())
+            click.assert_called_once_with((60,40))
+            screenshot.assert_called_once_with('00-startup-intro')
+        with patch.object(capture,'nodes',return_value=rows('Project menu')):
+            self.assertFalse(capture.wait_for_editor(), 'existing opt-out still opens directly')
     def test_studio_anr_is_a_failure(self):
         with self.assertRaisesRegex(RuntimeError,'ANR'):capture.startup_action(rows("PokéBacon Studio isn't responding",'Close app'))
     def test_invisible_and_invalid_controls_are_not_tapped(self):

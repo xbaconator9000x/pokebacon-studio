@@ -1,5 +1,5 @@
 """Capture the running Android app, handling emulator startup overlays only."""
-import pathlib, re, subprocess, time, xml.etree.ElementTree as ET
+import os, pathlib, re, subprocess, time, xml.etree.ElementTree as ET
 root = pathlib.Path(__file__).resolve().parent.parent
 out = root / 'android' / 'previews'
 def adb(*args):return subprocess.check_output(['adb', *args])
@@ -33,7 +33,7 @@ def startup_action(rows):
         if 'quickstep' not in text:raise RuntimeError('App/system ANR during preview: ' + text)
         # Quickstep is the emulator launcher. Never dismiss a Studio ANR.
         return control(rows, 'Close app')
-    return control(rows, 'Start editing')
+    return control(rows, 'Open PokéBacon Studio') or control(rows, 'Skip intro') or control(rows, 'Start editing')
 def click(point):
     adb('shell', 'input', 'tap', str(point[0]), str(point[1]));time.sleep(1)
 def tap(label):
@@ -45,13 +45,18 @@ def tap(label):
         time.sleep(1)
     raise RuntimeError('Missing accessible control: ' + label)
 def wait_for_editor():
+    saw_intro = False
     for _ in range(30):
         rows = nodes();overlay = startup_action(rows)
-        if overlay:click(overlay);continue
+        if overlay:
+            if control(rows, 'Open PokéBacon Studio') or control(rows, 'Skip intro'):
+                if not saw_intro:capture('00-startup-intro')
+                saw_intro = True
+            click(overlay);continue
         text = ' '.join(n.get('text', '') for n in rows).casefold()
         if control(rows, 'Open GBA ROM'):
             capture('01-home');adb('shell', 'input', 'keyevent', '4');time.sleep(1);continue
-        if control(rows, 'Project menu') and not any(t in text for t in ['preparing tiles', 'loading workshop', 'opening your workshop']):return
+        if control(rows, 'Project menu') and not any(t in text for t in ['preparing tiles', 'loading workshop', 'opening your workshop']):return saw_intro
         time.sleep(1)
     raise RuntimeError('Studio did not become ready after startup overlays')
 def capture(name):(out / (name + '.png')).write_bytes(adb('exec-out', 'screencap', '-p'))
@@ -63,7 +68,10 @@ def main():
     apk = root / 'dist' / ('PokeBacon_Studio_v' + manifest.attrib['{http://schemas.android.com/apk/res/android}versionName'] + '.apk')
     adb('install', '-r', str(apk));adb('shell', 'wm', 'dismiss-keyguard');adb('shell', 'input', 'keyevent', '82')
     adb('shell', 'am', 'start', '-W', '-n', package + '/' + activity);time.sleep(8)
-    capture('00-launch');wait_for_editor();capture('01-map-editor');tap('Project menu');capture('02-projects')
+    capture('00-launch');saw_intro = wait_for_editor()
+    if os.environ.get('PB_EXPECT_STARTUP_INTRO') == '1' and not saw_intro:
+        raise RuntimeError('Clean Android launch did not show the default startup intro')
+    capture('01-map-editor');tap('Project menu');capture('02-projects')
     adb('shell', 'input', 'keyevent', '4');time.sleep(1);tap('Map editor, switch workspace');capture('03-workspaces')
     tap('Sprite Workshop');capture('04-sprites');adb('shell', 'input', 'keyevent', '4');time.sleep(1);capture('05-back-to-map')
 if __name__ == '__main__':
