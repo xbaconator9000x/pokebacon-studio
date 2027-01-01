@@ -166,6 +166,6 @@ CORE.push('./manual-img/strength-native-controls-4.85.0.png');
 
 CORE.push('./manual-img/trainer-battle-artwork-front-4.85.0.png','./manual-img/trainer-battle-artwork-back-4.85.0.png','./source-trainer-artwork.js','./source-trainer-artwork-ui.js','./manual-img/native-rematch-config-4.85.0.png','./manual-img/native-rematch-reattached-4.85.0.png','./source-rematch-catalog.js','./source-rematch-runtime.js','./source-native-rematches.js','./source-native-rematch-ui.js');
 
-CORE.push('./asset-set.js','./asset-template-native.js','./asset-set-guide.html','./manual-img/asset-workshop-copy-4.86.0-draft.png','./manual-img/asset-workshop-map-copy-4.86.0-draft.png');
+CORE.push('./asset-set.js','./asset-template-native.js','./asset-set-guide.html','./manual-img/asset-workshop-copy-4.86.0-draft.png','./manual-img/asset-workshop-map-copy-4.86.0-draft.png','./manual-img/raw-artwork-library-4.87.0-draft.png');
 
 CORE.push('./pokemart-stock-guide.html','./manual-img/source-pokemart-stock-4.86.0-draft.png','./source-marts.js','./source-marts-ui.js','./startup-intro.js','./startup-intro.css','./startup-intro-guide.html','./manual-img/startup-intro-preview-classic.png','./manual-img/startup-intro-preview-emerald.png','./manual-img/startup-intro-preview-dusk.png','./trainer-class-presets.js','./manual-img/trainer-preset-practice-4.86.0.png','./manual-img/custom-animation-practice-setup-4.86.0.png','./manual-img/custom-animation-practice-import-4.86.0.png');

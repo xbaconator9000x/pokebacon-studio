@@ -13,6 +13,7 @@ export function automaticTileRule(map,x,y){
  return null;
 }
 export function objectDefaults(p){
+ if(p.artworkOnly)throw Error('Artwork-only items need explicit walking and visual rules before placement.');
  if(p.collisionMask)return {collisionChoice:'mask',collisionMask:structuredClone(p.collisionMask)};
  if(p.footprint)return {collisionChoice:p.collisionChoice&&p.collisionChoice!=='keep'?p.collisionChoice:'footprint',footprint:structuredClone(p.footprint)};
  if(p.collisionChoice&&p.collisionChoice!=='keep')return {collisionChoice:p.collisionChoice};

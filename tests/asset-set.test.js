@@ -44,3 +44,24 @@ test('native map cell capture retains local movement overrides instead of bank d
  m.movement=Array(256).fill(null);m.movement[17]={...rule,collision:1,mode:'block',elevation:4};const source=JSON.stringify(m);
  const t=captureNativeAssembly(m,{x:1,y:1,w:1,h:1});assert.deepEqual(t.rules,[m.movement[17]]);assert.deepEqual(t.sourceRect,{x:1,y:1,w:1,h:1});assert.equal(t.layers.details[0].a,'hi');assert.equal(JSON.stringify(m),source);
 });
+import{importRawArtwork,exportRawArtwork}from'../dist/asset-set.js';import{makeZip}from'../dist/zip.js';import{objectDefaults}from'../dist/movement-defaults.js';
+test('bulk artwork ZIP preserves full folder paths and exact PNG bytes without inferred rules',async()=>{
+ const entries=Array.from({length:300},(_,i)=>['Plants/Leaf-'+i+'.png',image]);
+ const zip=makeZip(entries),raw=await importRawArtwork(new Uint8Array(await zip.arrayBuffer()),'Fixture');
+ assert.equal(raw.assets.length,300);assert.equal(raw.assets[0].provenance.sourcePath,'Plants/Leaf-0.png');
+ assert.ok(raw.prefabs.every(p=>p.artworkOnly&&p.collisionChoice===undefined));assert.throws(()=>objectDefaults(raw.prefabs[0]),/explicit walking/);
+ const selection=raw.prefabs.map(item=>({key:'prefabs',item})),map=new Map(raw.assets.map(a=>[a.id,a])),lookup=i=>map.get(i),readImage=async a=>Buffer.from(a.data.split(',')[1],'base64');
+ const exported=await exportRawArtwork({selection,lookup,readImage}),again=await importRawArtwork(new Uint8Array(await exported.arrayBuffer()));
+ assert.deepEqual(again.assets.map(a=>a.provenance.sourcePath),raw.assets.map(a=>a.provenance.sourcePath));assert.ok(again.assets.every(a=>Buffer.from(a.data.split(',')[1],'base64').equals(image)));
+ const typed=await exportAssetSet({selection,lookup,readImage}),restored=await importAssetSet(new Uint8Array(await typed.arrayBuffer()));assert.equal(restored.prefabs.length,300);
+ await assert.rejects(importRawArtwork(new Uint8Array(await typed.arrayBuffer())),/Import library/);
+});
+test('native artwork reference data survives raw export without becoming movement rules',async()=>{
+ const path='Native-Metatiles/Above-player/0x015.png',ref={id:'0x015',attribute:'0x0015',refs:Array(8).fill('0x2002')},zip=makeZip([[path,image],['Native-Metatiles/manifest.json',JSON.stringify({metatiles:[{...ref,collision:0}]})]]);
+ const a=await importRawArtwork(new Uint8Array(await zip.arrayBuffer())),item=a.prefabs[0],art=a.assets[0];
+ assert.deepEqual(art.provenance.nativeReference,{...ref,plane:'Above-player'});assert.equal(item.collisionChoice,undefined);assert.equal(item.renderRole,undefined);
+ const exp=await exportRawArtwork({selection:[{key:'prefabs',item}],lookup:()=>art,readImage:async()=>image});const round=await importRawArtwork(new Uint8Array(await exp.arrayBuffer()));
+ assert.deepEqual(round.assets[0].provenance.nativeReference,art.provenance.nativeReference);
+ assert.equal(round.prefabs[0].artworkOnly,true);
+ const unsafe=makeZip([['../escape.png',image]]);await assert.rejects(importRawArtwork(new Uint8Array(await unsafe.arrayBuffer())),/Unsafe source path/);
+});
