@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.86.0** ([release notes](release-notes/v4.86.0.md))
+**Current release: 4.87.0** ([release notes](release-notes/v4.87.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -47,7 +47,17 @@ These are available in the current release. What you can actually write into a g
 
 There are more detailed examples and guides further down the page.
 
-## What's new in 4.86.0
+## What's new in 4.87.0
+
+- Asset Workshop can now copy artwork directly from a tile bank or an existing map object. Edit the copy's colours, pixels, collision and layering, then save it as a reusable template. Export selected assets as individual PNGs and editable metadata in a ZIP.
+- Added 18 native Trainer class presets for the reviewed Yellow Heart & Soul source. Choose Hiker, Pokémaniac or another available class and Studio links the battle portrait, overworld sprite and encounter music automatically.
+- Sprite Workshop now supports custom animation groups with editable frame sizes, sheet layouts, playback and timing, and PNG and JSON exports.
+- Added a PokéMart stock editor for reviewed source projects, including individual clerk branches and shared badge-based stock. Item prices remain unchanged.
+- Added an optional Android startup intro with three styles and an optional opening sound. Find it in Appearance; it is off by default.
+
+See the [training manual](https://xbaconator9000x.github.io/pokebacon-studio/manual.html) and [release notes](release-notes/v4.87.0.md) for the workflows and their current engine-specific limits.
+
+## Previously in 4.86.0
 
 - Reworked Trainer Workshop: put a trainer on the map, set their team, sightline, dialogue, nature, ability, IVs, EVs, held items and trainer bag. Leave their moves at the native level-up default or choose moves deliberately.
 - Reviewed Yellow Heart & Soul source projects also support new trainer classes, custom battle artwork, custom money/rewards and loss behaviour, and staged Vs Seeker rematches. The source move picker shows verified level, TM, tutor and egg methods.

@@ -1,5 +1,5 @@
 name: Release
-# One-shot automatic v4.86.0 release; other versions remain manual. Signs with the original
+# One-shot automatic v4.87.0 release; other versions remain manual. Signs with the original
 # release key held in repository secrets, refuses to publish unless the signing
 # certificate matches the pinned original, then creates the GitHub release.
 on:
@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/release.yml'
-      - 'release-notes/v4.86.0.md'
+      - 'release-notes/v4.87.0.md'
   workflow_dispatch:
     inputs:
       version:
@@ -52,12 +52,12 @@ jobs:
           fi
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             test -n "$PREVIOUS_SHA"
-            if [ "$VERSION" != 4.86.0 ] || ! git diff --diff-filter=A --name-only "$PREVIOUS_SHA" "$GITHUB_SHA" -- release-notes/v4.86.0.md | grep -Fxq release-notes/v4.86.0.md; then
-              echo "Not the new v4.86.0 release-note addition; nothing to release."
+            if [ "$VERSION" != 4.87.0 ] || ! git diff --diff-filter=A --name-only "$PREVIOUS_SHA" "$GITHUB_SHA" -- release-notes/v4.87.0.md | grep -Fxq release-notes/v4.87.0.md; then
+              echo "Not the new v4.87.0 release-note addition; nothing to release."
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            test -f "release-notes/v4.86.0.md"
+            test -f "release-notes/v4.87.0.md"
           else
             test "$VERSION" = "$REQUESTED_VERSION" || { echo "package.json version does not match requested version."; exit 1; }
           fi
@@ -101,6 +101,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$OUT" | tee "$RUNNER_TEMP/verify.txt"
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/verify.txt"
           grep -q "certificate SHA-256 digest: $PINNED_CERT_SHA256" "$RUNNER_TEMP/verify.txt" || { echo "Signing certificate does not match the pinned original. Not publishing."; exit 1; }
+          sha256sum "$OUT"
           echo "APK=$OUT" >> "$GITHUB_ENV"
       - name: Create release
         if: steps.release_version.outputs.publish == 'true'
@@ -109,3 +110,17 @@ jobs:
           NOTES="release-notes/v${VERSION}.md"
           if [ -f "$NOTES" ]; then NOTESARG=(--notes-file "$NOTES"); else NOTESARG=(--generate-notes); fi
           gh release create "v${VERSION}" "$APK" --target "$GITHUB_SHA" --title "PokéBacon Studio ${VERSION}" --latest "${NOTESARG[@]}"
+      - name: Verify public release APK
+        if: steps.release_version.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          PUBLIC="$RUNNER_TEMP/public-PokeBacon_Studio_v${VERSION}.apk"
+          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/v${VERSION}/PokeBacon_Studio_v${VERSION}.apk"
+          curl --location --fail --silent --show-error --retry 4 --retry-delay 5 --retry-all-errors "$URL" --output "$PUBLIC"
+          cmp "$APK" "$PUBLIC"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$PUBLIC" | tee "$RUNNER_TEMP/public-verify.txt"
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/public-verify.txt"
+          grep -q "certificate SHA-256 digest: $PINNED_CERT_SHA256" "$RUNNER_TEMP/public-verify.txt"
+          sha256sum "$PUBLIC"
+          stat --format='Published APK bytes: %s' "$PUBLIC"
+          echo "Verified public APK: $URL"

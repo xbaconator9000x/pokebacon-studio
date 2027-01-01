@@ -23,17 +23,18 @@ try{
   const mobile={viewport:{width:412,height:915},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block'};
   const android=await browser.newPage(mobile),errors=[];
   android.on('pageerror',e=>errors.push(e.message));
-  await android.addInitScript(()=>{
+  const next=JSON.parse(fs.readFileSync("package.json","utf8")).version.split(".").map(Number);next[2]++;
+  await android.addInitScript(newer=>{
     window.__introAudio=0;
     const Audio=window.AudioContext;
     if(Audio)window.AudioContext=class extends Audio {constructor(){super();window.__introAudio++;}};
     window.NativeBridge={
       getSystemTheme:()=> 'dark',
       checkForUpdatesSilently:()=>setTimeout(()=>window.dispatchEvent(new CustomEvent('native-update-result',{detail:{
-        version:'4.87.0',page:'https://github.com/xbaconator9000x/pokebacon-studio/releases/tag/v4.87.0'
+        version:newer,page:'https://github.com/xbaconator9000x/pokebacon-studio/releases/tag/v'+newer
       }})),50),
     };
-  });
+  },next.join('.'));
   const ready=page=>page.waitForFunction(()=>window.mapStudioStartupReady&&document.querySelector('#loading')?.hidden,{},{timeout:60000});
   const startup=android.locator('#studioStartupIntro'),appearance=android.locator('#workspaceAppearance');
   const style=android.locator('#studioIntroStyle'),preview=android.locator('#studioIntroPreview'),sound=android.locator('#studioIntroSound');
