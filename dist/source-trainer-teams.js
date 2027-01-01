@@ -89,10 +89,12 @@ function catalog(source,header,f,profile){
  for(const id of moves.keys()){let n=id,seen=new Set();while(aliases.has(n)&&!seen.has(n)){seen.add(n);n=aliases.get(n);}moveCanonical.set(id,n);}
  const ability=new Map(),nature=new Map(),abilityBySpecies=new Map(),movesBySpecies=new Map();
  const metadataFiles={'include/constants/abilities.h':'87d2c966858834ba5a4d3f723a1b996e1a55290ab8dc99461db339e4633f25f7','include/constants/pokemon.h':'b27332e0b339ee2056334183734e1f713f23b83463caf1be80d80fb9e8c9c379','src/data/pokemon/species_info/gen_1_families.h':'39f450900200427031629cf30812a53f555a52594a13d6fb42ef5af51ce22cde','src/data/pokemon/level_up_learnsets/gen_7.h':'1334ce9f27c4843a69bbaf43bc39c79cffa281b5ab306acb9c4583bc9e2eb768','src/data/pokemon/level_up_learnsets/gen_3.h':'204133fa36d4a7c984b51ea0cd205fab432f9558572bc3d302aa57bb06f55c05','include/config/pokemon.h':'dd9d746661d18a81dce3539603858eabe48e174213b6e1f7c67350b75b4030e2'};
+ // Enum metadata stands alone. A customised learnset or an unrelated
+ // family must not remove verified nature choices or other family abilities.
+ if(hash(f.get('include/constants/abilities.h'))===metadataFiles['include/constants/abilities.h'])for(const m of read(f,'include/constants/abilities.h').matchAll(/^(?:#define[ \t]+|[ \t]+)(ABILITY_[A-Z0-9_]+)(?:[ \t]+(?:=|[^\n])|,)/gm))if(m[1]!=='ABILITY_NONE')ability.set(m[1],m[1]);
+ if(hash(f.get('include/constants/pokemon.h'))===metadataFiles['include/constants/pokemon.h'])for(const m of read(f,'include/constants/pokemon.h').matchAll(/^#define[ \t]+(NATURE_[A-Z0-9_]+)[ \t]+[0-9]+/gm))nature.set(m[1],m[1]);
  if(Object.entries(metadataFiles).every(([p,h])=>hash(f.get(p))===h)){
-  const ab=read(f,'include/constants/abilities.h'),na=read(f,'include/constants/pokemon.h'),sp=read(f,'src/data/pokemon/species_info/gen_1_families.h');
-  for(const m of ab.matchAll(/^(?:#define[ \t]+|[ \t]+)(ABILITY_[A-Z0-9_]+)(?:[ \t]+(?:=|[^\n])|,)/gm))if(m[1]!=='ABILITY_NONE')ability.set(m[1],m[1]);
-  for(const m of na.matchAll(/^#define[ \t]+(NATURE_[A-Z0-9_]+)[ \t]+[0-9]+/gm))nature.set(m[1],m[1]);
+  const sp=read(f,'src/data/pokemon/species_info/gen_1_families.h');
   const wanted=['SPEAROW','FEAROW','SANDSHREW','SANDSLASH','RATTATA','RATICATE','ABRA','KADABRA','ALAKAZAM','EEVEE','SHELLDER','CLOYSTER','VULPIX','NINETALES','MAGNEMITE','MAGNETON','EXEGGCUTE','EXEGGUTOR','JOLTEON','FLAREON','VAPOREON','NIDORINO','KANGASKHAN','RHYHORN','NIDOQUEEN'];
   for(const name of wanted){const id='SPECIES_'+name;let arr;
    if(name==='EEVEE') {if(!sp.includes('#define EEVEE_ABILITIES { ABILITY_RUN_AWAY, ABILITY_ADAPTABILITY, ABILITY_ANTICIPATION }')||!read(f,'include/config/pokemon.h').includes('#define P_UPDATED_ABILITIES         GEN_LATEST'))continue;arr=['ABILITY_RUN_AWAY','ABILITY_ADAPTABILITY','ABILITY_ANTICIPATION'];}

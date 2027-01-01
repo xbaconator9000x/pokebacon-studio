@@ -31,15 +31,15 @@ try{await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.
  assert.match(await moved.locator('[data-party-move-option="MOVE_STRANGE_DEMO"]').innerText(),/Non-standard/);
  await moved.locator('details').first().locator('input[type=search]').fill('strange demo');
  await moved.locator('details').first().locator('input[type=search]').press('Enter');assert.equal(await page.locator('#dialog').evaluate(d=>d.open),true);
- await moved.locator('[data-party-move-option="MOVE_STRANGE_DEMO"]').tap();
+ await moved.locator('[data-party-move-option="MOVE_STRANGE_DEMO"]').tap();assert.match(await moved.locator('details').first().locator(':scope > summary').innerText(),/Strange Demo/);
  await page.locator('#closeDialog').click();assert.equal(await page.locator('#dialog').evaluate(d=>d.open),false);
  await page.evaluate(()=>__trainerQA.openWorkspace('source'));await page.evaluate(()=>__trainerQA.source().open('features'));await page.locator('#sourceResumeTrainer').click();
- assert.equal(await page.locator('#placementName').inputValue(),'Practice');assert.equal(await page.locator('#placementClassName').inputValue(),'Trail Scout');
+ assert.equal(await page.locator('#placementName').inputValue(),'Practice');assert.equal(await page.locator('#placementClassName').inputValue(),'Trail Scout');assert.match(await moved.locator('details').first().locator(':scope > summary').textContent(),/Strange Demo/);
  await page.evaluate(()=>__trainerQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__trainerQA&&document.querySelector('#loading')?.hidden,{},{timeout:40000});
  if(await page.locator('#closeDialog').isVisible())await page.locator('#closeDialog').click();
  await page.evaluate(()=>__trainerQA.openWorkspace('source'));await page.locator('#sourceResumeTrainer').click({timeout:40000});
  assert.equal(await page.locator('#placementName').inputValue(),'Practice');assert.equal(await page.locator('[data-placement-level="0"]').inputValue(),'7');
- await page.locator('#placementMembers details').first().locator('summary').click();
+ await page.locator('#placementMembers details').first().locator(':scope > summary').click();
  assert.match(await moved.locator('details').first().locator('summary').innerText(),/Strange Demo/);
  // Normal modal submissions are still permitted.
  await page.evaluate(()=>{window.ordinarySubmitted=0;__trainerQA.modal('Ordinary form','<input id="ordinaryText" type="text">',()=>{window.ordinarySubmitted++;});});

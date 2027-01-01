@@ -30,9 +30,12 @@ export function mountTrainerMoves(node,{member,catalog,esc,onChange}){
   const area=node.querySelector('[data-party-custom]');
   for(let i=0;i<4;i++){
    const detail=document.createElement('details');detail.innerHTML='<summary>Move '+(i+1)+': '+esc(trainerMoveName(member.moves?.[i]))+'</summary><label>Search moves<input type="search" placeholder="Name, level, TM, tutor or egg" enterkeyhint="search" autocomplete="off"></label><p data-move-results aria-live="polite" class="hint-line"></p><div style="max-height:15rem;overflow:auto;display:grid;gap:.2rem"></div>';
-   const search=detail.querySelector('input'),list=detail.querySelector('div'),summary=detail.querySelector('[data-move-results]');
+   const search=detail.querySelector('input'),list=detail.querySelector('div'),summary=detail.querySelector('[data-move-results]');let lastQuery;
    const choose=id=>{const slots=[...(member.moves??[])];slots[i]=id;member.moves=slots.filter(Boolean);draw();onChange();};
    function options(){
+    // A touch selection blurs the search input; a redundant change event must
+    // not replace the tapped button between pointer-down and click.
+    if(lastQuery===search.value)return;lastQuery=search.value;
     const norm=x=>x.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),query=norm(search.value),terms=query.split(' ').filter(Boolean),ids=new Set(member.allowNonstandard?catalog.nativeMoves:known);
     if(member.moves?.[i])ids.add(member.moves[i]);
     const all=[...ids].filter(id=>catalog.moves.has(id)&&terms.every(q=>norm(trainerMoveName(id)+' '+stateLabels(id)).includes(q))).sort((a,b)=>trainerMoveName(a).localeCompare(trainerMoveName(b))),hits=all.slice(0,60);summary.textContent=all.length?all.length+' matching move'+(all.length===1?'':'s')+(all.length>60?' · first 60 shown':''):'No matching moves. '+(member.allowNonstandard?'Check spelling or try another name.':'Try another name or enable non-standard moves to search the native move catalogue.');
