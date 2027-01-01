@@ -670,12 +670,12 @@ If I am working from an editable Yellow map JSON, I open the matching original G
 
 I start with the map and the character. Rather than make a second NPC record just to add a battle, Studio makes one native trainer record and links it to the map event.
 
-**Why it works this way.** This tool needs the attached, reviewed Heart & Soul-derived Yellow source ZIP and a free native trainer slot. For a compiled Yellow build, use the matching GBA workflow explained above instead. A map JSON alone does not contain the native trainer table. Other builds and existing NPC conversions still require reviewed source.
+**Why it works this way.** This tool needs the attached, reviewed Heart & Soul-derived Yellow source ZIP and a free native trainer slot. For a compiled Yellow build, use the matching GBA workflow explained above instead. A map JSON alone does not contain the native trainer table, but if I attach the matching source ZIP to the same project, I can place a trainer straight from the map editor. Other builds and existing NPC conversions still require reviewed source.
 
 
 ### Choose a trainer and its native position
 
-1. Open Engine & source → Import source ZIP. Attach your reviewed project, then choose Source maps. Select the map and tap the tile where the trainer should stand. Open Add event: Trainer battle. NPC Workshop → Trainer workshop · attached source opens the same tool.
+1. Open Engine & source → Import source ZIP. Attach the reviewed source to your map project. In the map editor choose Events → Trainer battle, then tap an empty tile. Studio opens the source Trainer Workshop at that map and tile, even for custom Kanto maps such as the Magnetic Cave. Alternatively use Source maps → Add event: Trainer battle or NPC Workshop → Trainer workshop. You do not need the compiled GBA as well. Canvas edits stay in the map project; use the supported native map conversion workflow to export those separately.
 2. Choose the Trainer class preset (for example Hiker or Pokémaniac) and name the trainer. Studio selects the native class, front portrait, overworld sprite and encounter music for me. No separate assignment is needed. If I want a different existing game class or a new class with a name and payout factor, use the optional Class type menu. The authored class can be reused after I reattach the exported source. Review the native battle front and overworld sheet where present. Choose the facing direction and sight distance (0 means talking only). Pink cells show the straight sightline. Keep the approach free of obstacles, warps and other events.
 3. To convert an existing NPC, select the ordinary NPC in Source maps → Existing events and choose Convert this NPC to trainer. Its original local identity and position stay unchanged. Only reviewed stationary, non-progression NPCs that do nothing or just talk can be converted; incompatible scripts are refused rather than removed.
 
