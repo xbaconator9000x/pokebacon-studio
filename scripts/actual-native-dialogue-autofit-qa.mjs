@@ -38,7 +38,7 @@ try{
  const input=page.locator('[data-dialogue-input]'),status=page.locator('[data-dialogue-status]');
  assert.match(await status.innerText(),/Auto-fitted/);await shot('04-trainer-automatic-preview');
  await input.press('Control+End');await input.press('Enter');await page.keyboard.insertText('A final thought.');
- assert(await page.locator('#dialog').isVisible());assert((await input.locator('br').count())>=1);assert.match(await input.innerText(),/\nA final thought\./);assert.match(await status.innerText(),/Auto-fitted/);
+ assert(await page.locator('#dialog').isVisible());assert((await input.locator('br').count())>=1);assert.match((await input.innerText()).replace(/\u200b/g,''),/\nA final thought\./);assert.match(await status.innerText(),/Auto-fitted/);
  await shot('05-trainer-enter-line');await page.locator('[data-dialogue-insert="1"]').click();await page.keyboard.insertText('Ready?');
  const fitted=fitEditableFieldDialogue(phrase+'\\nA final thought.\\pReady?',metrics);
  await page.locator('[data-native-trainer-apply]').click();assert.equal(await page.locator('#placementIntro').inputValue(),fitted);

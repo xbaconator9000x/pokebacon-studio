@@ -2087,7 +2087,7 @@
     "dist/native-assemblies.js": "3ac07b43650912ce8e09e9dd30f2f263cd1d36c32be5d3363158ff943de2b593",
     "dist/native-blackout-money.js": "da49016cbb0eb57ea857458e0d86000d10196334ff0a4136bcdd8b5f4a8ed92b",
     "dist/native-cell.js": "da9edf17227f77f6c72ba14c2f71f35d0caebe96a2ca1f10e8eca6a1229f7254",
-    "dist/native-dialogue-composer.js": "1ddb8a723b3b610e4449239b52c9b8b92a8b128a333fa606894ba10ff4a27b14",
+    "dist/native-dialogue-composer.js": "cccc6b8fd3918c22f64ad30cc0b9878b82c46974444e829c1fe75da6847959af",
     "dist/native-encounter-weights.js": "29cfdafb990885e3b1ea35cc736dba88ca958dde6946dfe4199013b5af00cb83",
     "dist/native-event-suppression.js": "18cb6a6785454f7f30fbe162d3fef7eac1153acc514940822dbd0c4fc3028095",
     "dist/native-exit-review.js": "d92a726f3c8d4af120e0de2150a19d0e1662d46e7b9fa4e22138a4b8e9853e73",

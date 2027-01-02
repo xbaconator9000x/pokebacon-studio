@@ -188,7 +188,7 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
   const out=[];
   const walk=node=>{
    if(chips.has(node)){out.push(chips.get(node));return;}
-   if(node.nodeType===3){out.push({text:node.data});return;}
+   if(node.nodeType===3){const value=node.data.replace(/\u200b/g,'');if(value)out.push({text:value});return;}
    if(node.nodeName==='BR'){if(node.nextSibling)out.push({code:'\\n'});return;} // trailing browser caret filler
    if(node!==edit&&['DIV','P'].includes(node.nodeName)&&out.length&&out.at(-1).code!=='\\n')out.push({code:'\\n'});
    for(const child of node.childNodes)walk(child);
@@ -236,7 +236,12 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
   range.deleteContents();const fragment=doc.createDocumentFragment();
   nodes.forEach(n=>fragment.append(n));
   range.insertNode(fragment);
-  if(nodes.length){const last=nodes.at(-1);if(last.nodeName==='BR'&&!last.nextSibling)last.after(doc.createElement('br'));range.setStartAfter(last);}
+  if(nodes.length){const last=nodes.at(-1);if(last.nodeName==='BR'){
+   // Chromium may normalize a caret directly after BR to the previous line.
+   // A zero-width text anchor guarantees a real caret position on the new
+   // line; getRuns strips anchors, so none enter native dialogue.
+   const anchor=doc.createTextNode('\u200b');last.after(anchor);range.setStart(anchor,1);
+  }else range.setStartAfter(last);}
   range.collapse(true);edit.focus({preventScroll:true});sel().removeAllRanges();sel().addRange(range);edited=true;remember();show();
  }
  const insertCode=i=>insert([chip(dialogueRuns(tools[i][0])[0])]);
