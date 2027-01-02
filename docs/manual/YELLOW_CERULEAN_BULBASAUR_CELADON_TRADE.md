@@ -20,7 +20,17 @@ _The caretaker, Bulbasaur, Oddish and Sandshrew; the three existing return mat m
 
 ## 2. A separate Cerulean house for the Jynx trade
 
-**Correction to the plan:** the original trader belongs in Cerulean. The completed Bulbasaur house stays where it is, and the original Dontae and his wife should move into an otherwise inaccessible Cerulean house near the Slowbro lady, in both eras. The existing new Celadon interiors and their links should remain available for a future NPC; no replacement NPC is planned yet. This revised move has not been made or native-tested. The following captures are the existing Celadon arrangement *before* relocation, useful for inspecting the original events; they are not the intended finished location.
+**Correction to the plan:** the original trader belongs in Cerulean. The completed Bulbasaur house stays where it is, and the original Dontae and his wife should move into an otherwise inaccessible Cerulean house near the Slowbro lady, in both eras. The existing new Celadon interiors and their links should remain available for a future NPC; no replacement NPC is planned yet. This revised move has not been made or native-tested. The following captures show the actual spare Cerulean houses and the existing Celadon arrangement *before* relocation. The updated ordinary Map Maker room and character-transfer workflow has now been drafted separately; actual editor interaction, native compilation and gameplay remain to be tested.
+
+![Early Cerulean spare house immediately east of the Poké Mart](../../dist/manual-img/yellow-cerulean-early-spare-house-4.91.0-draft.png)
+
+_Early Kanto. Door candidate (34,28), directly east of the Mart, keeping the lady and Slowbro untouched. Capture: Studio v4.91.0 development draft, actual Yellow source editor, 412 × 915, before any changes._
+
+![Later Cerulean spare house behind Slowbro and the lady](../../dist/manual-img/yellow-cerulean-later-spare-house-4.91.0-draft.png)
+
+_Later Kanto. The left house of the two east of the Mart. The corrected door candidate (31,40) is one tile right of centre so the original pair of windows remains intact. Capture: Studio v4.91.0 development draft, actual Yellow source editor, 412 × 915, before any changes._
+
+For each exterior, ordinary Map Maker Pick/Paint can sample the compatible blue-grey native door and right window cap from the same map. Early paint the cap at (33,28) and door at (34,28); later cap at (30,40) and door at (31,40). This keeps the original blocked wall and native door heights. The source-model check verified both reciprocal links to the central native mat (early 4,7, later 4,8). This is not yet the finished in-game walkthrough.
 
 1. Open the actual early Celadon City and locate the new front entrance at (45,29). In the actual Map Maker test, tapping that existing native warp opened the event inspector and confirmed it leads to the Celadon trade house (arrival warp 1). The ordinary New map and Connections controls are the map workspace; the current native map already has the new doorway and a return mat linked.
 ![Actual southeast of Celadon in Map Maker](../../dist/manual-img/yellow-celadon-early-door-overview-4.91.0-draft.png)

@@ -2514,7 +2514,9 @@
     "dist/source-creature-trade-native.js": "fa10dcbbfe9b07e4c8a6ee743be9feeb037b43c520bc65aacaf57d89ff8169f4",
     "dist/manual-img/yellow-celadon-early-room-4.91.0-draft.png": "7103227d0b96b974deaaa5dc32a3bc50e48750d904487d70b653c265417740df",
     "dist/manual-img/yellow-celadon-early-door-overview-4.91.0-draft.png": "fcbd87221da760943a7264cc06bf32dc60cbc00a32220f2ecb98def53aecd1f4",
-    "dist/manual-img/yellow-cerulean-bulbasaur-room-4.91.0-draft.png": "2f7c9665b816915e3c8dd3ca1e5f6fa57b75093ad7d06922b2bf619cca0fe054"
+    "dist/manual-img/yellow-cerulean-bulbasaur-room-4.91.0-draft.png": "2f7c9665b816915e3c8dd3ca1e5f6fa57b75093ad7d06922b2bf619cca0fe054",
+    "dist/manual-img/yellow-cerulean-early-spare-house-4.91.0-draft.png": "18f8cdffe79a3b13f36128c7a06cf9b6109552853aee7512d7961d6fb8c2f3a4",
+    "dist/manual-img/yellow-cerulean-later-spare-house-4.91.0-draft.png": "dd7e56ce0aefadbe2ce2d0e866d9729396205a1d848e2c00c82ef0af93c29663"
   },
   "developmentBranch": "draft/map-maker-native-integrated-workflow",
   "releaseBaseAPK_SHA256": "7f0d2c02664d4b7d05152efbe8b47c677e3755357255f5a2b978618671fee42a",
