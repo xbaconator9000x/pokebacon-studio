@@ -55,6 +55,25 @@ export function fitFieldDialogue(raw,metrics,placeholderWidths={}){
  }).join('\\p');
 }
 
+// Editable messages keep intentional line and page boundaries. Within each
+// authored line, wrap words to the reviewed native width automatically.
+// A third visible line scrolls instead of overflowing the two-line box.
+export function fitEditableFieldDialogue(raw,metrics,placeholderWidths={}){
+ if(!metrics)throw Error('Native field font metrics not available for this source.');
+ if(/\\(?![nlp"'$])|[\r\n\t]/.test(raw))throw Error('Auto-fit does not change advanced effects or literal line endings.');
+ return raw.split('\\p').map(page=>{
+  const parts=page.split(/(\\[nl])/),out=[];let visible=0;
+  for(let i=0;i<parts.length;i+=2){
+   const wrapped=fitFieldDialogue(parts[i],metrics,placeholderWidths).split(/\\[nl]/);
+   for(let j=0;j<wrapped.length;j++){
+    if(visible){const scroll=visible>=2||(j===0&&parts[i-1]==='\\l');out.push(scroll?'\\l':'\\n');visible=scroll?2:visible+1;}else visible=1;
+    out.push(wrapped[j]);
+   }
+  }
+  return out.join('');
+ }).join('\\p');
+}
+
 // Check the actual source field box, across every page and scroll step.
 // Unknown dynamic tokens/effects are explicitly unmeasured, never guessed.
 export function inspectFieldDialogueLayout(raw,metrics=null,placeholderWidths={}){
@@ -126,11 +145,11 @@ export const dialogueComposerMarkup = [
  '<div id="nativeDialogueComposer" class="native-dialogue-composer">',
  '<div role="group" aria-label="Insert dialogue controls" class="native-dialogue-tools">',
  ...tools.map(([,label],i)=>'<button type="button" data-dialogue-insert="'+i+'">'+label+'</button>'),
- '<button type="button" data-dialogue-fit hidden>Auto-fit lines</button></div><div class="native-dialogue-input" data-dialogue-input tabindex="0" role="textbox" aria-label="Dialogue message" aria-multiline="true" contenteditable="true" autocapitalize="sentences"></div>',
+ '<button type="button" data-dialogue-fit hidden>Auto-fit now</button></div><div class="native-dialogue-input" data-dialogue-input tabindex="0" role="textbox" aria-label="Dialogue message" aria-multiline="true" contenteditable="true" autocapitalize="sentences"></div>',
  '<p class="hint-line" data-dialogue-status role="status"></p>',
  '<div class="native-dialogue-preview" aria-label="In-game layout preview"><div data-dialogue-page></div><span data-dialogue-arrow aria-hidden="true">▼</span></div>',
  '<div class="native-dialogue-preview-nav"><button type="button" data-dialogue-prev>Back</button><span data-dialogue-count aria-live="polite"></span><button type="button" data-dialogue-next>Next</button></div>',
- '<p class="hint-line">Layout preview. Player names are examples; the game controls the exact font, colour, and timing.</p>',
+ '<p class="hint-line">Edited text automatically fits the native width. Enter starts a new line and New page starts a new box. Layout preview. Player names are examples; the game controls the exact font, colour, and timing.</p>',
  '<details data-dialogue-advanced><summary>Advanced: original text codes</summary><label>Text codes<textarea data-dialogue-raw rows="5" spellcheck="false"></textarea></label><button type="button" data-dialogue-apply>Apply advanced text</button> <button type="button" data-dialogue-discard>Discard advanced changes</button></details>',
  '</div>'
 ].join('');
@@ -138,7 +157,7 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
  const $=s=>root.querySelector(s), edit=$('[data-dialogue-input]'),raw=$('[data-dialogue-raw]'),advanced=$('[data-dialogue-advanced]'),status=$('[data-dialogue-status]');
  const view=$('[data-dialogue-page]'),prev=$('[data-dialogue-prev]'),next=$('[data-dialogue-next]');
  const doc=root.ownerDocument,sel=()=>doc.getSelection(),chips=new WeakMap();
- let savedRange=null,opaque=[],step=0,rawDirty=false;
+ let savedRange=null,opaque=[],step=0,rawDirty=false,edited=false,composing=false,initial='';
  const fit=$('[data-dialogue-fit]');fit.hidden=!fitMetrics;
  // Native line controls, not browser wrapping, determine preview rows.
  // Reduce the illustrative (not native) font proportionally when necessary.
@@ -162,6 +181,7 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
   observer.observe(view);
  }
  function chip(r){
+  if(r.code==='\\n'){const br=doc.createElement('br');chips.set(br,r);return br;}
   const node=doc.createElement('span');node.className='native-dialogue-chip';node.contentEditable='false';node.textContent=r.label;chips.set(node,r);return node;
  }
  function getRuns(){
@@ -169,20 +189,24 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
   const walk=node=>{
    if(chips.has(node)){out.push(chips.get(node));return;}
    if(node.nodeType===3){out.push({text:node.data});return;}
-   if(node.nodeName==='BR')return; // Chromium's empty-caret filler, not a native control
+   if(node.nodeName==='BR'){if(node.nextSibling)out.push({code:'\\n'});return;} // trailing browser caret filler
+   if(node!==edit&&['DIV','P'].includes(node.nodeName)&&out.length&&out.at(-1).code!=='\\n')out.push({code:'\\n'});
    for(const child of node.childNodes)walk(child);
   };
   walk(edit);return out;
  }
- function read(){
+ function readRaw(){
   if(rawDirty)throw Error('Apply or discard the advanced text before saving.');
   const runs=getRuns(),seen=runs.filter(r=>r.opaque).map(r=>r.code);
   if(seen.length!==opaque.length||opaque.some((c,i)=>seen[i]!==c))throw Error('An original game effect was removed or moved. Undo the change, or edit it deliberately in Advanced.');
   return visualDialogueText(runs);
  }
+ function bounds(){return typeof placeholderWidths==='function'?placeholderWidths():placeholderWidths;}
+ function resolved(){if(!edited&&!rawDirty)return {text:initial,error:''};const original=readRaw();if(!fitMetrics)return {text:original,error:''};try{return {text:fitEditableFieldDialogue(original,fitMetrics,bounds()),error:''};}catch(e){return {text:original,error:e.message};}}
+ function read(){return resolved().text;}
  function show(){
   try{
-   const src=read(),steps=dialoguePreviewSteps(src);
+   const current=resolved(),src=current.text,steps=dialoguePreviewSteps(src);
    step=Math.min(step,steps.length-1);
    view.textContent=steps[step].text;
    prev.disabled=step===0;next.disabled=step===steps.length-1;
@@ -192,14 +216,14 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
    const layout=inspectFieldDialogueLayout(src,fitMetrics,typeof placeholderWidths==='function'?placeholderWidths():placeholderWidths);
    const problem=layout.issues[0],unmeasured=layout.unknown[0];
    previewFits=!!fitMetrics&&!problem&&!unmeasured;fitPreview();
-   status.textContent=problem?(problem.message+(layout.issues.length>1?' '+(layout.issues.length-1)+' more layout issue(s).':'')):unmeasured?unmeasured.message:fitMetrics?'Checked '+layout.measured+' line(s) against '+fitMetrics.width+' native pixels.':'';
-   status.classList.toggle('native-dialogue-layout-warning',!!(problem||unmeasured));
+   status.textContent=current.error?'Auto-fit unavailable: '+current.error:problem?(problem.message+(layout.issues.length>1?' '+(layout.issues.length-1)+' more layout issue(s).':'')):unmeasured?unmeasured.message:fitMetrics?(edited?'Auto-fitted · ':'')+layout.measured+' line(s) against '+fitMetrics.width+' native pixels.':'';
+   status.classList.toggle('native-dialogue-layout-warning',!!(current.error||problem||unmeasured));
   }catch(error){status.textContent=error.message;}
  }
- function set(src){
+ function set(src,{autoFitInitial=false}={}){
   const runs=dialogueRuns(src);opaque=runs.filter(r=>r.opaque).map(r=>r.code);
   edit.replaceChildren(...runs.map(r=>r.code?chip(r):doc.createTextNode(r.text)));
-  savedRange=null;step=0;rawDirty=false;raw.value=src;show();
+  savedRange=null;step=0;rawDirty=false;edited=autoFitInitial;initial=src;raw.value=src;show();
  }
  function remember(){
   const s=sel();
@@ -212,19 +236,20 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
   range.deleteContents();const fragment=doc.createDocumentFragment();
   nodes.forEach(n=>fragment.append(n));
   range.insertNode(fragment);
-  if(nodes.length)range.setStartAfter(nodes.at(-1));
-  range.collapse(true);edit.focus({preventScroll:true});sel().removeAllRanges();sel().addRange(range);remember();show();
+  if(nodes.length){const last=nodes.at(-1);if(last.nodeName==='BR'&&!last.nextSibling)last.after(doc.createElement('br'));range.setStartAfter(last);}
+  range.collapse(true);edit.focus({preventScroll:true});sel().removeAllRanges();sel().addRange(range);edited=true;remember();show();
  }
  const insertCode=i=>insert([chip(dialogueRuns(tools[i][0])[0])]);
  for(const b of root.querySelectorAll('[data-dialogue-insert]')){
   b.addEventListener('pointerdown',remember);
   b.onclick=()=>insertCode(Number(b.dataset.dialogueInsert));
  }
- fit.onclick=()=>{try{const original=read(),fitted=fitFieldDialogue(original,fitMetrics,typeof placeholderWidths==='function'?placeholderWidths():placeholderWidths);validate(fitted);set(fitted);status.textContent='Lines fitted to '+fitMetrics.width+' native pixels (space reserved for the arrow). Page breaks retained.';}catch(e){status.textContent=e.message;}};
- edit.oninput=()=>{remember();show();};
- edit.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();insertCode(e.shiftKey?2:0);}};
+ fit.onclick=()=>{try{const original=readRaw(),fitted=fitEditableFieldDialogue(original,fitMetrics,bounds());validate(fitted);set(fitted);status.textContent='Lines fitted to '+fitMetrics.width+' native pixels (space reserved for the arrow). Page breaks retained.';}catch(e){status.textContent=e.message;}};
+ edit.oninput=e=>{edited=true;remember();if(!composing&&!e.isComposing)show();};
+ edit.oncompositionstart=()=>{composing=true;};edit.oncompositionend=()=>{composing=false;edited=true;remember();show();};
+ edit.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();if(!e.isComposing&&!composing){e.preventDefault();insertCode(e.shiftKey?2:0);}}};
  edit.addEventListener('beforeinput',e=>{
-  if((e.inputType==='insertParagraph'||e.inputType==='insertLineBreak')&&e.cancelable){e.preventDefault();insertCode(0);}
+  if((e.inputType==='insertParagraph'||e.inputType==='insertLineBreak')&&e.cancelable&&!e.isComposing&&!composing){e.preventDefault();insertCode(0);}
  });
  edit.onpaste=e=>{
   e.preventDefault();const parts=(e.clipboardData?.getData('text/plain')??'').split(/\r\n?|\n/);
