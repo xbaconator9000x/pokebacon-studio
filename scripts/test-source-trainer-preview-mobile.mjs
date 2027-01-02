@@ -78,7 +78,7 @@ try{
  await page.locator('#placementClass').selectOption('Hiker');await page.locator('#placementName').fill('Grid');await page.locator('#placementIntro').fill('Ready?');await page.locator('#placementDefeat').fill('Well done!');await page.locator('#placementPost').fill('Thanks!');
  await page.locator('#placementQueue').click();await page.waitForFunction(()=>__trainerPreviewQA.project().sourceEngine.sourceTrainerPlacements?.entries.length===1);
  assert.equal(await page.evaluate(()=>JSON.stringify(__trainerPreviewQA.project().maps.find(m=>m.name==='Edited practice cave'))===__previewMapBefore),true,'preview must not alter editable map');
- await page.locator('#sourceReviewQuick').click();await page.locator('#sourceExport').waitFor({timeout:40000});
+ await page.locator('#sourceTrainerBackToMap').click();await page.locator('#exportButton').click();await page.locator('#exportAttachedSource').click();await page.locator('#sourceExport').waitFor({timeout:40000});
  const [download]=await Promise.all([page.waitForEvent('download',{timeout:60000}),page.locator('#sourceExport').click()]);
  const out=await readSourceZip(new Uint8Array(fs.readFileSync(await download.path())));
  const j=JSON.parse(new TextDecoder().decode(out.get('data/maps/'+map+'/map.json')));
