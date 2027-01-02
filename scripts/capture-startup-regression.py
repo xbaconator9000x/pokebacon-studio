@@ -13,9 +13,9 @@ def launch():
     adb('shell','am','force-stop',package)
     adb('shell','am','start','-W','-n',package+'/'+activity)
 def logs(tag=TAG):return adb('logcat','-d','-s',tag+':I').decode(errors='replace')
-def wait_intro():
+def wait_intro(label='Open PokéBacon Studio'):
     for _ in range(30):
-        rows=nodes();p=control(rows,'Open PokéBacon Studio')
+        rows=nodes();p=control(rows,label)
         if p:return p
         # The native first-install migration notice is expected; it is a
         # separate system dialog, not the editor. Never bypass the actual latch.
@@ -93,7 +93,7 @@ def verify_project():
     rows=wait_home()
     assert any('PBStartupUpgrade' in n.get('text','') for n in rows),'Existing saved project name lost after replacement APK'
 def verify_no_sound():
-    assert 'gesture playback started' not in logs() and 'gesture playback started' not in logs('PBStartupGroudon'),'Muted/off/skip launch unexpectedly started native sound'
+    assert all('gesture playback started' not in logs(tag) for tag in (TAG,'PBStartupGroudon','PBStartupSnorlax')),'Muted/off/skip launch unexpectedly started native sound'
 def baseline_install():
     adb('install','-r',str(baseline));launch()
 def candidate_install(record=False):
@@ -211,6 +211,18 @@ def main():
     assert 'gesture playback started' not in logs(),'Ball audio played instead of Groudon'
     receipt['groudonAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
     print('PASS native Groudon AudioTrack frames',match.group(1),flush=True)
+    # Select Snorlax using the actual native settings. The distinct native yawn
+    # must only play after its accessible mouth latch, never on startup or skip.
+    ordinary_settings();open_ball_selector();scroll_tap('Snorlax');close_dialog()
+    adb('logcat','-c');launch();p=wait_intro('Wake Snorlax and open PokéBacon Studio');cap.capture('regression-snorlax-latch');verify_no_sound()
+    click(p);time.sleep(1.8);yawn=logs('PBStartupSnorlax')
+    (out/'startup-native-snorlax-log.txt').write_text(yawn)
+    assert yawn.count('gesture playback started')==1,yawn
+    match=re.search(r'playbackHeadFrames=(\d+) expected=46080',yawn)
+    assert match and int(match.group(1))>=46080,yawn
+    assert 'gesture playback started' not in logs() and 'gesture playback started' not in logs('PBStartupGroudon'),'Other launcher audio played instead of Snorlax'
+    receipt['snorlaxAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
+    print('PASS native Snorlax Yawn AudioTrack frames',match.group(1),flush=True)
     adb('uninstall',package)
     # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
     baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();time.sleep(1.1);upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
