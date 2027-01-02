@@ -1869,12 +1869,17 @@
         "dist/quest-presets.js",
         "dist/quest-runtime.js",
         "dist/event-recipes.js",
-        "dist/event-model.js"
+        "dist/event-model.js",
+        "dist/portable-pickup.js",
+        "dist/portable-pickup-ui.js",
+        "dist/portable-pickup-source.js"
       ],
       "testEvidence": [
         "tests/quest-presets.test.js",
         "tests/event-recipes.test.js",
-        "tests/scene-item-award.test.js"
+        "tests/scene-item-award.test.js",
+        "tests/portable-pickup.test.mjs",
+        "scripts/test-portable-pickup-mobile.mjs"
       ],
       "dependencies": [
         "EVT"
@@ -1895,7 +1900,8 @@
         "released": false,
         "gameplayVerified": false
       },
-      "backlogGroup": "EVT"
+      "backlogGroup": "EVT",
+      "implementationNotes": " Portable item pickup supports no-ROM semantic authoring, automatic native sequence preview, offline save/reopen, matching-source review and source queue export. No newly authored native gameplay or physical Android run claimed."
     },
     {
       "id": "QST03",

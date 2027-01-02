@@ -1,3 +1,4 @@
+import {sourceMoveMetadata} from './pokemon-move-metadata.js';
 // Reviewed base-campaign trainerproc teams. Native trainer IDs, class, AI,
 // flags, battle scripts and advanced pool/difficulty records are not rewritten.
 import{trainerNativeMoves,sourceTrainerLearnMethods,sourceTrainerSpeciesMetadata}from'./source-trainer-learn-methods.js';
@@ -116,7 +117,7 @@ function catalog(source,header,f,profile){
  const actualSpecies=sourceTrainerSpeciesMetadata(f),speciesConstants=new Set([...read(f,'include/constants/species.h').matchAll(/^#define\s+(SPECIES_[A-Z0-9_]+)\s+[1-9]\d*\b/gm)].map(m=>m[1]));
  for(const [id,abilities]of actualSpecies){if(!speciesConstants.has(id))continue;if(!species.has(id))species.set(id,id);if(ability.size)abilityBySpecies.set(id,new Set([...abilities].filter(x=>ability.has(x))));}
  const nativeMoves=trainerNativeMoves(f);for(const id of nativeMoves){if(!moves.has(id))moves.set(id,id);if(!moveCanonical.has(id))moveCanonical.set(id,id);}
- return {species,moves,items,moveCanonical,ability,nature,abilityBySpecies,movesBySpecies,nativeMoves,learnMethods:id=>sourceTrainerLearnMethods(f,id)};
+ return {species,moves,items,moveCanonical,ability,nature,abilityBySpecies,movesBySpecies,nativeMoves,moveDetails:sourceMoveMetadata(f),learnMethods:id=>sourceTrainerLearnMethods(f,id)};
 }
 function supportedFiles(f,engine,profile){return engine==='pokeemerald'&&f instanceof Map&&Object.entries(profile.files).every(([p,h])=>hash(f.get(p))===h)&&f.has(PARTY)&&f.has(HEADER);}
 function inspect(f,engine,profile){

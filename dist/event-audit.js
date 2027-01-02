@@ -23,6 +23,7 @@ export function auditEventWorkflows(project,{limit=10000}={}){
      for(const issue of sceneIssues(n,project,map))add(issue.severity==='warning'?'warning':'error',issue.path+': '+issue.message);
     }else validateEvent(n,project,map);
    }catch(error){add('error',error.message);}
+   if(r.action==='pickup'&&!r.pickup?.binding)add('warning','Item pickup draft: attach matching source and review native item and collection flag.');
    let steps=[];
    try{steps=sequenceOf(n);}catch(error){add('error','Invalid nested actions: '+error.message);}
    if(r.once===true&&!r.onceFlag&&r.action!=='scene')

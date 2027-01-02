@@ -155,7 +155,9 @@ CORE.push('./manual-img/native-item-visible-practice-4.85.0.png','./manual-img/n
 CORE.push('./manual-img/startup-update-practice-mobile.png');
 
 CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./source-trainer-placement.js','./source-trainer-placement-ui.js','./source-trainer-placement-draft.js');
-CORE.push('./source-trainer-policy.js','./source-trainer-policy-ui.js','./source-trainer-class.js','./source-trainer-learn-methods.js','./source-trainer-party-ui.js');
+CORE.push('./pokemon-move-metadata.js','./pokemon-move-picker.css');
+CORE.push('./item-picker-order.js');
+CORE.push('./source-trainer-policy.js','./source-trainer-policy-ui.js','./source-trainer-class.js','./source-trainer-learn-methods.js','./source-trainer-party-ui.js','./pokemon-stat-panel.js','./pokemon-stat-panel.css','./manual-img/trainer-stats-practice-4.90.0-dev.png','./manual-img/trainer-stats-practice-fields-4.90.0-dev.png');
 CORE.push('./manual-img/trainer-move-methods-4.85.0-draft.png');
 
 CORE.push('./manual-img/source-trainer-placement-map-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-team-4.85.0-trainer-draft.png','./manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png');
@@ -171,3 +173,5 @@ CORE.push('./asset-set.js','./asset-template-native.js','./asset-set-guide.html'
 CORE.push('./pokemart-stock-guide.html','./manual-img/source-pokemart-stock-4.86.0-draft.png','./source-marts.js','./source-marts-ui.js','./startup-intro.js','./startup-intro.css','./startup-intro-guide.html','./manual-img/startup-intro-preview-classic.png','./manual-img/startup-intro-preview-great.png','./manual-img/startup-intro-preview-ultra.png','./trainer-class-presets.js','./manual-img/trainer-preset-practice-4.86.0.png','./manual-img/custom-animation-practice-setup-4.86.0.png','./manual-img/custom-animation-practice-import-4.86.0.png');
 
 CORE.push('./source-trainer-preview.js');
+
+CORE.push('./portable-pickup.js','./portable-pickup-ui.js','./portable-pickup-source.js','./manual-img/offline-pickup-sequence-4.90.0-draft.png');

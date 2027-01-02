@@ -97,6 +97,7 @@ jobs:
           node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-source-map-draft-mobile.mjs
           node scripts/test-source-native-item-events-mobile.mjs
+          node scripts/test-portable-pickup-mobile.mjs
           node scripts/test-engine-settings-browser.mjs
       - name: Keep synthetic palette guide screenshots
         if: always()

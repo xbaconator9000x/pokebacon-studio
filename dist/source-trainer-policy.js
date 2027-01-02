@@ -28,7 +28,7 @@ export function trainerAiNames(ai=[]){return ['Check Bad Move',...validateTraine
 export function trainerAiMask(ai=[]){return validateTrainerAi(ai).reduce((v,k)=>v|(1n<<BigInt(AI_OPTIONS[k].bit)),1n);}
 export const defaultPolicy=()=>({loss:'whiteout',lossText:'',basePrize:null,reward:null});
 export const hasTrainerPolicy=p=>!!p&&(p.loss!=='whiteout'||p.basePrize!==null||p.reward!==null);
-export function validateTrainerPolicy(p){if(p===undefined)return;if(!p||Object.keys(p).some(k=>!['loss','lossText','basePrize','reward'].includes(k))||!['whiteout','retry','complete'].includes(p.loss)||typeof p.lossText!=='string'||p.lossText.length>200||(p.loss!=='whiteout'&&!p.lossText.trim())||(p.basePrize!==null&&(!Number.isInteger(p.basePrize)||p.basePrize<0||p.basePrize>99999))||(p.reward!==null&&(typeof p.reward!=='string'||!/^ITEM_[A-Z0-9_]+$/.test(p.reward))))fail('Invalid loss, prize or item reward.');}
+export function validateTrainerPolicy(p){if(p===undefined)return;if(!p||Object.keys(p).some(k=>!['loss','lossText','basePrize','reward','rewardBefore','rewardAfter'].includes(k))||!['whiteout','retry','complete'].includes(p.loss)||typeof p.lossText!=='string'||p.lossText.length>200||(p.loss!=='whiteout'&&!p.lossText.trim())||(p.basePrize!==null&&(!Number.isInteger(p.basePrize)||p.basePrize<0||p.basePrize>99999))||(p.reward!==null&&(typeof p.reward!=='string'||!/^ITEM_[A-Z0-9_]+$/.test(p.reward))))fail('Invalid loss, prize or item reward.');for(const k of ['rewardBefore','rewardAfter'])if(Object.hasOwn(p,k)&&(p.reward===null||typeof p[k]!=='string'||p[k].length>200))fail('Optional reward dialogue requires an item and no more than 200 characters.');}
 const CAMP='include/constants/pikayellow_campaign.h',SETUP='src/battle_setup.c',BATTLE='src/battle_script_commands.c',HEADER='include/pb_authored_trainer_policy.h';
 const PROFILE={
  'src/battle_setup.c':['84534203767ef381ba3ff60d95898cdf66b2970d1faa1d012ab84fe943258c62','37a77b0c9acf74202e1dd15be5fcb7b9813d24f7fc42e59f65b058231879c594'],
@@ -109,10 +109,10 @@ export function trainerPolicyScript(id,e,tx){
  }
  lines.push(l+'_Talk::');
  if(p.reward!==null){
-  lines.push('\tgoto_if_unset '+flagName(id,false)+', '+l+'_RegularPost','\tgoto_if_set '+flagName(id,true)+', '+l+'_RegularPost','\tcheckitemspace '+p.reward+', 1','\tgoto_if_eq VAR_RESULT, FALSE, '+l+'_RewardFull','\tgiveitem '+p.reward+', 1','\tgoto_if_ne VAR_0x8007, TRUE, '+l+'_RewardFull','\tsetflag '+flagName(id,true),'\tgoto '+l+'_RegularPost','',l+'_RewardFull::','\tmsgbox '+l+'_RewardFullText, MSGBOX_AUTOCLOSE','\treleaseall','\tend','',l+'_RegularPost::');
+  lines.push('\tgoto_if_unset '+flagName(id,false)+', '+l+'_RegularPost','\tgoto_if_set '+flagName(id,true)+', '+l+'_RegularPost',...(tx.rewardBefore?['\tmsgbox '+l+'_RewardBefore, MSGBOX_AUTOCLOSE']:[]),'\tcheckitemspace '+p.reward+', 1','\tgoto_if_eq VAR_RESULT, FALSE, '+l+'_RewardFull','\tgiveitem '+p.reward+', 1','\tgoto_if_ne VAR_0x8007, TRUE, '+l+'_RewardFull','\tsetflag '+flagName(id,true),...(tx.rewardAfter?['\tmsgbox '+l+'_RewardAfter, MSGBOX_AUTOCLOSE']:[]),'\tgoto '+l+'_RegularPost','',l+'_RewardFull::','\tmsgbox '+l+'_RewardFullText, MSGBOX_AUTOCLOSE','\treleaseall','\tend','',l+'_RegularPost::');
  }
  lines.push('\tmsgbox '+l+'_Post, MSGBOX_AUTOCLOSE','\treleaseall','\tend','');
- for(const [k,n]of [['intro','Intro'],['defeat','Defeat'],['post','Post'],...(p.loss!=='whiteout'?[['lossText','Lost']]:[]),...(p.reward!==null?[['rewardFull','RewardFullText']]:[])])lines.push(l+'_'+n+'::','\t.string "'+tx[k]+'$"','');
+ for(const [k,n]of [['intro','Intro'],['defeat','Defeat'],['post','Post'],...(p.loss!=='whiteout'?[['lossText','Lost']]:[]),...(p.reward!==null?[['rewardFull','RewardFullText'],...(tx.rewardBefore?[['rewardBefore','RewardBefore']]:[]),...(tx.rewardAfter?[['rewardAfter','RewardAfter']]:[])]:[])])lines.push(l+'_'+n+'::','\t.string "'+tx[k]+'$"','');
  return lines.join('\n');
 }
 // Held-item catalogue is intentionally distinct from the trainer's usable bag
