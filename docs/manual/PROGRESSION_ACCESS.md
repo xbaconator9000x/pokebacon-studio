@@ -6,7 +6,7 @@
 
 A condition is the thing that must have happened before someone can enter. For example, the existing Rocket Warehouse victory flag is not the same as a badge, a visit to the island, or the Sapphire being recovered. Pick the actual event flag. Do not invent a number, reuse a random flag, or mark the flag yourself.
 
-1. With source attached, go to **Engine & source → Tools → Progression access**. Without a source, choose **Walls & world rules → Progression access** to design portable rules.
+1. Open your map, then **Maps → Map availability**. The current map is preselected when you create a group. With a matching native source attached, a source-imported map links to the known native map; otherwise you can design the same portable rule. You can also open **Walls & world rules → Progression access**.
 2. Read the existing source access summary first. In the reviewed Yellow campaign the original early/later map split is already present. Pick **Use existing condition and group** to copy that actual condition and later group into the editable project. This alone does not install an additional gate.
 3. Otherwise choose **New condition**. Give it a meaningful name, choose **Existing game flag**, search by name/symbol, select the flag, and leave the required state set to **Set / complete**. Another group can reuse this same condition without inventing a second flag.
 

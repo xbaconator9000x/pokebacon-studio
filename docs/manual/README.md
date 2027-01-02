@@ -16,6 +16,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
+  - [Locking areas until an event happens](#progression-access)
   - [Connecting maps, doors and gates](#connections)
   - [Generators: towns, interiors and whole regions](#generators)
   - [Big ROMs: your map working set](#working-set)
@@ -437,6 +438,30 @@ Four ways to get a map to work on.
 5. Map notes: a scratch pad for each map.
 
 > Move protected exits and native events before cropping if they would fall outside.
+
+## Locking areas until an event happens
+<a id="progression-access"></a>
+
+A named condition is something that must happen before someone can enter an area. A map group is the set of maps you want to share that same rule. These two are separate so you can reuse a condition across different places without creating duplicate flags.
+
+1. Open the map you want to work on, then Maps, then Map availability. The current map is already selected when you create a map group. If a matching native source is attached, its audited map is chosen automatically; without source this remains a portable project design.
+2. Read the source summary. Pick Use existing condition and group if your source already has the condition you want. In the reviewed Yellow source this copies the real Rocket Warehouse victory condition and the later era map group; it does not add a new gate.
+3. Alternatively choose New condition. Give it a readable name, select Existing game flag, search for the actual flag that the event sets, and select Set / complete. You can reuse this condition.
+4. Choose New map group, name it, search maps and tick the ones you need. The complete existing later era can be selected together; individually reviewed optional interiors can also be gated.
+5. Choose New access gate, name it, choose Enter a map, select the group and tick the required conditions. Save. All selected conditions across enabled gates must be met.
+6. Find a map in Preview and set each condition to Clear, then Set. Check both outcomes and the existing source access and routes. Permission does not create a route into the area.
+7. Choose Review native gates. If the source adapter rejects a rule, leave it disabled as a portable design until it has native support. Rebuild the reviewed source and test the actual event, entry route and return route, then save and cold-load.
+
+### What the first native adapter supports
+
+The reviewed Yellow source supports permanent existing flags in their Set state and all ordinary map entrance checks for the full registered later era or individually reviewed optional dialogue-only interiors. The original early/later classification, Warehouse flag, badge/HM routing and recovery rules remain intact.
+
+Door-only, walking connection-only, clear-state, custom quest conditions and different map layouts can be designed separately; this access adapter does not export those native behaviours. Existing save migration and exhaustive dynamic script travel are not certified.
+
+
+> Never assume an allowed map has a real travel link. Add and test the route separately.
+>
+> An enabled unreviewed rule stops source or binary export rather than silently disappearing.
 
 ## Connecting maps, doors and gates
 <a id="connections"></a>

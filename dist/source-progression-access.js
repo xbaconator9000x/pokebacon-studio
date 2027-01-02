@@ -2,7 +2,7 @@
 // Warehouse progression, badge/HM routing and all existing recovery cases remain.
 import{sourceText,sourceBytes}from'./source-archive.js';
 import{crc32}from'./zip.js';
-import{validateProgressionAccess,progressionDesignKey,progressionIssues}from'./progression-access.js';
+import{validateProgressionAccess,progressionDesignKey}from'./progression-access.js';
 export const YELLOW_ACCESS_PROFILE='yellow-map-entry-v1';
 export const YELLOW_ACCESS_FILES=Object.freeze({
  'Makefile':[23439,0xae50540c],
@@ -148,6 +148,7 @@ function sourceGraph(files,p){
   const owner=maps.find(x=>x.dir===m[1]);if(!owner)continue;
   for(const x of sourceText(b).matchAll(/^\s*(warp\w*|set(?:dynamic)?warp\w*)\s+(MAP_[A-Z0-9_]+)\b/gm))scriptEdges.push({from:owner.id,to:x[2],kind:'script',path,command:x[1]});
  }
+ for(const m of maps.filter(x=>x.eligible))if(scriptEdges.some(e=>e.to===m.id||e.from===m.id)){m.eligible=false;delete m.optionalParent;delete m.optionalScriptCrc;m.reason='Explicit scripted travel references this map; manual dependency review required.';}
  const edges=graph.map(e=>({...e,fromClass:classOf(e.from),toClass:classOf(e.to)})),cross=edges.filter(e=>e.fromClass!==e.toClass),liveCross=cross.filter(e=>e.fromClass!=='excluded'&&e.toClass!=='excluded'&&e.toClass!=='dynamic');
  const graphCrc=crc({maps:maps.map(({id,dir,group,classification,eligible,optionalScriptCrc,optionalParent})=>({id,dir,group,classification,eligible,optionalScriptCrc,optionalParent})),edges,scriptEdges});
  return{maps,byId,edges,scriptEdges,cross,liveCross,graphCrc};

@@ -1,6 +1,6 @@
 // Portable progression access design. Native adapters are a separate capability.
-const ident=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v),symbol=v=>typeof v==='string'&&/^[A-Z][A-Z0-9_]{1,120}$/.test(v),name=v=>typeof v==='string'&&v.trim().length>0&&v.length<=100;
-const check=(v,m)=>{if(!v)throw Error('Progression access: '+m);},same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const ident=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(v),name=v=>typeof v==='string'&&v.trim().length>0&&v.length<=100;
+const check=(v,m)=>{if(!v)throw Error('Progression access: '+m);};
 export const PROGRESSION_CONDITION_KINDS=Object.freeze({nativeFlag:'Existing game flag',questFlag:'Named project flag',sceneCompletion:'Scene completed'});
 export const PROGRESSION_GATE_KINDS=Object.freeze({mapEntry:'Enter a map (all reviewed entrances)',warp:'Warp / door access',connection:'Walking map connection'});
 export const emptyProgressionAccess=()=>({version:1,conditions:[],groups:[],gates:[]});
