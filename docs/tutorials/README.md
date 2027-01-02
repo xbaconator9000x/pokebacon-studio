@@ -31,7 +31,7 @@ The same tutorials are in the app (Help, then Tutorials) and on the [published p
 - [Import a native opening storyboard](#native-opening) (10 min)
 - [Change the native title screen](#native-title) (10 min)
 - [Set the title confirmation cry and transition](#native-title-confirm) (5 min)
-- [Extend grass with the visual source map painter](#yellow-grass) (5 min)
+- [Extend grass in the ordinary Map Maker](#yellow-grass) (5 min)
 - [Build and test Oak’s scripted catching cutscene](#yellow-catch) (15 min)
 - [Use a source project (Heart & Soul, pokefirered, pokeemerald)](#source) (15 min)
 - [Why the first build is quick, and what to do if it is not](#starter) (3 min)
@@ -497,20 +497,21 @@ Use a native cry when the player presses A or START, and check the transition fr
 
 - A missing control is not proof that the project has no cry or title. The exact source guard may have refused an existing custom block.
 
-## Extend grass with the visual source map painter
+## Extend grass in the ordinary Map Maker
 <a id="yellow-grass"></a>
 
-I want to move the end of the path down a tile and extend tall grass into the space it used to occupy.
+Move the northern path edge down by one row, then extend the existing tall grass.
 
-**Why it works this way.** Use the eyedropper and graphical palette instead of entering metatile numbers, and keep the existing collision and elevation.
+**Why it works this way.** Pick and paint native tiles on the ordinary Map editor; the original source map binding handles the export.
 
-1. Open Engine & source → Tools → Source maps, select PalletTown_Frlg and tap Show source graphics. Sample each path edge tile in turn using Eyedropper, then paint it one row below. Queue the map changes.
-2. Select Route1_Frlg, show source graphics and sample tall grass with the eyedropper.
-3. Return to PalletTown_Frlg, show source graphics and choose Paint. Paint both top cells. The path transition is now one row below. Leave Copy sampled collision and elevation too off.
-4. Choose Rules → Walking rules → Encounter grass and tap both new grass cells. Check the native behaviour; the existing Route 1 grass already has this rule.
-5. Queue the map, open Review & build, verify the expected map.bin and export the source ZIP. The illustrated lesson is at https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
+1. With your original Yellow source already attached, open Map editor → Maps → Edit maps in attached source. Search for Pallet Town and tap its map. You can now use the normal Map editor.
+2. Zoom in on the north path above the houses. Find the two path caps immediately below the existing tall grass. Tap Paint, then Pick in the Paint tool menu. Tap the left path cap to sample it. Studio switches back to Paint; tap the tile directly below it. Repeat Paint → Pick for the right cap and paint it directly below itself. Moving the two caps first keeps the path edge intact.
+3. Use Paint → Pick on the existing tall grass just above the caps. Paint the two original cap cells with that grass. The cap row should now sit immediately below the new grass row. Undo and Redo work normally if you make a mistake.
+4. Tap More → Walking rules, choose Encounter grass, scroll to Paint rules and tap it. Tap both newly painted grass cells. Check the walking-rule overlay. Both new cells should be marked as encounter grass. The selected native tiles already carry the verified grass behaviour, so the artwork stays the same.
+5. Tap Maps → Save native map changes. Open Review & build source, inspect the review, then Export source project ZIP. Keep the original source and editable project backup. Illustrated lesson: https://xbaconator9000x.github.io/pokebacon-studio/manual.html#yellow-grass
 
-- This only changes the map tiles; moving the event trigger is a separate edit.
+- Actual Yellow source editor acceptance: exactly four changed map block words; all unrelated source files unchanged. No rebuilt-ROM or gameplay test.
+- The land encounter table and Oak’s coordinate triggers are separate.
 
 ## Build and test Oak’s scripted catching cutscene
 <a id="yellow-catch"></a>

@@ -25,6 +25,7 @@ export const INTRO_STYLES = Object.freeze({
   friend: 'Friend Ball',
   dream: 'Dream Ball',
   groudon: 'Groudon',
+  snorlax: 'Snorlax · Yawn',
   random: 'Random each launch',
 });
 const FIXED_STYLES=Object.freeze(Object.keys(INTRO_STYLES).filter(id=>id!=='off'&&id!=='random'));
@@ -73,6 +74,25 @@ export function makeReleaseSamples(rate) {
   return samples;
 }
 
+// Original non-musical yawn: a sleepy intake of air, a rising/falling
+// breathy low rasp, then a soft exhale. No Pokémon recording is reused.
+export const SNORLAX_YAWN_FRAMES=46080;
+export function makeYawnSamples(rate){
+ const out=new Float32Array(Math.ceil(rate*.96));let seed=0x21ab84ef,low=0,phase=0;
+ for(let i=0;i<out.length;i++){
+  const t=i/rate,p=t/.96;seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;
+  const white=(seed>>>0)/2147483648-1;low+=(white-low)*.085;
+  const breath=(white*.11+low*.47)*Math.sin(Math.PI*Math.min(1,p))**1.4;
+  const vowel=Math.max(0,Math.min(1,(t-.095)/.11,(.86-t)/.19));
+  const f=82+35*Math.sin(Math.PI*Math.min(1,Math.max(0,(t-.095)/.73)))+4*Math.sin(2*Math.PI*4.8*t);
+  phase+=2*Math.PI*f/rate;
+  const rough=(Math.sin(phase)*.20+Math.sin(phase*2)*.10+Math.sin(phase*3)*.07+Math.sin(phase*5)*.04)*(1+low*.95);
+  const pop=(white-low)*.12*Math.exp(-Math.max(0,t-.04)*80)*(t<.04?Math.min(1,t/.015):1);
+  const tail=Math.min(1,(out.length-i)/(rate*.065));out[i]=(breath+rough*vowel+pop)*tail;
+ }
+ return out;
+}
+
 // Resume inside the trusted gesture. Schedule samples only once the context
 // is running, rather than starting a tiny oscillator on a suspended clock.
 // A failing/slow device audio path never holds the workshop for more than 220ms. This also gives a cold web audio context time to initialise; Android still uses its immediate native bridge.
@@ -98,7 +118,7 @@ function openWithSound(begin, isActive, style) {
     if (!isActive()) { audio?.close().catch(()=>{}); return; }
     if (sound) {
       try {
-        const samples = style==='groudon'?groudonSamples:makeReleaseSamples(audio.sampleRate);
+        const samples = style==='groudon'?groudonSamples:style==='snorlax'?makeYawnSamples(audio.sampleRate):makeReleaseSamples(audio.sampleRate);
         if(!samples)throw Error('Opening sound unavailable');
         const buffer = audio.createBuffer(1, samples.length, style==='groudon'?48000:audio.sampleRate);
         buffer.getChannelData(0).set(samples);
@@ -136,6 +156,7 @@ function showIntro(style, preview = false) {
   dialog.innerHTML = introMarkup;
   dialog.querySelector('.studio-intro-skip').textContent=preview?'Close preview':'Skip intro';
   const open = dialog.querySelector('.studio-intro-open');
+  if(style==='snorlax'){open.setAttribute('aria-label','Wake Snorlax and open PokéBacon Studio');dialog.querySelector('.intro-prompt strong').textContent='TAP TO YAWN';dialog.querySelector('.intro-prompt span').textContent='Snorlax is ready to open the workshop.';if(!muted)try{window.NativeBridge?.prepareStartupSnorlaxSound?.();}catch{}}
   let pending = false, timer;
   const active = () => dialog.isConnected && dialog.open;
   const begin = () => {
@@ -143,7 +164,7 @@ function showIntro(style, preview = false) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dialog.close(); return; }
     dialog.classList.add('intro-opening');
     // Fallback only: animation end removes the modal once both halves clear.
-    timer = setTimeout(() => { if(active()) dialog.close(); }, 780);
+    timer = setTimeout(() => { if(active()) dialog.close(); }, style==='snorlax'?1080:780);
   };
   open.onclick = event => {
     if (pending) return;
@@ -152,12 +173,12 @@ function showIntro(style, preview = false) {
     // The Android wrapper uses its media stream directly: WebView resume
     // latency can exceed the gesture timing window on a real phone.
     if(event.isTrusted){
-      try {const played=style==='groudon'?window.NativeBridge?.playStartupGroudonSound?.():window.NativeBridge?.playStartupIntroSound?.();if(played){begin();return;}} catch {}
+      try {const played=style==='groudon'?window.NativeBridge?.playStartupGroudonSound?.():style==='snorlax'?window.NativeBridge?.playStartupSnorlaxSound?.():window.NativeBridge?.playStartupIntroSound?.();if(played){begin();return;}} catch {}
     }
     openWithSound(begin,active,style);
   };
   dialog.querySelector('.studio-intro-bottom').addEventListener('animationend', event => {
-    if (['intro-shell-down','groudon-lower'].includes(event.animationName) && active()) dialog.close();
+    if (['intro-shell-down','groudon-lower','snorlax-lower'].includes(event.animationName) && active()) dialog.close();
   });
   dialog.querySelector('.studio-intro-skip').onclick = () => dialog.close();
   dialog.addEventListener('close', () => { clearTimeout(timer); dialog.remove(); }, {once:true});

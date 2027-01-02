@@ -49,11 +49,16 @@ public class MainActivity extends Activity {
     private static final int PICK_FILE = 110, SAVE_FILE = 111;
     private WebView web;
     private StartupSound startupSound,groudonSound;
+    private volatile StartupSound snorlaxSound;
+    private final Object snorlaxAudioLock=new Object();
+    private final java.util.concurrent.atomic.AtomicBoolean snorlaxPreparationQueued=new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile boolean startupDestroyed=false;
     private FrameLayout rootView;
     private final UpdateChecker updateChecker=new UpdateChecker(this);
     private ValueCallback<Uri[]> fileCallback;
     private byte[] pendingBytes;
     private String pendingName;
+    private String pendingRequestId;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private boolean healthRunning=false,healthWaiting=false,recoveryShowing=false;
@@ -196,10 +201,11 @@ public class MainActivity extends Activity {
         if(name.isEmpty()||name.startsWith("."))name="map_export"+name;
         return name;
     }
-    private void notifyResult(boolean ok,String message) {
+    private void notifyResult(boolean ok,String message) { notifyResult(ok,message,null); }
+    private void notifyResult(boolean ok,String message,String requestId) {
         runOnUiThread(()->{
             try{
-                JSONObject info=new JSONObject();info.put("ok",ok);info.put("message",message);
+                JSONObject info=new JSONObject();info.put("ok",ok);info.put("message",message);if(requestId!=null)info.put("requestId",requestId);
                 web.evaluateJavascript("window.dispatchEvent(new CustomEvent('native-file-result',{detail:"+info.toString()+"}))",null);
             }catch(Exception ignored){}
             Toast.makeText(this,message,Toast.LENGTH_LONG).show();
@@ -225,9 +231,30 @@ public class MainActivity extends Activity {
         super.onConfigurationChanged(config);
         if(web!=null)web.evaluateJavascript("window.PBAppAppearance && window.PBAppAppearance.refresh()",null);
     }
+    // Do not allocate a third native audio track on every cold launch. Only the
+    // selected Snorlax skin prewarms its fixed buffer, off the Android UI thread.
+    private StartupSound ensureSnorlaxSound(){
+        synchronized(snorlaxAudioLock){
+            if(startupDestroyed)return null;
+            if(snorlaxSound==null){
+                StartupSound next=new StartupSound(this,"assets/startup-snorlax-yawn.pcm",46080,"PBStartupSnorlax");
+                if(startupDestroyed){next.release();return null;}
+                snorlaxSound=next;
+                if(startupDestroyed){snorlaxSound=null;next.release();return null;}
+            }
+            return snorlaxSound;
+        }
+    }
+    private void prepareSnorlaxSound(){
+        if(startupDestroyed||snorlaxSound!=null||!snorlaxPreparationQueued.compareAndSet(false,true))return;
+        try{io.execute(()->{try{ensureSnorlaxSound();}finally{snorlaxPreparationQueued.set(false);}});}
+        catch(java.util.concurrent.RejectedExecutionException ignored){snorlaxPreparationQueued.set(false);}
+    }
     public class Bridge {
         @JavascriptInterface public boolean playStartupIntroSound(){return startupSound!=null&&startupSound.play();}
         @JavascriptInterface public boolean playStartupGroudonSound(){return groudonSound!=null&&groudonSound.play();}
+        @JavascriptInterface public void prepareStartupSnorlaxSound(){prepareSnorlaxSound();}
+        @JavascriptInterface public boolean playStartupSnorlaxSound(){StartupSound sound=ensureSnorlaxSound();return sound!=null&&sound.play();}
         @JavascriptInterface public String getSystemTheme(){return systemAppearance();}
         @JavascriptInterface public void setAppTheme(String theme){
             if("light".equals(theme)||"dark".equals(theme))runOnUiThread(()->applyAppearance(theme));
@@ -243,11 +270,12 @@ public class MainActivity extends Activity {
                 }catch(Exception ignored){}
             });
         }
-        @JavascriptInterface public void saveFile(String name,String encoded,String type){export(name,encoded,type,false);}
-        @JavascriptInterface public void shareFile(String name,String encoded,String type){export(name,encoded,type,true);}
+        @JavascriptInterface public void saveFile(String name,String encoded,String type){export(name,encoded,type,false,null);}
+        @JavascriptInterface public void saveFileTracked(String name,String encoded,String type,String requestId){if(requestId==null||!requestId.matches("[A-Za-z0-9_-]{1,128}")){notifyResult(false,"Invalid backup request.",requestId);return;}export(name,encoded,type,false,requestId);}
+        @JavascriptInterface public void shareFile(String name,String encoded,String type){export(name,encoded,type,true,null);}
     }
-    private void export(String requestedName,String encoded,String type,boolean share){
-        if(encoded.length()>140*1024*1024){notifyResult(false,"This export is too large. Export individual maps instead.");return;}
+    private void export(String requestedName,String encoded,String type,boolean share,String requestId){
+        if(encoded.length()>140*1024*1024){notifyResult(false,"This export is too large. Export individual maps instead.",requestId);return;}
         final String name=safeName(requestedName);
         final String mimeType=type!=null&&type.matches("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+")?type:"application/octet-stream";
         io.execute(()->{
@@ -259,7 +287,7 @@ public class MainActivity extends Activity {
                     Uri uri=Uri.parse("content://"+getPackageName()+".files/"+Uri.encode(name));
                     runOnUiThread(()->{
                         Intent intent=new Intent(Intent.ACTION_SEND);intent.setType(mimeType);intent.putExtra(Intent.EXTRA_STREAM,uri);intent.setClipData(ClipData.newRawUri(name,uri));intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                        try{startActivity(Intent.createChooser(intent,"Share "+name));}catch(Exception error){notifyResult(false,"No app can share this file. Use Save file instead.");}
+                        try{startActivity(Intent.createChooser(intent,"Share "+name));}catch(Exception error){notifyResult(false,"No app can share this file. Use Save file instead.",requestId);}
                     });
                 }else if(Build.VERSION.SDK_INT>=29){
                     ContentValues values=new ContentValues();values.put(MediaStore.MediaColumns.DISPLAY_NAME,name);values.put(MediaStore.MediaColumns.MIME_TYPE,mimeType);values.put(MediaStore.MediaColumns.RELATIVE_PATH,Environment.DIRECTORY_DOWNLOADS+"/PokéBacon Studio");values.put(MediaStore.MediaColumns.IS_PENDING,1);
@@ -269,16 +297,16 @@ public class MainActivity extends Activity {
                         try(OutputStream stream=getContentResolver().openOutputStream(uri)){if(stream==null)throw new IOException("Could not open download");stream.write(data);}
                         values.clear();values.put(MediaStore.MediaColumns.IS_PENDING,0);getContentResolver().update(uri,values,null,null);
                     }catch(Exception error){getContentResolver().delete(uri,null,null);throw error;}
-                    notifyResult(true,"Saved to Downloads / PokéBacon Studio / "+name);
+                    notifyResult(true,"Saved to Downloads / PokéBacon Studio / "+name,requestId);
                 }else{
                     runOnUiThread(()->{
-                        if(pendingBytes!=null){notifyResult(false,"Finish the current save first.");return;}
-                        pendingBytes=data;pendingName=name;
+                        if(pendingBytes!=null){notifyResult(false,"Finish the current save first.",requestId);return;}
+                        pendingBytes=data;pendingName=name;pendingRequestId=requestId;
                         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT);intent.addCategory(Intent.CATEGORY_OPENABLE);intent.setType(mimeType);intent.putExtra(Intent.EXTRA_TITLE,name);
-                        try{startActivityForResult(intent,SAVE_FILE);}catch(Exception error){pendingBytes=null;notifyResult(false,"Could not open the save picker.");}
+                        try{startActivityForResult(intent,SAVE_FILE);}catch(Exception error){pendingBytes=null;pendingName=null;pendingRequestId=null;notifyResult(false,"Could not open the save picker.",requestId);}
                     });
                 }
-            }catch(Exception error){notifyResult(false,"Could not export the file. Check available storage and try again.");}
+            }catch(Exception error){notifyResult(false,"Could not export the file. Check available storage and try again.",requestId);}
         });
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -288,7 +316,7 @@ public class MainActivity extends Activity {
             if(result==RESULT_OK&&data!=null){ClipData clip=data.getClipData();if(clip!=null){uris=new Uri[clip.getItemCount()];for(int i=0;i<uris.length;i++)uris[i]=clip.getItemAt(i).getUri();}else if(data.getData()!=null)uris=new Uri[]{data.getData()};}
             fileCallback.onReceiveValue(uris);fileCallback=null;
         }
-        if(request==SAVE_FILE){final byte[] bytes=pendingBytes;final String name=pendingName;pendingBytes=null;pendingName=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){final Uri uri=data.getData();io.execute(()->{try(OutputStream stream=getContentResolver().openOutputStream(uri)){if(stream==null)throw new IOException();stream.write(bytes);notifyResult(true,"Saved "+name);}catch(Exception error){notifyResult(false,"Could not save the file.");}});}}
+        if(request==SAVE_FILE){final byte[] bytes=pendingBytes;final String name=pendingName;final String requestId=pendingRequestId;pendingBytes=null;pendingName=null;pendingRequestId=null;if(result==RESULT_OK&&data!=null&&data.getData()!=null&&bytes!=null){final Uri uri=data.getData();io.execute(()->{try(OutputStream stream=getContentResolver().openOutputStream(uri)){if(stream==null)throw new IOException();stream.write(bytes);notifyResult(true,"Saved "+name,requestId);}catch(Exception error){notifyResult(false,"Could not save the file.",requestId);}});}else if(requestId!=null){notifyResult(false,"Save cancelled.",requestId);}}
     }
     private void copyDiagnostics(){
         try{JSONObject report=new JSONObject();report.put("appVersion","4.5.0");report.put("android",Build.VERSION.RELEASE);report.put("model",Build.MANUFACTURER+" "+Build.MODEL);
@@ -312,8 +340,8 @@ public class MainActivity extends Activity {
         final int ticket=++backRequest;final Runnable watchdog=()->{if(ticket==backRequest){backRequest++;editorRecovery(true);}};ui.postDelayed(watchdog,2500);
         web.evaluateJavascript("Boolean(window.mapStudioBack && window.mapStudioBack())",handled->{if(ticket!=backRequest)return;backRequest++;ui.removeCallbacks(watchdog);if(!"true".equals(handled))editorRecovery(false);});
     }
-    @Override protected void onPause(){if(startupSound!=null)startupSound.stop();if(groudonSound!=null)groudonSound.stop();healthRunning=false;ui.removeCallbacks(healthTick);if(web!=null){web.evaluateJavascript("window.mapStudioSuspend && window.mapStudioSuspend()",null);web.onPause();}super.onPause();}
+    @Override protected void onPause(){if(startupSound!=null)startupSound.stop();if(groudonSound!=null)groudonSound.stop();StartupSound snorlax=snorlaxSound;if(snorlax!=null)snorlax.stop();healthRunning=false;ui.removeCallbacks(healthTick);if(web!=null){web.evaluateJavascript("window.mapStudioSuspend && window.mapStudioSuspend()",null);web.onPause();}super.onPause();}
     @Override protected void onResume(){super.onResume();healthRunning=true;ui.removeCallbacks(healthTick);ui.post(healthTick);if(web!=null){web.onResume();web.evaluateJavascript("window.mapStudioResume && window.mapStudioResume()",null);}}
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(level>=TRIM_MEMORY_RUNNING_LOW&&web!=null)web.post(()->web.evaluateJavascript("window.mapStudioTrimMemory && window.mapStudioTrimMemory()",null));}
-    @Override protected void onDestroy(){if(startupSound!=null)startupSound.release();if(groudonSound!=null)groudonSound.release();updateChecker.cancel();healthRunning=false;ui.removeCallbacksAndMessages(null);if(fileCallback!=null)fileCallback.onReceiveValue(null);io.shutdown();web.removeJavascriptInterface("NativeBridge");web.destroy();super.onDestroy();}
+    @Override protected void onDestroy(){startupDestroyed=true;if(startupSound!=null)startupSound.release();if(groudonSound!=null)groudonSound.release();StartupSound snorlax=snorlaxSound;if(snorlax!=null)snorlax.release();snorlaxSound=null;updateChecker.cancel();healthRunning=false;ui.removeCallbacksAndMessages(null);if(fileCallback!=null)fileCallback.onReceiveValue(null);io.shutdown();web.removeJavascriptInterface("NativeBridge");web.destroy();super.onDestroy();}
 }

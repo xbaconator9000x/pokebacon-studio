@@ -13,11 +13,27 @@ import{validateEvent}from'./event-model.js';
 import{inBounds,uid}from'./model.js';
 import{automaticTileRule}from'./movement-defaults.js';
 export const RULES=Object.fromEntries(Object.entries(MOVEMENT_VISUALS).filter(([id])=>id!=='grass'));
-export function sourceWord(map,x,y){return sourceBlock(map,x,y)??0x3000;}
+export function sourceWord(map,x,y){const i=y*map.width+x,b=map.sourceCanvasBinding;return sourceBlock(map,x,y)??(b?(map.movement?.[i]?b.initial?.[i]:b.original?.[i]):undefined)??0x3000;}
 export function movementAt(map,x,y,{openGates=new Set(),fieldState=null,ignoreFieldObjects=false,objects=null,renderIntent=null}={}){
  if(!inBounds(map,x,y))return{mode:'block',collision:1,elevation:3};
  const i=y*map.width+x,manual=map.movement?.[i],rule=manual||automaticTileRule(map,x,y),word=sourceWord(map,x,y),mode=rule?.mode||'original',authoredManual=!!manual&&!manual.automatic&&manual.overrideObjects!==false;
- let collision=rule?.collision??(mode==='block'||mode==='berry'||mode.startsWith('ledge_')?1:['walk','behind','water'].includes(mode)?0:(word>>>10)&3),elevation=rule?.elevation??(mode==='berry'?3:mode==='water'?1:(word>>>12)&15),behind=mode==='behind',behavior=rule?.behavior??(mode.startsWith('ledge_')?LEDGES[mode.slice(6)]?.behavior:mode==='water'?0x10:mode==='berry'?0xa0:mode==='original'?null:0),objectRule=false,objectBlocked=false;const native=mode==='original'?nativeCellRule(map,x,y):null;behavior??=native?.behavior??null;const layerType=mode==='behind'?2:rule?.layerType??nativeLayerType(map,x,y);
+ let collision=rule?.collision??(mode==='block'||mode==='berry'||mode.startsWith('ledge_')?1:['walk','behind','water'].includes(mode)?0:(word>>>10)&3),elevation=rule?.elevation??(mode==='berry'?3:mode==='water'?1:(word>>>12)&15),behind=mode==='behind',behavior=rule?.behavior??(mode.startsWith('ledge_')?LEDGES[mode.slice(6)]?.behavior:mode==='water'?0x10:mode==='berry'?0xa0:mode==='original'?null:0),objectRule=false,objectBlocked=false;const native=mode==='original'?nativeCellRule(map,x,y):null;behavior??=native?.behavior??null;let layerType=mode==='behind'?2:rule?.layerType??nativeLayerType(map,x,y);
+ // Source canvas tiles are complete native metatiles; read behavior from the
+ // current atlas cell, rather than the imported tile that was painted over.
+ const binding=map.sourceCanvasBinding,sourceTile=map.layers.ground[i],tileId=binding&&sourceTile&&sourceTile.a===binding.atlasId&&sourceTile.size===16&&sourceTile.sx%16===0&&sourceTile.sy%16===0?sourceTile.sy/16*16+sourceTile.sx/16:null;
+ const sourceMeta=binding?.movementMetadata?.[tileId];
+ let encounterGrass, nativeRuleUnavailable=false;
+ if(binding){
+  const defaultRule=manual?.sourceInitial||!manual,requested=defaultRule?undefined:manual?.behavior;
+  const base=manual?binding.initial?.[i]:binding.original?.[i];
+  if(Number.isInteger(base)){if(defaultRule){collision=(base>>>10)&3;elevation=base>>>12;}else if(manual.elevation===undefined)elevation=base>>>12;}
+  behavior=requested===undefined?sourceMeta?.behavior??null:requested;
+  layerType=mode==='behind'?2:sourceMeta?.layer??null;
+  encounterGrass=sourceMeta?.grass===true;
+  if(requested===2){encounterGrass=sourceMeta?.grassVariant!==null&&sourceMeta?.grassVariant!==undefined;nativeRuleUnavailable=!encounterGrass;}
+  else if(requested!==undefined&&requested!==sourceMeta?.behavior){encounterGrass=false;nativeRuleUnavailable=true;}
+  if(!defaultRule&&(!['walk','block','behind'].includes(mode)||mode==='behind'&&sourceMeta?.foregroundVariant==null))nativeRuleUnavailable=true;
+ }
  for(const o of objects||map.objects){if(x<o.x||y<o.y||x>=o.x+o.w||y>=o.y+o.h||!o.collisionChoice||o.collisionChoice==='keep')continue;let solid=false,foreground=false;
   if(o.collisionChoice==='mask'){const value=o.collisionMask?.[Math.floor(y-o.y)]?.[Math.floor(x-o.x)];if(value===null||value===undefined)continue;solid=value===1;foreground=value===2||o.collisionMaskVersion!==2&&!!o.building&&!solid&&y<o.y+o.h-1;}
   if(o.collisionChoice==='solid')solid=true;
@@ -33,8 +49,8 @@ export function movementAt(map,x,y,{openGates=new Set(),fieldState=null,ignoreFi
  for(const n of map.markers)if(!authoredManual&&n.runtime?.enabled!==false&&n.runtime?.blocksMovement&&n.x===x&&n.y===y){collision=1;behavior=0;}
  if(!authoredManual&&map.wallCells?.[i]){collision=1;behavior=0;}
  for(const gate of map.gates||[]){const r=gateRule(gate,x,y,openGates.has(gate.id)||gate.startOpen);if(!r)continue;behind||=r.behind;if(r.collision!==null){collision=r.collision;behavior=0;}}
- if(manual?.overrideObjects){collision=manual.collision??(mode==='block'||mode==='berry'||mode.startsWith('ledge_')?1:0);behind=mode==='behind';behavior=manual.behavior??(mode==='berry'?0xa0:mode==='water'?0x10:mode.startsWith('ledge_')?LEDGES[mode.slice(6)]?.behavior:0);objectBlocked=false;}
- const visual=renderIntent?renderIntent(x,y):cellRenderIntent(map,x,y);if(visual)behind=visual.foreground;const fieldObject=ignoreFieldObjects?null:fieldAt(map,x,y,fieldState);if(fieldObject||!ignoreFieldObjects&&map.markers.some(n=>{const p=fieldState?.actorPositions?.get(n.id)||n;return n.npc&&n.runtime?.enabled!==false&&!p.hidden&&p.x===x&&p.y===y;}))collision=1;return{mode,collision,elevation,behavior,berrySoil:map.rom?.engine==='rse'&&behavior===0xa0,behind,objectBlocked,fieldObject,layerType:visual?.layerType??layerType,...(visual?{renderLocked:true,renderLayerType:visual.layerType}:{}),...(rule?.nativeAttribute!==undefined?{nativeAttribute:rule.nativeAttribute}:{}),...(rule?.exactArtwork||map.rom?.preserveExactArtwork?{exactArtwork:true}:{}),...(rule?.reuseNativeComposite||map.rom?.preserveExactArtwork?{reuseNativeComposite:true}:{}),nativeForeground:(map.rom?.metatileLayers||2)===2&&(visual?visual.foreground:layerType===0||layerType===2)};
+ if(manual?.overrideObjects){collision=manual.collision??(mode==='block'||mode==='berry'||mode.startsWith('ledge_')?1:0);behind=mode==='behind';if(!binding)behavior=manual.behavior??(mode==='berry'?0xa0:mode==='water'?0x10:mode.startsWith('ledge_')?LEDGES[mode.slice(6)]?.behavior:0);objectBlocked=false;}
+ const visual=renderIntent?renderIntent(x,y):cellRenderIntent(map,x,y);if(visual)behind=visual.foreground;const fieldObject=ignoreFieldObjects?null:fieldAt(map,x,y,fieldState);if(fieldObject||!ignoreFieldObjects&&map.markers.some(n=>{const p=fieldState?.actorPositions?.get(n.id)||n;return n.npc&&n.runtime?.enabled!==false&&!p.hidden&&p.x===x&&p.y===y;}))collision=1;return{mode,collision,elevation,behavior,...(binding?{encounterGrass,nativeRuleUnavailable}:{}),berrySoil:map.rom?.engine==='rse'&&behavior===0xa0,behind,objectBlocked,fieldObject,layerType:visual?.layerType??layerType,...(visual?{renderLocked:true,renderLayerType:visual.layerType}:{}),...(rule?.nativeAttribute!==undefined?{nativeAttribute:rule.nativeAttribute}:{}),...(rule?.exactArtwork||map.rom?.preserveExactArtwork?{exactArtwork:true}:{}),...(rule?.reuseNativeComposite||map.rom?.preserveExactArtwork?{reuseNativeComposite:true}:{}),nativeForeground:(map.rom?.metatileLayers||2)===2&&(visual?visual.foreground:layerType===0||layerType===2)};
 }
 export function setMovement(map,x,y,rule){if(!inBounds(map,x,y))return;assertAssemblyEdit(map,x,y);map.movement??=Array(map.width*map.height).fill(null);map.movement[y*map.width+x]=rule.mode==='original'?null:{...rule};}
 export function createMovementQuery(map,options={}){

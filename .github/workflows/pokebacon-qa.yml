@@ -66,6 +66,8 @@ jobs:
         run: |
           export MAP_STUDIO_CHROMIUM="$(command -v google-chrome || command -v chromium)"
           node scripts/test-release-mobile-browser.mjs
+          node scripts/test-project-backup-mobile.mjs
+          node scripts/test-bag-capacity-mobile.mjs
           node scripts/test-startup-update-browser.mjs
           node scripts/test-sprite-rotation-browser.mjs
           node scripts/test-custom-animation-browser.mjs
@@ -73,8 +75,10 @@ jobs:
           node scripts/test-relative-palette-browser.mjs
           node scripts/test-palette-optimiser-browser.mjs
           node scripts/test-app-appearance-browser.mjs
+          node scripts/test-source-map-states-mobile.mjs
           node scripts/test-startup-intro-browser.mjs
           MAP_STUDIO_THEME_SCREENSHOTS="$MAP_STUDIO_SCREENSHOTS" node scripts/test-launcher-themes-browser.mjs
+          MAP_STUDIO_THEME_SCREENSHOTS="$MAP_STUDIO_SCREENSHOTS" node scripts/test-snorlax-launcher-browser.mjs
           node scripts/test-viewport-more-browser.mjs
           node scripts/test-npc-workshop-browser.mjs
           node scripts/test-cry-workshop-browser.mjs
@@ -97,6 +101,8 @@ jobs:
           node scripts/test-source-line-mobile.mjs
           node scripts/test-source-bulk-warp-mobile.mjs
           node scripts/test-source-map-draft-mobile.mjs
+          node scripts/test-source-portal-mobile.mjs
+          node scripts/test-source-map-maker-native-mobile.mjs
           node scripts/test-source-native-item-events-mobile.mjs
           node scripts/test-portable-pickup-mobile.mjs
           node scripts/test-engine-settings-browser.mjs

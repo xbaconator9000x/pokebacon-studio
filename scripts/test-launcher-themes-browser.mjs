@@ -17,27 +17,27 @@ const server=http.createServer((req,res)=>{
 });
 let browser;try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
- browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:[...(process.env.MAP_STUDIO_SINGLE_PROCESS==='1'||process.env.MAP_STUDIO_CHROMIUM==='/tmp/chromium'?['--single-process']:[]),'--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const page=await browser.newPage({viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
- const failures=[];page.on('pageerror',e=>{failures.push(e.message);console.log('PAGE ERROR',e.message)});page.on('console',m=>{if(m.type()==='error')console.log('CONSOLE',m.text())});await page.addInitScript(()=>{window.__introNative=[];window.NativeBridge={getSystemTheme:()=> 'dark',playStartupIntroSound:()=>{__introNative.push('ball');return true;},playStartupGroudonSound:()=>{__introNative.push('groudon');return true;}};});
+ const failures=[];page.on('pageerror',e=>{failures.push(e.message);console.log('PAGE ERROR',e.message)});page.on('console',m=>{if(m.type()==='error')console.log('CONSOLE',m.text())});await page.addInitScript(()=>{window.__introNative=[];window.NativeBridge={getSystemTheme:()=> 'dark',playStartupIntroSound:()=>{__introNative.push('ball');return true;},playStartupGroudonSound:()=>{__introNative.push('groudon');return true;},playStartupSnorlaxSound:()=>{__introNative.push('snorlax');return true;}};});
  const launcher=page.locator('#studioStartupIntro'),theme=page.locator('#studioIntroStyle'),preview=page.locator('#studioIntroPreview'),match=page.locator('#studioIntroAccent');
  const ready=()=>page.waitForFunction(()=>window.mapStudioStartupReady&&document.querySelector('#loading')?.hidden,{},{timeout:60000});
  await page.goto(url);await ready();await launcher.getByRole('button',{name:'Skip intro'}).click();await page.locator('#workspaceAppearance').click();
  const screenshot=async filename=>{if(screens){fs.mkdirSync(screens,{recursive:true});await page.screenshot({path:path.join(screens,filename+'.png')});}};
- const fixed=['classic','great','ultra','master','premier','luxury','dusk-ball','quick','moon','beast','heavy','timer','repeat','net','dive','heal','love','friend','dream','groudon'];
+ const fixed=['classic','great','ultra','master','premier','luxury','dusk-ball','quick','moon','beast','heavy','timer','repeat','net','dive','heal','love','friend','dream','groudon','snorlax'];
  for(const id of fixed){
   await theme.selectOption(id);await preview.click();await launcher.waitFor();assert.equal(await launcher.getAttribute('data-style'),id);
   assert.equal(await launcher.locator('.studio-intro-stripes > g:not(.intro-theme-mark)').count(),0,'Unscoped artwork would leak into all skins');
-  assert.ok(await launcher.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));const latch=launcher.getByRole('button',{name:'Open PokéBacon Studio'});const b=await latch.boundingBox();assert.ok(b.width>=48&&b.height>=48);
+  assert.ok(await launcher.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));const latch=launcher.getByRole('button',{name:id==='snorlax'?'Wake Snorlax and open PokéBacon Studio':'Open PokéBacon Studio'});const b=await latch.boundingBox();assert.ok(b.width>=48&&b.height>=48);
   await launcher.evaluate(async e=>{for(const a of e.getAnimations({subtree:true}).filter(a=>/intro-latch-/.test(a.animationName))){a.pause();await a.ready;a.currentTime=1200;}});
   await screenshot('theme-'+id+'-closed');
   // Pause the true animation exactly as it begins so preview is deterministic.
-  await page.evaluate(()=>{const original=setTimeout;window.__themeTimeout=original;window.setTimeout=(f,ms,...a)=>original(f,ms===780?30000:ms,...a);});
-  await launcher.evaluate(e=>{window.__themeMotion=new Promise(resolve=>{const o=new MutationObserver(async()=>{if(!e.classList.contains('intro-opening'))return;o.disconnect();const a=e.getAnimations({subtree:true}).filter(x=>/^(intro-shell-|groudon-)/.test(x.animationName));for(const x of a){x.pause();await x.ready;}window.__themeFrames=a;resolve();});o.observe(e,{attributes:true,attributeFilter:['class']});});});
+  await page.evaluate(()=>{const original=setTimeout;window.__themeTimeout=original;window.setTimeout=(f,ms,...a)=>original(f,ms===780||ms===1080?30000:ms,...a);});
+  await launcher.evaluate(e=>{window.__themeMotion=new Promise(resolve=>{const o=new MutationObserver(async()=>{if(!e.classList.contains('intro-opening'))return;o.disconnect();const a=e.getAnimations({subtree:true}).filter(x=>/^(intro-shell-|groudon-|snorlax-(upper|lower|lip-upper|lip-lower))/.test(x.animationName));for(const x of a){x.pause();await x.ready;}window.__themeFrames=a;resolve();});o.observe(e,{attributes:true,attributeFilter:['class']});});});
   await latch.click();await page.evaluate(()=>window.__themeMotion);
-  assert.equal(await page.evaluate(()=>__themeFrames.length),2);
-  const expected=id==='groudon'?'groudon':'ball';assert.equal(await page.evaluate(()=>__introNative.at(-1)),expected);
-  await launcher.evaluate((e,t)=>{for(const a of __themeFrames)a.currentTime=t;},id==='groudon'?245:155);
+  assert.equal(await page.evaluate(()=>__themeFrames.length),id==='snorlax'?4:2);
+  const expected=id==='groudon'?'groudon':id==='snorlax'?'snorlax':'ball';assert.equal(await page.evaluate(()=>__introNative.at(-1)),expected);
+  await launcher.evaluate((e,t)=>{for(const a of __themeFrames)a.currentTime=t;},id==='groudon'?245:id==='snorlax'?300:155);
   await screenshot('theme-'+id+'-opening');
   await page.keyboard.press('Escape');await launcher.waitFor({state:'detached'});await page.evaluate(()=>{window.setTimeout=window.__themeTimeout;});
  }
@@ -72,5 +72,5 @@ let browser;try{
  await launcher.getByRole('button',{name:'Open PokéBacon Studio'}).click();await page.waitForFunction(()=>window.__webCry);
  assert.equal(await page.evaluate(()=>__webCry.frames),83817);assert.equal(await page.evaluate(()=>__webCry.rate),48000);assert.equal(await page.evaluate(()=>__webCry.state),'running');assert.ok(await page.evaluate(()=>__webCry.peak>.8));
  await launcher.waitFor({state:'detached'});
- assert.deepEqual(failures,[]);console.log('PASS actual mobile all twenty launcher skins, two shell frames, trusted theme-specific sound bridge, accent light/dark independence, random preview and prepaint/cold no-repeat handoff');
+ assert.deepEqual(failures,[]);console.log('PASS actual mobile all twenty-one launcher skins, shell opening frames, trusted theme-specific sound bridge, accent light/dark independence, random preview and prepaint/cold no-repeat handoff');
 }finally{await browser?.close();server.close();}

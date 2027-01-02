@@ -1,5 +1,7 @@
 // Public source-project API. Existing callers retain their imports while the
 // GBA implementation is owned by a platform runtime.
+import {applyNativeRoomTransfers} from './source-native-room-transfer.js';
+import {sourceCanvasSettings} from './source-canvas-map.js';
 import { resolveSourceRuntime } from './platform-runtime.js';
 export { sourceDigest, makeSourceSettings, validateSourceSettings, sourceChanges } from './gba-source-project.js';
 import { sourceDigest, makeSourceSettings } from './gba-source-project.js';
@@ -13,7 +15,7 @@ export function sourceInventory(files, engine = detectSourceEngine(files)) {
   return resolveSourceRuntime(engine).inspect(files);
 }
 export function prepareSourceExport(original, settings, project, options = {}) {
-  return resolveSourceRuntime(settings?.engine).export(original, settings, project, options);
+  const projected=applyNativeRoomTransfers(original,settings);const planned=sourceCanvasSettings(projected,settings,project);return resolveSourceRuntime(planned?.engine).export(original, planned, project, options);
 }
 // Source export is synchronous for existing workflows. Native art plans need
 // an explicit async review on the effective attached source, with that plan
@@ -25,7 +27,7 @@ export async function prepareSourceNativeMapPlans(original,settings,project,opti
  // Only materialise the bounded map stage, not a second whole source report
  // or editor-project serialization. Final synchronous export still rechecks
  // exact source/bank CRCs and refuses conflicting intervening edits.
- let effective=applyPorymapConfig(original,without);effective=applySourceMapEdits(effective,without).files;effective=applySourcePaletteEdits(effective,without).files;effective=applySourceBvdEdits(effective,without).files;effective=applySourceMapAdditions(effective,settings.engine,without);
+ const projected=applyNativeRoomTransfers(original,without),planned=sourceCanvasSettings(projected,without,project);let effective=applyPorymapConfig(projected,planned);effective=applySourceMapEdits(effective,planned).files;effective=applySourcePaletteEdits(effective,planned).files;effective=applySourceBvdEdits(effective,planned).files;effective=applySourceMapAdditions(effective,settings.engine,planned);
  await prepareNativeMapPlan(effective,plans[0]);
 }
 export async function importSourceEntries(entries, name) {

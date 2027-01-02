@@ -22,9 +22,12 @@ final class StartupSound {
 
     StartupSound(Context context) { this(context,false); }
     StartupSound(Context context,boolean groudon) {
-        this.tag=groudon?"PBStartupGroudon":TAG;
-        this.frames=groudon?83817:FRAMES;
-        try (InputStream stream=context.getAssets().open(groudon?"assets/startup-groudon.pcm":"assets/startup-release.pcm");
+        this(context,groudon?"assets/startup-groudon.pcm":"assets/startup-release.pcm",groudon?83817:FRAMES,groudon?"PBStartupGroudon":TAG);
+    }
+    StartupSound(Context context,String assetPath,int sampleFrames,String logTag) {
+        this.tag=logTag;
+        this.frames=sampleFrames;
+        try (InputStream stream=context.getAssets().open(assetPath);
              ByteArrayOutputStream out=new ByteArrayOutputStream(frames*2)) {
             byte[] chunk=new byte[4096]; int n;
             while((n=stream.read(chunk))!=-1) {

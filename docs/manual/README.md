@@ -16,6 +16,9 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
+  - [Edit one room without changing other rooms](#shared-map-layouts)
+  - [Change a room after an event](#map-states)
+  - [Locking areas until an event happens](#progression-access)
   - [Connecting maps, doors and gates](#connections)
   - [Generators: towns, interiors and whole regions](#generators)
   - [Big ROMs: your map working set](#working-set)
@@ -36,8 +39,9 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Story workspace and quests](#story-flow)
   - [Interface designer and Bag](#interface)
 - **Part 4. Pokémon, data and art**
+  - [Inspect and expand the bag](#bag-capacity)
   - [Game data](#game-data)
-  - [Change how much money you lose when you black out](#blackout-money)
+  - [Change blackout money and trainer rewards](#blackout-money)
   - [Wild Pokémon](#wild)
   - [Pokémon, moves and trainers](#pokemon-moves)
   - [Making a new Pokémon or form](#new-pokemon)
@@ -58,7 +62,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: refine both sides of Oak’s cutscene](#yellow-oak-facing)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
-  - [Make an existing door work as a side exit](#source-side-warp)
+  - [Connect a door or side exit in Map Maker](#source-side-warp)
   - [Plant a native berry garden](#source-native-berry-garden)
   - [Mark berry soil and add persistent planting plots](#berry-soil-and-persistent-plots)
   - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
@@ -142,7 +146,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, startup update draft
 ### Find the tools you need
 
 3. The hub lists everything. Under World: Map editor and Story. Under Pokémon & items: Pokémon & sprites and Game data. Under Rules & interface: Game maker, Interface designer and Bag. Then Engine & source and Playtest.
-4. The top row of the hub has Open GBA ROM, New project and Import project. Export is the green button at the top right of every screen.
+4. The top row of the hub has Open GBA ROM, New project and Restore backup. Export is the green button at the top right of every screen.
 5. The three-line menu at the top right opens Projects: saved projects, import, rename, Build a region, Import Cartographer region, World map, ROM dialogue, Menu text, Game rules, Animated tiles, Asset usage, Help and Credits.
 
 ![The workspace hub](../../dist/manual-img/workspace-hub.png)
@@ -163,31 +167,36 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 ## Projects, saving and backups
 <a id="projects"></a>
 
-Studio autosaves your project on the device. A backup is a file you keep yourself.
+Studio autosaves your project on the device. A backup is a file you keep yourself. The Projects menu also tells you what the project is working with: a portable project needs nothing else, a ROM is needed for a playable copy, and a source project is needed for engine switches and source builds.
 
 
-### Name and manage your project
+### See what your project is working with
 
-1. Open the three-line menu to see Projects. The top card shows your map count, connections and imported images.
-2. New blank project starts clean. Your old one stays under Open a saved project.
-3. Rename project changes the name only.
+1. Open the three-line menu to see Projects. The top card shows your project name, map count, connections and imported images, then a tag: Portable project, ROM loaded, Source attached, or a combination. Under it is the next step and a list of what needs a ROM or source. A portable project works without either, and exporting it gives an editable backup, not a playable game.
+2. If the tag says Source needs reattaching, the source archive is missing or failed verification on this device, for example after you restored a backup on a new phone. A different open ROM is not treated as the matching ROM for imported maps. Your maps and art are untouched. Attach the same source project again from Engine & source.
 
-![The Projects menu](../../dist/manual-img/projects-menu.png)
-*The Projects menu.*
+![A new portable project](../../dist/manual-img/projects-context-portable-4.91.0.png)
+*The Projects menu on a blank project. The orange or grey tag says what the project is working with.*
 
-_Capture: Studio v4.74.6 · refreshed manual capture_
+_Capture: Studio v4.91.0 · actual 412×915 browser controls, synthetic practice project_
+
+![ROM loaded, source needs attaching](../../dist/manual-img/projects-context-rom-source-4.91.0.png)
+*Here a ROM is open, but the source project is not on this device, so the tag says so and the next step is listed.*
+
+_Capture: Studio v4.91.0 · actual 412×915 browser controls, synthetic practice project_
 
 
-### Keep an editable backup
+### Back up and restore
 
-4. Export, then Editable project (.pokebacon.json) saves a backup you can reopen on any device.
-5. Import a project reads one of those files back in.
-6. Share pack exports a pack for showing someone the changes you want.
+3. Tap Back up project to save an editable backup (.pokebacon.json) you can reopen on any device. The card records a confirmed backup only. On a browser or an older save bridge that cannot confirm a download, check that the file was saved, then tap Confirm I saved the backup. Cancelled or unavailable share options do not count.
+4. New blank project starts clean. Your old one stays under Open a saved project. Rename project changes the name only.
+5. Restore or import a backup reads one of those files back in as a new, separate project. Your current project is not overwritten. If a project with the same name exists, the restored copy gets a unique (restored) name; additional copies receive a number.
+6. Open a ROM again if the restored project has ROM maps, and attach the source again if it used one, before you save a playable copy. Share pack exports a pack for showing someone the changes you want.
 
 
 > If you used the older separate Studio app, use Bring projects from the older app. It explains how to export from the old one and import here.
 >
-> After reopening a backup, open the matching source ROM again before exporting a ROM.
+> A backup holds your maps, art and settings. It does not hold your ROM or source files, so keep those safe yourself.
 
 # Part 2. Build the world
 
@@ -421,9 +430,25 @@ _Capture: Studio v4.74.5 · original manual capture_
 _Capture: Studio v4.74.5 · original manual capture_
 
 
+### Turn art and make a sideways doorway
+
+7. Turn a piece of art: Objects, Manage saved objects, Edit, duplicate & back up, then Editable copy on the item. Use Rotate left, Rotate right or Mirror, then Save new item. The original and anything already placed stay as they are.
+8. Check Walking rule preview before saving. Painted walking and layer cells turn with the art. If you change the default tile dimensions first, footprint and cell rules scale to those dimensions before rotating or mirroring. Painted cell rules require whole tile dimensions; malformed grids are refused. A rule that means the bottom of the art, such as a tree trunk, is cleared so you choose it again.
+9. Sideways doorway: turn a doorway with a see-through background, set Walking defaults to Walkable, save it, and stamp it over any matching wall. Its destination is not part of the item. Add that with Connections.
+
+![Turn or mirror an item](../../dist/manual-img/asset-workshop-turn-4.91.0.png)
+*A test doorway after Rotate right. It saves as a new item.*
+
+_Capture: Studio v4.91.0 · unreleased asset transform draft_
+
+
 > You can always edit single tiles after a brush.
 >
 > Objects tied to events or scripts stay fixed when reconstructing.
+>
+> ROM objects and native metatile templates cannot be turned. A turned library item is Studio artwork. It has not been tested as native game graphics in an emulator.
+>
+> Map Undo does not remove an item from My library. Use Remove on the item.
 
 ## New maps, ROM maps, crop and reference
 <a id="new-maps"></a>
@@ -437,6 +462,241 @@ Four ways to get a map to work on.
 5. Map notes: a scratch pad for each map.
 
 > Move protected exits and native events before cropping if they would fall outside.
+
+## Edit one room without changing other rooms
+<a id="shared-map-layouts"></a>
+
+Many small Pokémon houses share the same underlying tile layout. The actors, scripts and map IDs are different, but editing those shared tiles could change every house. Here I am opening the Bulbasaur caretaker’s house in Cerulean City from the actual Yellow Heart & Soul source as a practice example.
+
+
+### Open the shared room
+
+1. Open Map editor → Maps → Edit maps in attached source. Search for CeruleanCity_House3_Frlg and open the actual game map. You can see the original house and its caretaker and Pokémon even though the tile layout is shared.
+2. Tap an existing native event to inspect it. Reviewed events that have their own event list can be edited on this map without altering the other houses. The tiles themselves are protected.
+
+![Original shared Cerulean caretaker house](../../dist/manual-img/yellow-independent-house-01-4.91.0-draft.png)
+*The actual house opens in the normal editor. All existing actors are visible.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 Map Maker source capture_
+
+
+### Separate the layout explicitly
+
+3. Open Maps or Map settings and choose Make independent layout. If you start painting instead, Studio opens the same review. It lists every other room using the shared tiles. Choose Make independent layout only if you want to change this room; choose Keep shared layout to cancel.
+4. The new layout starts as an identical copy, still using the same map ID, tileset, actors, scripts and doors. Paint or use Walking rules as normal; your tile changes now belong just to this room. I picked the four corners of the existing rug and painted a smaller square rug beside it.
+
+![Paint the independent copy](../../dist/manual-img/yellow-independent-house-03-4.91.0-draft.png)
+*The same normal canvas now edits only this room; the new four-tile rug is visible.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 Map Maker source capture_
+
+
+### Save and verify only this map changes
+
+5. Open Maps → Save native map changes, then Review & build source. Export the source ZIP. The actual source export changed only the selected map’s layout reference and appended a new layout entry plus its two binary files. The new map contains exactly four edited tile words, the original shared map and border are byte-identical, and all seven other maps retain their original layout and map data.
+6. Rebuild and enter this room, then check the other houses. If an old save is already standing in the room, leave and re-enter so the game loads its new layout. Export and reattach before adding native doors, alternate map states or conflicting structural changes. Native gameplay still needs to be tested.
+
+
+> The verified adapter covers the reviewed Heart & Soul / Yellow or Emerald Expansion layout compiler. Unsupported geometry or compiler variants are not silently patched.
+>
+> Existing source layout IDs are not renumbered. A new independent layout is appended. Map-specific event lists are checked separately from layout sharing.
+
+## Change a room after an event
+<a id="map-states"></a>
+
+A map can look different before and after an event while keeping its original game map ID. Here's an example using the actual Celadon trade house from Yellow Heart & Soul. I'm adding a little rug after the Sapphire is recovered as a practice exercise, not changing the real Yellow project.
+
+
+### Open the actual map and shared condition
+
+1. Open Map editor, Maps, Maps from source and open the actual trade house. Attach the matching source ZIP if asked. Export and reattach any pending changes to this original map first.
+2. Open Map settings, Map states, and Manage shared progression conditions. Create a named condition by searching for Sapphire and selecting Recovered the Sapphire (Reviewed native progression writer). Choose Set / complete and save.
+
+![The original Celadon trade house in Map Maker](../../dist/manual-img/yellow-state-01-before-4.91.0-draft.png)
+*The actual room before my practice alteration.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Named Sapphire progression condition](../../dist/manual-img/yellow-state-02-condition-4.91.0-draft.png)
+*Select the reviewed game event by its name.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Choose the alternate state
+
+3. Return to Map settings, Map states. Name the new state After Sapphire, choose the named Sapphire condition and tap Create state and paint.
+
+![Choose a named After Sapphire state](../../dist/manual-img/yellow-state-03-choose-after-4.91.0-draft.png)
+*Use the condition that already exists in the project.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Paint and save the alternate
+
+4. Use the same ordinary Paint and Pick tools to pick the existing rug tiles and paint six cells alongside the table. Use Walking rules for supported collision, encounter grass and elevation changes. The original map remains untouched.
+5. Open Maps and choose Queue native map state. Save state preview only keeps the editable design without queuing it into the game.
+
+![Paint the alternate rug on the same ordinary Map Maker](../../dist/manual-img/yellow-state-05-paint-rug-4.91.0-draft.png)
+*The added rug occupies six existing native tiles.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Queue the alternate state from Maps](../../dist/manual-img/yellow-state-06-queued-4.91.0-draft.png)
+*Native alternate state queued for source build; no original-map change is queued.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Compare Before and After, then export
+
+6. Return to Map settings, Map states and select Before. Check the original rug is unchanged. Switch to After Sapphire; the edited six cells are still there.
+7. Open Review & build source and check the Map states report. Export the source ZIP; the tested exercise adds one alternate layout, preserves the original map.bin byte for byte and changes exactly six native block words in the new layout.
+8. Rebuild and test the actual room before and after the event, leaving and re-entering when the condition changes. Save and cold-load both states. Native gameplay and runtime save/load still need verification.
+
+![Return to the original Before room](../../dist/manual-img/yellow-state-07-before-4.91.0-draft.png)
+*The original tiles remain unchanged.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Return to After Sapphire](../../dist/manual-img/yellow-state-08-after-4.91.0-draft.png)
+*The six rug tiles remain; the active state is visible in the map title.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+> The reviewed native adapter protects existing exit and event cells. Unsupported artwork and layouts do not silently export. If the original map and alternate both need changes, save/export the original and reattach before queuing the alternate.
+>
+> Advanced native state review is still available for separate reviewed quest doorways and NPC visibility; they are not ordinary tile edits.
+
+## Locking areas until an event happens
+<a id="progression-access"></a>
+
+In Yellow Heart & Soul, players should finish the actual Team Rocket Warehouse battle in the Sevii Islands before being allowed into the later Kanto and Johto maps. The current Yellow source already has this rule. Start by inspecting the real game rule rather than adding a second identical gate.
+
+
+### Check the actual Yellow map gate
+
+1. Open New Bark Town from the matching Yellow Heart & Soul project, then Maps, then Map availability. The current native map is already selected.
+2. Read Existing source access. It identifies the Rocket Warehouse administrator victory and the existing later era. Choose Use existing condition and group to bring those actual references into your editable project.
+
+![Open the actual New Bark Town map](../../dist/manual-img/yellow-progression-01-current-map-4.91.0-draft.png)
+*New Bark Town is selected. The source already identifies the Warehouse victory and the later era.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Inspect the real condition and 561-map group
+
+3. Check the two saved records: the Warehouse victory condition and the existing later era group (561 maps, including later Kanto and Johto). You can reuse this condition elsewhere. This does not add an extra gate or change a game flag.
+
+![Check the existing Warehouse condition](../../dist/manual-img/yellow-progression-02-condition-4.91.0-draft.png)
+*The real victory condition is selected and requires Set / complete. Search by meaning; no flag number needs to be entered.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![Check the complete later-era map group](../../dist/manual-img/yellow-progression-03-group-4.91.0-draft.png)
+*561 maps are selected, including New Bark Town and its buildings.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Preview New Bark Town before and after victory
+
+4. Scroll to Preview. Select New Bark Town and set the Warehouse condition to Clear: the map shows BLOCKED. Change it to Set: it shows ALLOWED. This is only an editor preview, not a change to your saved game.
+
+![New Bark Town before the Warehouse victory](../../dist/manual-img/yellow-progression-05-blocked-4.91.0-draft.png)
+*Clear: the original source blocks entry. No additional gate is necessary.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![New Bark Town after the Warehouse victory](../../dist/manual-img/yellow-progression-06-allowed-4.91.0-draft.png)
+*Set: the original source allows entry. This is a preview, not a modified save.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Preview later Kanto and avoid a duplicate gate
+
+5. Search for the later Pallet Town map and repeat Clear and Set to confirm the same rule also applies in later Kanto.
+6. The existing rule already does what we want, so do not add an identical gate. The current source has no declared static early-to-later travel connection; we still need to create and test the actual travel event or connection separately.
+
+![Later Pallet Town before the Warehouse victory](../../dist/manual-img/yellow-progression-07-pallet-blocked-4.91.0-draft.png)
+*The same existing rule applies to the later Kanto map: Clear is blocked.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![Later Pallet Town after the Warehouse victory](../../dist/manual-img/yellow-progression-08-pallet-allowed-4.91.0-draft.png)
+*Set is allowed in later Kanto too. The rule is shared across the existing later map group.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Separate example: a new gate for an optional house
+
+7. To create a genuinely new rule, open an optional house that you want to lock. The screenshots below use an actual Pewter City house as a separate demonstration only; they do not add this restriction to the Yellow project.
+8. Use the existing named Warehouse condition, or choose New condition, give it a readable name, select Existing game flag, search for the actual event, and select Set / complete.
+
+![Map availability from the map editor](../../dist/manual-img/progression-access-practice-01-current-map-4.91.0-draft.png)
+*The current imported house is already identified. Begin with New condition.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Name and select the actual condition](../../dist/manual-img/progression-access-practice-02-condition-4.91.0-draft.png)
+*Search by its meaning. The example selects the existing victory flag and requires it to be set.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Choose the map group and add the rule
+
+9. Choose New map group, name it and check the selected map. Groups can contain several maps if the same condition should apply to all of them.
+10. Choose New access gate, name it, choose Enter a map, select the group and tick the required condition. Enable the rule and Save to project.
+
+![Connect the condition to a map group](../../dist/manual-img/progression-access-practice-04-gate-4.91.0-draft.png)
+*Choose the named group and condition, enable the rule, then Save to project.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Check both states of the new rule
+
+11. Preview the new rule with Clear and Set. Check that the house would be blocked before the condition and allowed afterwards.
+
+![Preview before victory](../../dist/manual-img/progression-access-practice-05-blocked-4.91.0-draft.png)
+*Clear: the house shows BLOCKED. The map itself is unchanged.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Preview after victory](../../dist/manual-img/progression-access-practice-06-allowed-4.91.0-draft.png)
+*Set: the same house now shows ALLOWED. Check both states.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Review and rebuild
+
+12. Choose Review native gates. If a rule is unsupported, leave it disabled as a portable design until it can be implemented. For native gameplay, rebuild and test the actual event and both travel directions; save and cold-load as well.
+
+![Review native access before exporting](../../dist/manual-img/progression-access-practice-07-review-4.91.0-draft.png)
+*Choose Review native gates. The separate native review checks source support and dependencies.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### What can be exported natively?
+
+The current reviewed Yellow adapter supports existing permanent flags in their Set state, the complete later era, and individually reviewed optional interiors. It does not reclassify the original areas or rewrite the original badge, HM, event and recovery rules.
+
+An access rule and an actual route are separate. A gate does not create a ferry, door or walking connection, and the static route list is not an exhaustive audit of every scripted travel path. Map layout changes and other condition types use their own support checks.
+
+
+> Use the real existing game event rather than typing arbitrary flag numbers.
+>
+> The existing Warehouse rule is already installed. The optional house example is a separate draft demonstrating how to add an additional rule, not a change to Yellow's story.
+>
+> An enabled unreviewed rule prevents export rather than silently disappearing.
 
 ## Connecting maps, doors and gates
 <a id="connections"></a>
@@ -699,7 +959,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 ### Build the team and dialogue
 
 4. Choose Battle format: Single battle, Double battle with one trainer sprite (for instance Pokémaniac), or Double battle with two adjacent sprites (for instance Twins). Add one to six Pokémon and set their levels; doubles need at least two, and the player must have two usable Pokémon. A paired battle uses one shared team, battle portrait and victory flag, but either actor can challenge; select the partner sprite, position, facing, sight and optional separate dialogue. Purple marks the partner. Tick Edit second trainer on map (position or sight) to place the partner or draw its sightline on the same map. The native game only moves the actor who initiates the battle, and once the team is beaten both actors give their post-battle text. Keep both approach routes clear. Expand a member to set held item, IVs, EVs, ability or nature. I leave Moveset on Level-up to let the game use that Pokémon’s level and save rules. For a hand-built party, I switch to Custom moves and check the verified method on the right. Type the move name or learning method to filter live; Enter runs the search without closing the workshop. I can allow non-standard moves deliberately if the battle calls for one.
-5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. In double battles the native whiteout and class-based reward remain unchanged. With a single battle the normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. When I select a once-only item, I can write optional dialogue before and after giving it. The reward sequence preview shows the conversation around the game’s normal item receipt. With a full bag, make room and talk to the trainer to claim it. The before dialogue may repeat on a retry; the after dialogue only plays when the item is successfully given. Normal talk afterwards remains separate. Item pickers list names alphabetically, with None or the native default first. Search by name or native ID; the trainer bag slots and PokéMart stock stay in the order I choose. Read the AI flag descriptions before using advanced switching.
+5. Write what the trainer says before the battle, when you win and when you talk afterwards. Tap Edit dialogue & preview next to any of these fields, including the partner and optional loss or reward messages. Use Auto-fit lines to fit to the source game’s actual font and box; New page keeps an explicit box break. Apply dialogue to save it back to the trainer draft. The native export uses the same fitting rules. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. In double battles the native whiteout and class-based reward remain unchanged. With a single battle the normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. When I select a once-only item, I can write optional dialogue before and after giving it. The reward sequence preview shows the conversation around the game’s normal item receipt. With a full bag, make room and talk to the trainer to claim it. The before dialogue may repeat on a retry; the after dialogue only plays when the item is successfully given. Normal talk afterwards remains separate. Item pickers list names alphabetically, with None or the native default first. Search by name or native ID; the trainer bag slots and PokéMart stock stay in the order I choose. Read the AI flag descriptions before using advanced switching.
 
 ![Read a move’s learning method](../../dist/manual-img/trainer-move-methods-4.85.0-draft.png)
 *The move is on the left. Its verified level, machine, tutor or egg method appears on the right.*
@@ -709,7 +969,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, advanced trainer dra
 
 ### Queue, edit, export and test
 
-6. Tap Queue trainer placement. To make a change, choose Edit this trainer in the queued list. That edits the existing record, not another NPC. Keep your work in source ZIP exports; after reattaching, reviewed authored trainer teams remain editable from the linked event or Trainer teams.
+6. Tap Save trainer in Events (Queue trainer placement in the specialist source view). To make a change, choose Edit this trainer in the queued list. Return to the map, then use the main Export button when you’re ready to build. That edits the existing record, not another NPC. Keep your work in source ZIP exports; after reattaching, reviewed authored trainer teams remain editable from the linked event or Trainer teams.
 7. Open Review & build and export the source ZIP. Rebuild with the supported project toolchain. Test walking into the sightline, winning the fight and talking again afterwards. For double battles try one and two usable player Pokémon; for pairs, try both actors on separate saves and verify the shared victory flag. Save and reload independently before using it in your main project.
 
 ![Reopen a trainer without adding a duplicate](../../dist/manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png)
@@ -1035,21 +1295,55 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 
 # Part 4. Pokémon, data and art
 
+## Inspect and expand the bag
+<a id="bag-capacity"></a>
+
+Bag capacity is how many stacks fit in each pocket. One stack can hold more than one of the same item. The available number of item types can be much higher than the bag capacity.
+
+
+### Inspect the current pocket capacities
+
+1. Open Game data → Bag capacity (also under More or Items). You can inspect a previously attached source even before you open a ROM.
+2. The reviewed Yellow V1 example has 236 Items, 92 Medicine, 60 Key items, 39 Poké Balls, 160 TMs & HMs and 66 Berries. Compare these capacities with the defined item types. Defined does not mean obtainable.
+3. Attach the matching source once, then return to Bag capacity. The reviewed expansion is 560 Items, 100 Medicine, 112 Key items, 40 Poké Balls, 160 TMs & HMs and 76 Berries. Other engine layouts stay read-only until there is a reviewed adapter.
+
+![Compare current and proposed bag slots](../../dist/manual-img/bag-capacity-actual-4.91.0-draft.png)
+*The six native pocket capacities and defined item count are displayed. The attached Yellow source has been checked.*
+
+_Capture: Studio v4.91.0 · development preview · actual 412 × 915 browser with the reviewed complete Yellow source_
+
+
+### Export and move a save safely
+
+4. Read the save compatibility notice and confirm. Review & export expanded source creates a separate ZIP with the normal reviewed source changes, the native expansion and migration utility. The original attachment stays unchanged. If the reviewed layout files conflict, export stops.
+5. Rebuild the exported source separately. Keep the old ROM and all original saves. Start a new game or use Move an old save to V2 to convert a copy of an exact 128 KiB supported V1 save. Never use the V2 save on the old ROM.
+6. The native example opened 400 unique Items stacks, moved one above position 255, saved and cold loaded. Physical link saving and legacy external save tool access are not verified.
+
+![Review the new save format and export a source copy](../../dist/manual-img/bag-capacity-export-4.91.0-draft.png)
+*The actual source export completed. The old source stays attached; below, choose an existing V1 save and convert a separate copy.*
+
+_Capture: Studio v4.91.0 · development preview · actual 412 × 915 browser with the reviewed complete Yellow source_
+
+
+> Do not assume a generic ROM can support arbitrary new capacities. The new save layout is specific to the reviewed adapter.
+>
+> An incompatible save is refused; a damaged or torn save needs separate recovery. Do not overwrite it.
+
 ## Game data
 <a id="game-data"></a>
 
-Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encounters and more.
+Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encounters and more. Reviewed economy rules and bag capacity also work directly with an attached game source, even before compiling a ROM.
 
 
 ### Load your game data and make changes
 
-1. Open Game data, then Choose GBA ROM and pick the ROM the project uses.
-2. Tabs run along the top: Overview, Pokémon, Moves, Items, Trainers, Wild Pokémon, and, where the ROM supports them, Abilities, Regional dex, Engine settings and Sprites.
+1. Open Game data, then Choose GBA ROM and pick the ROM the project uses. If the matching source is already attached, choose Game rules directly.
+2. Tabs run along the top: Overview, Pokémon, Moves, Items, Trainers, Wild Pokémon, and, where the ROM supports them, Abilities, Regional dex, Bag capacity, Engine settings and Sprites.
 3. Overview shows what Studio recognised, such as how many Pokémon, moves and trainers.
 4. Change things and save. Nothing is written to a ROM until you export.
 
 ![Game data before a ROM is open](../../dist/manual-img/game-data-open-rom.png)
-*Game data needs a ROM. Choose GBA ROM first.*
+*For compiled game tables, choose GBA ROM first. With an attached source, Game rules and Bag capacity can also open directly.*
 
 _Capture: Studio v4.74.6 · refreshed manual capture_
 
@@ -1058,33 +1352,62 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 >
 > Abilities, base experience, EV yield, held items and growth rate are not editable on Heart & Soul yet.
 
-## Change how much money you lose when you black out
+## Change blackout money and trainer rewards
 <a id="blackout-money"></a>
 
-Emerald normally takes half the money in your wallet when you lose a battle. If I want the penalty to feel more like FireRed, I can change that calculation instead of changing the battle or respawn itself.
+Game rules groups the global economy settings in one place. Emerald normally takes half the wallet when you lose; Heart & Soul and Yellow use the highest party level and badges. The attached source and compiled ROM are separate, and Studio only offers changes it can verify.
 
 
-### Choose the rule
+### Choose the compiled ROM rule
 
-1. Open the original ROM in Studio. Go to Game data → More → Engine settings, then search for blackout. Expand Money lost on blackout.
-2. Choose Native default to keep Emerald’s half-wallet penalty, No money lost, Fixed percentage with a value from 0–100, or FireRed-style (party level + badges). Tap Save.
+1. Open the original ROM in Studio. Go to Game data and choose Game rules. Under Economy, open Money lost when you black out. Studio picks the right writer for your ROM; if the layout isn’t verified, it says so and leaves the original rule in place.
+2. Choose Native default to keep Emerald’s half-wallet penalty, No money lost, Fixed percentage with a whole number from 0 to 100, or FireRed-style (party level + badges). A table under the control shows what a blackout would cost in three examples, so you can check the rule before you tap Save. If you type something that isn’t a whole percentage from 0 to 100, Studio explains what to change and doesn’t save it. Undo and Redo work on this setting, and reopening Game rules shows the value you saved.
 3. FireRed-style counts the eight gym badges, takes the highest valid non-egg party Pokémon level, multiplies it by four and then by the badge multiplier (2, 4, 6, 9, 12, 16, 20, 25 or 30). It never takes more money than you have. For example, no badges and level 5 means a loss of 40.
 
-![Choose a different blackout penalty](../../dist/manual-img/blackout-money-practice-4.84.0.png)
-*The setting is shown on a verified stock Emerald ROM. The screenshot contains the editor controls, not game artwork.*
+![Choose a different blackout penalty](../../dist/manual-img/blackout-money-game-rules-4.91.0.png)
+*Game data → Game rules on a stock Emerald ROM, with FireRed-style chosen. The screenshot contains editor controls, not game artwork.*
 
-_Capture: Studio v4.84.0 · pre-release capture for v4.85.0 blackout money setting; actual 412×915 browser controls_
+_Capture: Studio v4.91.0 · actual 412×915 browser controls_
 
 
-### Save and test it
+### Save and test the compiled game
 
-4. Use Restore source value to return to the original rule. Export a separate ROM and test losing a battle with some money in your wallet. You should still respawn and be healed as normal.
-5. For reviewed stock Emerald source, open Engine & source → Features → Economy. Choose the same rule and export the source ZIP to rebuild. The FireRed-style option appears only if the original badge, party and wallet functions are verified. Reviewed FireRed source has its native penalty scale setting (100% is unchanged).
+4. Use Restore original rule to return to the original rule. Export a separate ROM and test losing a battle with some money in your wallet. You should still respawn and be healed as normal.
 
-![Set the same rule in source](../../dist/manual-img/blackout-money-practice-source-4.84.0.png)
-*Attach reviewed stock Emerald source and use Features → Economy. Export the source ZIP to rebuild.*
 
-_Capture: Studio v4.84.0 · pre-release capture for v4.85.0 blackout money setting; actual 412×915 browser controls_
+### Open Game rules for attached source
+
+5. For an attached source, open Game data → Game rules. The source Economy section opens directly, even if there is no compiled ROM. Tap About this rule to read the full explanation without crowding the preview.
+
+![Open the actual Yellow source economy](../../dist/manual-img/yellow-source-economy-01-4.91.0-draft.png)
+*Game data → Game rules · Source. Change the native prize and blackout scale without switching to Features.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Read the complete native rule explanation](../../dist/manual-img/yellow-source-economy-04-4.91.0-draft.png)
+*Open About this rule for the full explanation, including the prize cap and how Mom savings uses the same amount.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Choose source economy values
+
+6. Reviewed stock Emerald offers the same rule options as the compiled game where the relevant code is verified. Reviewed FireRed and Heart & Soul / Yellow offer a native penalty scale: 100 is unchanged, 0 removes money loss, 200 doubles the native calculation subject to the wallet limit. Change Trainer battle prize money to 200 to double the native award or 0 to disable the award. This scales the ordinary native battle reward or loss command (including forfeits that already use it); separate scripted awards and deductions are not rewritten.
+
+![Double ordinary trainer prizes](../../dist/manual-img/yellow-source-economy-02-4.91.0-draft.png)
+*The practice source starts at 100%. Set 200% and compare the expected reward before saving.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Remove the ordinary native blackout penalty](../../dist/manual-img/yellow-source-economy-03-4.91.0-draft.png)
+*Set the loss scale to 0%. The preview shows that the player keeps all their money. These are source editor controls, not game screenshots.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Save and test the attached source
+
+7. Save each card, review its examples, and choose Review & build source. Export a fresh ZIP, rebuild and test actual trainer victory and defeat. Restore imported rule returns to the original source value. In this practice exercise, the actual Yellow source input subset was exported with only the single native battle command file modified; no compiled-ROM or gameplay result is claimed.
 
 
 > Compiled support is exact English Emerald 1.0 and exports produced solely by this reviewed adapter. Modified builds need their own adapter. Existing save format and respawn logic are unchanged.
@@ -1505,7 +1828,7 @@ _Capture: Studio v4.79.3 · earlier development capture (exact revision not reco
 
 ### Attach the source project
 
-2. Tap the workspace button and scroll down to Engine & source. Choose Import ZIP and select your source project ZIP. The Import project option on the main screen is for .pokebacon.json backups, not source ZIPs. You don’t need to extract the source by hand.
+2. Tap the workspace button and scroll down to Engine & source. Choose Import ZIP and select your source project ZIP. The Restore backup option on the main screen is for .pokebacon.json backups, not source ZIPs. You don’t need to extract the source by hand.
 3. Wait for the file count to appear at the bottom of Features. In this example I have 37,186 source files.
 
 ![Engine & source in Workspaces](../../dist/manual-img/yellow-02-source-workspace.png)
@@ -1632,90 +1955,79 @@ _Capture: Studio v4.79.3 · earlier development capture (exact revision not reco
 ## Yellow Heart & Soul: extend the tall grass by one tile
 <a id="yellow-grass"></a>
 
-I want Oak to stop the player when they actually step into tall grass. I need to extend the grass into Pallet Town by one row. I also need to move the edge of the path down by a row, otherwise the path will end abruptly when I paint over the original edge.
+I want to extend the tall grass into Pallet Town by one row for Oak’s opening scene. First I’ll move the two path caps down, so the edge still looks right.
 
-**Why it works this way.** We don’t need to manually enter metatile IDs to paint a map. The source map painter has an eyedropper and a graphical tile palette: I can copy the existing art and paint it wherever it needs to go. I’m leaving the collision and elevation alone because the existing path and grass should both be walkable.
-
-
-### Open the visual map painter
-
-1. Open Engine & source → Tools → Source maps. Select PalletTown_Frlg and tap Show source graphics. You can choose a tile directly from the graphical palette or sample one from the map.
-2. Tap Eyedropper, then the left-hand tile at the very top of the path. Notice that Studio automatically switches to Paint.
-
-![The visual painting tools](../../dist/manual-img/yellow-grass-visual-01-paint-tools.png)
-*Choose Show source graphics to reveal the eyedropper, palette and paint tools.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-![Sample the original path edge](../../dist/manual-img/yellow-grass-visual-02-sample-left-edge.png)
-*Tap Eyedropper and then the left path tile. Studio switches to Paint with that tile selected.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+**Why it works this way.** The ordinary Map editor uses the actual native map and original tile sheet. I can pick existing art and paint it on the map without typing metatile numbers or exporting JSON. Original cell collision and elevation are kept when I paint; encounter behaviour is checked separately.
 
 
-### Move the path edge before painting
+### Open the actual map
 
-3. Tap the tile directly beneath it. Leave Copy sampled collision and elevation too unticked. This keeps the existing walkable tile settings.
-4. Tap Eyedropper again and sample the right-hand edge tile. Paint it directly below itself as well. Tap Queue map changes before changing maps.
+1. With your original Yellow source already attached, open Map editor → Maps → Edit maps in attached source. Search for Pallet Town and tap its map. You can now use the normal Map editor.
+2. Zoom in on the north path above the houses. Find the two path caps immediately below the existing tall grass.
 
-![Move the left path transition down](../../dist/manual-img/yellow-grass-visual-03-paint-left-edge.png)
-*Tap the tile directly below the sampled edge.*
+![Actual Pallet Town in Map editor](../../dist/manual-img/yellow-grass-canvas-4.91-01.png)
+*Open the game map from Maps. It is now on the ordinary editing canvas, not a second source editor.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
-![Move the right path transition down](../../dist/manual-img/yellow-grass-visual-04-paint-right-edge.png)
-*Repeat for the right-hand tile. Queue the map before switching to the route.*
+![Zoom to the northern path](../../dist/manual-img/yellow-grass-canvas-4.91-02.png)
+*The two native path caps sit immediately below existing tall grass.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-
-### Sample and paint the grass
-
-5. Choose Route1_Frlg from the source map dropdown and tap Show source graphics. Tap Eyedropper and sample an existing tall grass tile.
-6. Return to PalletTown_Frlg, tap Show source graphics and choose Paint. Studio retains the brush from Route 1 because the matching primary tileset is compatible. Paint the original top two path-edge tiles with the grass.
-
-![Sample the grass from Route 1](../../dist/manual-img/yellow-grass-visual-05-sample-grass.png)
-*Choose Eyedropper and tap its existing tall grass.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-![The path now meets the grass](../../dist/manual-img/yellow-grass-visual-06-finished-grass-path.png)
-*Back in Pallet Town, paint the top two tiles. The original path edge is still there, one row below.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-### Set the walking rule
+### Move the two path caps first
 
-7. Check the result: two grass tiles at the top, and the original path transition immediately below. Painting an image isn’t the same as marking a tile as encounter grass. Tap Rules, then Walking rules → Encounter grass. Tap both grass tiles.
-8. The native behaviour should say Encounter grass. In this example the grass I sampled already had the correct native rule, so Studio doesn’t need to change the underlying tile or shared tileset. Turn on Show walking rule overlay to check both cells.
+3. Tap Paint, then Pick in the Paint tool menu. Tap the left path cap to sample it. Studio switches back to Paint; tap the tile directly below it.
+4. Repeat Paint → Pick for the right cap and paint it directly below itself. Moving the two caps first keeps the path edge intact.
 
-![Set the walking rule](../../dist/manual-img/yellow-grass-visual-08-encounter-rule.png)
-*Rules → Walking rules → Encounter grass. The sampled tile already has native tall grass behaviour.*
+![Move both path cap tiles down](../../dist/manual-img/yellow-grass-canvas-4.91-03.png)
+*Sample and repaint each cap one row farther south, before covering the old caps.*
 
-_Capture: Studio v4.79.3 · unreleased R144 draft_
-
-![Check the encounter grass overlay](../../dist/manual-img/yellow-grass-visual-09-rule-overlay.png)
-*Both tiles are flagged as encounter grass. The coloured overlay is only an editor aid.*
-
-_Capture: Studio v4.79.3 · unreleased R144 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-### Check and export the map
+### Paint the tall grass
 
-9. Tap Queue map changes. Open Review & build and Export source project ZIP. If you want random encounters, set up the map’s land encounter table separately. The Oak event itself is a separate coordinate trigger.
+5. Use Paint → Pick on the existing tall grass just above the caps. Paint the two original cap cells with that grass. The cap row should now sit immediately below the new grass row. Undo and Redo work normally if you make a mistake.
 
-![Review the source export](../../dist/manual-img/yellow-grass-visual-07-review-grass-export.png)
-*This edit changes only Pallet Town’s map.bin.*
+![Extend the tall grass](../../dist/manual-img/yellow-grass-canvas-4.91-04.png)
+*Both original cap cells are now grass; the caps remain immediately below.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-> You can choose Used on this map or All assigned metatiles in the graphical palette. If the destination uses a different tileset, Studio will only retain a compatible brush.
+### Set and check the walking rule
+
+6. Tap More → Walking rules, choose Encounter grass, scroll to Paint rules and tap it. Tap both newly painted grass cells.
+7. Check the walking-rule overlay. Both new cells should be marked as encounter grass. The selected native tiles already carry the verified grass behaviour, so the artwork stays the same.
+
+![Select Encounter grass](../../dist/manual-img/yellow-grass-canvas-4.91-05.png)
+*More → Walking rules → Encounter grass. Scroll down to Paint rules, then tap both new grass cells.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+![Check both cells](../../dist/manual-img/yellow-grass-canvas-4.91-06.png)
+*The walking-rule overlay marks the two encounter grass cells in gold. The overlay is only a visual aid.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+
+### Save, review and export
+
+8. Tap Maps → Save native map changes. Open Review & build source, inspect the review, then Export source project ZIP. Keep the original source and editable project backup.
+
+![Save the native map changes](../../dist/manual-img/yellow-grass-canvas-4.91-07.png)
+*Open Maps and tap Save native map changes. The confirmation shows the edit is ready for the next source build.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+
+> The ordinary native Map editor uses complete native tiles. Freeform art, additional bitmap layers or unsupported rules are not silently exported; use a design-only copy or the reviewed native artwork tools when needed.
 >
-> For a longer straight stretch, I can use Eyedropper to sample a tile, tap Line, then tap the start and end. It snaps to a row or column unless I enable diagonal lines. I keep Copy sampled collision and elevation too unticked unless I actually want to copy those rules. If a line, bucket fill, rectangle or prefab would change a declared warp, Studio refuses the whole edit. This includes warps on other maps that share the layout. I can inspect and edit that tile individually if that is what I actually want to do. Queue map changes once I am happy with the result. Studio stops me switching maps or source tools, opening Review & build, or closing the editor if I have unqueued map changes. If I want to get rid of those changes without touching the edits I already queued, I can tap Discard unqueued.
+> I tested this on the real Yellow source in a 412 × 915 mobile browser. I picked and moved both caps, painted both grass cells, used Undo and Redo, applied Encounter grass and saved. After closing/reopening the project, the queued changes were still present. Exported source differed in exactly four block words in Pallet Town’s map.bin; all other source files, collision and elevation bits were identical. This was an editor/source ZIP test, not a rebuilt-ROM or in-game test.
 >
-> This has changed four map cells and preserved every other cell, collision and elevation value. I verified the source export. The Encounter grass rule also confirmed that the two cells were already natively flagged. A land encounter table and the coordinate triggers are separate.
+> Random encounters depend on the map’s land encounter table, and Oak’s scripted entrance uses coordinate triggers. Neither is changed by moving these four tiles. Rebuild the reviewed Yellow target and test both entrances before releasing.
 
 ## Yellow Heart & Soul: script Oak’s catching cutscene
 <a id="yellow-catch"></a>
@@ -2376,47 +2688,48 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 >
 > The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
 
-## Make an existing door work as a side exit
+## Connect a door or side exit in Map Maker
 <a id="source-side-warp"></a>
 
-If you want to walk out of the side of a building, moving the existing warp alone isn’t enough. The tile needs the correct direction, and you need to make sure the return path actually works.
+I used Oak’s lab in Yellow Heart & Soul to make an exit into his pasture. The two maps are already built, and the inside mat and outdoor exit are already in place. I’m using a practice copy of my real maps to show how I would connect the doorway. The app uses the same ordinary Connections tool that I use for other map links.
 
 
-### Prepare and find the direction tool
+### Find the existing doorway on your map
 
-1. Open Engine & source and attach the reviewed source ZIP. In Source maps, choose the existing warp event on each map and move it to the side threshold. Keep each original destination and warp index. Check the path is clear and the approach tile is at the same elevation, then queue the maps.
-2. Open Tools → Map event additions → East / west side exit pair. Choose the east-facing map and existing warp index, then choose the west-facing map and its existing index. The pair has to be reciprocal.
+1. Attach the matching source once. In Maps, choose Edit maps in attached source and open both relevant maps. Open Oak’s lab and choose Connections → Link two tiles. If using the Doors & portals tool instead, choose Link existing doorway tiles.
 
-![Find the side exit tool](../../dist/manual-img/side-warp-practice-select.png)
-*In Map event additions, open East / west side exit pair.*
+![Tap the lab entrance](../../dist/manual-img/yellow-lab-pasture-portal-origin.png)
+*The red door mat on the east wall is the exit into the pasture. I used the normal Connections tool in Map Maker.*
 
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
-
-
-### Specify the two ends and queue them
-
-3. If you want a visible mat, enter the native metatile ID of a matching left cap from a south-facing mat in the same bank. In this practice source I used ID 641. Leave the other cap empty to keep its existing art. The app makes a separate metatile rather than changing the original wherever it is used.
-4. Tap Add directional warp rule and Queue map additions. Open Review & build and check the map grid and bank changes. Export the source ZIP and rebuild using the correct target.
-
-![Select and queue the existing pair](../../dist/manual-img/side-warp-practice-queued.png)
-*Select each map and existing warp index. The practice east-facing endpoint has a mat cap, and the west-facing endpoint keeps the existing art.*
-
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
 
 
-### Review and test the route
+### Choose which way the door opens
 
-5. Walk through the actual side exit from both directions, revisit the map, and check that other doors and the surrounding walls still work. Don’t use a regular pond or water tile as a walking rule. The example screenshots are from a synthetic source exercise, not a playable game.
+2. Tap the upper part of the existing red mat in the lab’s right wall. I used X 12, Y 6. Choose Pallet Town (early Kanto) as the arrival map, keep Two-way and set Door direction to Exit right / east. This tells the app how the player walks through the existing doorway, without changing its artwork. Tap Pick arrival on map.
 
-![Review the map and bank changes](../../dist/manual-img/side-warp-practice-review.png)
-*Two map grids and their secondary metatile and attribute banks are changed in this example.*
+![Choose the arrival map and exit direction](../../dist/manual-img/yellow-lab-pasture-portal-selection.png)
+*I chose early Kanto Pallet Town, kept the return trip and set the direction to east.*
 
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
 
 
-> Use Source maps for the layout and collision first. The side exit tool is a native rule for an existing pair, not a replacement for map editing.
+### Tap the destination on the actual map
+
+3. The app takes you to the normal outdoor Pallet map. Zoom in if needed, tap the grass directly outside the eastern lab wall (X 20, Y 12 in this map), then tap Link here. The destination and return journey are checked automatically, using the source’s existing native doorway rules.
+4. Review and export the source ZIP when you’re ready to build. Rebuild with the matching toolchain and try the doorway in game: enter the pasture, return to the lab and check the original front entrance still works.
+
+![Tap the pasture and link here](../../dist/manual-img/yellow-lab-pasture-portal-review.png)
+*The selected arrival is just outside the lab’s eastern wall, inside the fenced pasture. Link here queues the native source change.*
+
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
+
+
+> You do not need a native warp index or a separate directional tool for this workflow. Existing fixed native doorway links can also be retargeted one-way or two-way. To create a new native two-way link, use two free verified doorway tiles; the same tool offers existing native door or arrow artwork when needed.
 >
-> If you get a warning about the approach or original warp, check the map first. Don’t force the export.
+> The attached source must match the map and both thresholds must have a compatible approach. Ordinary threshold conversion currently supports existing opposing east/west reciprocal doors. New one-way routes without a real native landing, unreviewed shared layouts and conversion of arbitrary drawn or rotated portable artwork are not yet supported. Paint and set walking rules first on the actual native canvas; the link queues those same source cell edits together. A conflicting independent event, layout or bank edit still requires review.
+>
+> This example uses the actual Yellow lab and pasture in an isolated practice copy, with the two existing side-exit walking behaviours reset to ordinary ground before the exercise. The art and original warp rows were unchanged. The phone-size Map Maker workflow, independent reload and six-file source export were tested; this particular practice copy is not a new native gameplay-tested build.
 
 ## Plant a native berry garden
 <a id="source-native-berry-garden"></a>
@@ -2480,7 +2793,7 @@ An editable map JSON is a visual project. Editing it does not automatically chan
 
 ### Keep the portable map and native source separate
 
-1. Open Projects → Import project and choose your editable map JSON. Edit the art, object positions and walking rules as usual. Check each roaming character’s entire movement range, not just its starting tile. Export and keep the edited project JSON.
+1. Open Projects → Restore or import a backup and choose your editable map JSON. Edit the art, object positions and walking rules as usual. Check each roaming character’s entire movement range, not just its starting tile. Export and keep the edited project JSON.
 2. A separately reviewed native conversion plan translates the visual edits into compatible native tiles, palettes, map cells and event positions. This draft supports only a reviewed early-Kanto Pallet source bank; it cannot convert arbitrary maps or raw ROMs automatically.
 
 
@@ -3271,7 +3584,7 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
 
 > Keep the enclosure accessible only through the Lab, and never mark the pasture as encounter grass. The Pokémon event marks Seen only after obtaining the Pokédex, not Caught, and preserves party and progression.
 >
-> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Make an existing door work as a side exit and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
+> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Connect a door or side exit in Map Maker and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
 
 ## Playtesting
 <a id="playtest"></a>
