@@ -25,8 +25,8 @@ export async function openSourceCanvasMap(files,settings,project,name,encodeAtla
  if(!settings?.archiveId||project.maps.some(m=>m.sourceCanvasBinding?.name===name&&!m.sourceCanvasBinding.stateId&&m.sourceCanvasBinding.archiveId===settings.archiveId))fail('Map already open, or source missing.');
  if(settings.mapCreate||settings.sourceLayerClones?.length||settings.tilesetBvdEdits?.length||settings.tilesetPaletteEdits?.length)fail('Export and reattach pending layout or bank changes before opening this canvas.');
  const f=applyPorymapConfig(files,settings),v=sourceMapView(f,name);
- if(v.width>256||v.height>256||v.owners.length!==1||!v.metatileChoices?.verified)fail('This geometry or shared layout requires reviewed source editing.');
- const prior=settings.mapEdits?.find(e=>e.name===name);if(prior?.resize)fail('Export and reattach the resized map.');
+ if(v.width>256||v.height>256||!v.owners.includes(name)||!v.metatileChoices?.verified)fail('This map geometry or native tile bank is not reviewed.');
+ const prior=settings.mapEdits?.find(e=>e.name===name);if(prior?.resize)fail('Export and reattach the resized map.');if(v.owners.length>1&&prior?.cells?.length)fail('Export and reattach the previously queued shared layout changes before opening this map.');
  applySourceMapEdits(f,settings);
  const blocks=v.blocks.slice();for(const e of prior?.cells||[])blocks[e.at]=e.after;
  const art=await sourceMapArtwork(f,name,v.metatileChoices.ids,{allowUnavailable:true});
@@ -38,7 +38,7 @@ export async function openSourceCanvasMap(files,settings,project,name,encodeAtla
  map.layers.ground=blocks.map(w=>tile(a,blockMetatile(w)));map.movement=blocks.map(w=>roleWord(w,records?.get(blockMetatile(w))));
  map.background='#000000';map.autoCollision=false;map.notes='Native source map. Existing map data and events remain in the original source. Use native tiles and supported walking rules.';
  map.sourceImport={name,primary:v.primaryTileset,secondary:v.secondaryTileset};
- map.sourceCanvasBinding={archiveId:settings.archiveId,name,layout:v.layout,blockdata:v.blockdata,original:v.blocks.slice(),initial:blocks,atlasId:a,atlasCrc:digest(data),drawn:[...art.keys()],movementMetadata:movementMetadata(records,[...art.keys()]),queuedCells:structuredClone(prior?.cells||[]),eventPins:nativeCanvasEventPinsFromView(v,settings,files),dependencies:dependencySettings(settings)};
+ map.sourceCanvasBinding={archiveId:settings.archiveId,name,layout:v.layout,blockdata:v.blockdata,original:v.blocks.slice(),initial:blocks,atlasId:a,atlasCrc:digest(data),drawn:[...art.keys()],movementMetadata:movementMetadata(records,[...art.keys()]),queuedCells:structuredClone(prior?.cells||[]),...(v.owners.length>1?{sharedOwners:[...v.owners]}:{}),eventPins:nativeCanvasEventPinsFromView(v,settings,files),dependencies:dependencySettings(settings)};
  return {map,asset};
 }
 // viewOverride supports a separately validated conditional-map state adapter;
@@ -46,7 +46,7 @@ export async function openSourceCanvasMap(files,settings,project,name,encodeAtla
 export function sourceCanvasBlockWords(files,map,project,settings,viewOverride){
  const b=map.sourceCanvasBinding;if(!b||b.archiveId!==settings?.archiveId)fail('Reattach the exact original source.');
  const v=viewOverride||sourceView(files,settings,b.name),asset=project.assets.find(a=>a.id===b.atlasId);
- if(v.layout!==b.layout||v.blockdata!==b.blockdata||v.width!==map.width||v.height!==map.height||!same(v.blocks,b.original)||v.owners.length!==1||!v.metatileChoices?.verified||dependencySettings(settings)!==b.dependencies)fail('Map geometry, native banks or source binding changed. Preserve your draft and review again.');
+ if(v.layout!==b.layout||v.blockdata!==b.blockdata||v.width!==map.width||v.height!==map.height||!same(v.blocks,b.original)||!same(v.owners,b.sharedOwners??[b.name])||!v.metatileChoices?.verified||dependencySettings(settings)!==b.dependencies)fail('Map geometry, native banks or source binding changed. Preserve your draft and review again.');
  if(!asset||asset.width!==256||asset.tileSize!==16||typeof asset.data!=='string'||digest(asset.data)!==b.atlasCrc)fail('The native tile sheet was edited. Use a design copy for custom artwork.');
  if(map.objects?.length||map.markers?.length||map.fieldObjects?.length||map.gates?.length||map.wallCells?.some(Boolean)||map.nativeAssemblies?.length||map.paletteMerges?.length||project.links?.some(l=>l.from.mapId===map.id||l.to.mapId===map.id)||
  ['details','objects','overhead'].some(k=>map.layers[k]?.some(Boolean)))fail('Unsupported extra artwork, objects, events or links; use the reviewed native tools or a design copy. No edits exported.');
@@ -72,7 +72,8 @@ export function sourceCanvasBlockWords(files,map,project,settings,viewOverride){
   }
   blocks.push(word);
  }
- assertSourceBulkWarpSafe(v,v.blocks,blocks,{queuedEdits:settings.mapEdits??[],operation:'Canvas paint'});
+ if(v.owners.length>1){if(!same(blocks,v.blocks))fail('Shared layout: make an independent layout before painting or changing walking rules. Existing map-specific events can still be edited.');}
+ else assertSourceBulkWarpSafe(v,v.blocks,blocks,{queuedEdits:settings.mapEdits??[],operation:'Canvas paint'});
  return {view:v,blocks};
 }
 export function openSourceStateCanvas(files,settings,project,base,stateId){
