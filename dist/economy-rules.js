@@ -31,3 +31,31 @@ export function parseBlackoutPercent(text){
  if(n>100)return{ok:false,message:n+' is more than 100%. Use 100 to lose all of your money, or choose FireRed-style.'};
  return{ok:true,value:n};
 }
+
+// Reviewed source choices share the same feature registry and export path as source builds.
+import {featureProblems} from './source-features.js';
+import {applySourceGameplayOptions,isSourceGameplayOption} from './source-gameplay-options.js';
+export const sourceEconomyRows=rows=>(rows||[]).filter(r=>r.category==='Economy'&&!r.locked&&isSourceGameplayOption(r.id));
+export function parseSourceEconomyPercent(text,max){
+ if(max===100)return parseBlackoutPercent(text);
+ const t=String(text??'').trim();if(!/^\d+$/.test(t)||!Number.isSafeInteger(Number(t))||Number(t)>max) return{ok:false,message:'Use a whole percentage from 0 to '+max+'.'};
+ return{ok:true,value:Number(t)};
+}
+export function sourceEconomyExamples(row,value){
+ if(row.blackoutMode)return blackoutExamples(value);
+ if(row.name==='POKEBACON_TRAINER_PRIZE_PERCENT')return [100,500,10000].map(base=>({base,amount:value===100?base:Math.min(99999,Math.floor(base*value/100))}));
+ return BLACKOUT_EXAMPLES.map(e=>{const loss=Math.min(e.wallet,Math.floor(e.level*4*BADGE_MULTIPLIERS[Math.min(8,e.badges)]*value/100),99999);return {...e,loss,left:e.wallet-loss};});
+}
+export function queueSourceEconomy(files,settings,rows,values){
+ const economy=sourceEconomyRows(rows),next={...settings.features};
+ for(const [id,v] of Object.entries(values)){
+  const r=economy.find(r=>r.id===id);if(!r||!Number.isInteger(v)||v<r.min||v>r.max)throw Error('Choose a reviewed source economy rule and valid percentage.');
+  if(v===r.value)delete next[id];else next[id]=v;
+ }
+ const issues=featureProblems(rows,next);if(issues.length)throw Error(issues.join('\n'));
+ const changes=Object.fromEntries(Object.entries(next).filter(([id])=>economy.some(r=>r.id===id)));
+ // Re-run the actual immutable writer now, including both fields that might use
+ // the same native function. Export independently validates again.
+ applySourceGameplayOptions(files,settings.engine,changes);
+ return next;
+}

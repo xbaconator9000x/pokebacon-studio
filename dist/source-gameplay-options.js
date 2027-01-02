@@ -2,6 +2,7 @@
 // preserve original formatting/CRLF; custom implementations remain untouched.
 import {sourceText,sourceBytes} from './source-archive.js';
 import {crc32} from './zip.js';
+import {hnsEconomyAnchor,HNS_WHITEOUT_ID} from './source-hns-economy.js';
 const SAFARI='src/safari_zone.c',FISHING='src/field_player_avatar.c',BIKE='src/bike.c';
 const MIRAGE='src/time_events.c',GAME_CLEAR='src/post_battle_event_funcs.c';
 const MIRAGE_RATE=MIRAGE+'::POKEBACON_MIRAGE_DAILY_BONUS',MIRAGE_CLEAR=MIRAGE+'::POKEBACON_MIRAGE_AFTER_GAME_CLEAR';
@@ -50,6 +51,7 @@ const definitions={
  ...Object.fromEntries(EXP_OPTIONS.map((id,i)=>[id,{id,path:BATTLE_COMMANDS,name:id.split('::')[1],category:'Pokémon & growth',type:'number',min:1,max:500,locked:false,label:(i?'Trainer':'Wild')+' battle experience (%)',description:'Reviewed stock FireRed/Emerald source. 100 restores the original amount. Scales final per-Pokémon battle EXP once, after native participation, Exp. Share, Lucky Egg and traded bonuses. Positive amounts remain at least 1; edited reward is capped at 32,767 to fit the native signed EXP controller. Does not change EV yield, level caps, scripted rewards or excluded battle types.'}])),
 
  [PRIZE_MONEY]:{id:PRIZE_MONEY,path:BATTLE_COMMANDS,name:'POKEBACON_TRAINER_PRIZE_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Trainer battle prize money (%)',description:'Reviewed stock FireRed/Emerald source. 100 restores the native prize exactly; 0 disables prize money; 200 doubles it. Includes native class, levels, double-battle and held-item multipliers first. Custom amounts are capped at 99,999 to fit the native five-digit message. Pay Day, wallet limit, shops and other rewards are unchanged.'},
+ [HNS_WHITEOUT_ID]:{id:HNS_WHITEOUT_ID,path:BATTLE_COMMANDS,name:'POKEBACON_HNS_WHITEOUT_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Money lost on blackout: native penalty scale (%)',description:'Reviewed Heart & Soul / Yellow source. 100 keeps the native highest-level and badge calculation; 0 loses nothing, 200 doubles it. The loss is capped by the wallet and the existing five-digit message. Healing, respawn, Nuzlocke and Mom savings are unchanged.'},
  [FR_WHITEOUT]:{id:FR_WHITEOUT,path:OVERWORLD,name:'POKEBACON_FR_WHITEOUT_PERCENT',category:'Economy',type:'number',min:0,max:500,locked:false,label:'Money lost on blackout: native penalty scale (%)',description:'Reviewed FireRed source. 100 keeps the native highest-level/badge penalty; 0 loses nothing; 200 doubles it. The same calculation is used for the loss message and actual wallet deduction. Cannot lose more than the wallet contains.'},
  [EM_WHITEOUT]:{id:EM_WHITEOUT,path:OVERWORLD,name:'POKEBACON_EM_WHITEOUT_WALLET_PERCENT',category:'Economy',type:'number',min:0,max:101,locked:false,label:'Money lost on blackout',description:'Native Emerald loses half the wallet. Set a different penalty without changing healing or respawn.',details:'FireRed-style is available with the verified stock Pokémon, badge and wallet functions. It uses the highest valid non-egg party level × 4 × badge multiplier (2, 4, 6, 9, 12, 16, 20, 25, 30). Losing never exceeds the wallet. Fixed percentages round the remaining balance down, preserving native Emerald rounding.'},
 
@@ -752,6 +754,8 @@ const blackoutFormulaSource=`    // PokeBacon: wallet loss percent 101
         SetMoney(&gSaveBlock1Ptr->money, loss >= money ? 0 : money - loss);
     }`;
 function economyAnchor(files,engine,id){
+ const hns=hnsEconomyAnchor(files,engine,id);if(hns)return hns;
+ if(id===HNS_WHITEOUT_ID)return null;
  if(!['pokefirered','pokeemerald'].includes(engine)||!files.has(MONEY))return null;
  const em=engine==='pokeemerald',prize=id===PRIZE_MONEY;
  if(!prize&&(em?id!==EM_WHITEOUT:id!==FR_WHITEOUT))return null;
@@ -860,7 +864,7 @@ function experienceAnchor(files,engine,id){
  const ix=EXP_OPTIONS.indexOf(id),fmt=x=>a.original.includes('\r\n')?x.replaceAll('\n','\r\n'):x;
  return {original:a.original,value:vs[ix],originalPart:fmt(a.body),replacement:v=>{const next=vs.slice();next[ix]=v;return fmt(stock.replace(old,code(next)));}};
 }
-const anchor=(id,files,engine)=>id===SHINY_ODDS?shinyAnchor(files,engine):EXP_OPTIONS.includes(id)?experienceAnchor(files,engine,id):[PRIZE_MONEY,FR_WHITEOUT,EM_WHITEOUT].includes(id)?economyAnchor(files,engine,id):REPEL_IDS.includes(id)||id===REPEL_ALL?repelAnchor(files,engine,id):ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
+const anchor=(id,files,engine)=>id===SHINY_ODDS?shinyAnchor(files,engine):EXP_OPTIONS.includes(id)?experienceAnchor(files,engine,id):[PRIZE_MONEY,FR_WHITEOUT,EM_WHITEOUT,HNS_WHITEOUT_ID].includes(id)?economyAnchor(files,engine,id):REPEL_IDS.includes(id)||id===REPEL_ALL?repelAnchor(files,engine,id):ROD_OPTIONS.includes(id)?rodAnchor(files,engine,id):DAYCARE_OPTIONS.includes(id)?daycareAnchor(files,engine,id):id===POISON_INTERVAL||id===FRIENDSHIP_INTERVAL?walkCounterAnchor(files,engine,id):id===START_MONEY||OBEDIENCE_IDS.includes(id)?progressionAnchor(files,engine,id):id===BIKE_INDOORS||id===FLY_EARLY?travelAnchor(files,engine,id):id===MIRAGE_RATE||id===MIRAGE_CLEAR?mirageAnchor(files,engine,id):id===RUN_INDOORS||id===RUN_EARLY?runAnchor(files,engine,id):id===NATURE_GLOBAL_ID?natureGlobalAnchor(files,engine):id===NATURE_SOURCE_ID?natureSourceAnchor(files,engine):id===SAFARI_ID?safariAnchor(files,engine):id===SAFARI_BALLS_ID?safariAdmissionAnchor(files,engine,'balls'):id===SAFARI_FEE_ID?safariAdmissionAnchor(files,engine,'fee'):id===FISHING_ID?fishingAnchor(files,engine):id===IV_EV_ID?ivEvAnchor(files,engine):id===STOCK_IV_EV_ID?stockIvEvAnchor(files,engine):null;
 export const isSourceGameplayOption=id=>Object.hasOwn(definitions,id);
 export function sourceGameplayOptions(files,engine,rows=[]){
  return Object.keys(definitions).flatMap(id=>{
@@ -868,7 +872,7 @@ export function sourceGameplayOptions(files,engine,rows=[]){
   if(id===RUN_INDOORS&&rows.some(r=>r.name==='CAN_RUN_IN_BUILDINGS'))return [];
   if(id===SAFARI_ID&&rows.some(r=>r.name==='SAFARI_ZONE_MAX_STEPS'))return [];
   if(id===SAFARI_BALLS_ID&&rows.some(r=>['SAFARI_ZONE_BALL_START','MAX_SAFARI_BALLS'].includes(r.name)))return [];
-  const a=anchor(id,files,engine);return a?[{...definitions[id],value:a.value,...(id===EM_WHITEOUT?{max:formulaSourceReady(files)?101:100,blackoutMode:true}: {})}]:[];
+  const a=anchor(id,files,engine);return a?[{...definitions[id],value:a.value,...(id===EM_WHITEOUT?{max:formulaSourceReady(files)?101:100,blackoutMode:true}: {}),...(id===PRIZE_MONEY&&hnsEconomyAnchor(files,engine,id)?{description:'Reviewed Heart & Soul / Yellow source. 100 keeps the native reward, 0 disables prize money, 200 doubles it. Native trainer calculation and held item bonus happen first; edited awards capped at 99,999, with the same amount used for the message, wallet and native Mom savings.'}:{})}]:[];
  });
 }
 export function applySourceGameplayOptions(files,engine,changes){

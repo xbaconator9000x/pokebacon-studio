@@ -182,3 +182,5 @@ CORE.push('./manual-img/startup-theme-quick-4.90.0-draft.png','./manual-img/star
 
 CORE.push('./manual-img/startup-theme-repeat-4.90.0-draft.png','./manual-img/startup-theme-groudon-opening-4.90.0-draft.png');
 CORE.push('./portable-pickup.js','./portable-pickup-ui.js','./portable-pickup-source.js','./manual-img/offline-pickup-sequence-4.90.0-draft.png');
+
+CORE.push('./source-hns-economy.js');
