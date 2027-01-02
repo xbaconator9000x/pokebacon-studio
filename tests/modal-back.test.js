@@ -10,4 +10,6 @@ test('nested dialogs retain live controls and hardware/Escape Back restore one l
  const back=source.match(/window\.mapStudioBack=\(\)=>\{.*?\};/)[0];vm.runInContext(back,c);
  assert.equal(c.window.mapStudioBack(),true);assert.equal(els.dialogTitle.textContent,'Child');assert.equal(c.modalHistory.length,1);assert.equal(d.open,true);
  let prevented=false;events.cancel.forEach(fn=>fn({preventDefault(){prevented=true;}}));assert.equal(prevented,true);assert.equal(els.dialogTitle.textContent,'Root');assert.equal(d.open,true);assert.equal(closes,0);
+ vm.runInContext("modal('Opening sprite workshop','wait');modal('Sprite workshop','editor');modal('Import / resize picture','import');modal('Sprite workshop','editor again');",c);
+ assert.equal(c.modalHistory.length,1);assert.equal(c.window.mapStudioBack(),true);assert.equal(els.dialogTitle.textContent,'Root');
 });
