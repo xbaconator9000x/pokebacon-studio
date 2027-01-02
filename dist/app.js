@@ -66,6 +66,7 @@ import {gameAuthoringWorkshop} from './authoring-ui.js';
 import {sourceWorkshop} from './source-ui.js';
 import {listSourceMaps,importSourceMaps,MAX_SOURCE_IMPORT} from './source-map-import.js';
 import {openSourceCanvasMap,saveSourceCanvasSettings,refreshNativeCanvasEventPins,moveNativeCanvasEvent} from './source-canvas-map.js';
+import {loadNativeObjectSprite} from './native-object-sprite-preview.js';
 import {TEMPLATE_TYPES,RECIPE_NAMES,listStyles,generateNativeMap} from './native-templates.js';
 import {hmaHexWorkshop} from './hma-hex-ui.js';
 import {stagedHexCount} from './native-hex-workspace.js';
@@ -143,7 +144,7 @@ window.addEventListener('unhandledrejection',e=>{recentErrors.push({at:Date.now(
 let project, catalog = [], db, activePanel = 'tiles', activeLayer = 'ground', activeTool = 'brush', view = 'map';
 let cam = {x:0,y:0,scale:1}, cameraByMap = new Map(), visible = {ground:true,details:true,objects:true,overhead:true,reference:true};
 let tileBrush=null,stampBrush=null,stampPrefab=null,textureBrush=null;
-let grid = true, pins = true, eventOverlay=false, snapObjects = true, selection = null, brush = null, paletteScale = 2, selectingArea = false, firstCorner = null, assetFilter = '';
+let grid = true, pins = true, nativePinMode=false, eventOverlay=false, snapObjects = true, selection = null, brush = null, paletteScale = 2, selectingArea = false, firstCorner = null, assetFilter = '';
 let history = [], future = [], historyBytes = 0, strokeBefore = null, dirty = false, saveTimer, saveQueue = Promise.resolve(), toastTimer, renderQueued = false, installPrompt = null, loadingCount = 0;
 const imageCache = new MemoryCache((navigator.deviceMemory&&navigator.deviceMemory<=4?48:64)*1024*1024), imagePending = new Map(), badImages = new Set(), pointers = new Map();
 let disposed=false,renderFrame=0,imageGeneration=0,previewMissing=null,projectStore=null,saveInFlight=null,saveRevision=0,saveAll=true;const dirtyMaps=new Set();
@@ -244,7 +245,7 @@ function redo(){if(!future.length)return;const edit=future.pop();applyEdit(proje
 function setUndoCounter(el,n){if(!el)return;el.textContent='↶ '+n;el.hidden=!n;const label=n+' reversible edit'+(n===1?'':'s')+' in the undo history. Not an export limit.';el.title=label;el.setAttribute('aria-label',label);}
 function updateChrome() {renderToolButtons();
   if(!project)return;
-  $('#projectTitle').textContent=project.name;$('#mapTitle').textContent=m().name;
+  $('#projectTitle').textContent=project.name;$('#mapTitle').textContent=m().name;$('#markersButton').classList.toggle('active',m().sourceCanvasBinding?nativePinMode:pins);$('#markersButton').title=m().sourceCanvasBinding?'Show native pins instead of available sprite previews':'Show map pins';
   if(!$('#saveState').classList.contains('error')&&!loadingCount){$('#saveState').textContent=dirty?'Saving…':'Saved on device';$('#saveState').dataset.state=dirty?'saving':'saved';$('#saveState').title=$('#saveState').textContent;}
   $('#undoButton').disabled=!history.length;setUndoCounter($('#editCounter'),history.length);syncShellState();$('#redoButton').disabled=!future.length;
   $('#mapStatus').textContent=`${m().width} × ${m().height} tiles · 16 px`;
@@ -306,9 +307,13 @@ function drawMapContent(c,map,vis=null,assessment=false,staticPreview=false) {
   if(!vis||vis.overhead)drawTileLayer(c,map,'overhead');if(!vis||vis.objects)drawNativeOverlays(c,map);c.restore();
 }
 const markerColors={note:'#f2b35c',npc:'#b9a6f0',encounter:'#ff958c',sign:'#8ab4ff',event:'#c8f169'};
-function drawPins(c,map,scale=1) {
+const nativeCanvasSpriteCache=new Map();
+function drawNativeCanvasSprites(c,map){const b=map.sourceCanvasBinding,drawn=new Set();if(!b||nativePinMode)return drawn;const key=b.archiveId+':'+b.name,graphics=[...new Set((b.eventPins||[]).map(n=>n.graphics).filter(Boolean))];if(!graphics.length)return drawn;let entry=nativeCanvasSpriteCache.get(key);
+ if(!entry){entry={art:new Map(),ready:false};nativeCanvasSpriteCache.set(key,entry);const owner=project;void (async()=>{try{if(!sourceTools||!await sourceTools.attached()||owner!==project||sourceTools.state.archiveId!==b.archiveId){nativeCanvasSpriteCache.delete(key);return;}const files=sourceTools.state.files;for(const gfx of graphics){const s=await loadNativeObjectSprite(files,gfx);if(!s)continue;const tile=document.createElement('canvas');tile.width=s.width;tile.height=s.height;const g=tile.getContext('2d'),d=g.createImageData(s.width,s.height);d.data.set(s.pixels);g.putImageData(d,0,0);entry.art.set(gfx,tile);}entry.ready=true;requestDraw();}catch{entry.ready=true;requestDraw();}})();}
+ c.save();c.imageSmoothingEnabled=false;for(const n of [...(b.eventPins||[])].sort((a,b)=>a.y-b.y||a.x-b.x||a.index-b.index)){const im=entry.art.get(n.graphics);if(!im)continue;c.drawImage(im,(n.x+.5)*TILE-im.width/2,(n.y+1)*TILE-im.height);drawn.add(n.id);}c.restore();return drawn;}
+function drawPins(c,map,scale=1,nativeDrawn=null) {
   for(const l of project.links){for(const [which,reverse]of[['from',false],['to',true]]){const end=gesture?.kind==='moveLink'&&gesture.linkId===l.id&&gesture.end===which&&gesture.linkCandidate?gesture.linkCandidate:l[which];if(end.mapId===map.id)drawPin(c,(end.x+.5)*TILE,(end.y+.5)*TILE,{label:linkPinLabel(l,which),colour:'#6ee7d0',selected:selection?.kind==='link'&&selection.id===l.id,size:7/Math.min(1,scale)});}}
-  for(const n of map.sourceCanvasBinding?.eventPins||[])drawPin(c,(n.x+.5)*TILE,(n.y+.5)*TILE,{label:n.label,colour:n.kind==='Warp'?'#6ee7d0':n.kind==='NPC'?'#e6ad60':'#be91f4',size:7/Math.min(1,scale)});
+  for(const n of map.sourceCanvasBinding?.eventPins||[])if(!nativeDrawn?.has(n.id)||nativePinMode)drawPin(c,(n.x+.5)*TILE,(n.y+.5)*TILE,{label:n.label,colour:n.kind==='Warp'?'#6ee7d0':n.kind==='NPC'?'#e6ad60':'#be91f4',size:7/Math.min(1,scale)});
   map.markers.forEach((n,i)=>{const itemStyle=itemMarkerStyle(n);if(itemStyle){drawItemMarker(c,(n.x+.5)*TILE,(n.y+.5)*TILE,7/Math.min(1,scale),itemStyle);return;}const hasArt=!!(n.npc||n.rom?.npcAppearance?.assetId);if(hasArt&&selection?.id!==n.id)return;drawPin(c,(n.x+.5)*TILE,(n.y+.5)*TILE,{glyph:pinGlyph(n,hasArt),label:String(i+1),colour:markerColors[n.kind]||markerColors.note,selected:selection?.id===n.id,size:7/Math.min(1,scale)});});
 }
 function requestDraw(){if(disposed||renderQueued)return;renderQueued=true;renderFrame=requestAnimationFrame(()=>{renderQueued=false;if(!disposed)draw();});}
@@ -326,7 +331,7 @@ function draw() {
     if(grid&&cam.scale>=.65){ctx.beginPath();for(let x=0;x<=map.width;x++){ctx.moveTo(x*TILE,0);ctx.lineTo(x*TILE,mh);}for(let y=0;y<=map.height;y++){ctx.moveTo(0,y*TILE);ctx.lineTo(mw,y*TILE);}ctx.lineWidth=.7/cam.scale;ctx.strokeStyle='#193b2530';ctx.stroke();}
     ctx.lineWidth=1/cam.scale;ctx.strokeStyle='#72905a';ctx.strokeRect(0,0,mw,mh);
     if(world?.state.overlay)drawMovement(ctx,map);if(eventOverlay)drawEventOverlay(ctx,map,cam.scale);if(world?.state.play){drawPlay(ctx,map);fieldTools?.darkness(ctx,map);}
-    if(pins||map.sourceCanvasBinding&&activeTool==='event')drawPins(ctx,map,cam.scale);
+    const nativeDrawn=drawNativeCanvasSprites(ctx,map);if(pins||map.sourceCanvasBinding)drawPins(ctx,map,cam.scale,nativeDrawn);
     if(selection){const obj=selection.kind==='gate'?((g)=>g&&gateBounds(g))(map.gates?.find(g=>g.id===selection.id)):selection.kind==='link'?project.links.find(l=>l.id===selection.id)?.[selection.end||'from']:selection.kind==='object'?map.objects.find(o=>o.id===selection.id):selection.kind==='field'?(map.fieldObjects||[]).find(o=>o.id===selection.id):map.markers.find(o=>o.id===selection.id);if(obj){ctx.lineWidth=2/cam.scale;ctx.strokeStyle='#f8e083';ctx.setLineDash([5/cam.scale,3/cam.scale]);ctx.strokeRect(obj.x*TILE,obj.y*TILE,(obj.w||1)*TILE,(obj.h||1)*TILE);ctx.setLineDash([]);}}
     if(mapLinks?.state.pending){const p=mapLinks.state.pending;for(const end of['from','to']){const pos=p.draft[end];if(pos?.mapId===map.id){ctx.fillStyle='#f6db6155';ctx.fillRect(pos.x*16,pos.y*16,16,16);ctx.strokeStyle='#fff29a';ctx.lineWidth=3/cam.scale;ctx.strokeRect(pos.x*16,pos.y*16,16,16);}}}
     mapCrop?.draw(ctx,map,cam.scale);sceneUI?.draw(ctx,map,cam.scale);
@@ -490,7 +495,7 @@ function startGesture(p){
   if(activeTool==='crop'&&mapCrop?.state.active){mapCrop.start(p,g);return;}
   if(activeTool==='inspect'||activeTool==='rulesFill'){g.kind='tap';g.tool=activeTool;return;}
   if(['sceneArea','scenePath'].includes(activeTool)&&sceneUI?.state.pending){sceneUI.start(t,g);return;}
-  if(m().sourceCanvasBinding&&activeTool==='move'&&pins&&m().sourceCanvasBinding.eventPins?.some(n=>n.x===t.x&&n.y===t.y)){g.kind='tap';g.tool='nativeCanvasEvent';return;}
+  if(m().sourceCanvasBinding&&activeTool==='move'&&m().sourceCanvasBinding.eventPins?.some(n=>n.x===t.x&&n.y===t.y)){g.kind='tap';g.tool='nativeCanvasEvent';return;}
   if(activeTool==='move'){
     const linkHit=pins?linkEndAt(project,m().id,t.x,t.y):null;
     if(linkHit){selection={kind:'link',id:linkHit.link.id,end:linkHit.end};g.kind='moveLink';g.linkId=linkHit.link.id;g.end=linkHit.end;g.worldStart=w;g.objectStart={...linkHit.link[linkHit.end]};updateChrome();requestDraw();return;}
@@ -946,7 +951,7 @@ $('#footprintAction').onclick=()=>{const o=m().objects.find(o=>o.id===selection?
 $('#eventOverlay').onclick=()=>{eventOverlay=!eventOverlay;$('#eventOverlay').classList.toggle('active',eventOverlay);requestDraw();};
 $('#toolOptionsButton').onclick=()=>setPanel(toolContext,!(!$('#panel').classList.contains('closed')&&activePanel===toolContext));
 $('#mapView').onclick=()=>setView('map');$('#worldView').onclick=()=>setView('world');$('#undoButton').onclick=undo;$('#redoButton').onclick=redo;$('#zoomIn').onclick=()=>zoom(1.4);$('#zoomOut').onclick=()=>zoom(1/1.4);$('#fitButton').onclick=fit;
-$('#gridButton').onclick=()=>{grid=!grid;$('#gridButton').classList.toggle('active',grid);requestDraw();};$('#markersButton').onclick=()=>{pins=!pins;$('#markersButton').classList.toggle('active',pins);requestDraw();};
+$('#gridButton').onclick=()=>{grid=!grid;$('#gridButton').classList.toggle('active',grid);requestDraw();};$('#markersButton').onclick=()=>{if(m()?.sourceCanvasBinding)nativePinMode=!nativePinMode;else pins=!pins;$('#markersButton').classList.toggle('active',m()?.sourceCanvasBinding?nativePinMode:pins);requestDraw();};
 $('#newMapButton').onclick=()=>mapDialog(null);$('#romButton').onclick=openROM;$('#referenceButton').onclick=referenceDialog;$('#exportButton').onclick=whenProjectReady(exportDialog);$('#menuButton').onclick=whenProjectReady(projectMenu);$('#projectTitle').onclick=whenProjectReady(projectSettings);$('#mapTitle').onclick=()=>mapDialog(m());$('#quickHelp').onclick=helpDialog;
 $('#selectionAction').onclick=()=>{if(selection?.kind==='gate'){const g=m().gates?.find(g=>g.id===selection.id);if(g)world.gateDialog(g);}else if(selection?.kind==='link'){mapLinks.edit(project.links.find(l=>l.id===selection.id),selection.end);}else if(selection?.kind==='field'){const o=(m().fieldObjects||[]).find(o=>o.id===selection.id);if(o)fieldTools.edit(o);}else if(selection?.kind==='object'){const o=m().objects.find(o=>o.id===selection.id);if(o)objectDialog(o);}else if(selection?.kind==='marker'){const n=m().markers.find(n=>n.id===selection.id);if(n){if(n.runtime?.nativeTrainerPlacement)eventsUI.edit(n);else if(n.creatureGift)creatureTools.editGift(n);else if(n.npc||n.rom?.type==='npc')authorTools.editPlaced(n);else if(n.runtime?.action==='scene')sceneUI.edit(n);else if(n.runtime?.action==='sequence')eventsUI.edit(n);else markerDialog(n.x,n.y,n);}}};
 new ResizeObserver(requestDraw).observe(viewport);
