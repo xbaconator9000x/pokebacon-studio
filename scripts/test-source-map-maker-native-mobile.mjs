@@ -36,12 +36,14 @@ try{
  });
 
  await page.locator('#closeDialog').click();
+ const pins=page.locator('#pinVisibilityButton');assert.equal(await pins.isVisible(),true);assert.equal(await pins.getAttribute('aria-pressed'),'true');await pins.click();assert.equal(await pins.getAttribute('aria-pressed'),'false');await pins.click();assert.equal(await pins.getAttribute('aria-pressed'),'true');
  await page.locator('button[data-panel="maps"]').click();
  await page.locator('#mapsFromSource').click();
  await page.locator('#nativeMapSearch').fill('EarlyTown');
  await page.locator('#nativeMapList button').filter({hasText:'EarlyTown'}).click();
  await page.waitForFunction(()=>__warpQA.map().sourceCanvasBinding?.name==='EarlyTown'&&!document.querySelector('#dialog').open);
  assert.equal(await page.locator('#mapTitle').innerText(),'EarlyTown');
+ assert.equal(await pins.getAttribute('aria-pressed'),'false');assert.equal(await pins.getAttribute('aria-label'),'Show native event pins');await pins.click();assert.equal(await pins.getAttribute('aria-pressed'),'true');assert.equal(await pins.getAttribute('aria-label'),'Show native sprite previews');assert.equal(await page.locator('#markersButton').getAttribute('aria-pressed'),'true');await pins.click();assert.equal(await pins.getAttribute('aria-pressed'),'false');assert.equal(await page.locator('#markersButton').getAttribute('aria-pressed'),'false');
  const tap=async(x,y)=>{const p=await page.evaluate(({x,y})=>{const c=__warpQA.canvas().getBoundingClientRect(),cam=__warpQA.cam();return {x:c.left+cam.x+(x+.5)*16*cam.scale,y:c.top+cam.y+(y+.5)*16*cam.scale};},{x,y});await page.touchscreen.tap(p.x,p.y);};
  const at=()=>page.evaluate(()=>__warpQA.map().layers.ground[1]);
  const originalTile=await at();
