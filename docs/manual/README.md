@@ -73,6 +73,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Changing the native title screen](#native-title-graphics)
   - [Playing a Pokémon cry when you press Start](#native-title-cry)
   - [Scripting a battle with two NPCs](#native-scripted-pair-battle)
+  - [Turning a scripted pair into recurring double battles](#native-scripted-pair-campaign)
   - [Building a Pokémon pasture beside Oak’s Lab](#yellow-oaks-pasture)
   - [Playtesting](#playtest)
   - [Exporting your ROM](#export)
@@ -3156,6 +3157,53 @@ _Capture: Studio v4.79.3 · R180-based unreleased scripted pair battle draft, ac
 
 
 > The synthetic practice archive is for learning the editor, not a game or ROM. Native testing in the actual Yellow development candidate verified loss, retry from a cold save, both trigger tiles, victory, removing the actors, no repeat after saving and reloading, and the normal cave exit. The public screenshots contain synthetic practice artwork only.
+
+## Turning a scripted pair into recurring double battles
+<a id="native-scripted-pair-campaign"></a>
+
+Once the original Mt. Moon scene exists, I want to be able to reopen it and give the same pair more battles later in the story. This example uses the four Jessie and James encounters as a single reviewed campaign, rather than re-creating the same sprites each time.
+
+**Why it works this way.** One trainer record per fight means the two NPCs share the team, trainer battle portrait and win flag. The first two Pokémon are sent out together, and the third comes in when one faints. The tool retains the reviewed native story gates rather than setting new unrelated progression flags.
+
+
+### Reopen and import the actors
+
+1. Attach the reviewed PikaYellow source ZIP that already contains the original Mt. Moon scene. Open Engine & source, Tools, Maps & encounters, Scripted pair battle. In the installed source the original creation screen is replaced by the scripted pair campaign screen.
+2. For the three actors, import a ZIP with Jessie/source.4bpp and Jessie/palette.pal; the same two filenames under James/ and Meowth/. Each sheet has 9 native 32 × 32 frames, and each JASC-PAL has 16 slots. The earlier names ending in _source_9frames_32x32.4bpp and _palette.pal also work. I use exact extracted sprite assets, not newly drawn ones. The existing shared battle portrait is retained.
+
+![Reopen Scripted pair battle](../../dist/manual-img/rocket-pair-01-open.png)
+*I attach the source that already has the Mt. Moon pair. The campaign tools appear automatically.*
+
+_Capture: Studio v4.91.0 · unreleased scripted pair campaign draft; actual 412px phone view with synthetic practice actor artwork_
+
+![Import the trio artwork](../../dist/manual-img/rocket-pair-02-import.png)
+*Each first frame is shown. These are synthetic practice shapes, not the actual game sprites.*
+
+_Capture: Studio v4.91.0 · unreleased scripted pair campaign draft; actual 412px phone view with synthetic practice actor artwork_
+
+
+### Set the teams and export
+
+3. Scroll to Normal-mode teams. For Mt. Moon I give Ekans and Koffing level 16, with Meowth at level 16 in slot three. The later levels are editable too. The species and lead order in this reviewed campaign are intentionally fixed; each Pokémon uses the native level-up moveset.
+4. Tap Queue four doubles. I can undo, redo, discard unqueued edits, or Restore attached source without affecting other source changes. Open Review & build, inspect the changed source and export the ZIP. On reattaching the exported campaign, the existing artwork and levels can be loaded again; there is no duplicate encounter or extra trainer slot.
+
+![Review the four teams](../../dist/manual-img/rocket-pair-03-teams.png)
+*The two lead Pokémon are labelled and the third member is separate. Scroll down to edit the later encounters.*
+
+_Capture: Studio v4.91.0 · unreleased scripted pair campaign draft; actual 412px phone view with synthetic practice actor artwork_
+
+![Review & build](../../dist/manual-img/rocket-pair-04-review.png)
+*Check the source changes and export a separate ZIP. The small QA fixture is not a buildable ROM project.*
+
+_Capture: Studio v4.91.0 · unreleased scripted pair campaign draft; actual 412px phone view with synthetic practice actor artwork_
+
+
+### Test story progression
+
+5. Build the exported PikaYellow source using the reviewed toolchain. Use a separate test save. Verify each double battle starts with two usable player Pokémon and the correct leads; a player with only one usable Pokémon must be able to leave and return. Check loss, retry, victory, the former Hideout door guard flags, Mr Fuji rescue and the native Giovanni scene, and then save and cold-reload to test that no pair battle repeats. Do not promote a source export that has not passed those checks.
+
+
+> This new campaign UI is a source draft, not the current published app. The screenshots verify the editor import/export path, not native battles. Hard mode teams remain a separate trainer-development task. The existing Mt. Moon-only creation tutorial above still applies to original source.
 
 ## Building a Pokémon pasture beside Oak’s Lab
 <a id="yellow-oaks-pasture"></a>

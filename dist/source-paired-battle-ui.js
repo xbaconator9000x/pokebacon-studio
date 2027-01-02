@@ -1,3 +1,4 @@
+import {rocketPairCampaignUI} from './source-rocket-pair-campaign-ui.js';
 import {inspectPairedBattle,importPairActors,importPairPortrait,defaultPairDialogue,pairPreview,PAIR_DIALOGUE,PAIR_TEAM,applyPairedBattle} from './source-paired-battle.js';
 import {readFieldDialogueMetrics,fitFieldDialogue} from './native-dialogue-composer.js';
 const $=id=>document.getElementById(id);
@@ -5,7 +6,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const url=b=>'data:image/png;base64,'+btoa(String.fromCharCode(...b));
 export function sourcePairedBattleUI(api,{files,settings,content,actions,button,state,status}){
  const p=inspectPairedBattle(files,settings.engine);if(!p){content.textContent='The attached source does not have a reviewed paired battle profile.';return;}
- if(p.installed){content.textContent='This source already contains the paired encounter. Existing native code and art are retained; reattach the original unmodified source to create or revise a queued encounter.';actions('');return;}
+ if(p.installed){rocketPairCampaignUI(api,{files,settings,content,actions,button,state,status});return;}
  let draft=settings.sourcePairedBattle?structuredClone(settings.sourcePairedBattle):{version:1,actors:null,portrait:null,dialogue:defaultPairDialogue(files)},key='jessie',baseline=JSON.stringify(draft),generation=0;
  const current=()=>document.contains(content);
  content.innerHTML='<p>Requires a fossil first. One-time battle on the reviewed Mt Moon exit.</p>'+
