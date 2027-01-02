@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import{emptyProgressionAccess,validateProgressionAccess,evaluateProgressionAccess,assertNoProgressionAccessInBinary,progressionIssues}from '../dist/progression-access.js';
-import{YELLOW_ACCESS_FILES,inspectNativeProgressionAccess,reviewNativeProgressionAccess,applyNativeProgressionAccess}from '../dist/source-progression-access.js';
+import{YELLOW_ACCESS_FILES,inspectNativeProgressionAccess,reviewNativeProgressionAccess,applyNativeProgressionAccess,renderNativeProgressionPolicy}from '../dist/source-progression-access.js';
 import{captureEdit,finishEdit,applyEdit}from '../dist/edit-history.js';
 const ref='FLAG_PY_FRLG_DEFEATED_ROCKETS_IN_WAREHOUSE',sapphire='FLAG_PY_FRLG_RECOVERED_SAPPHIRE';
 const cond=(id,ref,expected=true)=>({id,name:id,kind:'nativeFlag',ref,expected});
@@ -24,6 +24,14 @@ test('portable conditions and overlapping map groups preview independent set and
 });
 test('whole-project history stores exact progression records and undo removes new state',()=>{
  const p={maps:[],assets:[]};const before=captureEdit(p);p.progressionAccess=emptyProgressionAccess();p.progressionAccess.conditions.push(cond('warehouse',ref));let e=finishEdit(p,before);assert(e);applyEdit(p,e);assert.equal(p.progressionAccess,undefined);applyEdit(p,e,true);assert.equal(p.progressionAccess.conditions[0].ref,ref);
+});
+test('rendered native policy keeps independent region and room rules, only approved flag names',()=>{
+ const policy={version:1,allLater:[sapphire],maps:[{map:house,flags:[ref]}]},header=renderNativeProgressionPolicy(policy);
+ assert(header.includes('PikaYellowLaterMap(id) && !(FlagGet('+sapphire+'))'));
+ assert(header.includes('case '+house+': return FlagGet('+ref+');'));
+ assert(header.includes('default: return 1;'));
+ assert.throws(()=>renderNativeProgressionPolicy({version:1,allLater:['FLAG_UNKNOWN'],maps:[]}),/Unknown native region flag/);
+ assert.throws(()=>renderNativeProgressionPolicy({version:1,allLater:[],maps:[{map:'MAP_INVALID;break;',flags:[ref]}]}),/Invalid native map rule/);
 });
 test('unattached native export fails closed',()=>{
  const p={progressionAccess:{version:1,conditions:[cond('warehouse',ref)],groups:[group('home',[house])],gates:[gate('first','home',['warehouse'])]}};
