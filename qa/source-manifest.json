@@ -1666,7 +1666,7 @@
     "dist/game-edits.js": "a136d46fa0e6c9e1cfe1a2fb763e2850605303264f0e133303677469d0cdf427",
     "dist/game-rules.js": "3ad800304bd4a3de04dbcacd7e01e7eb8c02e0168208ff6da2c98874354f444f",
     "dist/game-runtime.js": "e5135bf291a091e2d36e08af97aa2490f0fd2c14d1a3c7b4d223247e607e3374",
-    "dist/game-ui.js": "43e9ad5d135b66e3be48739992d7b2de8008c7c0e0be246893878c1723f5699d",
+    "dist/game-ui.js": "2463249a959cbb06a571c701afafaf195c33f08a846505a671cfde99d5207b3f",
     "dist/gate-cells.js": "fe62603e052f32232300cadaa1215b3aaf8c725d66c1c9a849ceb674a5db7be6",
     "dist/gate-editor.js": "e8be16ab9eff23989650108c89e54c4997b44a32ce532d3c04db727b857628d8",
     "dist/gate-placement.js": "3010642fb384f06f21236d24f75c5e574fcdc1c3833b7f80d950d792132bdab1",
