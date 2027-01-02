@@ -16,6 +16,8 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
+  - [Change a room after an event](#map-states)
+  - [Locking areas until an event happens](#progression-access)
   - [Connecting maps, doors and gates](#connections)
   - [Generators: towns, interiors and whole regions](#generators)
   - [Big ROMs: your map working set](#working-set)
@@ -58,7 +60,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: refine both sides of Oak’s cutscene](#yellow-oak-facing)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
-  - [Make an existing door work as a side exit](#source-side-warp)
+  - [Connect a door or side exit in Map Maker](#source-side-warp)
   - [Plant a native berry garden](#source-native-berry-garden)
   - [Mark berry soil and add persistent planting plots](#berry-soil-and-persistent-plots)
   - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
@@ -437,6 +439,203 @@ Four ways to get a map to work on.
 5. Map notes: a scratch pad for each map.
 
 > Move protected exits and native events before cropping if they would fall outside.
+
+## Change a room after an event
+<a id="map-states"></a>
+
+A map can look different before and after an event while keeping its original game map ID. Here's an example using the actual Celadon trade house from Yellow Heart & Soul. I'm adding a little rug after the Sapphire is recovered as a practice exercise, not changing the real Yellow project.
+
+
+### Open the actual map and shared condition
+
+1. Open Map editor, Maps, Maps from source and open the actual trade house. Attach the matching source ZIP if asked. Export and reattach any pending changes to this original map first.
+2. Open Map settings, Map states, and Manage shared progression conditions. Create a named condition by searching for Sapphire and selecting Recovered the Sapphire (Reviewed native progression writer). Choose Set / complete and save.
+
+![The original Celadon trade house in Map Maker](../../dist/manual-img/yellow-state-01-before-4.91.0-draft.png)
+*The actual room before my practice alteration.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Named Sapphire progression condition](../../dist/manual-img/yellow-state-02-condition-4.91.0-draft.png)
+*Select the reviewed game event by its name.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Choose the alternate state
+
+3. Return to Map settings, Map states. Name the new state After Sapphire, choose the named Sapphire condition and tap Create state and paint.
+
+![Choose a named After Sapphire state](../../dist/manual-img/yellow-state-03-choose-after-4.91.0-draft.png)
+*Use the condition that already exists in the project.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Paint and save the alternate
+
+4. Use the same ordinary Paint and Pick tools to pick the existing rug tiles and paint six cells alongside the table. Use Walking rules for supported collision, encounter grass and elevation changes. The original map remains untouched.
+5. Open Maps and choose Queue native map state. Save state preview only keeps the editable design without queuing it into the game.
+
+![Paint the alternate rug on the same ordinary Map Maker](../../dist/manual-img/yellow-state-05-paint-rug-4.91.0-draft.png)
+*The added rug occupies six existing native tiles.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Queue the alternate state from Maps](../../dist/manual-img/yellow-state-06-queued-4.91.0-draft.png)
+*Native alternate state queued for source build; no original-map change is queued.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Compare Before and After, then export
+
+6. Return to Map settings, Map states and select Before. Check the original rug is unchanged. Switch to After Sapphire; the edited six cells are still there.
+7. Open Review & build source and check the Map states report. Export the source ZIP; the tested exercise adds one alternate layout, preserves the original map.bin byte for byte and changes exactly six native block words in the new layout.
+8. Rebuild and test the actual room before and after the event, leaving and re-entering when the condition changes. Save and cold-load both states. Native gameplay and runtime save/load still need verification.
+
+![Return to the original Before room](../../dist/manual-img/yellow-state-07-before-4.91.0-draft.png)
+*The original tiles remain unchanged.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Return to After Sapphire](../../dist/manual-img/yellow-state-08-after-4.91.0-draft.png)
+*The six rug tiles remain; the active state is visible in the map title.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+> The reviewed native adapter protects existing exit and event cells. Unsupported artwork and layouts do not silently export. If the original map and alternate both need changes, save/export the original and reattach before queuing the alternate.
+>
+> Advanced native state review is still available for separate reviewed quest doorways and NPC visibility; they are not ordinary tile edits.
+
+## Locking areas until an event happens
+<a id="progression-access"></a>
+
+In Yellow Heart & Soul, players should finish the actual Team Rocket Warehouse battle in the Sevii Islands before being allowed into the later Kanto and Johto maps. The current Yellow source already has this rule. Start by inspecting the real game rule rather than adding a second identical gate.
+
+
+### Check the actual Yellow map gate
+
+1. Open New Bark Town from the matching Yellow Heart & Soul project, then Maps, then Map availability. The current native map is already selected.
+2. Read Existing source access. It identifies the Rocket Warehouse administrator victory and the existing later era. Choose Use existing condition and group to bring those actual references into your editable project.
+
+![Open the actual New Bark Town map](../../dist/manual-img/yellow-progression-01-current-map-4.91.0-draft.png)
+*New Bark Town is selected. The source already identifies the Warehouse victory and the later era.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Inspect the real condition and 561-map group
+
+3. Check the two saved records: the Warehouse victory condition and the existing later era group (561 maps, including later Kanto and Johto). You can reuse this condition elsewhere. This does not add an extra gate or change a game flag.
+
+![Check the existing Warehouse condition](../../dist/manual-img/yellow-progression-02-condition-4.91.0-draft.png)
+*The real victory condition is selected and requires Set / complete. Search by meaning; no flag number needs to be entered.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![Check the complete later-era map group](../../dist/manual-img/yellow-progression-03-group-4.91.0-draft.png)
+*561 maps are selected, including New Bark Town and its buildings.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Preview New Bark Town before and after victory
+
+4. Scroll to Preview. Select New Bark Town and set the Warehouse condition to Clear: the map shows BLOCKED. Change it to Set: it shows ALLOWED. This is only an editor preview, not a change to your saved game.
+
+![New Bark Town before the Warehouse victory](../../dist/manual-img/yellow-progression-05-blocked-4.91.0-draft.png)
+*Clear: the original source blocks entry. No additional gate is necessary.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![New Bark Town after the Warehouse victory](../../dist/manual-img/yellow-progression-06-allowed-4.91.0-draft.png)
+*Set: the original source allows entry. This is a preview, not a modified save.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Preview later Kanto and avoid a duplicate gate
+
+5. Search for the later Pallet Town map and repeat Clear and Set to confirm the same rule also applies in later Kanto.
+6. The existing rule already does what we want, so do not add an identical gate. The current source has no declared static early-to-later travel connection; we still need to create and test the actual travel event or connection separately.
+
+![Later Pallet Town before the Warehouse victory](../../dist/manual-img/yellow-progression-07-pallet-blocked-4.91.0-draft.png)
+*The same existing rule applies to the later Kanto map: Clear is blocked.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![Later Pallet Town after the Warehouse victory](../../dist/manual-img/yellow-progression-08-pallet-allowed-4.91.0-draft.png)
+*Set is allowed in later Kanto too. The rule is shared across the existing later map group.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Separate example: a new gate for an optional house
+
+7. To create a genuinely new rule, open an optional house that you want to lock. The screenshots below use an actual Pewter City house as a separate demonstration only; they do not add this restriction to the Yellow project.
+8. Use the existing named Warehouse condition, or choose New condition, give it a readable name, select Existing game flag, search for the actual event, and select Set / complete.
+
+![Map availability from the map editor](../../dist/manual-img/progression-access-practice-01-current-map-4.91.0-draft.png)
+*The current imported house is already identified. Begin with New condition.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Name and select the actual condition](../../dist/manual-img/progression-access-practice-02-condition-4.91.0-draft.png)
+*Search by its meaning. The example selects the existing victory flag and requires it to be set.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Choose the map group and add the rule
+
+9. Choose New map group, name it and check the selected map. Groups can contain several maps if the same condition should apply to all of them.
+10. Choose New access gate, name it, choose Enter a map, select the group and tick the required condition. Enable the rule and Save to project.
+
+![Connect the condition to a map group](../../dist/manual-img/progression-access-practice-04-gate-4.91.0-draft.png)
+*Choose the named group and condition, enable the rule, then Save to project.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Check both states of the new rule
+
+11. Preview the new rule with Clear and Set. Check that the house would be blocked before the condition and allowed afterwards.
+
+![Preview before victory](../../dist/manual-img/progression-access-practice-05-blocked-4.91.0-draft.png)
+*Clear: the house shows BLOCKED. The map itself is unchanged.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Preview after victory](../../dist/manual-img/progression-access-practice-06-allowed-4.91.0-draft.png)
+*Set: the same house now shows ALLOWED. Check both states.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Review and rebuild
+
+12. Choose Review native gates. If a rule is unsupported, leave it disabled as a portable design until it can be implemented. For native gameplay, rebuild and test the actual event and both travel directions; save and cold-load as well.
+
+![Review native access before exporting](../../dist/manual-img/progression-access-practice-07-review-4.91.0-draft.png)
+*Choose Review native gates. The separate native review checks source support and dependencies.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### What can be exported natively?
+
+The current reviewed Yellow adapter supports existing permanent flags in their Set state, the complete later era, and individually reviewed optional interiors. It does not reclassify the original areas or rewrite the original badge, HM, event and recovery rules.
+
+An access rule and an actual route are separate. A gate does not create a ferry, door or walking connection, and the static route list is not an exhaustive audit of every scripted travel path. Map layout changes and other condition types use their own support checks.
+
+
+> Use the real existing game event rather than typing arbitrary flag numbers.
+>
+> The existing Warehouse rule is already installed. The optional house example is a separate draft demonstrating how to add an additional rule, not a change to Yellow's story.
+>
+> An enabled unreviewed rule prevents export rather than silently disappearing.
 
 ## Connecting maps, doors and gates
 <a id="connections"></a>
@@ -1632,90 +1831,79 @@ _Capture: Studio v4.79.3 · earlier development capture (exact revision not reco
 ## Yellow Heart & Soul: extend the tall grass by one tile
 <a id="yellow-grass"></a>
 
-I want Oak to stop the player when they actually step into tall grass. I need to extend the grass into Pallet Town by one row. I also need to move the edge of the path down by a row, otherwise the path will end abruptly when I paint over the original edge.
+I want to extend the tall grass into Pallet Town by one row for Oak’s opening scene. First I’ll move the two path caps down, so the edge still looks right.
 
-**Why it works this way.** We don’t need to manually enter metatile IDs to paint a map. The source map painter has an eyedropper and a graphical tile palette: I can copy the existing art and paint it wherever it needs to go. I’m leaving the collision and elevation alone because the existing path and grass should both be walkable.
-
-
-### Open the visual map painter
-
-1. Open Engine & source → Tools → Source maps. Select PalletTown_Frlg and tap Show source graphics. You can choose a tile directly from the graphical palette or sample one from the map.
-2. Tap Eyedropper, then the left-hand tile at the very top of the path. Notice that Studio automatically switches to Paint.
-
-![The visual painting tools](../../dist/manual-img/yellow-grass-visual-01-paint-tools.png)
-*Choose Show source graphics to reveal the eyedropper, palette and paint tools.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-![Sample the original path edge](../../dist/manual-img/yellow-grass-visual-02-sample-left-edge.png)
-*Tap Eyedropper and then the left path tile. Studio switches to Paint with that tile selected.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+**Why it works this way.** The ordinary Map editor uses the actual native map and original tile sheet. I can pick existing art and paint it on the map without typing metatile numbers or exporting JSON. Original cell collision and elevation are kept when I paint; encounter behaviour is checked separately.
 
 
-### Move the path edge before painting
+### Open the actual map
 
-3. Tap the tile directly beneath it. Leave Copy sampled collision and elevation too unticked. This keeps the existing walkable tile settings.
-4. Tap Eyedropper again and sample the right-hand edge tile. Paint it directly below itself as well. Tap Queue map changes before changing maps.
+1. With your original Yellow source already attached, open Map editor → Maps → Edit maps in attached source. Search for Pallet Town and tap its map. You can now use the normal Map editor.
+2. Zoom in on the north path above the houses. Find the two path caps immediately below the existing tall grass.
 
-![Move the left path transition down](../../dist/manual-img/yellow-grass-visual-03-paint-left-edge.png)
-*Tap the tile directly below the sampled edge.*
+![Actual Pallet Town in Map editor](../../dist/manual-img/yellow-grass-canvas-4.91-01.png)
+*Open the game map from Maps. It is now on the ordinary editing canvas, not a second source editor.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
-![Move the right path transition down](../../dist/manual-img/yellow-grass-visual-04-paint-right-edge.png)
-*Repeat for the right-hand tile. Queue the map before switching to the route.*
+![Zoom to the northern path](../../dist/manual-img/yellow-grass-canvas-4.91-02.png)
+*The two native path caps sit immediately below existing tall grass.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-
-### Sample and paint the grass
-
-5. Choose Route1_Frlg from the source map dropdown and tap Show source graphics. Tap Eyedropper and sample an existing tall grass tile.
-6. Return to PalletTown_Frlg, tap Show source graphics and choose Paint. Studio retains the brush from Route 1 because the matching primary tileset is compatible. Paint the original top two path-edge tiles with the grass.
-
-![Sample the grass from Route 1](../../dist/manual-img/yellow-grass-visual-05-sample-grass.png)
-*Choose Eyedropper and tap its existing tall grass.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-![The path now meets the grass](../../dist/manual-img/yellow-grass-visual-06-finished-grass-path.png)
-*Back in Pallet Town, paint the top two tiles. The original path edge is still there, one row below.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-### Set the walking rule
+### Move the two path caps first
 
-7. Check the result: two grass tiles at the top, and the original path transition immediately below. Painting an image isn’t the same as marking a tile as encounter grass. Tap Rules, then Walking rules → Encounter grass. Tap both grass tiles.
-8. The native behaviour should say Encounter grass. In this example the grass I sampled already had the correct native rule, so Studio doesn’t need to change the underlying tile or shared tileset. Turn on Show walking rule overlay to check both cells.
+3. Tap Paint, then Pick in the Paint tool menu. Tap the left path cap to sample it. Studio switches back to Paint; tap the tile directly below it.
+4. Repeat Paint → Pick for the right cap and paint it directly below itself. Moving the two caps first keeps the path edge intact.
 
-![Set the walking rule](../../dist/manual-img/yellow-grass-visual-08-encounter-rule.png)
-*Rules → Walking rules → Encounter grass. The sampled tile already has native tall grass behaviour.*
+![Move both path cap tiles down](../../dist/manual-img/yellow-grass-canvas-4.91-03.png)
+*Sample and repaint each cap one row farther south, before covering the old caps.*
 
-_Capture: Studio v4.79.3 · unreleased R144 draft_
-
-![Check the encounter grass overlay](../../dist/manual-img/yellow-grass-visual-09-rule-overlay.png)
-*Both tiles are flagged as encounter grass. The coloured overlay is only an editor aid.*
-
-_Capture: Studio v4.79.3 · unreleased R144 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-### Check and export the map
+### Paint the tall grass
 
-9. Tap Queue map changes. Open Review & build and Export source project ZIP. If you want random encounters, set up the map’s land encounter table separately. The Oak event itself is a separate coordinate trigger.
+5. Use Paint → Pick on the existing tall grass just above the caps. Paint the two original cap cells with that grass. The cap row should now sit immediately below the new grass row. Undo and Redo work normally if you make a mistake.
 
-![Review the source export](../../dist/manual-img/yellow-grass-visual-07-review-grass-export.png)
-*This edit changes only Pallet Town’s map.bin.*
+![Extend the tall grass](../../dist/manual-img/yellow-grass-canvas-4.91-04.png)
+*Both original cap cells are now grass; the caps remain immediately below.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-> You can choose Used on this map or All assigned metatiles in the graphical palette. If the destination uses a different tileset, Studio will only retain a compatible brush.
+### Set and check the walking rule
+
+6. Tap More → Walking rules, choose Encounter grass, scroll to Paint rules and tap it. Tap both newly painted grass cells.
+7. Check the walking-rule overlay. Both new cells should be marked as encounter grass. The selected native tiles already carry the verified grass behaviour, so the artwork stays the same.
+
+![Select Encounter grass](../../dist/manual-img/yellow-grass-canvas-4.91-05.png)
+*More → Walking rules → Encounter grass. Scroll down to Paint rules, then tap both new grass cells.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+![Check both cells](../../dist/manual-img/yellow-grass-canvas-4.91-06.png)
+*The walking-rule overlay marks the two encounter grass cells in gold. The overlay is only a visual aid.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+
+### Save, review and export
+
+8. Tap Maps → Save native map changes. Open Review & build source, inspect the review, then Export source project ZIP. Keep the original source and editable project backup.
+
+![Save the native map changes](../../dist/manual-img/yellow-grass-canvas-4.91-07.png)
+*Open Maps and tap Save native map changes. The confirmation shows the edit is ready for the next source build.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+
+> The ordinary native Map editor uses complete native tiles. Freeform art, additional bitmap layers or unsupported rules are not silently exported; use a design-only copy or the reviewed native artwork tools when needed.
 >
-> For a longer straight stretch, I can use Eyedropper to sample a tile, tap Line, then tap the start and end. It snaps to a row or column unless I enable diagonal lines. I keep Copy sampled collision and elevation too unticked unless I actually want to copy those rules. If a line, bucket fill, rectangle or prefab would change a declared warp, Studio refuses the whole edit. This includes warps on other maps that share the layout. I can inspect and edit that tile individually if that is what I actually want to do. Queue map changes once I am happy with the result. Studio stops me switching maps or source tools, opening Review & build, or closing the editor if I have unqueued map changes. If I want to get rid of those changes without touching the edits I already queued, I can tap Discard unqueued.
+> I tested this on the real Yellow source in a 412 × 915 mobile browser. I picked and moved both caps, painted both grass cells, used Undo and Redo, applied Encounter grass and saved. After closing/reopening the project, the queued changes were still present. Exported source differed in exactly four block words in Pallet Town’s map.bin; all other source files, collision and elevation bits were identical. This was an editor/source ZIP test, not a rebuilt-ROM or in-game test.
 >
-> This has changed four map cells and preserved every other cell, collision and elevation value. I verified the source export. The Encounter grass rule also confirmed that the two cells were already natively flagged. A land encounter table and the coordinate triggers are separate.
+> Random encounters depend on the map’s land encounter table, and Oak’s scripted entrance uses coordinate triggers. Neither is changed by moving these four tiles. Rebuild the reviewed Yellow target and test both entrances before releasing.
 
 ## Yellow Heart & Soul: script Oak’s catching cutscene
 <a id="yellow-catch"></a>
@@ -2376,47 +2564,48 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 >
 > The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
 
-## Make an existing door work as a side exit
+## Connect a door or side exit in Map Maker
 <a id="source-side-warp"></a>
 
-If you want to walk out of the side of a building, moving the existing warp alone isn’t enough. The tile needs the correct direction, and you need to make sure the return path actually works.
+I used Oak’s lab in Yellow Heart & Soul to make an exit into his pasture. The two maps are already built, and the inside mat and outdoor exit are already in place. I’m using a practice copy of my real maps to show how I would connect the doorway. The app uses the same ordinary Connections tool that I use for other map links.
 
 
-### Prepare and find the direction tool
+### Find the existing doorway on your map
 
-1. Open Engine & source and attach the reviewed source ZIP. In Source maps, choose the existing warp event on each map and move it to the side threshold. Keep each original destination and warp index. Check the path is clear and the approach tile is at the same elevation, then queue the maps.
-2. Open Tools → Map event additions → East / west side exit pair. Choose the east-facing map and existing warp index, then choose the west-facing map and its existing index. The pair has to be reciprocal.
+1. Attach the matching source once. In Maps, choose Edit maps in attached source and open both relevant maps. Open Oak’s lab and choose Connections → Link two tiles. If using the Doors & portals tool instead, choose Link existing doorway tiles.
 
-![Find the side exit tool](../../dist/manual-img/side-warp-practice-select.png)
-*In Map event additions, open East / west side exit pair.*
+![Tap the lab entrance](../../dist/manual-img/yellow-lab-pasture-portal-origin.png)
+*The red door mat on the east wall is the exit into the pasture. I used the normal Connections tool in Map Maker.*
 
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
-
-
-### Specify the two ends and queue them
-
-3. If you want a visible mat, enter the native metatile ID of a matching left cap from a south-facing mat in the same bank. In this practice source I used ID 641. Leave the other cap empty to keep its existing art. The app makes a separate metatile rather than changing the original wherever it is used.
-4. Tap Add directional warp rule and Queue map additions. Open Review & build and check the map grid and bank changes. Export the source ZIP and rebuild using the correct target.
-
-![Select and queue the existing pair](../../dist/manual-img/side-warp-practice-queued.png)
-*Select each map and existing warp index. The practice east-facing endpoint has a mat cap, and the west-facing endpoint keeps the existing art.*
-
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
 
 
-### Review and test the route
+### Choose which way the door opens
 
-5. Walk through the actual side exit from both directions, revisit the map, and check that other doors and the surrounding walls still work. Don’t use a regular pond or water tile as a walking rule. The example screenshots are from a synthetic source exercise, not a playable game.
+2. Tap the upper part of the existing red mat in the lab’s right wall. I used X 12, Y 6. Choose Pallet Town (early Kanto) as the arrival map, keep Two-way and set Door direction to Exit right / east. This tells the app how the player walks through the existing doorway, without changing its artwork. Tap Pick arrival on map.
 
-![Review the map and bank changes](../../dist/manual-img/side-warp-practice-review.png)
-*Two map grids and their secondary metatile and attribute banks are changed in this example.*
+![Choose the arrival map and exit direction](../../dist/manual-img/yellow-lab-pasture-portal-selection.png)
+*I chose early Kanto Pallet Town, kept the return trip and set the direction to east.*
 
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
 
 
-> Use Source maps for the layout and collision first. The side exit tool is a native rule for an existing pair, not a replacement for map editing.
+### Tap the destination on the actual map
+
+3. The app takes you to the normal outdoor Pallet map. Zoom in if needed, tap the grass directly outside the eastern lab wall (X 20, Y 12 in this map), then tap Link here. The destination and return journey are checked automatically, using the source’s existing native doorway rules.
+4. Review and export the source ZIP when you’re ready to build. Rebuild with the matching toolchain and try the doorway in game: enter the pasture, return to the lab and check the original front entrance still works.
+
+![Tap the pasture and link here](../../dist/manual-img/yellow-lab-pasture-portal-review.png)
+*The selected arrival is just outside the lab’s eastern wall, inside the fenced pasture. Link here queues the native source change.*
+
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
+
+
+> You do not need a native warp index or a separate directional tool for this workflow. Existing fixed native doorway links can also be retargeted one-way or two-way. To create a new native two-way link, use two free verified doorway tiles; the same tool offers existing native door or arrow artwork when needed.
 >
-> If you get a warning about the approach or original warp, check the map first. Don’t force the export.
+> The attached source must match the map and both thresholds must have a compatible approach. Ordinary threshold conversion currently supports existing opposing east/west reciprocal doors. New one-way routes without a real native landing, unreviewed shared layouts and conversion of arbitrary drawn or rotated portable artwork are not yet supported. Paint and set walking rules first on the actual native canvas; the link queues those same source cell edits together. A conflicting independent event, layout or bank edit still requires review.
+>
+> This example uses the actual Yellow lab and pasture in an isolated practice copy, with the two existing side-exit walking behaviours reset to ordinary ground before the exercise. The art and original warp rows were unchanged. The phone-size Map Maker workflow, independent reload and six-file source export were tested; this particular practice copy is not a new native gameplay-tested build.
 
 ## Plant a native berry garden
 <a id="source-native-berry-garden"></a>
@@ -3271,7 +3460,7 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
 
 > Keep the enclosure accessible only through the Lab, and never mark the pasture as encounter grass. The Pokémon event marks Seen only after obtaining the Pokédex, not Caught, and preserves party and progression.
 >
-> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Make an existing door work as a side exit and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
+> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Connect a door or side exit in Map Maker and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
 
 ## Playtesting
 <a id="playtest"></a>

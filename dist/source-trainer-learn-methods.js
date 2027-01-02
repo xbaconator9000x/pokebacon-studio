@@ -56,7 +56,7 @@ function speciesBindings(f) {
 // present in constants or inactive C source. Observed trainer species remain
 // available through the existing reviewed trainer records.
 const speciesConfigPin='3ee382a5cc206e518d57d929ba8809377e34ba9920b049f54526ea6133614b82';
-const speciesMetadataCache=new WeakMap();
+const speciesMetadataCache=new WeakMap(),speciesSlotCache=new WeakMap();
 function activeLines(text,macros){
  const stack=[],out=[];let active=true;
  const value=(s,seen=new Set())=>{s=s.trim();if(s==='TRUE'||s==='GEN_LATEST')return s==='TRUE'?1:9;if(s==='FALSE')return 0;if(/^GEN_[1-9]$/.test(s))return Number(s.slice(4));if(/^\d+$/.test(s))return +s;if(seen.has(s)||!macros.has(s))return null;seen.add(s);return value(macros.get(s),seen);};
@@ -83,7 +83,7 @@ function activeLines(text,macros){
 }
 export function sourceTrainerSpeciesMetadata(f){
  if(speciesMetadataCache.has(f))return speciesMetadataCache.get(f);
- const result=new Map();speciesMetadataCache.set(f,result);
+ const result=new Map(),slots=new Map();speciesMetadataCache.set(f,result);speciesSlotCache.set(f,slots);
  if(!pinned(f,'include/config/species_enabled.h',speciesConfigPin)||!pinned(f,'include/config/pokemon.h',pins['include/config/pokemon.h']))return result;
  const config=txt(f,'include/config/species_enabled.h'),pokemon=txt(f,'include/config/pokemon.h');
  if(!/^#define P_UPDATED_ABILITIES\s+GEN_LATEST\b/m.test(pokemon))return result;
@@ -97,13 +97,13 @@ export function sourceTrainerSpeciesMetadata(f){
    for(const m of actual.matchAll(/^    \[(SPECIES_[A-Z0-9_]+)\] =\s*\{\n([\s\S]*?)^    \},/gm)){
     const raw=[...m[2].matchAll(/^\s*\.abilities\s*=\s*([^\n]+),\s*$/gm)];
     const a=raw.length===1?(macros.get(raw[0][1].trim())||raw[0][1]).trim():'';
-    const ids=/^\{\s*ABILITY_[A-Z0-9_]+(?:\s*,\s*ABILITY_[A-Z0-9_]+){0,2}\s*\}$/.test(a)?[...a.matchAll(/ABILITY_[A-Z0-9_]+/g)].map(x=>x[0]).filter(x=>x!=='ABILITY_NONE'):[];
-    all.set(m[1],all.has(m[1])?null:new Set(ids));
+    const ids=/^\{\s*ABILITY_[A-Z0-9_]+(?:\s*,\s*ABILITY_[A-Z0-9_]+){0,2}\s*\}$/.test(a)?[...a.matchAll(/ABILITY_[A-Z0-9_]+/g)].map(x=>x[0]):[];
+    all.set(m[1],all.has(m[1])?null:ids);
    }
   }
   builds.push(all);
  }
- for(const [id,a]of builds[0]){const b=builds[1].get(id);if(a&&b)result.set(id,new Set([...a].filter(v=>b.has(v))));}
+ for(const [id,a]of builds[0]){const b=builds[1].get(id);if(a&&b){result.set(id,new Set(a.filter(v=>v!=='ABILITY_NONE'&&b.includes(v))));slots.set(id,new Map(a.flatMap((v,i)=>v!=='ABILITY_NONE'&&v===b[i]?[[i,v]]:[])));}}
  return result;
 }
 // Source ZIP exports omit generated teachable/tutor C headers. Reproduce the
@@ -124,6 +124,8 @@ function generatedTeachables(f){
  const literacy=/^#define P_TM_LITERACY\s+GEN_LATEST\b/m.test(txt(f,'include/config/pokemon.h'));
  return {learnables,special,tutors,literacy};
 }
+// Numeric native slot is significant for gifts; a filtered ability Set loses gaps such as slot 1 NONE and hidden slot 2.
+export function sourceTrainerSpeciesAbilitySlots(f){sourceTrainerSpeciesMetadata(f);return speciesSlotCache.get(f);}
 export function sourceTrainerLearnMethods(f,id){
  if(!/^SPECIES_[A-Z0-9_]+$/.test(id))return null;
  let x=cache.get(f);

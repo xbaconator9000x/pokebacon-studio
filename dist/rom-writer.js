@@ -1,3 +1,4 @@
+import{assertNoProgressionAccessInBinary}from './progression-access.js';
 import {prepareBinaryNativePickups,appendBinaryNativePickup} from './rom-native-item-events.js';
 import {prepareBinaryNativeTrainers,compiledTrainerMarker,appendBinaryNativeTrainer} from './rom-native-trainer-placement.js';
 import {romFingerprint} from './rom-project.js';
@@ -255,7 +256,7 @@ export function assertNoPortableBerrySoilInBinary(project,sourceId){
  if(project.maps.some(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)&&m.movement?.some(r=>r?.mode==='berry')))throw Error('Berry soil is a portable planning rule. The reviewed source berry tool is required; raw ROM planting export is not supported. No ROM was written.');
 }
 export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],staticArtwork=false,gateRedrawSpecial=null,rasterTimeline=null,allowUnboundMaps=false,saveCompatibility='preserve',progress=()=>{}}={}){
- validatePortableSpeciesProject(project);
+ assertNoProgressionAccessInBinary(project);validatePortableSpeciesProject(project);
  if(!supportsCapability(adapterForRomEngine(reader.engine),'romExport'))throw Error('This ROM has no verified map adapter. JSON edits were retained; no ROM was written.');
  assertProjectLayers(project);assertProjectPortals(project);if(auditNativeExits(project,reader,sourceId).length)throw Error('Resolve JSON/native exit behavior differences in the export review before compiling.');
  if(project.romRefresh?.status==='blocked')throw Error('Resolve the ROM refresh conflicts before compiling. The authored project has not been overwritten.');
