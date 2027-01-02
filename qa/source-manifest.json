@@ -2509,7 +2509,7 @@
     "dist/world-ui.js": "8a331469914fb3aecb17fa6ec42926ad2bbd5787a6159796abe578bb8e9a7c7c",
     "dist/zip.js": "5a33f78a3c7e33cbbe83bbb3627ebd65b8bda174fd8511d0c53d98aecd0a9e8c",
     "dist/source-native-room-transfer-ui.js": "81f8fb8de9d1c8173e443b8f877f04723cad9fada5293557ebe589f5310478bd",
-    "dist/source-native-room-transfer.js": "52b70639230712e6f38c4e60b4bb7637798391c71c5e8700502de3f78e5253e0"
+    "dist/source-native-room-transfer.js": "474d31a5ea9201a5719995fa20d39504cd28de582f03acd88ef6b085fbd8478b"
   },
   "developmentBranch": "draft/native-room-event-transfer",
   "releaseBaseAPK_SHA256": "7f0d2c02664d4b7d05152efbe8b47c677e3755357255f5a2b978618671fee42a",
