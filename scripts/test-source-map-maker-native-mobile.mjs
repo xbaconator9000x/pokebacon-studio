@@ -46,7 +46,7 @@ try{
  const at=()=>page.evaluate(()=>__warpQA.map().layers.ground[1]);
  const originalTile=await at();
  // Use standard Map Maker controls, not the source dialog.
- await page.evaluate(()=>{document.querySelector('[data-tool="pick"]').click()});
+ await page.locator('[data-tool="brush"]').click();if(!await page.locator('[data-subtool="pick"]').isVisible())await page.locator('[data-tool="brush"]').click();await page.locator('[data-subtool="pick"]').click();
  await tap(0,0);await page.waitForTimeout(250);
  await tap(1,0);assert.notDeepEqual(await at(),originalTile);
  const painted=await at();await page.evaluate(()=>__warpQA.undo());assert.deepEqual(await at(),originalTile);await page.evaluate(()=>__warpQA.redo());assert.deepEqual(await at(),painted);
