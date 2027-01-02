@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sourceArtworkFixture} from '../scripts/synthetic-source-metatile-banks.mjs';
+import {canMoveNativeCanvasActor,openSourceCanvasMap,moveNativeCanvasEvent} from '../dist/source-canvas-map.js';
+import {applySourceMapEdits} from '../dist/decomp-project.js';
+const row={local_id:'LOCALID_CONDITIONAL_ACTOR',type:'object',graphics_id:'OBJ_EVENT_GFX_WOMAN_1',x:0,y:0,elevation:3,movement_type:'MOVEMENT_TYPE_FACE_DOWN',movement_range_x:0,movement_range_y:0,trainer_type:'TRAINER_TYPE_NONE',trainer_sight_or_berry_tree_id:'0',script:'Test_ConditionalActor',flag:'FLAG_TEST_HIDDEN'};
+test('stationary conditional actor position is distinct from visibility or script editing',async()=>{
+ assert(canMoveNativeCanvasActor(row));
+ for(const change of [{local_id:''},{flag:'arbitrary text'},{trainer_type:'TRAINER_TYPE_NORMAL'},{trainer_sight_or_berry_tree_id:'1'},{movement_type:'MOVEMENT_TYPE_WANDER_AROUND',movement_range_x:1,movement_range_y:1},{movement_type:'MOVEMENT_TYPE_COPY_PLAYER'},{script:''}])assert(!canMoveNativeCanvasActor({...row,...change}));
+ const files=new Map(sourceArtworkFixture()),path='data/maps/EarlyTown/map.json',before=JSON.parse(new TextDecoder().decode(files.get(path)));
+ before.object_events=[row];files.set(path,new TextEncoder().encode(JSON.stringify(before)));
+ const settings={archiveId:'source-'+'a'.repeat(64)},project={maps:[],assets:[],links:[],sourceEngine:settings};
+ const {map,asset}=await openSourceCanvasMap(files,settings,project,'EarlyTown',async a=>'data:image/png;base64,TEST'+a.pixels.length);project.maps.push(map);project.assets.push(asset);
+ const pin=map.sourceCanvasBinding.eventPins.find(p=>p.list==='object_events');assert(pin.movable);assert.equal(pin.flag,row.flag);
+ assert.throws(()=>moveNativeCanvasEvent(files,settings,project,map,{...pin,identity:'{}'},1,0),/changed/);
+ assert.throws(()=>moveNativeCanvasEvent(files,settings,project,map,pin,2,0),/in-bounds/);
+ const next=moveNativeCanvasEvent(files,settings,project,map,pin,1,0);
+ const rebuilt=applySourceMapEdits(files,next.settings).files;
+ const after=JSON.parse(new TextDecoder().decode(rebuilt.get(path)));
+ assert.deepEqual(after,{...before,object_events:[{...row,x:1}]});
+ assert.deepEqual([...files].filter(([p,b])=>!Buffer.from(b).equals(Buffer.from(rebuilt.get(p)))).map(([p])=>p),[path]);
+ assert.equal(next.pins.find(p=>p.list==='object_events').flag,row.flag);
+});
