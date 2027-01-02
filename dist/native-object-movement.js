@@ -1,5 +1,6 @@
 // Existing native NPC locomotion: reviewed stationary/facing/wander types,
 // map-local event ownership and conservative, tile-accurate range checks.
+import {nativePatrolBaseFile} from './native-patrol-runtime.js';
 import {sha256Small} from './sha256.js';
 import {sourceMapView,sourceMapWalkingCatalogue,sourceMapEventsIndependent,writeReviewedNativeNpcMovement,blockMetatile,blockCollision,blockElevation,applyPorymapConfig,applySourceMapEdits} from './decomp-project.js';
 import {nativeEventInteraction} from './native-object-event-summary.js';
@@ -24,7 +25,7 @@ export function validateNativeNpcMovementRequest(r){
  return r;
 }
 const mapName=v=>typeof v==='string'&&/^[A-Za-z0-9_]{1,160}$/.test(v);
-function nativeProfile(f,engine){if(engine!=='pokeemerald'||Object.entries(profile).some(([p,h])=>!f.has(p)||sha256Small(f.get(p))!==h))fail('This exact movement engine is not reviewed.');}
+function nativeProfile(f,engine){if(engine!=='pokeemerald'||Object.entries(profile).some(([p,h])=>!f.has(p)||sha256Small(nativePatrolBaseFile(p,f.get(p)))!==h))fail('This exact movement engine is not reviewed.');}
 function objectRow(f,name,pin,positionMayChange=false){
  if(!mapName(name)||pin?.list!=='object_events'||!nat(pin.index,0,255)||typeof pin.identity!=='string')fail('Choose an existing native NPC.');
  if(!sourceMapEventsIndependent(f,name))fail('This map shares its native event list; movement is read-only here.');
@@ -34,7 +35,7 @@ function objectRow(f,name,pin,positionMayChange=false){
  if(positionMayChange?!same(strip(r),strip(base)):JSON.stringify(r)!==pin.identity)fail('Native event properties changed; reopen the event.');
  return {row:r,doc:d};
 }
-function untiedMovement(f,settings,name,pin,row){
+export function assertNativeNpcAutonomous(f,settings,name,pin,row){
  const summary=nativeEventInteraction(f,name,row);
  if(!summary?.decoded){try{inspectNativeObjectActions(f,{...settings,sourceDialogueEdits:undefined},name,pin);}catch{fail('This event contains a complex scripted interaction. Its original movement is preserved.');}}
  // Explicit map-local commands can supersede the starting movement type.
@@ -56,7 +57,7 @@ export function validateSourceNativeNpcMovement(s){
 }
 export function inspectNativeNpcMovement(files,settings,name,pin){
  nativeProfile(files,settings.engine);validateSourceNativeNpcMovement(settings);
- const {row}=objectRow(files,name,pin);untiedMovement(files,settings,name,pin,row);
+ const {row}=objectRow(files,name,pin);assertNativeNpcAutonomous(files,settings,name,pin,row);
  const original={mode:row.movement_type,rx:row.movement_range_x,ry:row.movement_range_y};
  // Some stock maps leave unused range fields nonzero. Show the runtime-relevant
  // axes while retaining the original raw fields if the user does not make an edit.
@@ -65,21 +66,25 @@ export function inspectNativeNpcMovement(files,settings,name,pin){
  if(queued&&queued.identity!==pin.identity)fail('Queued NPC identity changed.');
  return {original,normal,movement:structuredClone(queued?.movement??normal),queued:Boolean(queued),row};
 }
+export function nativeMovementTileSafety({width,height,blocks,records,events,center,elevation,pinId},x,y,walks=true){
+ let reason='';
+ if(!nat(center.x,0,width-1)||!nat(center.y,0,height-1)||!Array.isArray(blocks)||blocks.length!==width*height)fail('Invalid movement preview geometry.');
+ if(x<0||y<0||x>=width||y>=height)reason='Outside this map';
+ else if(walks){
+  const word=blocks[y*width+x],attr=records.get(blockMetatile(word));
+  if(blockCollision(word)!==0)reason='Blocked by map collision';
+  else if(blockElevation(word)!==elevation)reason='Different elevation';
+  else if(!attr||!reviewedGround.has(attr.label))reason='Directional, water, ledge or unreviewed terrain';
+  else if(events.some(e=>(e.list&&Number.isInteger(e.index)?e.list+':'+e.index:e.id)!==pinId&&e.x===x&&e.y===y))reason='Another native event occupies this tile';
+ }
+ return {x,y,center:x===center.x&&y===center.y,legal:!reason,reason};
+}
 export function nativeMovementRangePreview({width,height,blocks,records,events,center,elevation,pinId},request){
  validateNativeNpcMovementRequest(request);const axes=nativeMovementAxes(request.mode);
  const cells=[],walks=axes.x||axes.y;
  if(!nat(center.x,0,width-1)||!nat(center.y,0,height-1)||!Array.isArray(blocks)||blocks.length!==width*height)fail('Invalid movement preview geometry.');
  for(let dy=-request.ry;dy<=request.ry;dy++)for(let dx=-request.rx;dx<=request.rx;dx++){
-  const x=center.x+dx,y=center.y+dy;let reason='';
-  if(x<0||y<0||x>=width||y>=height)reason='Outside this map';
-  else if(walks){
-   const word=blocks[y*width+x],attr=records.get(blockMetatile(word));
-   if(blockCollision(word)!==0)reason='Blocked by map collision';
-   else if(blockElevation(word)!==elevation)reason='Different elevation';
-   else if(!attr||!reviewedGround.has(attr.label))reason='Directional, water, ledge or unreviewed terrain';
-   else if(events.some(e=>(e.list&&Number.isInteger(e.index)?e.list+':'+e.index:e.id)!==pinId&&e.x===x&&e.y===y))reason='Another native event occupies this tile';
-  }
-  cells.push({x,y,center:dx===0&&dy===0,legal:!reason,reason});
+  cells.push(nativeMovementTileSafety({width,height,blocks,records,events,center,elevation,pinId},center.x+dx,center.y+dy,walks));
  }
  return {cells,center,valid:cells.every(c=>c.legal),firstBlocked:cells.find(c=>!c.legal)||null};
 }
