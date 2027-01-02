@@ -1,3 +1,4 @@
+import {normalizeNativeObjectActionStructure,ownedNativeActionTextLabels} from './native-object-actions-format.js';
 import {readFieldDialogueMetrics,assertFieldDialogueLayout} from './native-dialogue-composer.js';
 import {movementMacroProfile,normalizeMovementStructure} from './source-map-movement-parser.js';
 import {crc32} from './zip.js';
@@ -48,8 +49,8 @@ export function inspectSourceDialogue(files,engine){
  for(const p of profiles){
   if(!files.has(p.path))continue;
   const script=text(files,p.path);
-  try{const normalized=enc.encode(normalizeMovementStructure(normalizeDialogueStructure(script),movementMacroProfile(files)));if(normalized.length!==p.size||crc32(normalized)!==p.crc)continue;
-  reviewed.push({...p,rows:sourceDialogueBlocks(script)});}catch{}
+  try{const normalized=enc.encode(normalizeMovementStructure(normalizeDialogueStructure(normalizeNativeObjectActionStructure(script)),movementMacroProfile(files)));if(normalized.length!==p.size||crc32(normalized)!==p.crc)continue;
+  reviewed.push({...p,rows:sourceDialogueBlocks(script).filter(r=>!ownedNativeActionTextLabels(script).has(r.label))});}catch{}
  }
  return reviewed;
 }

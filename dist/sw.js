@@ -182,3 +182,5 @@ CORE.push('./manual-img/startup-theme-repeat-4.90.0-draft.png','./manual-img/sta
 CORE.push('./portable-pickup.js','./portable-pickup-ui.js','./portable-pickup-source.js','./manual-img/offline-pickup-sequence-4.90.0-draft.png');
 
 CORE.push("./native-npc-events-guide.html","./manual-img/native-map-sprites.png","./manual-img/native-map-pins.png","./manual-img/native-charmander.png","./manual-img/native-event-moved.png","./manual-img/native-fat-man.png","./manual-img/native-dialogue-original.png","./manual-img/native-dialogue-preview.png","./manual-img/native-dialogue-saved.png");
+
+CORE.push('./native-object-actions-format.js','./native-object-actions.js','./native-object-actions-ui.js');
