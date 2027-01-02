@@ -16,6 +16,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
+  - [Locking areas until an event happens](#progression-access)
   - [Connecting maps, doors and gates](#connections)
   - [Generators: towns, interiors and whole regions](#generators)
   - [Big ROMs: your map working set](#working-set)
@@ -437,6 +438,134 @@ Four ways to get a map to work on.
 5. Map notes: a scratch pad for each map.
 
 > Move protected exits and native events before cropping if they would fall outside.
+
+## Locking areas until an event happens
+<a id="progression-access"></a>
+
+In Yellow Heart & Soul, players should finish the actual Team Rocket Warehouse battle in the Sevii Islands before being allowed into the later Kanto and Johto maps. The current Yellow source already has this rule. Start by inspecting the real game rule rather than adding a second identical gate.
+
+
+### Check the actual Yellow map gate
+
+1. Open New Bark Town from the matching Yellow Heart & Soul project, then Maps, then Map availability. The current native map is already selected.
+2. Read Existing source access. It identifies the Rocket Warehouse administrator victory and the existing later era. Choose Use existing condition and group to bring those actual references into your editable project.
+
+![Open the actual New Bark Town map](../../dist/manual-img/yellow-progression-01-current-map-4.91.0-draft.png)
+*New Bark Town is selected. The source already identifies the Warehouse victory and the later era.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Inspect the real condition and 561-map group
+
+3. Check the two saved records: the Warehouse victory condition and the existing later era group (561 maps, including later Kanto and Johto). You can reuse this condition elsewhere. This does not add an extra gate or change a game flag.
+
+![Check the existing Warehouse condition](../../dist/manual-img/yellow-progression-02-condition-4.91.0-draft.png)
+*The real victory condition is selected and requires Set / complete. Search by meaning; no flag number needs to be entered.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![Check the complete later-era map group](../../dist/manual-img/yellow-progression-03-group-4.91.0-draft.png)
+*561 maps are selected, including New Bark Town and its buildings.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Preview New Bark Town before and after victory
+
+4. Scroll to Preview. Select New Bark Town and set the Warehouse condition to Clear: the map shows BLOCKED. Change it to Set: it shows ALLOWED. This is only an editor preview, not a change to your saved game.
+
+![New Bark Town before the Warehouse victory](../../dist/manual-img/yellow-progression-05-blocked-4.91.0-draft.png)
+*Clear: the original source blocks entry. No additional gate is necessary.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![New Bark Town after the Warehouse victory](../../dist/manual-img/yellow-progression-06-allowed-4.91.0-draft.png)
+*Set: the original source allows entry. This is a preview, not a modified save.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Preview later Kanto and avoid a duplicate gate
+
+5. Search for the later Pallet Town map and repeat Clear and Set to confirm the same rule also applies in later Kanto.
+6. The existing rule already does what we want, so do not add an identical gate. The current source has no declared static early-to-later travel connection; we still need to create and test the actual travel event or connection separately.
+
+![Later Pallet Town before the Warehouse victory](../../dist/manual-img/yellow-progression-07-pallet-blocked-4.91.0-draft.png)
+*The same existing rule applies to the later Kanto map: Clear is blocked.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+![Later Pallet Town after the Warehouse victory](../../dist/manual-img/yellow-progression-08-pallet-allowed-4.91.0-draft.png)
+*Set is allowed in later Kanto too. The rule is shared across the existing later map group.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 mobile workflow_
+
+
+### Separate example: a new gate for an optional house
+
+7. To create a genuinely new rule, open an optional house that you want to lock. The screenshots below use an actual Pewter City house as a separate demonstration only; they do not add this restriction to the Yellow project.
+8. Use the existing named Warehouse condition, or choose New condition, give it a readable name, select Existing game flag, search for the actual event, and select Set / complete.
+
+![Map availability from the map editor](../../dist/manual-img/progression-access-practice-01-current-map-4.91.0-draft.png)
+*The current imported house is already identified. Begin with New condition.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Name and select the actual condition](../../dist/manual-img/progression-access-practice-02-condition-4.91.0-draft.png)
+*Search by its meaning. The example selects the existing victory flag and requires it to be set.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Choose the map group and add the rule
+
+9. Choose New map group, name it and check the selected map. Groups can contain several maps if the same condition should apply to all of them.
+10. Choose New access gate, name it, choose Enter a map, select the group and tick the required condition. Enable the rule and Save to project.
+
+![Connect the condition to a map group](../../dist/manual-img/progression-access-practice-04-gate-4.91.0-draft.png)
+*Choose the named group and condition, enable the rule, then Save to project.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Check both states of the new rule
+
+11. Preview the new rule with Clear and Set. Check that the house would be blocked before the condition and allowed afterwards.
+
+![Preview before victory](../../dist/manual-img/progression-access-practice-05-blocked-4.91.0-draft.png)
+*Clear: the house shows BLOCKED. The map itself is unchanged.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Preview after victory](../../dist/manual-img/progression-access-practice-06-allowed-4.91.0-draft.png)
+*Set: the same house now shows ALLOWED. Check both states.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Review and rebuild
+
+12. Choose Review native gates. If a rule is unsupported, leave it disabled as a portable design until it can be implemented. For native gameplay, rebuild and test the actual event and both travel directions; save and cold-load as well.
+
+![Review native access before exporting](../../dist/manual-img/progression-access-practice-07-review-4.91.0-draft.png)
+*Choose Review native gates. The separate native review checks source support and dependencies.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### What can be exported natively?
+
+The current reviewed Yellow adapter supports existing permanent flags in their Set state, the complete later era, and individually reviewed optional interiors. It does not reclassify the original areas or rewrite the original badge, HM, event and recovery rules.
+
+An access rule and an actual route are separate. A gate does not create a ferry, door or walking connection, and the static route list is not an exhaustive audit of every scripted travel path. Map layout changes and other condition types use their own support checks.
+
+
+> Use the real existing game event rather than typing arbitrary flag numbers.
+>
+> The existing Warehouse rule is already installed. The optional house example is a separate draft demonstrating how to add an additional rule, not a change to Yellow's story.
+>
+> An enabled unreviewed rule prevents export rather than silently disappearing.
 
 ## Connecting maps, doors and gates
 <a id="connections"></a>
