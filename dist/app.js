@@ -560,7 +560,7 @@ function finishGesture(){
     if(['scenePlace','sceneWarp'].includes(g.tool))sceneUI.tap(t.x,t.y);if(g.tool==='actorPlace')authorTools.tapActor(t.x,t.y);
     if(['portal','talk','gate','play'].includes(g.tool))world.tap(t.x,t.y,g.tool);
     if(g.tool==='door'||g.tool==='doorTarget')doors.tap(t.x,t.y);
-    if(g.tool==='nativeGift')creatureTools.giftAt(t.x,t.y);if(g.tool==='field')fieldTools.tap(t.x,t.y);if(g.tool==='nativeCanvasEvent'||g.tool==='event'&&m().sourceCanvasBinding)openNativeCanvasEvent(t.x,t.y).catch(showError);else if(g.tool==='event'||g.tool==='eventTarget')eventsUI.tap(t.x,t.y);
+    if(g.tool==='nativeGift')creatureTools.giftAt(t.x,t.y);if(g.tool==='field')fieldTools.tap(t.x,t.y);if(g.tool==='event'&&eventsUI.state.nativeCreatureService)eventsUI.tap(t.x,t.y);else if(g.tool==='nativeCanvasEvent'||g.tool==='event'&&m().sourceCanvasBinding)openNativeCanvasEvent(t.x,t.y).catch(showError);else if(g.tool==='event'||g.tool==='eventTarget')eventsUI.tap(t.x,t.y);
     if(g.tool==='extract')smart.extractCorner(t.x,t.y);
     if(g.tool==='note')markerDialog(t.x,t.y);
     if(g.tool==='link'||g.tool==='linkTarget')mapLinks.tap(t.x,t.y);if(g.tool==='interior')interiors.tap(t.x,t.y);if(g.tool==='nativeStamp')nativeObjects.tap(t.x,t.y).catch(showError);
