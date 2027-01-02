@@ -1,4 +1,4 @@
-import {sha256Small} from './sha256.js';
+import {sha256} from './sha256.js';
 
 // Native Yellow trainer allocation is append-only and separate from partner ids.
 // Reviewed exact Yellow H&S pair-source profile; this is not a general ROM offset patch.
@@ -37,7 +37,7 @@ const knownNonFlags=Object.freeze({
  'src/data/pokemon/species_info/gen_4_families.h':'8b9d53cd7c9e380c37b4a45e3c98d2d693cfcd20a3c97958f0acf1a08a62e355',
 });
 const enc=new TextEncoder(), dec=new TextDecoder();
-const hash=bytes=>bytes?sha256Small(bytes):'';
+const hash=async bytes=>bytes?sha256(bytes):'';
 const src=(files,path)=>dec.decode(files.get(path));
 const guard=(condition,message)=>{if(!condition)throw Error('Trainer capacity: '+message);};
 const replaceOne=(source,old,replacement)=>{guard(source.includes(old)&&source.indexOf(old)===source.lastIndexOf(old),'reviewed source anchor changed');return source.replace(old,()=>replacement);};
@@ -63,11 +63,13 @@ export function reviewedYellowTrainerFlag(id){
  if(Number.isInteger(id)&&id>=c.first&&id<c.limit)return c.firstFlag+id-c.first;
  return null;
 }
-function audit(files){
+async function audit(files){
  guard(files instanceof Map,'attach the complete reviewed native source tree');
- for(const [path,digest] of Object.entries(hashes))guard(hash(files.get(path))===digest,'unreviewed source '+path);
+ for(const [path,digest] of Object.entries(hashes))guard(await hash(files.get(path))===digest,'unreviewed source '+path);
  // The candidate uses the existing versioned 64-byte progression storage, not a
  // save-layout change. Search source/script text for any new raw flag aliases.
+ const inventory=[...files.keys()].filter(path=>/^(?:include|src|data|asm)\//.test(path)&&/\.(?:c|h|s|inc|json|party)$/.test(path)).sort();
+ guard(inventory.length===9156&&await hash(enc.encode(inventory.join('\n')))==='6d2fdbf9915b239248a7ef0b3d75dd26830aa31db897c6116968063fb5686d7b','reviewed text inventory differs; no capacity change made');
  let maps=0,headers=0;
  for(const [path,bytes] of files){
   if(!/^(?:include|src|data|asm)\//.test(path)||!(/\.(?:c|h|s|inc|json|party)$/.test(path)))continue;
@@ -75,15 +77,15 @@ function audit(files){
   if(path.startsWith('include/constants/'))headers++;
   let text=dec.decode(bytes);
   if(/^src\/data\/trainers[^/]*\.h$/.test(path))text=text.replace(/^\s*#line\s+\d+[^\n]*$/gm,'');
-  if(!/\b(?:0x106[0-9a-f]|419[2-9]|420[0-7])\b/i.test(text))continue;
-  guard(hash(bytes)===knownNonFlags[path],'possible reserved progression flag reference in '+path);
+  if(!/\b(?:0x0*106[0-9a-f]|0*419[2-9]|0*420[0-7])(?:[uUlL]{0,3})\b/i.test(text))continue;
+  guard(await hash(bytes)===knownNonFlags[path],'possible reserved progression flag reference in '+path);
  }
  guard(maps>=1000&&headers>=50,'source inventory incomplete; attach the full tree');
  guard(!/^\s*#define\s+TRAINER_\w+\s+(?:148[89]|149\d|150\d|1510)\b/m.test(src(files,P)),'opponent identifier overlaps the extension or partner range');
 }
-export function planYellowTrainerCapacity(files,engine){
+export async function planYellowTrainerCapacity(files,engine){
  guard(engine==='pokeemerald','only reviewed Yellow H&S source is eligible');
- audit(files);
+ await audit(files);
  const out=new Map(files);
  for(const [path,old,replacement] of rules)out.set(path,enc.encode(replaceOne(src(out,path),old,replacement)));
  return {files:out,slots:Array.from({length:16},(_,i)=>({id:1495+i,flag:0x1060+i})),changedPaths:[...new Set(rules.map(x=>x[0]))],nativeProof:false};
