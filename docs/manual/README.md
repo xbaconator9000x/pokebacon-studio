@@ -22,6 +22,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [World map and Town Map](#world-map)
 - **Part 3. Make it a game**
   - [Events, NPCs and dialogue](#events)
+  - [Link events, flags and map access](#progression-flags-and-map-access)
   - [Place a visible or hidden item](#native-item-pickups)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
@@ -601,6 +602,121 @@ Portable JSON imports editable event data rather than raw native scripts. Linked
 > Turn Events on in the three dots menu to see outlines.
 >
 > Dialogue in the ROM can be changed from Projects, then ROM dialogue.
+
+## Link events, flags and map access
+<a id="progression-flags-and-map-access"></a>
+
+Say I want a ferry to Johto to remain closed until the player has cleared the Rocket Warehouse. Or maybe I want a person to let you into their house after a quest, with a new garden out the back. These are all versions of the same idea: something happens, the game remembers it, and other events use that remembered state to decide what they should do.
+
+**Why it works this way.** A flag is just a saved yes/no answer. It starts clear (No). When the appropriate event succeeds, set it (Yes). Other events can read the same flag instead of each maintaining its own copy. A trigger decides when an event tries to run. A prerequisite decides whether it is allowed to run. An action decides what actually happens. A map-wide access rule is different again: it must prevent entry by every route, not just by the NPC you happened to put at the front door.
+
+
+### 1. Create a shared milestone
+
+1. Start in a copy of your project. Make a small practice map first, so you can test your event without doing the whole game. I am using two events called Warehouse victory and Johto ferry practice. In this example the victory is a short practice dialogue, not an actual boss battle.
+2. Open Events → Visual scenes, then Flags & counters. This opens the State workspace in Game maker. Tap + Flag, call it Warehouse cleared, and tap Save flag. Give it a name that describes what happened, not what the next event will do. A name like Warehouse cleared can be reused for ferry travel, dialogue, map access, items and more.
+
+![Name the shared story milestone](../../dist/manual-img/progress-01-named-flag.png)
+*The State list distinguishes my project-owned flag from the original game’s native flags.*
+
+_Capture: Studio v4.91.0 · actual 412 × 915 mobile editor · synthetic practice project, editor preview only_
+
+
+### 2. Make the event that completes it
+
+3. Return to Visual scenes. Tap Place a scene, then tap a free tile. Name it Warehouse victory. In Trigger & requirements choose Interact · face + A for this practice. In Repeat choose First time + repeat actions if it is a one-off milestone.
+4. Edit the first dialogue action to something short, like The warehouse is clear. In a real quest, replace this practice action with the actual battle or story actions. Make sure the flag gets set only after the real success, not on arrival, on a cancellation, or after losing a battle.
+5. Scroll to the action selector. Choose Set / clear flag, tap Add action, and open the new action. Select Warehouse cleared and leave Set ticked. Tap Done and then Save draft/Save scene. You have now made the event that writes the flag.
+
+![Set the flag after success](../../dist/manual-img/progress-02-set-flag.png)
+*I add Set / clear flag as an action and choose Warehouse cleared. It remains set until some other action clears it.*
+
+_Capture: Studio v4.91.0 · actual 412 × 915 mobile editor · synthetic practice project, editor preview only_
+
+
+### 3. Make another event depend on it
+
+6. Open Visual scenes again and place a second scene on another free tile. Name it Johto ferry practice. Leave it Repeatable: a ferry needs to keep working every time, and should not forget to check the gate on subsequent visits.
+7. In Trigger & requirements tap Add prerequisite. Choose Saved flag, select Warehouse cleared, and leave Flag is set ticked. If you need something to happen before a flag is set, untick this instead. You can add several requirements: all of them must pass.
+8. In If prerequisites fail, say, write the refusal dialogue: The ferry is closed until the warehouse is cleared. Under Actions, edit the default dialogue to Welcome aboard! Save. Notice that this is the same named flag you set in the first event, not a second flag with a similar name.
+9. To make the ferry actually travel, add the Go to map action after the successful dialogue. Open it, select the destination map, tap Pick exact arrival tile, and tap a clear walkable arrival cell. Keep the return trip accessible and check the exit lands on the correct tile and facing. The simple practice screenshots only test the dialogue; a native travel test requires a matching map and engine.
+
+![Require the same flag](../../dist/manual-img/progress-03-prerequisite.png)
+*The ferry checks Warehouse cleared. If it is clear, the refusal dialogue appears instead of the travel action.*
+
+_Capture: Studio v4.91.0 · actual 412 × 915 mobile editor · synthetic practice project, editor preview only_
+
+
+### 4. Test both states
+
+10. Open Visual scenes → Test game state. Under Saved flags, leave Warehouse cleared unticked. This changes the editor preview only, not an actual save file. Run the ferry with Preview sequence: it should refuse and not reach its success actions.
+11. Run the Warehouse victory scene with Preview sequence. Continue through the dialogue. The Set flag action runs. Now run the very same ferry scene again: it should accept you. In Test game state, check that Warehouse cleared is set. Try clearing it and repeating the before test. Do not use the test switches as proof that a real ROM saved this state.
+12. For a real game, keep the original source or ROM and back up your editable project. Compile or export through Review & build only if your exact target supports the scene and its saved state. Test the untouched before condition in a real emulator, complete the actual boss/event, then verify after, save normally, close the emulator and independently Continue. Test a failed attempt and cancelling before success too.
+
+![Preview before completing the event](../../dist/manual-img/progress-04-before.png)
+*The same ferry refuses the player when the milestone is clear.*
+
+_Capture: Studio v4.91.0 · actual 412 × 915 mobile editor · synthetic practice project, editor preview only_
+
+![Preview after completing the event](../../dist/manual-img/progress-05-after.png)
+*I completed the warehouse practice scene, then retried the very same ferry. It now accepts the player.*
+
+_Capture: Studio v4.91.0 · actual 412 × 915 mobile editor · synthetic practice project, editor preview only_
+
+
+### 5. Reuse original story progress and event pages
+
+13. If the original game already has a native saved flag for a milestone, use it instead of making a duplicate project flag. In Visual scenes choose Check original ROM flag as an action. Select the original flag ID from verified source documentation; this control currently expects a decimal number. Enter 2992 only for the reviewed Yellow source discussed below. Press Flag is set to arrange the success actions (dialogue, travel, etc.), and Flag is clear for the refusal. Do not use Set / clear original ROM flag casually: it can change the native story state.
+14. If you only want a different conversation, use a conditional branch or enable Event pages. Add an unconditional default page for the original conversation and a later page requiring the milestone flag to be set. The later matching page has priority. That can change dialogue, actions, an NPC interaction or a gift. It does not by itself remove physical walls, change warp data or replace the map artwork.
+15. For a room that changes after a quest, plan the before and after as distinct visual map states linked to one milestone. Draw the locked or original house first. Plan the remodel and garden entrance as the after state, with appropriate collision and a valid return warp from the garden. Treat the garden as an additional gated map, not just a painted door. The current Visual Scenes controls can gate an interaction or a scripted journey; the general native map-state editor is a separate feature being developed. Do not assume a decorative door creates a working conditional warp.
+
+![Check an existing engine flag](../../dist/manual-img/progress-06-native-check.png)
+*2992 is the decimal value of 0xBB0 in this particular reviewed Yellow Heart & Soul source. It is not a universal Pokémon flag number.*
+
+_Capture: Studio v4.91.0 · actual 412 × 915 mobile editor · synthetic practice project, editor preview only_
+
+
+### The actual Yellow Heart & Soul example: the Johto map unlock
+
+This is more than drawing a ferry or putting a condition on one NPC. In the reviewed Yellow campaign, the end of the original Five Island Rocket Warehouse story has an existing native flag called FLAG_PY_FRLG_DEFEATED_ROCKETS_IN_WAREHOUSE (hex 0xBB0, decimal 2992). The actual second administrator’s victory script sets it after the battle and the departure sequence. It is not the generic trainer-defeated flag, and it is not the Elite Four completion flag. Do not set it at the start of that event or use the first administrator as the unlock.
+
+The engine already knows which registered maps belong to early Kanto/Sevii and which belong to the later Heart & Soul world. Early maps remain allowed, and the later group becomes eligible only when that Warehouse flag is set. This access rule is deliberately applied centrally: it checks a warp destination and also filters map connections both when rendering adjacent terrain and when crossing the edge. An individual scene that checks the flag is useful for the ferry dialogue and itinerary, but does not replace the shared map access rule.
+
+Access allowed is not the same thing as a working travel link. I still need to create or select a real ferry, door, map or scripted warp, with a correct arrival and a return route. The later versions of Kanto, Johto and the intervening story progression also need working travel connections. In the current reviewed campaign those are separate pieces of development. A green flag is not evidence that every later map can be reached naturally.
+
+This is why a general map progression editor is being built into Studio: choose a reusable condition, choose the map or group it controls, inspect all entrances and exits, preview each state, and export only through a verified engine adapter. The existing Visual Scenes lesson above is usable now. The current whole-region gate is a verified build-specific source implementation; the generic map access and map-state UI is still in development. I will include the actual clicks and screenshots for it as soon as it is tested.
+
+1. Write down the story milestone and name it once. For any existing game, verify where the original native writer sets the flag and what it means. Never reuse a flag merely because a nearby script happens to use it.
+2. List the maps to remain available, the maps to unlock afterwards, and the optional maps that require a separate flag. Keep the starting room, healing/respawn rooms, exits and indispensable quest maps accessible. Do not change a map’s region/epoch classification just to gate a door; other systems such as local badges and HM rules can depend on that classification.
+3. List every entry path: normal doors, scripted teleports, scene travel, map boundary connections, flight locations, Dig/Escape Rope, respawn and Continue. A blocked ferry cannot protect a second route from another side of the map. Check destination and reciprocal exit in both states.
+4. Use one saved flag as the rule wherever the same fact matters. For example: the Warehouse victory sets it, the ferry reads it, a later route uses it for its availability, and an NPC can read it to change dialogue. If an individual branch has another requirement, combine the conditions rather than creating a second flag unless it represents a genuinely different milestone.
+5. Use a fresh before-save and check every relevant arrival method while the flag is clear. Try talking to the gate NPC, crossing any neighbouring boundary, using HM travel and returning after whiteout or loading an earlier save. There should be a safe return or clear refusal, not black screen, crash or forced teleport into an inaccessible map.
+6. Complete the real quest once, win the real battle and allow the full original completion script to run. Verify the flag actually becomes set. Check intended new access, the return route, prior maps and normal following Pokémon, party, inventory and quests. Save normally, exit the emulator, load again and retest. Existing saves with the milestone clear should remain clear; do not silently set it to make a test pass.
+7. If there are optional branches or a reversible flag, test clearing and setting it again on separate disposable saves, including being inside the affected area when a state changes. For a permanent story progression flag, do not clear it in a normal player-facing event. Never leave the player inside a state or map with no legitimate exit.
+
+### Another example: renovate a house and unlock a garden
+
+Use a named condition such as Helped Boo, not a quest-specific editor or a duplicate flag for every object. Before the event: Boo refuses entry, the house has its original layout, no usable back door, and the garden cannot be reached. After success: Boo’s dialogue changes, the house uses a remodeled layout with correct tile layers and collision, a back door leads to the garden and the garden door returns to the remodeled house.
+
+The same condition should select the map state and the relevant scene, and control access to the new map. Simply swapping a picture does not update collision, native warp events or NPC positions. Conversely, adding a hidden warp behind a wall is not a safe progression gate. Check the actual destination and map-state data together. If the app cannot author and export these changes for the attached title, keep the design as a draft rather than silently changing game source or pretending it works.
+
+
+### Common mistakes and how to diagnose them
+
+The event always runs: check Enabled, Trigger, Repeat and the actual requirement on the dependent event. Confirm it references the exact same named flag; the State workspace’s Uses button shows references to a flag, not just its name.
+
+It runs once then stops: choose Repeatable for a gate/door/transport that must remain available. First time + repeat actions is for a milestone or changing interaction. Its repeat actions can follow a separate path.
+
+The flag seems correct in the editor but not in the ROM: Test game state is a preview only. Check that the opened game is actually supported by the native save adapter and the compiled source contains the corresponding condition. Check a normal save followed by an independent cold load.
+
+The player enters the garden from elsewhere even when the dialogue refuses: this is a map-wide access or conditional warp problem, not a dialogue problem. Review native entry connections, special travel and fallback paths, not just the NPC at the entrance.
+
+A flag in one game is not necessarily the same flag in another. In State, Original ROM flags are separate from project flags. A project flag ID is internal and stable when renamed; it must not be entered as a native decimal number. Use the correct native adapter and verified flag identity.
+
+
+> All six screenshots were taken from an actual mobile-sized Studio 4.91.0 practice project. I authored and saved both scenes, previewed the ferry refusal, ran the setter and previewed the success. No ROM was loaded for that exercise. The real Yellow world/map gate is separate native source functionality, not established by these editor previews.
+>
+> Keep the compiled ROM and the editable project together. A supported source export can still need an external project compiler. Do not assume a preview, a successful export or a compilation proves correct progression. Test it in the actual game.
 
 ## Place a visible or hidden item
 <a id="native-item-pickups"></a>
