@@ -1,0 +1,11 @@
+# Map states (unpublished 4.91.0 draft)
+
+The first source adapter keeps the native map ID, original layout, dimensions, tileset banks, warps and NPC/coordinate/background event tables. Alternate layouts are appended, never renumbered. The exact reviewed H&S/Yellow engine loads the selected layout on map entry and saves the layout ID; a cold continuation in an active map restores that saved layout. A changed condition is evaluated on the next entry, not mid-map.
+
+A record contains the named map, condition (optional shared progression condition ID plus exact snapshot), bound native source digests, independent changed cells, and queue flag. Preview and native export are distinct. Native export validates unchanged source, explicit monotonic flag writer, no existing transition script, no connected boundaries, native metatile behavior equality, protected existing events and exit approaches, and retained exit connectivity. The first matching ordered state is chosen; otherwise the original layout is explicitly selected. Installed layout IDs are append-only and their preview is read-only.
+
+## Still required for a new accessible room/garden
+
+A painted doorway is not a functional warp. Native map header event/warp rows are static. The next adapter must use an explicit native condition on the actual doorway path, a consistent before/after tile and collision behavior, validated reciprocal return path and access graph; existing alternative entrances must not bypass the condition. Conditional NPC objects require reviewed native object lifecycle/visibility behavior and save checks. No claims of arbitrary events, doors, connections, or compiled ROM state export here. Save while inside, leave/re-enter after quest, independent cold continuation, and return from newly unlocked area need actual native tests before release.
+
+Synthetic unit tests cover exact append-only layout generation, source parity, priority, condition snapshot, protections, stale source and unsupported scripts. Synthetic 412px workflow exercises actual editor entry and reattached source. Private current-source model validation (no original assets in this draft) separately confirmed an ordinary Celadon room state changes only five paths, including appended layout and registry; not a native compiled or played result.
