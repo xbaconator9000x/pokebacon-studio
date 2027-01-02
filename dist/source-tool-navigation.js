@@ -13,6 +13,7 @@ const GROUPS=[
   ['sprites','Sprites','Source artwork and palettes'],
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[
+  ['sourceProgression','Progression access','Create named conditions, map groups and reviewed gates'],
   ['maps','Source maps','Edit source maps, tiles, events and connections'],
   ['sourceMarts','PokéMart stock','Edit what a shop clerk sells and shared badge stock'],
   ['sourceTrainerPlacement','Trainer workshop','Create and place a new native trainer in one editable record'],
