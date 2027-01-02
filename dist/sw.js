@@ -180,3 +180,5 @@ CORE.push('./manual-img/startup-theme-quick-4.90.0-draft.png','./manual-img/star
 
 CORE.push('./manual-img/startup-theme-repeat-4.90.0-draft.png','./manual-img/startup-theme-groudon-opening-4.90.0-draft.png');
 CORE.push('./portable-pickup.js','./portable-pickup-ui.js','./portable-pickup-source.js','./manual-img/offline-pickup-sequence-4.90.0-draft.png');
+
+CORE.push('./manual-img/progress-01-named-flag.png','./manual-img/progress-02-set-flag.png','./manual-img/progress-03-prerequisite.png','./manual-img/progress-04-before.png','./manual-img/progress-05-after.png','./manual-img/progress-06-native-check.png');
