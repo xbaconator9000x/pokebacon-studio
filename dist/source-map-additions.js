@@ -38,7 +38,7 @@ export function validateSourceMapAdditions(s){const a=s.sourceMapAdditions;if(a=
  if(a.pairs.some(p=>!p||!pt(p.a)||!pt(p.b)||p.a.map===p.b.map)||a.objects.some(o=>!pt(o)||typeof o.species!=='string'||!/^[A-Z][A-Z0-9_]{0,95}$/.test(o.species)||!nat(o.rx,0,3)||!nat(o.ry,0,3)||!modes.includes(o.mode))||a.roaming.some(o=>!o||!validName(o.map)||!nat(o.index,0,254)||!nat(o.rx,0,3)||!nat(o.ry,0,3)||!modes.includes(o.mode)))throw Error('Invalid map addition fields.');
  if(new Set(a.roaming.map(o=>o.map+':'+o.index)).size!==a.roaming.length)throw Error('An NPC can only have one queued movement edit.');
 }
-const warpLabels=new Set(['MB_ANIMATED_DOOR','MB_NON_ANIMATED_DOOR','MB_SOUTH_ARROW_WARP','MB_NORTH_ARROW_WARP','MB_EAST_ARROW_WARP','MB_WEST_ARROW_WARP','MB_FRLG_WARP_DOOR','MB_WARP_DOOR','MB_DOOR']);
+const warpLabels=new Set(['MB_ANIMATED_DOOR','MB_NON_ANIMATED_DOOR','MB_SOUTH_ARROW_WARP','MB_NORTH_ARROW_WARP','MB_EAST_ARROW_WARP','MB_WEST_ARROW_WARP','MB_FRLG_SOUTH_ARROW_WARP','MB_FRLG_NORTH_ARROW_WARP','MB_FRLG_EAST_ARROW_WARP','MB_FRLG_WEST_ARROW_WARP','MB_FRLG_WARP_DOOR','MB_WARP_DOOR','MB_DOOR']);
 export function applySourceMapAdditions(files,engine,s){validateSourceMapAdditions(s);const a=s.sourceMapAdditions;if(!a||!a.pairs.length&&!a.objects.length&&!a.roaming.length&&!a.directional?.length&&!a.decorations?.length&&!a.warpGround?.length&&!a.berries?.length&&!a.nativePlans?.length)return files;if(!sourceMapAdditionsSupported(files,engine))throw Error('This native engine has no reviewed seen-only source event capability.');
  for(const q of a.decorations||[])files=applySourceGroundDecoration(files,q);
  for(const q of a.warpGround||[])files=applySourceInvisibleWarpGround(files,q);
