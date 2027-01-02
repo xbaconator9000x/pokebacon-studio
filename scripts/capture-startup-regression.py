@@ -13,9 +13,19 @@ def launch():
     adb('shell','am','force-stop',package)
     adb('shell','am','start','-W','-n',package+'/'+activity)
 def logs(tag=TAG):return adb('logcat','-d','-s',tag+':I').decode(errors='replace')
-def wait_intro():
+def wait_playback_receipt(tag,frames,timeout=12):
+    # Android playback callbacks use the emulator's monotonic clock; a fixed
+    # host sleep can expire before that callback on a heavily loaded runner.
+    # Poll for the actual exact receipt; never accept gesture dispatch alone.
+    deadline=time.monotonic()+timeout
+    pattern=r'playbackHeadFrames=(\d+) expected='+str(frames)+r'\b'
+    while True:
+        receipt=logs(tag);match=re.search(pattern,receipt)
+        if match or time.monotonic()>=deadline:return receipt,match
+        time.sleep(.35)
+def wait_intro(label='Open PokéBacon Studio'):
     for _ in range(30):
-        rows=nodes();p=control(rows,'Open PokéBacon Studio')
+        rows=nodes();p=control(rows,label)
         if p:return p
         # The native first-install migration notice is expected; it is a
         # separate system dialog, not the editor. Never bypass the actual latch.
@@ -93,7 +103,7 @@ def verify_project():
     rows=wait_home()
     assert any('PBStartupUpgrade' in n.get('text','') for n in rows),'Existing saved project name lost after replacement APK'
 def verify_no_sound():
-    assert 'gesture playback started' not in logs() and 'gesture playback started' not in logs('PBStartupGroudon'),'Muted/off/skip launch unexpectedly started native sound'
+    assert all('gesture playback started' not in logs(tag) for tag in (TAG,'PBStartupGroudon','PBStartupSnorlax')),'Muted/off/skip launch unexpectedly started native sound'
 def baseline_install():
     adb('install','-r',str(baseline));launch()
 def candidate_install(record=False):
@@ -102,7 +112,7 @@ def candidate_install(record=False):
     launch();return rec
 def start_record(name):
     remote='/sdcard/'+name+'.mp4';adb('shell','rm','-f',remote)
-    p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','4500000','--time-limit','20',remote],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','4500000','--time-limit','60',remote],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     time.sleep(.65);return p,remote
 def stop_record(record,name):
     p,remote=record
@@ -151,7 +161,7 @@ def analyse_video(video,positive,theme="classic"):
     shell=[shell_ratio(f,theme) for f in rgb_frames(video)]
     good=next(rgb_frames(positive));reference=lime_ratio(good)
     assert reference>.035,('Map positive control has no recognised export colour',reference)
-    assert len(scores)>=4 and any(r>.3 and w>.3 for r,w in shell),'Cold-launch clip missed clamshell'
+    assert len(scores)>=4 and any(r>.3 and w>.3 for r,w in shell),('Cold-launch clip missed clamshell',len(scores),max((r for r,w in shell),default=0),max((w for r,w in shell),default=0),max((min(r,w) for r,w in shell),default=0))
     assert max(scores)<reference*.65,('Editor coloured toolbar appeared before latch',max(scores),reference)
     print('PASS native cold-launch frames',len(scores),'max pre-latch toolbar',max(scores),'map positive',reference,flush=True)
     return dict(frames=len(scores),pre_latch_max=max(scores),map_positive=reference)
@@ -188,11 +198,10 @@ def main():
     try:adb('shell','cmd','media_session','volume','--stream','3','--set','10')
     except subprocess.CalledProcessError:pass
     record=start_record('startup-cold')
-    launch();p=wait_intro();time.sleep(1.1);video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
+    launch();p=wait_intro();time.sleep(2);video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
     host=media_capture_start();time.sleep(.35);click(p);time.sleep(1.5);audio=media_capture_end(host)
-    receipt=logs();(out/'startup-native-audio-log.txt').write_text(receipt)
+    receipt,match=wait_playback_receipt(TAG,18240);(out/'startup-native-audio-log.txt').write_text(receipt)
     assert receipt.count('gesture playback started')==1,receipt
-    match=re.search(r'playbackHeadFrames=(\d+) expected=18240',receipt)
     assert match and int(match.group(1))>=18240,receipt
     print('PASS native Android AudioTrack playback-head frames',match.group(1),flush=True)
     cap.wait_for_editor();cap.capture('regression-map-positive');metrics=analyse_video(video,out/'regression-map-positive.png')
@@ -203,17 +212,27 @@ def main():
     # localStorage shortcut. Check the distinct PCM playback head.
     ordinary_settings();open_ball_selector();scroll_tap('Groudon');close_dialog()
     adb('logcat','-c');launch();p=wait_intro();cap.capture('regression-groudon-latch');verify_no_sound()
-    click(p);time.sleep(2.3);growl=logs('PBStartupGroudon')
+    click(p);growl,match=wait_playback_receipt('PBStartupGroudon',83817)
     (out/'startup-native-groudon-log.txt').write_text(growl)
     assert growl.count('gesture playback started')==1,growl
-    match=re.search(r'playbackHeadFrames=(\d+) expected=83817',growl)
     assert match and int(match.group(1))>=83817,growl
     assert 'gesture playback started' not in logs(),'Ball audio played instead of Groudon'
     receipt['groudonAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
     print('PASS native Groudon AudioTrack frames',match.group(1),flush=True)
+    # Select Snorlax using the actual native settings. The distinct native yawn
+    # must only play after its accessible mouth latch, never on startup or skip.
+    ordinary_settings();open_ball_selector();scroll_tap('Snorlax');close_dialog()
+    adb('logcat','-c');launch();p=wait_intro('Wake Snorlax and open PokéBacon Studio');cap.capture('regression-snorlax-latch');verify_no_sound()
+    click(p);yawn,match=wait_playback_receipt('PBStartupSnorlax',46080)
+    (out/'startup-native-snorlax-log.txt').write_text(yawn)
+    assert yawn.count('gesture playback started')==1,yawn
+    assert match and int(match.group(1))>=46080,yawn
+    assert 'gesture playback started' not in logs() and 'gesture playback started' not in logs('PBStartupGroudon'),'Other launcher audio played instead of Snorlax'
+    receipt['snorlaxAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
+    print('PASS native Snorlax Yawn AudioTrack frames',match.group(1),flush=True)
     adb('uninstall',package)
     # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
-    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();time.sleep(1.1);upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
+    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();time.sleep(2);upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
     verify_project();verify_no_sound();ordinary_settings()
     checkbox('Show startup intro',True);assert any(any(k in n.get('text','') for k in ('Ball theme Ultra Ball','Launcher theme Ultra Ball')) for n in nodes()),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
     print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)

@@ -651,3 +651,5 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 .home-context{text-align:center}.home-context .hint-line{margin:2px 0;text-align:center}
 .context-needs{margin:6px 0;font-size:var(--fs-s,.85rem)}.context-needs ul{margin:6px 0;padding-left:18px}
 #backupNow{margin-top:8px;width:100%}
+
+:root[data-pb-accent="snorlax"]{--pb-launch-accent:#73a4bd;--pb-launch-light:#315a7b}
