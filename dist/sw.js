@@ -54,6 +54,9 @@ CORE.push('./map-border.js');
 // Offline type for the shell design tokens.
 CORE.push('./vendor/inter/inter-latin-wght-normal.woff2','./vendor/inter/LICENSE.txt');
 CORE.push('./home.js');
+CORE.push('./project-context.js');
+CORE.push('./manual-img/projects-context-portable-4.91.0.png');
+CORE.push('./manual-img/projects-context-rom-source-4.91.0.png');
 
 CORE.push('./format-upgrade.js','./storage-upgrade.js');
 

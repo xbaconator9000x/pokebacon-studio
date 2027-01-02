@@ -142,7 +142,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, startup update draft
 ### Find the tools you need
 
 3. The hub lists everything. Under World: Map editor and Story. Under Pokémon & items: Pokémon & sprites and Game data. Under Rules & interface: Game maker, Interface designer and Bag. Then Engine & source and Playtest.
-4. The top row of the hub has Open GBA ROM, New project and Import project. Export is the green button at the top right of every screen.
+4. The top row of the hub has Open GBA ROM, New project and Restore backup. Export is the green button at the top right of every screen.
 5. The three-line menu at the top right opens Projects: saved projects, import, rename, Build a region, Import Cartographer region, World map, ROM dialogue, Menu text, Game rules, Animated tiles, Asset usage, Help and Credits.
 
 ![The workspace hub](../../dist/manual-img/workspace-hub.png)
@@ -163,31 +163,36 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 ## Projects, saving and backups
 <a id="projects"></a>
 
-Studio autosaves your project on the device. A backup is a file you keep yourself.
+Studio autosaves your project on the device. A backup is a file you keep yourself. The Projects menu also tells you what the project is working with: a portable project needs nothing else, a ROM is needed for a playable copy, and a source project is needed for engine switches and source builds.
 
 
-### Name and manage your project
+### See what your project is working with
 
-1. Open the three-line menu to see Projects. The top card shows your map count, connections and imported images.
-2. New blank project starts clean. Your old one stays under Open a saved project.
-3. Rename project changes the name only.
+1. Open the three-line menu to see Projects. The top card shows your project name, map count, connections and imported images, then a tag: Portable project, ROM loaded, Source attached, or a combination. Under it is the next step and a list of what needs a ROM or source. A portable project works without either, and exporting it gives an editable backup, not a playable game.
+2. If the tag says Source needs reattaching, the source project is not stored on this device, for example after you restored a backup on a new phone. Your maps and art are untouched. Attach the same source project again from Engine & source.
 
-![The Projects menu](../../dist/manual-img/projects-menu.png)
-*The Projects menu.*
+![A new portable project](../../dist/manual-img/projects-context-portable-4.91.0.png)
+*The Projects menu on a blank project. The orange or grey tag says what the project is working with.*
 
-_Capture: Studio v4.74.6 · refreshed manual capture_
+_Capture: Studio v4.91.0 · actual 412×915 browser controls, synthetic practice project_
+
+![ROM loaded, source needs attaching](../../dist/manual-img/projects-context-rom-source-4.91.0.png)
+*Here a ROM is open, but the source project is not on this device, so the tag says so and the next step is listed.*
+
+_Capture: Studio v4.91.0 · actual 412×915 browser controls, synthetic practice project_
 
 
-### Keep an editable backup
+### Back up and restore
 
-4. Export, then Editable project (.pokebacon.json) saves a backup you can reopen on any device.
-5. Import a project reads one of those files back in.
-6. Share pack exports a pack for showing someone the changes you want.
+3. Tap Back up project to save an editable backup (.pokebacon.json) you can reopen on any device. The card shows when you last saved one from this device.
+4. New blank project starts clean. Your old one stays under Open a saved project. Rename project changes the name only.
+5. Restore or import a backup reads one of those files back in as a new, separate project. Your current project is not overwritten. If a project with the same name exists, the restored copy is named with (restored) at the end.
+6. Open a ROM again if the restored project has ROM maps, and attach the source again if it used one, before you save a playable copy. Share pack exports a pack for showing someone the changes you want.
 
 
 > If you used the older separate Studio app, use Bring projects from the older app. It explains how to export from the old one and import here.
 >
-> After reopening a backup, open the matching source ROM again before exporting a ROM.
+> A backup holds your maps, art and settings. It does not hold your ROM or source files, so keep those safe yourself.
 
 # Part 2. Build the world
 
@@ -1505,7 +1510,7 @@ _Capture: Studio v4.79.3 · earlier development capture (exact revision not reco
 
 ### Attach the source project
 
-2. Tap the workspace button and scroll down to Engine & source. Choose Import ZIP and select your source project ZIP. The Import project option on the main screen is for .pokebacon.json backups, not source ZIPs. You don’t need to extract the source by hand.
+2. Tap the workspace button and scroll down to Engine & source. Choose Import ZIP and select your source project ZIP. The Restore backup option on the main screen is for .pokebacon.json backups, not source ZIPs. You don’t need to extract the source by hand.
 3. Wait for the file count to appear at the bottom of Features. In this example I have 37,186 source files.
 
 ![Engine & source in Workspaces](../../dist/manual-img/yellow-02-source-workspace.png)
@@ -2480,7 +2485,7 @@ An editable map JSON is a visual project. Editing it does not automatically chan
 
 ### Keep the portable map and native source separate
 
-1. Open Projects → Import project and choose your editable map JSON. Edit the art, object positions and walking rules as usual. Check each roaming character’s entire movement range, not just its starting tile. Export and keep the edited project JSON.
+1. Open Projects → Restore or import a backup and choose your editable map JSON. Edit the art, object positions and walking rules as usual. Check each roaming character’s entire movement range, not just its starting tile. Export and keep the edited project JSON.
 2. A separately reviewed native conversion plan translates the visual edits into compatible native tiles, palettes, map cells and event positions. This draft supports only a reviewed early-Kanto Pallet source bank; it cannot convert arbitrary maps or raw ROMs automatically.
 
 
