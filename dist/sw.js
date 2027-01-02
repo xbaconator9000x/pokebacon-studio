@@ -194,3 +194,5 @@ CORE.push("./manual-img/native-movement-current.png","./manual-img/native-moveme
 CORE.push('./event-placement-priority.js');
 
 CORE.push('./manual-img/native-trainer-dialogue-width.png');
+
+CORE.push('./manual-img/native-trainer-dialogue-auto-fit-enter.png','./manual-img/native-npc-dialogue-auto-fit-enter.png');
