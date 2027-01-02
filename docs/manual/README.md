@@ -1632,90 +1632,79 @@ _Capture: Studio v4.79.3 · earlier development capture (exact revision not reco
 ## Yellow Heart & Soul: extend the tall grass by one tile
 <a id="yellow-grass"></a>
 
-I want Oak to stop the player when they actually step into tall grass. I need to extend the grass into Pallet Town by one row. I also need to move the edge of the path down by a row, otherwise the path will end abruptly when I paint over the original edge.
+I want to extend the tall grass into Pallet Town by one row for Oak’s opening scene. First I’ll move the two path caps down, so the edge still looks right.
 
-**Why it works this way.** We don’t need to manually enter metatile IDs to paint a map. The source map painter has an eyedropper and a graphical tile palette: I can copy the existing art and paint it wherever it needs to go. I’m leaving the collision and elevation alone because the existing path and grass should both be walkable.
-
-
-### Open the visual map painter
-
-1. Open Engine & source → Tools → Source maps. Select PalletTown_Frlg and tap Show source graphics. You can choose a tile directly from the graphical palette or sample one from the map.
-2. Tap Eyedropper, then the left-hand tile at the very top of the path. Notice that Studio automatically switches to Paint.
-
-![The visual painting tools](../../dist/manual-img/yellow-grass-visual-01-paint-tools.png)
-*Choose Show source graphics to reveal the eyedropper, palette and paint tools.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-![Sample the original path edge](../../dist/manual-img/yellow-grass-visual-02-sample-left-edge.png)
-*Tap Eyedropper and then the left path tile. Studio switches to Paint with that tile selected.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+**Why it works this way.** The ordinary Map editor uses the actual native map and original tile sheet. I can pick existing art and paint it on the map without typing metatile numbers or exporting JSON. Original cell collision and elevation are kept when I paint; encounter behaviour is checked separately.
 
 
-### Move the path edge before painting
+### Open the actual map
 
-3. Tap the tile directly beneath it. Leave Copy sampled collision and elevation too unticked. This keeps the existing walkable tile settings.
-4. Tap Eyedropper again and sample the right-hand edge tile. Paint it directly below itself as well. Tap Queue map changes before changing maps.
+1. With your original Yellow source already attached, open Map editor → Maps → Edit maps in attached source. Search for Pallet Town and tap its map. You can now use the normal Map editor.
+2. Zoom in on the north path above the houses. Find the two path caps immediately below the existing tall grass.
 
-![Move the left path transition down](../../dist/manual-img/yellow-grass-visual-03-paint-left-edge.png)
-*Tap the tile directly below the sampled edge.*
+![Actual Pallet Town in Map editor](../../dist/manual-img/yellow-grass-canvas-4.91-01.png)
+*Open the game map from Maps. It is now on the ordinary editing canvas, not a second source editor.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
-![Move the right path transition down](../../dist/manual-img/yellow-grass-visual-04-paint-right-edge.png)
-*Repeat for the right-hand tile. Queue the map before switching to the route.*
+![Zoom to the northern path](../../dist/manual-img/yellow-grass-canvas-4.91-02.png)
+*The two native path caps sit immediately below existing tall grass.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-
-### Sample and paint the grass
-
-5. Choose Route1_Frlg from the source map dropdown and tap Show source graphics. Tap Eyedropper and sample an existing tall grass tile.
-6. Return to PalletTown_Frlg, tap Show source graphics and choose Paint. Studio retains the brush from Route 1 because the matching primary tileset is compatible. Paint the original top two path-edge tiles with the grass.
-
-![Sample the grass from Route 1](../../dist/manual-img/yellow-grass-visual-05-sample-grass.png)
-*Choose Eyedropper and tap its existing tall grass.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
-
-![The path now meets the grass](../../dist/manual-img/yellow-grass-visual-06-finished-grass-path.png)
-*Back in Pallet Town, paint the top two tiles. The original path edge is still there, one row below.*
-
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-### Set the walking rule
+### Move the two path caps first
 
-7. Check the result: two grass tiles at the top, and the original path transition immediately below. Painting an image isn’t the same as marking a tile as encounter grass. Tap Rules, then Walking rules → Encounter grass. Tap both grass tiles.
-8. The native behaviour should say Encounter grass. In this example the grass I sampled already had the correct native rule, so Studio doesn’t need to change the underlying tile or shared tileset. Turn on Show walking rule overlay to check both cells.
+3. Tap Paint, then Pick in the Paint tool menu. Tap the left path cap to sample it. Studio switches back to Paint; tap the tile directly below it.
+4. Repeat Paint → Pick for the right cap and paint it directly below itself. Moving the two caps first keeps the path edge intact.
 
-![Set the walking rule](../../dist/manual-img/yellow-grass-visual-08-encounter-rule.png)
-*Rules → Walking rules → Encounter grass. The sampled tile already has native tall grass behaviour.*
+![Move both path cap tiles down](../../dist/manual-img/yellow-grass-canvas-4.91-03.png)
+*Sample and repaint each cap one row farther south, before covering the old caps.*
 
-_Capture: Studio v4.79.3 · unreleased R144 draft_
-
-![Check the encounter grass overlay](../../dist/manual-img/yellow-grass-visual-09-rule-overlay.png)
-*Both tiles are flagged as encounter grass. The coloured overlay is only an editor aid.*
-
-_Capture: Studio v4.79.3 · unreleased R144 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-### Check and export the map
+### Paint the tall grass
 
-9. Tap Queue map changes. Open Review & build and Export source project ZIP. If you want random encounters, set up the map’s land encounter table separately. The Oak event itself is a separate coordinate trigger.
+5. Use Paint → Pick on the existing tall grass just above the caps. Paint the two original cap cells with that grass. The cap row should now sit immediately below the new grass row. Undo and Redo work normally if you make a mistake.
 
-![Review the source export](../../dist/manual-img/yellow-grass-visual-07-review-grass-export.png)
-*This edit changes only Pallet Town’s map.bin.*
+![Extend the tall grass](../../dist/manual-img/yellow-grass-canvas-4.91-04.png)
+*Both original cap cells are now grass; the caps remain immediately below.*
 
-_Capture: Studio v4.79.3 · unreleased R143 draft_
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
 
 
-> You can choose Used on this map or All assigned metatiles in the graphical palette. If the destination uses a different tileset, Studio will only retain a compatible brush.
+### Set and check the walking rule
+
+6. Tap More → Walking rules, choose Encounter grass, scroll to Paint rules and tap it. Tap both newly painted grass cells.
+7. Check the walking-rule overlay. Both new cells should be marked as encounter grass. The selected native tiles already carry the verified grass behaviour, so the artwork stays the same.
+
+![Select Encounter grass](../../dist/manual-img/yellow-grass-canvas-4.91-05.png)
+*More → Walking rules → Encounter grass. Scroll down to Paint rules, then tap both new grass cells.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+![Check both cells](../../dist/manual-img/yellow-grass-canvas-4.91-06.png)
+*The walking-rule overlay marks the two encounter grass cells in gold. The overlay is only a visual aid.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+
+### Save, review and export
+
+8. Tap Maps → Save native map changes. Open Review & build source, inspect the review, then Export source project ZIP. Keep the original source and editable project backup.
+
+![Save the native map changes](../../dist/manual-img/yellow-grass-canvas-4.91-07.png)
+*Open Maps and tap Save native map changes. The confirmation shows the edit is ready for the next source build.*
+
+_Capture: Studio v4.91.0 · unreleased native Map Maker draft · actual 412 × 915 Yellow Heart & Soul source editor capture_
+
+
+> The ordinary native Map editor uses complete native tiles. Freeform art, additional bitmap layers or unsupported rules are not silently exported; use a design-only copy or the reviewed native artwork tools when needed.
 >
-> For a longer straight stretch, I can use Eyedropper to sample a tile, tap Line, then tap the start and end. It snaps to a row or column unless I enable diagonal lines. I keep Copy sampled collision and elevation too unticked unless I actually want to copy those rules. If a line, bucket fill, rectangle or prefab would change a declared warp, Studio refuses the whole edit. This includes warps on other maps that share the layout. I can inspect and edit that tile individually if that is what I actually want to do. Queue map changes once I am happy with the result. Studio stops me switching maps or source tools, opening Review & build, or closing the editor if I have unqueued map changes. If I want to get rid of those changes without touching the edits I already queued, I can tap Discard unqueued.
+> I tested this on the real Yellow source in a 412 × 915 mobile browser. I picked and moved both caps, painted both grass cells, used Undo and Redo, applied Encounter grass and saved. After closing/reopening the project, the queued changes were still present. Exported source differed in exactly four block words in Pallet Town’s map.bin; all other source files, collision and elevation bits were identical. This was an editor/source ZIP test, not a rebuilt-ROM or in-game test.
 >
-> This has changed four map cells and preserved every other cell, collision and elevation value. I verified the source export. The Encounter grass rule also confirmed that the two cells were already natively flagged. A land encounter table and the coordinate triggers are separate.
+> Random encounters depend on the map’s land encounter table, and Oak’s scripted entrance uses coordinate triggers. Neither is changed by moving these four tiles. Rebuild the reviewed Yellow target and test both entrances before releasing.
 
 ## Yellow Heart & Soul: script Oak’s catching cutscene
 <a id="yellow-catch"></a>
