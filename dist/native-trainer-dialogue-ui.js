@@ -1,0 +1,46 @@
+// One source-native dialogue composer shared by every trainer dialogue field.
+import {dialogueComposerMarkup,mountDialogueComposer,readFieldDialogueMetrics,fitFieldDialogue,assertFieldDialogueLayout} from './native-dialogue-composer.js';
+import {validateDialogueText} from './source-map-dialogue.js';
+const inputText=s=>String(s??'').replace(/\r\n?|\n/g,'\\n');
+export function fitNativeTrainerDialogue(raw,metrics,charmap,max=200){
+ const src=inputText(raw);
+ if(!src.trim())return '';
+ // The native trainer exporter refits within each explicit page; preview and
+ // stored text use that same operation, including scroll-line continuation.
+ const fitted=fitFieldDialogue(src,metrics);
+ if(fitted.length>max)throw Error('Fitted dialogue exceeds this field’s '+max+' character limit. Shorten the message.');
+ validateDialogueText(fitted,charmap);assertFieldDialogueLayout(fitted,metrics);
+ return fitted;
+}
+export function mountNativeTrainerDialogueFields(api,{content,files,fields}){
+ const doc=content.ownerDocument,metrics=readFieldDialogueMetrics(files),charmap=new TextDecoder().decode(files.get('charmap.txt'));
+ let active=null;const notes=[];const close=()=>{if(active){active.wrapper.remove();active=null;}};
+ const assertClosed=()=>{if(active)throw Error('Apply or cancel the open dialogue editor before continuing.');};
+ for(const id of fields){
+  const field=content.querySelector('#'+id),label=field?.closest('label');if(!label)continue;
+  const controls=doc.createElement('div');controls.className='studio-actions';controls.classList.add('native-trainer-dialogue-controls');
+  const edit=doc.createElement('button');edit.type='button';edit.textContent='Edit dialogue & preview';edit.dataset.nativeTrainerComposer=id;
+  const fit=doc.createElement('button');fit.type='button';fit.textContent='Auto-fit lines';fit.dataset.nativeTrainerFit=id;
+  const note=doc.createElement('p');note.className='hint-line';note.setAttribute('role','status');note.hidden=true;notes.push(note);
+  controls.append(edit,fit);label.after(controls);controls.after(note);
+  const sync=()=>{edit.disabled=fit.disabled=field.disabled||!metrics;};sync();
+  if(typeof MutationObserver!=='undefined')new MutationObserver(sync).observe(field,{attributes:true,attributeFilter:['disabled']});
+  const limit=field.maxLength>0?field.maxLength:200;
+  const fitted=s=>fitNativeTrainerDialogue(s,metrics,charmap,limit);
+  function apply(value){if(field.disabled)throw Error('This trainer dialogue is not available for the selected battle format.');field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));note.hidden=false;note.textContent='Fitted to '+metrics.width+' native pixels. Page breaks retained.';}
+  fit.onclick=()=>{try{assertClosed();apply(fitted(field.value));}catch(e){api.error(e);}};
+  edit.onclick=()=>{let created=false;try{
+   if(active){if(active.id===id){active.wrapper.scrollIntoView({block:'nearest'});return;}assertClosed();}
+   const wrapper=doc.createElement('div');wrapper.className='studio-record';wrapper.style.display='block';wrapper.dataset.nativeTrainerDialogue=id;
+   wrapper.innerHTML='<p><b>Dialogue preview</b></p><p class="hint-line">Type normally, use New page for an explicit new message box. Apply fits the lines using the native game font and keeps page breaks.</p>'+dialogueComposerMarkup+'<div class="studio-actions"><button type="button" data-native-trainer-apply>Apply dialogue</button><button type="button" data-native-trainer-cancel>Cancel</button></div>';
+   note.after(wrapper);active={id,wrapper};created=true;
+   const composer=mountDialogueComposer(wrapper.querySelector('#nativeDialogueComposer'),v=>{if(v.trim())validateDialogueText(v,charmap);},metrics);
+   let initial=inputText(field.value);try{initial=fitted(initial);}catch{/* Existing draft remains editable and visible. */}
+   composer.set(initial);
+   wrapper.querySelector('[data-native-trainer-apply]').onclick=()=>{try{apply(fitted(composer.read()));close();}catch(e){api.error(e);}};
+   wrapper.querySelector('[data-native-trainer-cancel]').onclick=close;
+   wrapper.scrollIntoView({block:'nearest'});
+  }catch(e){if(created)close();api.error(e);}};
+ }
+ return {assertClosed,close,clearNotes:()=>{for(const note of notes){note.hidden=true;note.textContent='';}}};
+}
