@@ -1081,11 +1081,9 @@ _Capture: Studio v4.91.0 · actual 412×915 browser controls_
 4. Use Restore original rule to return to the original rule. Export a separate ROM and test losing a battle with some money in your wallet. You should still respawn and be healed as normal.
 
 
-### Use the same Game rules entry for attached source
+### Open Game rules for attached source
 
 5. For an attached source, open Game data → Game rules. The source Economy section opens directly, even if there is no compiled ROM. Tap About this rule to read the full explanation without crowding the preview.
-6. Reviewed stock Emerald offers the same rule options as the compiled game where the relevant code is verified. Reviewed FireRed and Heart & Soul / Yellow offer a native penalty scale: 100 is unchanged, 0 removes money loss, 200 doubles the native calculation subject to the wallet limit. Change Trainer battle prize money to 200 to double the native award or 0 to disable the award. This scales the ordinary native battle reward or loss command (including forfeits that already use it); separate scripted awards and deductions are not rewritten.
-7. Save each card, review its examples, and choose Review & build source. Export a fresh ZIP, rebuild and test actual trainer victory and defeat. Restore imported rule returns to the original source value. In this practice exercise, the actual Yellow source input subset was exported with only the single native battle command file modified; no compiled-ROM or gameplay result is claimed.
 
 ![Open the actual Yellow source economy](../../dist/manual-img/yellow-source-economy-01-4.91.0-draft.png)
 *Game data → Game rules · Source. Change the native prize and blackout scale without switching to Features.*
@@ -1097,6 +1095,11 @@ _Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 
 
 _Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
 
+
+### Choose source economy values
+
+6. Reviewed stock Emerald offers the same rule options as the compiled game where the relevant code is verified. Reviewed FireRed and Heart & Soul / Yellow offer a native penalty scale: 100 is unchanged, 0 removes money loss, 200 doubles the native calculation subject to the wallet limit. Change Trainer battle prize money to 200 to double the native award or 0 to disable the award. This scales the ordinary native battle reward or loss command (including forfeits that already use it); separate scripted awards and deductions are not rewritten.
+
 ![Double ordinary trainer prizes](../../dist/manual-img/yellow-source-economy-02-4.91.0-draft.png)
 *The practice source starts at 100%. Set 200% and compare the expected reward before saving.*
 
@@ -1106,6 +1109,11 @@ _Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 
 *Set the loss scale to 0%. The preview shows that the player keeps all their money. These are source editor controls, not game screenshots.*
 
 _Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Save and test the attached source
+
+7. Save each card, review its examples, and choose Review & build source. Export a fresh ZIP, rebuild and test actual trainer victory and defeat. Restore imported rule returns to the original source value. In this practice exercise, the actual Yellow source input subset was exported with only the single native battle command file modified; no compiled-ROM or gameplay result is claimed.
 
 
 > Compiled support is exact English Emerald 1.0 and exports produced solely by this reviewed adapter. Modified builds need their own adapter. Existing save format and respawn logic are unchanged.
