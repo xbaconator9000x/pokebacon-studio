@@ -26,16 +26,26 @@ try{
   const next=JSON.parse(fs.readFileSync("package.json","utf8")).version.split(".").map(Number);next[2]++;
   await android.addInitScript(newer=>{
     window.__introAudio=0;window.__introAudioData=[];window.__introAudioPeak=0;window.__introAudioRate=0;window.__introAudioStart=null;
+    window.__introTrace=[];let callbacks=0;
+    const trace=(name,ctx,more={})=>{if(window.__introTrace.length<64)window.__introTrace.push({name,t:Math.round(performance.now()*100)/100,state:ctx?.state??null,audioTime:ctx?.currentTime??null,...more});};
     const Audio=window.AudioContext;
     if(Audio)window.AudioContext=class extends Audio {
-      constructor(){super();window.__introAudio++;window.__introAudioRate=this.sampleRate;}
+      constructor(){super();window.__introAudio++;window.__introAudioRate=this.sampleRate;trace('construct',this,{rate:this.sampleRate,visibility:document.visibilityState,focused:document.hasFocus(),userActivation:navigator.userActivation?.isActive});this.addEventListener('statechange',()=>trace('statechange',this));}
+      resume(){trace('resume call',this);const p=super.resume();p.then(()=>trace('resume resolved',this),e=>trace('resume rejected',this,{message:String(e)}));return p;}
+      close(){trace('close call',this);const p=super.close();p.then(()=>trace('close resolved',this),e=>trace('close rejected',this,{message:String(e)}));return p;}
+      createBufferSource(){
+        const voice=super.createBufferSource(),start=voice.start.bind(voice);
+        voice.start=(...args)=>{trace('source.start',this,{frames:voice.buffer?.length,rate:voice.buffer?.sampleRate});return start(...args);};
+        voice.addEventListener('ended',()=>trace('source.ended',this));return voice;
+      }
       createGain(){
-        const gain=super.createGain();
+        const gain=super.createGain();trace('createGain',this);
         const tap=this.createScriptProcessor(256,1,1);
         gain.connect(tap);tap.connect(this.destination);
         tap.onaudioprocess=e=>{
           const frames=e.inputBuffer.getChannelData(0);
-          if(window.__introAudioStart===null && frames.some(n=>Math.abs(n)>.0001))window.__introAudioStart=performance.now();
+          if(++callbacks<=2 || callbacks===16 || callbacks===48)trace('audio callback',this,{callbacks,frames:frames.length,peak:frames.reduce((a,n)=>Math.max(a,Math.abs(n)),0)});
+          if(window.__introAudioStart===null && frames.some(n=>Math.abs(n)>.0001)){window.__introAudioStart=performance.now();trace('first nonzero PCM',this,{callbacks});}
           for(const n of frames){window.__introAudioPeak=Math.max(window.__introAudioPeak,Math.abs(n));window.__introAudioData.push(n);}
         };
         return gain;
@@ -155,7 +165,11 @@ try{
     if(e.classList.contains('intro-opening')){window.__introVisualStart=performance.now();observer.disconnect();}
   });observer.observe(e,{attributes:true,attributeFilter:['class']});});
   await open().click();await hidden();assert.equal(await android.evaluate(()=>__introAudio),1);
-  await android.waitForFunction(()=>__introAudioPeak>.1&&__introAudioData.length>=__introAudioRate*.29);
+  try {
+    await android.waitForFunction(()=>__introAudioPeak>.1&&__introAudioData.length>=__introAudioRate*.29);
+  } finally {
+    console.log('ACTUAL AUDIO LIFECYCLE '+JSON.stringify(await android.evaluate(()=>({trace:__introTrace,contextCount:__introAudio,rate:__introAudioRate,frames:__introAudioData.length,peak:__introAudioPeak,audioStart:__introAudioStart,visualStart:__introVisualStart}))));
+  }
   const audio=await android.evaluate(()=>({samples:__introAudioData,peak:__introAudioPeak,rate:__introAudioRate,timing:__introAudioStart-__introVisualStart}));
   assert.ok(audio.samples.filter(x=>Math.abs(x)>.001).length>audio.rate*.12,'Recorded actual output PCM');
   assert.ok(audio.peak>.1&&audio.peak<1);
