@@ -173,3 +173,5 @@ CORE.push('./pokemart-stock-guide.html','./manual-img/source-pokemart-stock-4.86
 CORE.push('./source-trainer-preview.js');
 
 CORE.push('./source-wild-yellow.js');
+
+CORE.push('./manual-img/yellow-route-encounters-4.90.0-draft.png','./manual-img/yellow-readonly-encounters-4.90.0-draft.png');

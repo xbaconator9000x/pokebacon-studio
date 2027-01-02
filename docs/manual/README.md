@@ -2020,6 +2020,14 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development
 >
 > A method marked Read-only has a native table that cannot safely use the fixed-slot editor (for example excess entries, placeholder species, or a special map selector). You can still edit the other reviewed methods on that map. The inactive LeafGreen and Emerald donor tables stay untouched. Export through Review & build, or download just the Porymap JSON. Reattach the matching source before editing a changed table. Custom percentage hooks, new encounter methods and repaired overlong tables need separate native review.
 
+![Edit a fixed encounter slot](../../dist/manual-img/yellow-route-encounters-4.90.0-draft.png)
+
+*Capture: PokéBacon Studio 4.90.0 development draft · actual 412 × 915 mobile synthetic practice source. This is a disposable 1% species slot example, not the approved Yellow campaign rate.*
+
+![Review unsupported native methods](../../dist/manual-img/yellow-readonly-encounters-4.90.0-draft.png)
+
+*Capture: PokéBacon Studio 4.90.0 development draft · actual 412 × 915 mobile synthetic practice source; malformed methods stay read-only.*
+
 ## Yellow Heart & Soul: fix layers and keep exits working
 <a id="yellow-layer-warp"></a>
 
