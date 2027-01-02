@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {sourceArtworkFixture} from '../scripts/synthetic-source-metatile-banks.mjs';
+import {openSourceCanvasMap,sourceCanvasSettings} from '../dist/source-canvas-map.js';
+import {movementAt} from '../dist/world-model.js';
+import {movementVisual,MOVEMENT_VISUALS} from '../dist/movement-visuals.js';
+test('native canvas movement reflects current atlas tile, not original behavior',async()=>{
+ const files=new Map([...sourceArtworkFixture()].map(([p,b])=>[p,Buffer.from(b)]));
+ const append=(p,v)=>files.set(p,Buffer.concat([files.get(p),Buffer.from(v)]));
+ append('include/global.fieldmap.h','\n#define METATILE_ATTR_BEHAVIOR_MASK_FRLG 0x1ff\n#define METATILE_ATTR_LAYER_MASK_FRLG 0x60000000\n#define METATILE_ATTR_BEHAVIOR_MASK 0xff\n#define METATILE_ATTR_LAYER_MASK 0xf000\n');
+ append('src/fieldmap.c','\nstatic const u32 attrs[] = { [METATILE_ATTRIBUTE_ENCOUNTER_TYPE] = 0x07000000 };\nu32 GetAttributeByMetatileIdAndMapLayout(u16 metatile,u8 attributeType,u8 layoutVersion){if (layoutVersion == LAYOUT_VERSION_FRLG) return GetAttributeByMetatileIdAndMapLayoutFrlg(metatile,attributeType);return 0;}\n');
+ files.set('include/constants/metatile_behaviors_frlg.h',Buffer.from('#define MB_FRLG_NORMAL 0\n#define MB_FRLG_TALL_GRASS 2\n'));
+ const a=files.get('data/tilesets/primary/synthetic/metatile_attributes.bin');a.writeUInt32LE(0x01000002,2*4);a.writeUInt32LE(2,3*4);a.writeUInt32LE(16,4*4);a.writeUInt32LE(0x40000000,6*4);
+ files.get('data/layouts/EarlyTown/map.bin').writeUInt16LE(0x5801,0);
+ const s={archiveId:'source-'+'a'.repeat(64)},p={maps:[],assets:[],links:[],sourceEngine:s};
+ const {map,asset}=await openSourceCanvasMap(files,s,p,'EarlyTown',async a=>'data:image/png;base64,TEST'+a.pixels.length);p.maps.push(map);p.assets.push(asset);
+ const set=(i,id)=>{map.layers.ground[i]={a:asset.id,sx:id%16*16,sy:Math.floor(id/16)*16,size:16};};
+ set(0,2);let rule=movementAt(map,0,0);assert.equal(rule.behavior,2);assert.equal(rule.encounterGrass,true);assert.equal(rule.collision,2);assert.equal(rule.elevation,5);
+ set(3,2);assert.equal(movementVisual(movementAt(map,1,1)),MOVEMENT_VISUALS.grass);
+ set(3,3);rule=movementAt(map,1,1);assert.equal(rule.behavior,2);assert.equal(rule.encounterGrass,false);assert.equal(movementVisual(rule),MOVEMENT_VISUALS.walk);
+ set(3,4);rule=movementAt(map,1,1);assert.equal(rule.behavior,16);
+ map.movement[3]={mode:'block',collision:1,overrideObjects:true};rule=movementAt(map,1,1);assert.equal(rule.behavior,16);assert.equal(rule.elevation,3);assert.equal(rule.collision,1);
+ set(3,3);map.movement[3]={mode:'walk',collision:0,elevation:3,behavior:2,overrideObjects:true};rule=movementAt(map,1,1);assert.equal(rule.encounterGrass,true);assert.equal(rule.nativeRuleUnavailable,false);assert.equal(sourceCanvasSettings(files,s,p).mapEdits[0].cells.find(c=>c.at===3).after,0x3002);
+ set(3,1);map.movement[3]={mode:'behind',collision:0,overrideObjects:true};rule=movementAt(map,1,1);assert.equal(rule.layerType,2);assert.equal(rule.nativeRuleUnavailable,false);assert.equal(sourceCanvasSettings(files,s,p).mapEdits[0].cells.find(c=>c.at===3).after,0x3006);
+ map.movement[3]={mode:'walk',collision:0,behavior:99,overrideObjects:true};rule=movementAt(map,1,1);assert.equal(rule.nativeRuleUnavailable,true);assert.equal(movementVisual(rule),MOVEMENT_VISUALS.original);assert.throws(()=>sourceCanvasSettings(files,s,p),/behaviour/);
+ map.movement[3]=null;map.sourceCanvasBinding.movementMetadata[2].grass=false;assert.throws(()=>sourceCanvasSettings(files,s,p),/overlay metadata/);
+ const plain={width:1,height:1,layers:{ground:[null]},objects:[],markers:[]};assert.equal(movementAt(plain,0,0).elevation,3);
+});
