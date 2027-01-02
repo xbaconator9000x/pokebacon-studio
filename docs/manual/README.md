@@ -79,6 +79,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
 - **Part 6. When things go wrong, and one full walkthrough**
   - [Troubleshooting](#troubleshoot)
   - [Walkthrough: your first hack in an afternoon](#walkthrough)
+  - [Set Game Corner prizes from source](#source-game-corner-prize-catalog)
   - [Glossary](#glossary)
 
 # Part 1. Before you start
@@ -3362,6 +3363,23 @@ This puts it all together. Do it once with something small and it will make sens
 10. Export an editable project as a backup. Then do it again with something bigger.
 
 > Small, tested steps beat one huge untested change.
+
+## Set Game Corner prizes from source
+<a id="source-game-corner-prize-catalog"></a>
+
+I can change what the prize clerks offer without needing to edit every dialogue, coin check and reward script by hand.
+
+**Why it works this way.** The reviewed Yellow Heart & Soul source profile has a shared prize catalogue for early and later Celadon. It uses the native scrolling menu and existing reward handling. Both the price shown and the coin deduction come from the same entry.
+
+1. Attach the matching source in Engine & source. Open PokéMart stock, then Game Corner prizes. This option is only shown for the reviewed source profile.
+2. Add a row or import a catalogue JSON. Pick the category and native ID; enter the displayed name, coin price and the level for a Pokémon. The source supplies TM availability. A move being present does not mean there is a TM for it.
+3. Choose After Johto unlock for prizes that should only become available after the Sevii Rocket Warehouse quest. The early menu otherwise uses the initial list.
+4. Queue your catalogue and open Review & build. Export the reviewed source. Rebuild and playtest the actual game, including the last row in a scrolling menu, cancellation, insufficient coins and full pockets or PC.
+5. For supported fossils, the exported source includes revised restoration scripts rather than pretending that putting a fossil in the bag is sufficient. Check the actual fossil scientist and return for the revived Pokémon.
+
+> This is an unreleased 4.91.0 development draft. The catalogue is authored in source only. Native gameplay testing is required; unrelated games and existing non-Celadon prize clerks are not modified.
+>
+> Keep the original attached source and the editable project. Reattaching already generated prize code is currently read-only; do not queue another catalogue against it.
 
 ## Glossary
 <a id="glossary"></a>
