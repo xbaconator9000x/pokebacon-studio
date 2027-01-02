@@ -119,9 +119,9 @@ function textBlock(f,label,text){
 }
 function hideActors(ids){return ids.map(id=>'\tremoveobject '+id+'\n').join('');}
 function alertActors(ids,label){return '\tplayse SE_PIN\n'+ids.map(id=>'\tapplymovement '+id+', '+label+'Alert\n').join('')+'\twaitmovement 0\n';}
-function talk(prefix,key){return '\tmsgbox '+prefix+'Text_'+key+'\n';}
+function talk(prefix,key){return '\tmsgbox '+prefix+'_Text_'+key+'\n';}
 function commonText(f,p,lines){
- return '\n'+Object.entries(lines).map(([k,v])=>textBlock(f,p+'Text_'+k,v)).join('\n')+'\n'+p+'Alert::\n\temote_exclamation_mark\n\tstep_end\n';
+ return '\n'+Object.entries(lines).map(([k,v])=>textBlock(f,p+'_Text_'+k,v)).join('\n')+'\n'+p+'Alert::\n\temote_exclamation_mark\n\tstep_end\n';
 }
 function moon(f){
  const n=MAPS[0],j=loadMap(f,n);if(j.object_events.length!==13||j.object_events[11].local_id!=='LOCALID_PB_MOON_JESSIE'||j.object_events[12].local_id!=='LOCALID_PB_MOON_JAMES')throw Error('Installed Mt Moon actor layout changed.');
@@ -171,6 +171,16 @@ function silph(f){
 }
 // Old Continue refreshes only scripts, so migrate the few reviewed static actor slots.
 // Do not touch any other map or saved coordinates / moved NPCs.
+function validatePairLocalLabels(f){
+ for(const n of MAPS){
+  const sc=read(f,scriptPath(n));
+  const definitions=new Set([...sc.matchAll(/^(PBPair\w+)::?$/gm)].map(m=>m[1]));
+  for(const line of sc.split('\n')){
+   if(!/^\s+(?:msgbox|trainerbattle_no_intro|goto(?:_if_\w+)?|call(?:_if_\w+)?|applymovement)\b/.test(line))continue;
+   for(const label of line.match(/\bPBPair\w+\b/g)||[])if(!definitions.has(label))throw Error('Unresolved scripted-pair label: '+n+' '+label);
+  }
+ }
+}
 function migration(f){
  const m=read(f,OV);
  const anchor='&& gMapHeader.events->objectEventCount == 13\n        && mapHeaderObjTemplates[11].localId == 12 && mapHeaderObjTemplates[12].localId == 13)';
@@ -250,5 +260,6 @@ export function applyRocketPairCampaign(original,files,engine,s){
  }
  for(const name of HEROES)asset(out,name,q.actors[name]);
  editTeams(out,q.levels,profile.installed);
+ validatePairLocalLabels(out);
  return out;
 }

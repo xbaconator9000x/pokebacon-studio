@@ -37,6 +37,7 @@ test('actual installed source export: all four map gates, distinct shared traine
   const j=JSON.parse(sourceText(out.get('data/maps/'+map+'/map.json')));assert.equal(j.object_events.filter(o=>o.graphics_id==='OBJ_EVENT_GFX_PB_MOON_MEOWTH').length,1);
  }
  const h=sourceText(out.get('data/pikayellow/maps/RocketHideout_B4F_Frlg/scripts.inc'));assert.ok(h.includes('settrainerflag TRAINER_PY_FRLG_TEAM_ROCKET_GRUNT_16'));assert.ok(h.includes('settrainerflag TRAINER_PY_FRLG_TEAM_ROCKET_GRUNT_17'));
+ const broken=new Map(out),bad='data/pikayellow/maps/RocketHideout_B4F_Frlg/scripts.inc';broken.set(bad,sourceBytes(sourceText(out.get(bad)).replace('PBPairHideout_Text_defeat::','PBPairHideout_Text_wrong::')));assert.throws(()=>applyRocketPairCampaign(broken,broken,'pokeemerald',q()),/Unresolved scripted-pair label/);
  const re=q();re.sourceRocketPairCampaign.levels[0][2]=17;const round=applyRocketPairCampaign(out,out,'pokeemerald',re);assert.equal(inspectRocketPairCampaign(round,'pokeemerald').stages[0].levels[2],17);
  const altered=new Map(f),p='data/maps/MtMoon_B2F_Frlg/map.json';altered.set(p,sourceBytes(sourceText(f.get(p))+' '));assert.throws(()=>applyRocketPairCampaign(f,altered,'pokeemerald',settings),/queued map\/script/);
  assert.ok([...f].every(([p,b])=>p.includes('trainer')||!p.startsWith('data/pikayellow/maps/')||['MtMoon_B2F_Frlg','RocketHideout_B4F_Frlg','PokemonTower_7F_Frlg','SilphCo_11F_Frlg'].some(n=>p.includes(n))||out.get(p)===b));
