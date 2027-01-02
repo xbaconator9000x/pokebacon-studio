@@ -15,7 +15,7 @@
     "dist/ability-runtime-profile.js": "8bd8af6bb3f294175480e5d10808018feeebd29b3c6a55b3c1720ab3638ad377",
     "dist/ability-studio-model.js": "1c21d3141cc436e3ace6a7bae4b7fd482a86cd275e72748891c55486631754e0",
     "dist/app-appearance.js": "d06124c36e11e1deab821ae9c29374135d3db35ebf7d8bf069655561e5f0a761",
-    "dist/app.js": "fe1d37205a82e498bc93c7909bc6c1a3b5461bfe16b3d72b857b7f62e8942286",
+    "dist/app.js": "48fcef46e77cfed86af0d501bd837e37ab21f92a6cc39e949d6ac0df9a89e6fe",
     "dist/asset-browser.js": "d22d328fc64b027d07b1897f91a18f6ab6c1bcb647103bf9cdf88f45436b5a79",
     "dist/asset-extras.js": "b5ec338dd23c6cf3538dde70240b72ae0627e328559b2a646016919b0a2eeb21",
     "dist/asset-organizer.js": "5b7d5f2ceba107ef5da8ab3ba57128ab88f987a847a1709bfc6d80ebb8ed16bf",
@@ -2459,14 +2459,14 @@
     "dist/world-model.js": "f2b5d6c224e88df39057f69ca75cc35cb8e6e3ba120e7f6669e4babde0e773b6",
     "dist/world-ui.js": "92f36fe81021f5df373e14916b0438607d18d16374961995d9563780d3d97ca9",
     "dist/zip.js": "5a33f78a3c7e33cbbe83bbb3627ebd65b8bda174fd8511d0c53d98aecd0a9e8c",
-    "dist/source-canvas-map.js": "63d2477ec2ef8ccb81fa739d9eaaa87b9d4949a0d5bddd0a454b65b6b27abf2d"
+    "dist/source-canvas-map.js": "632379b6488fa2899f90556da601308020f218f7d5ce1ea4738a7636250006cb"
   },
-  "developmentBranch": "review/studio-v484-verified-integration",
+  "developmentBranch": "draft/native-canvas-event-pins",
   "releaseBaseAPK_SHA256": "7f0d2c02664d4b7d05152efbe8b47c677e3755357255f5a2b978618671fee42a",
   "releaseBaseVersion": "4.84.0",
   "releaseBaseVersionCode": 183,
   "candidateSourceOnly": true,
-  "candidateBaseCommit": "be2faad5a938d247c0fd488f60892259a8ae5a86",
+  "candidateBaseCommit": "0557a429e3b2707b93ca340bb20643fa0e351701",
   "referenceAPKIsPreviousRelease": true,
   "referenceAPKVersion": "4.75.2"
 }
