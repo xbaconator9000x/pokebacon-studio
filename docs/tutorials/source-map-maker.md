@@ -1,10 +1,5 @@
-# Map Maker: edit a game's source maps (4.91.0 development candidate)
+# Edit a game map in Map Maker (4.91.0 draft)
 
-1. Attach your original source ZIP in Engine & source. Keep your backup.
-2. Open Map Maker → Maps → **Edit maps in attached source**. Search for the game map and tap its name. This opens its real native cells, not a portable design copy.
-3. The game artwork loads automatically. Use Eyedropper or the native tile sheet, Paint and Line. Rules lets you paint walkable, blocked or supported encounter grass. Height and collision can be edited for the selected tile. Tile layering creates a reviewed native variant rather than changing every use of the old tile; unsupported artwork or metadata is refused.
-4. Tap **Save map changes**. Undo/Redo refers to the last saved project change. Discard unqueued only clears the current unsaved preview. Unqueued changes prevent leaving the editor.
-5. Open **Review & build**. The review lists changed source files. Export source or build using the supported compiler profile. The original archive is untouched. Existing map geometry, events, links, and shared banks are kept unless deliberately changed by their reviewed editors.
-6. Open the same map after saving/reopening the project. The same exact original source must be attached. A different revision cannot silently inherit the native binding.
+Attach the original source ZIP. Open Map Maker → Maps → Edit maps in attached source, search, and tap a map. The actual map opens on the ordinary editing canvas, using the original native tile sheet. Choose Paint, Eyedropper, Rectangle, Fill or Rules as usual. The native walking rule preview preserves collision values and elevation. Use the native grass / foreground variant only where an identical verified native tile exists; unsupported changes stop source export rather than disappearing. Existing events and connections are kept in the source.
 
-**Copy source maps for design only** is deliberately separate: use it for freeform artwork or ordinary portable map planning; those edits are not automatically native source changes. Unsupported native layouts, shared map edits, missing artwork and unsafe warp behaviour remain subject to the existing source adapter guards. A visual copy is never promoted to a native map without validation.
+Tap Maps → Save native map changes to review the exact cell changes and queue them. Undo/Redo is normal project history. Review & build source uses the same planner; it refuses stale source identity, incompatible art, unsupported layers and changed layouts. The source archive itself remains untouched. Copy source maps for design only remains separate; arbitrary artwork is not silently converted into native tiles.

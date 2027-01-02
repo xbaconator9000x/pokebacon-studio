@@ -580,7 +580,11 @@ export function sourceWorkshop(api){
   sourceMapView(files,name);
   state.mapMakerNative=true;state.mapArchive=archiveId;state.mapName=name;state.sourceMapBrush=null;state.tab='maps';render();
  }
- return{state,open,attach,attached,openNativeMap,openEncounters,encounterAvailable,portablePickupChoices,reviewPortablePickup,removePortablePickup,openNativePickup,openNativeTrainer,builtROM:()=>buildState.rom};
+ async function openCanvasEncounters(name){
+  if(!await attached()||!state.files||!sourceWildSupported(state.files))throw Error('Wild encounters are not supported for this source.');
+  const view=sourceMapView(state.files,name);state.mapMakerNative=false;state.wildMapId=view.id;state.wildReturnMap=null;state.wildStage='methods';state.tab='sourceWild';render();
+ }
+ return{state,open,attach,attached,openNativeMap,openCanvasEncounters,openEncounters,encounterAvailable,portablePickupChoices,reviewPortablePickup,removePortablePickup,openNativePickup,openNativeTrainer,builtROM:()=>buildState.rom};
 }
 async function loadImage(bytes){const url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));try{return await new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('Could not decode source PNG.'));image.src=url;});}finally{URL.revokeObjectURL(url);}}
 function indexSourcePNG(bytes,rgba){const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let palette;for(let at=8;at+12<=bytes.length;){const size=v.getUint32(at),tag=sourceText(bytes.subarray(at+4,at+8));if(at+12+size>bytes.length)throw Error('Invalid PNG chunk.');if(tag==='PLTE'){if(size>48||size%3)throw Error('Use at most 16 palette colours.');palette=Array.from({length:size/3},(_,i)=>'#'+Array.from(bytes.subarray(at+8+i*3,at+11+i*3),n=>n.toString(16).padStart(2,'0')).join(''));while(palette.length<16)palette.push('#000000');break;}at+=size+12;}if(palette){const colors=palette.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))),pixels=Array.from({length:rgba.length/4},(_,i)=>{if(rgba[i*4+3]<128)return 0;const n=colors.findIndex(c=>c.every((n,j)=>n===rgba[i*4+j]));if(n<0)throw Error('Pixels do not match the source palette.');return n;});return{palette,pixels};}const colors=new Set();for(let i=0;i<rgba.length;i+=4)if(rgba[i+3]>=128)colors.add(rgba[i]+','+rgba[i+1]+','+rgba[i+2]);if(colors.size>15)throw Error('Use at most 15 opaque colours plus transparency.');return indexRGBA(rgba,[],{extract:true});}

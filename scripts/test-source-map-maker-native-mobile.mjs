@@ -15,7 +15,7 @@ const server=http.createServer((req,res)=>{
  const file=path.resolve(root,name);
  if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end();}
  res.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(file)]||'application/octet-stream');
- const bytes=fs.readFileSync(file);res.end(name==='app.js'?bytes.toString()+'\nglobalThis.__warpQA={source:()=>sourceTools,project:()=>project,persist,undo,redo};':bytes);
+ const bytes=fs.readFileSync(file);res.end(name==='app.js'?bytes.toString()+'\nglobalThis.__warpQA={source:()=>sourceTools,project:()=>project,persist,undo,redo,cam:()=>cam,map:()=>m(),canvas:()=>canvas};':bytes);
 });
 const scratch=fs.mkdtempSync(path.join(os.tmpdir(),'pb-map-draft-'));
 let browser;
@@ -40,26 +40,23 @@ try{
  await page.locator('#mapsFromSource').click();
  await page.locator('#nativeMapSearch').fill('EarlyTown');
  await page.locator('#nativeMapList button').filter({hasText:'EarlyTown'}).click();
- await page.locator('#sourceVisualPaint').waitFor({state:'visible'});
- assert.match(await page.locator('#dialogTitle').innerText(),/Map Maker/);
- const tile=page.locator('#sourceMapTile'),queue=page.locator('#sourceMapQueue'),pick=page.locator('#sourceMapPick');
+ await page.waitForFunction(()=>__warpQA.map().sourceCanvasBinding?.name==='EarlyTown'&&!document.querySelector('#dialog').open);
+ assert.equal(await page.locator('#mapTitle').innerText(),'EarlyTown');
+ const tap=async(x,y)=>{const p=await page.evaluate(({x,y})=>{const c=__warpQA.canvas().getBoundingClientRect(),cam=__warpQA.cam();return {x:c.left+cam.x+(x+.5)*16*cam.scale,y:c.top+cam.y+(y+.5)*16*cam.scale};},{x,y});await page.touchscreen.tap(p.x,p.y);};
+ const at=()=>page.evaluate(()=>__warpQA.map().layers.ground[1]);
+ const originalTile=await at();
+ // Use standard Map Maker controls, not the source dialog.
+ await page.evaluate(()=>{document.querySelector('[data-tool="pick"]').click()});
+ await tap(0,0);await page.waitForTimeout(250);
+ await tap(1,0);assert.notDeepEqual(await at(),originalTile);
+ const painted=await at();await page.evaluate(()=>__warpQA.undo());assert.deepEqual(await at(),originalTile);await page.evaluate(()=>__warpQA.redo());assert.deepEqual(await at(),painted);
+ await page.locator('button[data-panel="maps"]').click();
+ await page.locator('#saveNativeMapCanvas').click();
  const changes=()=>page.evaluate(()=>__warpQA.project().sourceEngine.mapEdits??[]);
- const refused=async()=>{await page.locator('#dialogError').filter({hasText:'Queue map changes or tap Discard unqueued before leaving this map.'}).waitFor({state:'visible'});assert.equal(await pick.inputValue(),'EarlyTown');};
- // Start from the original tile, make one local change; map switch, review and
- // close must refuse without queuing it, re-rendering the map or losing it.
- await tile.selectOption('2');await page.locator('#sourceMapCellApply').click();assert.equal(await tile.inputValue(),'2');await pick.selectOption('EmeraldTown');await refused();assert.deepEqual(await changes(),[]);
- await page.locator('#sourceReviewQuick').click();await refused();assert.equal(await tile.inputValue(),'2');
- await page.locator('#closeDialog').click();await refused();assert.equal(await tile.inputValue(),'2');
-
- // Queue this edit, then make a new local event move. Discard must retain
- // the existing queued cell and restore the original warp position.
- await queue.click();const first=await changes();await page.locator('#sourceMapUndo').click();assert.deepEqual(await changes(),[]);await page.locator('#sourceMapRedo').click();assert.deepEqual(await changes(),first);assert.equal(first[0].cells.length,1);assert.equal(first[0].cells[0].after,(original[0]&0xfc00)|2);
- await page.locator('#sourceEventX').fill('1');await page.locator('#sourceMapEventApply').click();await pick.selectOption('EmeraldTown');await refused();assert.equal(await page.locator('#sourceEventX').inputValue(),'1');
- fs.mkdirSync(process.env.MAP_STUDIO_SCREENSHOTS||scratch,{recursive:true});await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS||scratch,'source-map-draft-guard-mobile.png')});
- await page.locator('#sourceMapDiscard').click();assert.equal(await page.locator('#dialogError').isVisible(),false);assert.deepEqual(await changes(),first);assert.equal(await page.locator('#sourceEventX').inputValue(),'2');
- await pick.selectOption('EmeraldTown');assert.equal(await pick.inputValue(),'EmeraldTown');await pick.selectOption('EarlyTown');assert.equal(await tile.inputValue(),'2');
+ await page.waitForFunction(()=>__warpQA.project().sourceEngine.mapEdits?.length);
+ const first=await changes();assert(first[0].cells.some(c=>c.at===1&&c.after===((original[1]&0xfc00)|13)));
  await page.evaluate(()=>__warpQA.persist());await page.reload();await page.waitForFunction(()=>globalThis.__warpQA&&document.querySelector('#loading')?.hidden,{},{timeout:60000});assert.deepEqual(await changes(),first);
  await page.evaluate(()=>__warpQA.source().open('build'));const download=page.waitForEvent('download');await page.locator('#sourceExport').click();const zip=await download,result=await readSourceZip(new Uint8Array(fs.readFileSync(await zip.path())));
- assert.deepEqual([...files].filter(([p,b])=>!b.equals(result.get(p))).map(([p])=>p),[bpath]);const expectedBytes=Buffer.from(raw);expectedBytes.writeUInt16LE(first[0].cells[0].after,0);assert.deepEqual(Buffer.from(result.get(bpath)),expectedBytes);
- console.log('PASS actual mobile Map Maker native source route with graphics, undo/redo: source map change, review, tool switch and close refuse without losing edits; explicit queue and discard preserve queued cell and original warp, cold and exact ZIP.');
+ assert.deepEqual([...files].filter(([p,b])=>!b.equals(result.get(p))).map(([p])=>p),[bpath]);const expectedBytes=Buffer.from(raw);for(const c of first[0].cells)expectedBytes.writeUInt16LE(c.after,c.at*2);assert.deepEqual(Buffer.from(result.get(bpath)),expectedBytes);
+ console.log('PASS actual normal canvas: source map Eyedropper/Paint, ordinary Undo/Redo, save, cold reopen and exact source ZIP.');
 }finally{await browser?.close();server.close();fs.rmSync(scratch,{recursive:true,force:true});}
