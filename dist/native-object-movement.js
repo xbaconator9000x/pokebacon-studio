@@ -10,7 +10,7 @@ const nat=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 export const NATIVE_NPC_MOVEMENT_OPTIONS=Object.freeze({
  MOVEMENT_TYPE_NONE:'Stationary (default facing)',MOVEMENT_TYPE_LOOK_AROUND:'Look around (stay in place)',MOVEMENT_TYPE_FACE_UP:'Stationary · face up',MOVEMENT_TYPE_FACE_DOWN:'Stationary · face down',MOVEMENT_TYPE_FACE_LEFT:'Stationary · face left',MOVEMENT_TYPE_FACE_RIGHT:'Stationary · face right',MOVEMENT_TYPE_WANDER_AROUND:'Wander around',MOVEMENT_TYPE_WANDER_UP_AND_DOWN:'Wander up and down',MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT:'Wander left and right'
 });
-const profile={'include/constants/event_object_movement.h':'15b284b871fea83ab38cc8d38b9a981af670996a086b47a65d786e407dce75a9','src/event_object_movement.c':'3cc7971e65f39d56bf3ee561925c9c3d127008eebdb76f125f1ed630949189fe'};
+const profile={'include/constants/event_object_movement.h':'15b284b871fea83ab38cc8d38b9a981af670996a086b47a65d786e407dce75a9','src/event_object_movement.c':['3cc7971e65f39d56bf3ee561925c9c3d127008eebdb76f125f1ed630949189fe','4a8e85311a79aeafa2e65351bd86196dde67e40e8aeb735a586047e1cab244ed']};
 const reviewedGround=new Set(['MB_NORMAL','MB_FRLG_NORMAL','MB_TALL_GRASS','MB_FRLG_TALL_GRASS','MB_SHORT_GRASS','MB_FRLG_SHORT_GRASS','MB_LONG_GRASS','MB_FRLG_LONG_GRASS','MB_PUDDLE','MB_FRLG_PUDDLE','MB_SAND','MB_FRLG_SAND','MB_DEEP_SAND','MB_FRLG_DEEP_SAND','MB_ASHGRASS','MB_FRLG_ASHGRASS','MB_FOOTPRINTS','MB_FRLG_FOOTPRINTS']);
 export function nativeMovementAxes(mode){
  if(mode==='MOVEMENT_TYPE_WANDER_AROUND')return {x:true,y:true};
@@ -24,7 +24,7 @@ export function validateNativeNpcMovementRequest(r){
  return r;
 }
 const mapName=v=>typeof v==='string'&&/^[A-Za-z0-9_]{1,160}$/.test(v);
-function nativeProfile(f,engine){if(engine!=='pokeemerald'||Object.entries(profile).some(([p,h])=>!f.has(p)||sha256Small(f.get(p))!==h))fail('This exact movement engine is not reviewed.');}
+function nativeProfile(f,engine){if(engine!=='pokeemerald'||Object.entries(profile).some(([p,h])=>!f.has(p)||!(Array.isArray(h)?h:[h]).includes(sha256Small(f.get(p)))))fail('This exact movement engine is not reviewed.');}
 function objectRow(f,name,pin,positionMayChange=false){
  if(!mapName(name)||pin?.list!=='object_events'||!nat(pin.index,0,255)||typeof pin.identity!=='string')fail('Choose an existing native NPC.');
  if(!sourceMapEventsIndependent(f,name))fail('This map shares its native event list; movement is read-only here.');
