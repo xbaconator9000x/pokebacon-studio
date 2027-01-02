@@ -1,3 +1,4 @@
+import {sortItemChoices} from './item-picker-order.js';
 import {inspectSourceEvolutions,editableEvolutionSpecies,evolutionDisplay,evolutionLabels,evolutionMethodChoices,evolutionParamMode,evolutionItemChoices,applySourceEvolutionEdits} from './source-evolutions.js';
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 export function sourceEvolutionUI(api,{files,settings,state,actions}){
@@ -18,7 +19,7 @@ export function sourceEvolutionUI(api,{files,settings,state,actions}){
  };
  const errors=fn=>{try{fn();}catch(e){api.error(e);draw();}};
  const field=(m,v,attrs)=>{const kind=evolutionParamMode(m);
-  return kind==='level'?'<label>Level <input '+attrs+' type="number" min="1" max="100" value="'+esc(v)+'"></label>':kind==='none'?'':('<label>Item <select '+attrs+'>'+opts(evolutionItemChoices(m),v)+'</select></label>');};
+  return kind==='level'?'<label>Level <input '+attrs+' type="number" min="1" max="100" value="'+esc(v)+'"></label>':kind==='none'?'':('<label>Item <select '+attrs+'>'+opts(sortItemChoices(evolutionItemChoices(m),evolutionDisplay,id=>id),v)+'</select></label>');};
  const defaultParam=m=>evolutionParamMode(m)==='level'?'36':evolutionParamMode(m)==='none'?'0':evolutionItemChoices(m)[0];
  $('#sourceContent').innerHTML='<p>Reviewed FireRed and Emerald source. Edit native evolution rules, then review and rebuild. Special native evolution rows are read-only; FireRed’s original National Dex and day/night restrictions remain. Source features that change the evolution engine or item constants must be exported separately; review verifies this before building.</p><div class="field-row"><label>Find Pokémon<input type="search" id="sourceEvoSearch" placeholder="Kadabra"></label><label>Pokémon<select id="sourceEvoSpecies"></select></label></div><div id="sourceEvoRows"></div>';
  function search(){
