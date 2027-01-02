@@ -4,7 +4,7 @@ export const REVIEWED_NATIVE_ENGINE_SHA256=Object.freeze({
  "worker.js": "fded85cd7823258e91ac2b654830c3bfcdea3632fbaa43386db127e2dd677e28",
  "make.js": "59d0d9944b5cdb534cc5d0660b27f88558ca1e7edd4bf1e310fed2bb757cd53e",
  "generated-shell.js": "c4b925ed86163cf82615351b8b005568468be79f9db54a5fc79620ac6e1f3b0b",
- "expansion-generators.js": "328a17957204fd2ad0da979c27bbf49fb4c317e4126cb926301ac52679e5c51a",
+ "expansion-generators.js": "785e433ccc4cf73dc278e713079e6b216b87b08395db68cbc55b27d41f14ffb1",
  "learnset-generators.js": "1436a4911d7c2713b2c46cf63c02609644e3983916644849950d9031fa365b19",
  "checkpoint-cache.js": "690de42ca649098e0cca961c7c5c198c396dff4deae57dfc7c5ee5d269d9d309"
 });
