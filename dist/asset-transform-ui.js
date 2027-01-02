@@ -1,13 +1,14 @@
 // What the Asset Workshop needs around asset-transform.js: turn every buffer
 // together, and show the walking cells the saved item will really use.
-import{transformGrid,transformRules}from'./asset-transform.js';
+import{transformGrid,resizeThenTransformRules}from'./asset-transform.js';
 import{newMap}from'./model.js';
 import{movementAt}from'./world-model.js';
 
 export function transformAsset({image,mask,initial,initialMask,base,w,h},op){
+ if(!Number.isFinite(w)||!Number.isFinite(h)||w<0.25||h<0.25||w>128||h>128)throw Error('Choose valid template dimensions first. Nothing was changed.');
  const{width,height}=image,turns=op.startsWith('rotate-'),size=turns?[height,width]:[width,height];
  // Rules are checked first so an unsafe item changes nothing.
- const moved=base&&!base.artworkOnly?transformRules({...base,w,h},op):null;
+ const moved=base&&!base.artworkOnly?resizeThenTransformRules(base,w,h,op):null;
  return{
   image:new ImageData(transformGrid(image.data,width,height,op,4),...size),
   mask:transformGrid(mask,width,height,op),initial:transformGrid(initial,width,height,op,4),initialMask:transformGrid(initialMask,width,height,op),

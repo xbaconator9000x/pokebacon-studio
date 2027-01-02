@@ -1,6 +1,6 @@
 import test from'node:test';
 import assert from'node:assert/strict';
-import{transformGrid,transformRules}from'../dist/asset-transform.js';
+import{transformGrid,transformRules,resizeThenTransformRules}from'../dist/asset-transform.js';
 import{ruleRows,transformAsset}from'../dist/asset-transform-ui.js';
 
 // 3×2 asymmetric art: a b c / d e f
@@ -39,4 +39,18 @@ test('cell rules that do not match whole tiles are refused before anything chang
 });
 test('preview uses the map walking rules',()=>{
  assert.deepEqual(ruleRows({collisionChoice:'mask',collisionMask:[[1,0],[2,null]]},2,2),['■ ·','▲ –']);
+});
+
+test('logical width/height changes scale the inherited footprint before mirroring',()=>{
+ const base={w:3,h:2,collisionChoice:'footprint',footprint:{x:1,y:1,w:1,h:1},renderMask:[['behind','foreground','ground'],['ground','behind','foreground']]};
+ const before=structuredClone(base),mirrored=resizeThenTransformRules(base,6,4,'mirror-x');
+ assert.deepEqual(mirrored.rules.footprint,{x:2,y:2,w:2,h:2});assert.deepEqual(mirrored.rules.renderMask,[['ground','ground','foreground','foreground','behind','behind'],['ground','ground','foreground','foreground','behind','behind'],['foreground','foreground','behind','behind','ground','ground'],['foreground','foreground','behind','behind','ground','ground']]);assert.deepEqual(base,before);
+ const rotated=resizeThenTransformRules(base,6,4,'rotate-cw');assert.equal(rotated.review,true);assert.equal(rotated.rules.footprint,undefined);assert.deepEqual([rotated.rules.w,rotated.rules.h],[4,6]);
+});
+test('logical mask resize follows existing object resize semantics before turn, malformed or fractional cell grids refuse',()=>{
+ const base={w:2,h:2,collisionChoice:'mask',collisionMask:[[1,0],[2,null]]};
+ assert.deepEqual(resizeThenTransformRules(base,4,2,'mirror-x').rules.collisionMask,[[0,0,1,1],[null,null,2,2]]);
+ assert.throws(()=>resizeThenTransformRules({...base,collisionMask:[[1]]},4,2,'mirror-x'),/Nothing was changed/);
+ assert.throws(()=>resizeThenTransformRules(base,3.5,2,'rotate-cw'),/whole tile dimensions/);
+ assert.throws(()=>transformGrid(Uint8Array.from([1,2]),3,1,'mirror-x'),/invalid shape/);
 });

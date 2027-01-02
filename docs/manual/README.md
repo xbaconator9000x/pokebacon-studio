@@ -424,7 +424,7 @@ _Capture: Studio v4.74.5 · original manual capture_
 ### Turn art and make a sideways doorway
 
 7. Turn a piece of art: Objects, Manage saved objects, Edit, duplicate & back up, then Editable copy on the item. Use Rotate left, Rotate right or Mirror, then Save new item. The original and anything already placed stay as they are.
-8. Check Walking rule preview before saving. Painted walking and layer cells turn with the art. A rule that means the bottom of the art, such as a tree trunk, is cleared so you choose it again.
+8. Check Walking rule preview before saving. Painted walking and layer cells turn with the art. If you change the default tile dimensions first, footprint and cell rules scale to those dimensions before rotating or mirroring. Painted cell rules require whole tile dimensions; malformed grids are refused. A rule that means the bottom of the art, such as a tree trunk, is cleared so you choose it again.
 9. Sideways doorway: turn a doorway with a see-through background, set Walking defaults to Walkable, save it, and stamp it over any matching wall. Its destination is not part of the item. Add that with Connections.
 
 ![Turn or mirror an item](../../dist/manual-img/asset-workshop-turn-4.91.0.png)
