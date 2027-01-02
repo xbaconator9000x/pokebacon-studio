@@ -44,7 +44,7 @@ self.addEventListener('fetch',event=>{if(event.request.method!=='GET'||new URL(e
 
 CORE.push('./rom-terrain.js','./assets/kanto-path-profiles.json');
 
-CORE.push('./asset-organizer.js','./asset-pieces.js');
+CORE.push('./asset-organizer.js','./asset-pieces.js','./asset-transform.js','./asset-transform-ui.js');
 
 CORE.push('./assets/organized-catalog.json');
 CORE.push('./music-aftermath-treatment.js','./music-musigan-score.js','./music-musigan-worker.js','./vendor/musigan/meta.json','./vendor/musigan/tokens.json','./vendor/musigan/weights.bin');

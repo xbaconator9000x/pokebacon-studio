@@ -5489,6 +5489,46 @@
         "gameplayVerified": false
       },
       "backlogGroup": "REL"
+    },
+    {
+      "id": "ART14",
+      "category": "Sprites, animation and palettes",
+      "name": "Lossless turn and mirror of reusable objects",
+      "whatItDoes": [
+        "rotate and mirror artwork, walking cells and layer cells",
+        "save as a new library item",
+        "review bottom-of-art rules"
+      ],
+      "references": [],
+      "whyNeeded": "Reuse art such as a sideways doorway. Native graphics import and gameplay are not implemented or verified; ROM object templates cannot be turned.",
+      "status": "partial",
+      "sourceEvidence": [
+        "dist/asset-transform.js",
+        "dist/asset-transform-ui.js",
+        "dist/smart-ui.js"
+      ],
+      "testEvidence": [
+        "tests/asset-transform.test.js",
+        "scripts/test-asset-set-mobile.mjs"
+      ],
+      "dependencies": [
+        "ART"
+      ],
+      "reuseRecommendation": "existing Asset Workshop",
+      "complexity": "S",
+      "priority": "P2",
+      "acceptanceCriteria": [
+        "Check a turned item on a physical phone.",
+        "Apply target-engine tile and palette limits before any native use.",
+        "Check resized footprint and render cells, undo/redo and selected asset export/reimport."
+      ],
+      "verification": {
+        "implemented": true,
+        "tested": "Synthetic unit tests and actual 412px editor regression included in hosted QA (pass status reported separately). Native graphics import, physical device and in-game engine verification remain outstanding.",
+        "integrated": "Separate source-only draft; not merged or released.",
+        "released": false,
+        "gameplayVerified": false
+      }
     }
   ],
   "currentCandidate": "4.72.7 / Android code 147; existing native state names and guided conditions. See DELIVERY_4_72_7.md for bounded evidence and open gates."
