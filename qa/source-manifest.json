@@ -2511,7 +2511,9 @@
     "dist/source-creature-services-ui.js": "9b1366c625f766ff3523b8324441dfd3adf7fdf3906c652d17385fb183e0a7ab",
     "dist/source-creature-services.js": "cba07a6ed5c7f897acaf758b9949fe217dbf8da98cc1322fbf73edb6690d9684",
     "dist/source-creature-services-runtime.js": "65aebb20c41b2cd0c674b9c0bb19d000e7c8275c0b8ae8bf4311bbe8b20ebcbc",
-    "dist/source-creature-trade-native.js": "fa10dcbbfe9b07e4c8a6ee743be9feeb037b43c520bc65aacaf57d89ff8169f4"
+    "dist/source-creature-trade-native.js": "fa10dcbbfe9b07e4c8a6ee743be9feeb037b43c520bc65aacaf57d89ff8169f4",
+    "dist/manual-img/yellow-celadon-early-room-4.91.0-draft.png": "7103227d0b96b974deaaa5dc32a3bc50e48750d904487d70b653c265417740df",
+    "dist/manual-img/yellow-celadon-early-door-overview-4.91.0-draft.png": "fcbd87221da760943a7264cc06bf32dc60cbc00a32220f2ecb98def53aecd1f4"
   },
   "developmentBranch": "draft/map-maker-native-integrated-workflow",
   "releaseBaseAPK_SHA256": "7f0d2c02664d4b7d05152efbe8b47c677e3755357255f5a2b978618671fee42a",

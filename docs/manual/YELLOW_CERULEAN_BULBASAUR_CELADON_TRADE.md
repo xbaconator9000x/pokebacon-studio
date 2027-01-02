@@ -1,6 +1,6 @@
 # Yellow Heart & Soul: the Cerulean Bulbasaur house and Celadon trade house
 
-**Development guide, not yet a complete authoring walkthrough.** The following describes the actual existing Yellow Heart & Soul maps and the behaviours verified in their source. Studio v4.91.0 development draft can open the native maps in the normal Map Maker. The missing native Pokémon gift and trade authoring steps are being repaired before the full step-by-step tutorial is published. No manual source editing is required of the reader.
+**Development guide, not yet a complete authoring walkthrough.** The following describes the actual existing Yellow Heart & Soul maps and the behaviours verified in their source. Studio v4.91.0 development draft can open the native maps in the normal Map Maker. An ordinary Events authoring adapter for new source Pokémon gifts/trades has been drafted separately; validation and editing the already-installed gift or relocated existing trade remain outstanding before the full step-by-step tutorial is published. No manual source editing is required of the reader.
 
 ## 1. Making room for Bulbasaur in Cerulean City
 
@@ -19,7 +19,15 @@ I wanted the Pokémon Yellow gift back without losing the existing Jynx trade. I
 I moved the original Jynx trade and the trader's wife to a separate house in Celadon City, rather than deleting the trade to make room for Bulbasaur. Both early Kanto and later Kanto have the new building and their respective interiors, keeping the same story and trade.
 
 1. Open the actual early Celadon City and locate the new front entrance at (45,29). The ordinary New map and Connections controls are the map workspace; the current native map already has the new doorway and a return mat linked.
+![Actual southeast of Celadon in Map Maker](../../dist/manual-img/yellow-celadon-early-door-overview-4.91.0-draft.png)
+
+_Existing southeast street and houses, with native warp markers visible. The original imported map also displays the 18/13 palette warning; no artwork or palette changes were made for this capture. Capture: Studio v4.91.0 development draft, actual Yellow source editor, 412 × 915._
+
 2. Open the early Celadon trade room. The original trainer Dontae is at (2,2); his wife is at (7,5). The later Kanto counterpart uses its own interior and the wife is at (8,5), retaining Dontae at (2,2). The return door goes back to the appropriate version of Celadon City.
+![Actual early Celadon room](../../dist/manual-img/yellow-celadon-early-room-4.91.0-draft.png)
+
+_The two relocated NPCs and original three-tile return mat in the actual early trade house. Capture: Studio v4.91.0 development draft, actual Yellow source editor, 412 × 915._
+
 3. The original NPC offers a Jynx named **ZYNX** in exchange for a Poliwhirl. It retains its original trade metadata including the held Fab Mail. Declining or selecting another species does not complete the trade. The story uses the same completion flag in both eras, so the player cannot collect a second trade just because the city changed.
 4. **Current authoring gap:** Ordinary Events' Trade step in the integrated draft exchanges items, not Pokémon. A reliable native Pokémon trade authoring and relocation interface is required to complete this tutorial. Moving an existing NPC should preserve the original trade, dialogue and completion state. Do not make it a new item trade or a second independent Pokémon trade.
 
@@ -27,7 +35,7 @@ I moved the original Jynx trade and the trader's wife to a separate house in Cel
 
 _The actual later Celadon trade house, shown in the existing map-state tutorial. Capture: Studio v4.91.0 · development draft · actual 412 × 915 Yellow Heart & Soul source editor._
 
-**Validation required before completing the tutorial:** actual early Celadon exterior and interior captures; move or reuse the original NPC trade without changing its identity; edit in the ordinary Events workflow; decline and wrong species leave inventory intact, successful Poliwhirl trade gives ZYNX once, both map versions share completion and persist after cold Continue.
+**Validation required before completing the tutorial:** the early Celadon exterior and interior have been captured; select and verify the intended doorway in the event inspector, then move or reuse the original NPC trade without changing its identity; edit in the ordinary Events workflow; decline and wrong species leave inventory intact, successful Poliwhirl trade gives ZYNX once, both map versions share completion and persist after cold Continue.
 
 ## Related map tools
 
