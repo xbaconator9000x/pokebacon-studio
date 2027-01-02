@@ -2,6 +2,7 @@
 // preserved; a flattened visual atlas cannot be treated as arbitrary GBA art.
 import {newMap} from './model.js';
 import {sourceMapView,sourceMapArtwork,sourceMapWalkingCatalogue,paintSourceWalkingRule,blockMetatile,blockCollision,blockElevation,snapshotSourceMapEdit,applySourceMapEdits,applyPorymapConfig,assertSourceBulkWarpSafe} from './decomp-project.js';
+import {sourceMapStateCanvasDraft,updateSourceMapStateCanvasDraft,sourceMapStateView,previewSourceMapState,validateSourceMapStates} from './source-map-states.js';
 import {crc32} from './zip.js';
 const fail=m=>{throw Error('Native map: '+m);};
 const sig=v=>JSON.stringify(v??null),same=(a,b)=>sig(a)===sig(b),digest=s=>crc32(new TextEncoder().encode(s));
@@ -11,7 +12,7 @@ const cellsOf=(s,name)=>s.mapEdits?.find(e=>e.name===name)?.cells||[];
 function catalogue(files,settings,name){try{return sourceMapWalkingCatalogue(applyPorymapConfig(files,settings),name);}catch{return null;}}
 // Read-only presentation cache. Bind it to the exact native attribute catalogue;
 // export still uses source bytes and independently checks every candidate.
-function movementMetadata(records,drawn){
+export function movementMetadata(records,drawn){
  const ids=new Set(drawn),rows=[...(records?.values()||[])].filter(r=>ids.has(r.id));
  const sameVariant=(a,b)=>a.kind===b.kind&&a.art===b.art&&a.variantMask===b.variantMask&&((a.raw&~a.variantMask)>>>0)===((b.raw&~b.variantMask)>>>0);
  return Object.fromEntries(rows.map(r=>[r.id,{behavior:r.behavior,grass:!!r.grass,layer:r.layer,grassVariant:r.grass?r.id:(rows.find(q=>q.grass&&sameVariant(r,q))?.id??null),foregroundVariant:r.layer===2?r.id:(rows.find(q=>{const mask=(r.variantMask&0x07000000)?0x60000000:0xf000;return q.kind===r.kind&&q.art===r.art&&q.layer===2&&(q.raw&~mask)===(r.raw&~mask);})?.id??null)}]));
@@ -19,7 +20,7 @@ function movementMetadata(records,drawn){
 const roleWord=(word,rec)=>({mode:blockCollision(word)?'block':'walk',collision:blockCollision(word),elevation:blockElevation(word),...(rec?{behavior:rec.behavior}:{}),sourceInitial:true});
 const tile=(a,id)=>({a,sx:id%16*16,sy:Math.floor(id/16)*16,size:16});
 export async function openSourceCanvasMap(files,settings,project,name,encodeAtlas){
- if(!settings?.archiveId||project.maps.some(m=>m.sourceCanvasBinding?.name===name&&m.sourceCanvasBinding.archiveId===settings.archiveId))fail('Map already open, or source missing.');
+ if(!settings?.archiveId||project.maps.some(m=>m.sourceCanvasBinding?.name===name&&!m.sourceCanvasBinding.stateId&&m.sourceCanvasBinding.archiveId===settings.archiveId))fail('Map already open, or source missing.');
  if(settings.mapCreate||settings.sourceLayerClones?.length||settings.tilesetBvdEdits?.length||settings.tilesetPaletteEdits?.length)fail('Export and reattach pending layout or bank changes before opening this canvas.');
  const f=applyPorymapConfig(files,settings),v=sourceMapView(f,name);
  if(v.width>256||v.height>256||v.owners.length!==1||!v.metatileChoices?.verified)fail('This geometry or shared layout requires reviewed source editing.');
@@ -72,10 +73,31 @@ export function sourceCanvasBlockWords(files,map,project,settings,viewOverride){
  assertSourceBulkWarpSafe(v,v.blocks,blocks,{queuedEdits:settings.mapEdits??[],operation:'Canvas paint'});
  return {view:v,blocks};
 }
-export function sourceCanvasSettings(files,settings,project){
+export function openSourceStateCanvas(files,settings,project,base,stateId){
+ const b=base.sourceCanvasBinding;
+ if(!b||b.stateId||b.archiveId!==settings.archiveId)fail('Open the exact original game map first.');
+ const draft=sourceMapStateCanvasDraft(files,settings.engine,settings,b.name,stateId),v=draft.view;
+ if(draft.readOnly)fail('Installed map states are read-only; use the advanced state review to inspect them.');
+ if(!same(v.blocks,b.original)||v.width!==base.width||v.height!==base.height)fail('State map geometry changed.');
+ const records=catalogue(files,settings,b.name),map=newMap(base.name+' · '+draft.record.name,v.width,v.height);
+ map.world={...base.world};map.background=base.background;map.autoCollision=false;
+ map.sourceImport={...base.sourceImport};map.notes='Alternate state of '+b.name+'. The original game map ID is unchanged.';
+ map.layers.ground=draft.blocks.map(w=>tile(b.atlasId,blockMetatile(w)));
+ map.movement=draft.blocks.map(w=>roleWord(w,records?.get(blockMetatile(w))));
+ map.sourceCanvasBinding={...structuredClone(b),stateId,baseCanvasId:base.id,stateRecord:structuredClone(draft.record),initial:Array.from(draft.blocks),queuedCells:[]};
+ return map;
+}
+function stateRecord(settings,map,project){
+ const b=map.sourceCanvasBinding,r=settings.sourceMapStates?.records?.find(r=>r.id===b.stateId&&r.map===b.name);
+ if(!r||!same(r,b.stateRecord))fail('Alternate state changed or was removed. Preserve the canvas and review the saved state.');
+ const c=project.progressionAccess?.conditions?.find(c=>c.id===r.condition.conditionId);
+ if(!c||c.kind!==r.condition.kind||c.ref!==r.condition.ref||c.expected!==r.condition.expected)fail('The shared progression condition changed. Review the state before saving.');
+ return r;
+}
+export function sourceCanvasSettings(files,settings,project,{savingStateId=null,queueState=true}={}){
  const maps=(project?.maps||[]).filter(m=>m.sourceCanvasBinding);if(!maps.length)return settings;
- const f=applyPorymapConfig(files,settings);let next=[...(settings.mapEdits||[])];const seen=new Set();
- for(const map of maps){const b=map.sourceCanvasBinding;if(seen.has(b.name))fail('Duplicate native canvas map.');seen.add(b.name);
+ const f=applyPorymapConfig(files,settings);let next=[...(settings.mapEdits||[])],out={...settings};const seen=new Set();
+ for(const map of maps.filter(m=>!m.sourceCanvasBinding.stateId)){const b=map.sourceCanvasBinding;if(seen.has(b.name))fail('Duplicate native canvas map.');seen.add(b.name);
   const prior=next.find(e=>e.name===b.name);
   if(!same(prior?.cells||[],b.queuedCells)||prior?.resize)fail('Another source editor changed this map. Review and reopen the native canvas.');
   const {view,blocks}=sourceCanvasBlockWords(files,map,project,settings);
@@ -83,10 +105,24 @@ export function sourceCanvasSettings(files,settings,project){
   const merged=prior?{...prior,cells:edit?.cells||[]}:edit;
   next=next.filter(e=>e.name!==b.name);if(merged)next.push(merged);
  }
- const out={...settings,mapEdits:next};applySourceMapEdits(f,out);return out;
+ out.mapEdits=next;applySourceMapEdits(f,out);
+ const stateIds=new Set();
+ for(const map of maps.filter(m=>m.sourceCanvasBinding.stateId)){
+  const b=map.sourceCanvasBinding;if(stateIds.has(b.stateId))fail('Duplicate alternate state canvas.');stateIds.add(b.stateId);
+  const record=stateRecord(settings,map,project),v=sourceMapStateView(files,settings.engine,b.name);
+  const {blocks}=sourceCanvasBlockWords(files,map,project,settings,v);
+  const previous=previewSourceMapState(files,record);
+  if(b.stateId===savingStateId){
+   out.sourceMapStates=updateSourceMapStateCanvasDraft(files,settings.engine,out,project,record,blocks,{queue:queueState});
+  }else if(!same(blocks,previous))fail('Save the edited alternate state '+record.name+' before reviewing source export.');
+ }
+ validateSourceMapStates(out);return out;
 }
-export function saveSourceCanvasSettings(files,settings,project){
- const next=sourceCanvasSettings(files,settings,project);
- for(const map of project.maps.filter(m=>m.sourceCanvasBinding))map.sourceCanvasBinding.queuedCells=structuredClone(cellsOf(next,map.sourceCanvasBinding.name));
+export function saveSourceCanvasSettings(files,settings,project,activeMap=project.maps.find(m=>m.id===project.activeMapId),queueState=true){
+ const stateId=activeMap?.sourceCanvasBinding?.stateId??null,next=sourceCanvasSettings(files,settings,project,{savingStateId:stateId,queueState});
+ for(const map of project.maps.filter(m=>m.sourceCanvasBinding)){
+  const b=map.sourceCanvasBinding;if(b.stateId){if(b.stateId===stateId)b.stateRecord=structuredClone(next.sourceMapStates.records.find(r=>r.id===stateId));}
+  else b.queuedCells=structuredClone(cellsOf(next,b.name));
+ }
  project.sourceEngine=next;return next;
 }
