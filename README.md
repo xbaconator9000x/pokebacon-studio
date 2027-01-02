@@ -8,7 +8,7 @@ The idea is to bring the tools you need to make a Pokémon hack into one place, 
 
 You can work on a supported GBA ROM or source project, build maps, write events and dialogue, edit Pokémon and trainers, make sprites and music, playtest your changes, and export a separate ROM where the base supports it. PokéBacon isn't a new game engine, and you don't need to start your hack from scratch.
 
-**Current release: 4.90.0** ([release notes](release-notes/v4.90.0.md))
+**Current release: 4.91.0** ([release notes](release-notes/v4.91.0.md))
 
 - [Download the Android APK](https://github.com/xbaconator9000x/pokebacon-studio/releases/latest) (look under Assets for the APK). The app works offline.
 - [Open the web editor](https://xbaconator9000x.github.io/pokebacon-studio/) (no installation required).
@@ -46,6 +46,14 @@ These are available in the current release. What you can actually write into a g
 - **Playtesting, source builds and export:** check errors, preview maps and events, build supported decompilation projects, and export a separate ROM. Keep editable project backups without altering your original ROM.
 
 There are more detailed examples and guides further down the page.
+
+## What's new in 4.91.0
+
+- Nineteen Ball-themed launchers and a Groudon-themed launcher, with random selection and optional matching editor colours. Light, dark and device-controlled modes remain separate.
+- Reworked startup timing to prevent the map flashing before the launcher. Android uses a native sound player when you tap to open.
+- The move picker now shows type, category, power, accuracy, PP, descriptions and the available learn methods from supported game data.
+- Trainer Pokémon editing shows a stat graph, IVs, EVs and the allocated EV budget. Item pickers sort names alphabetically.
+- Create visible or hidden one-time pickups without loading a ROM, with the standard item sequence and optional dialogue. One-time trainer rewards also support optional dialogue before and after the reward.
 
 ## What's new in 4.90.0
 

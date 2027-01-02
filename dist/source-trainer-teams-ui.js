@@ -1,10 +1,13 @@
+import {sourcePokemonStats} from './pokemon-stat-panel.js';
+import {sourceEncounterAvatar} from './encounter-avatars.js';
+import{sortItemChoices,itemDisplayName,itemSearchMatch}from'./item-picker-order.js';
 import{trainerStatMarkup,bindTrainerStats,mountTrainerMoves}from'./source-trainer-party-ui.js';
 import{inspectSourceTrainerTeams,queueSourceTrainerTeamEdit}from'./source-trainer-teams.js';
 const clone=v=>structuredClone(v),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const friendly=id=>id?({SPECIES_NIDORAN_F:'Nidoran ♀',SPECIES_NIDORAN_M:'Nidoran ♂',SPECIES_MR_MIME:'Mr. Mime',SPECIES_FARFETCHD:"Farfetch’d"}[id]||id.replace(/^(SPECIES|MOVE|ITEM|ABILITY|NATURE)_/,'').toLowerCase().replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase())):'None';
 const titles=id=>id.replace(/^TRAINER_PY_FRLG_(?:LEADER_|RIVAL_)/,'').toLowerCase().replace(/_/g,' ').replace(/\b[a-z]/g,c=>c.toUpperCase());
 export function sourceTrainerTeamsUI(api,{files,settings,content,actions,button,state,status}){
- const p=inspectSourceTrainerTeams(files,settings.engine),esc=api.esc;
+ const p=inspectSourceTrainerTeams(files,settings.engine),esc=api.esc,panelStats=sourcePokemonStats(files);
  if(!p?.groups.length){content.innerHTML='<p class="callout">No exact reviewed normal-mode party definitions with matching generated trainer records were found. Source is unchanged.</p>';actions('');return;}
  const requested=state.trainerTeamId,missing=requested&&!p.groups.some(g=>g.trainer===requested);let group=p.groups.find(g=>g.trainer===requested)||p.groups.find(g=>g.role==='Gym leader')||p.groups[0],draft=[],baseline=[],slot=0;
  const active=()=>settings.sourceTrainerTeamEdits?.edits.find(e=>e.trainer===group.trainer);
@@ -14,14 +17,15 @@ export function sourceTrainerTeamsUI(api,{files,settings,content,actions,button,
  const canLeave=()=>{if(!same(draft,baseline))throw Error('Queue or discard the trainer team before leaving.');};state.trainerTeamCanLeave=canLeave;
  function list(){const role=$('teamTrainerRole').value,q=$('teamTrainerSearch').value.trim().toLowerCase(),rows=p.groups.filter(g=>(role==='all'||g.role===role)&&(g.name+' '+g.trainer+' '+titles(g.trainer)).toLowerCase().includes(q)).sort((a,b)=>a.role.localeCompare(b.role)||titles(a.trainer).localeCompare(titles(b.trainer)));if(!rows.some(g=>g.trainer===group.trainer))rows.unshift(group);$('teamTrainer').innerHTML=rows.map(g=>'<option value="'+esc(g.trainer)+'">'+esc(titles(g.trainer)+' · '+g.role)+'</option>').join('');$('teamTrainer').value=group.trainer;}
  function options(map,q,current,noneLabel){const needle=q.trim().toLowerCase(),ids=[...map.keys()].filter(id=>(friendly(id)+' '+id+' '+map.get(id)).toLowerCase().includes(needle)).sort((a,b)=>friendly(a).localeCompare(friendly(b))).slice(0,80);if(current&&!ids.includes(current))ids.unshift(current);return (noneLabel?'<option value="">'+esc(noneLabel)+'</option>':'')+ids.map(id=>'<option value="'+esc(id)+'">'+esc(friendly(id))+'</option>').join('');}
- function member(){const m=draft[slot];if(!m)return;$('teamMemberHeading').textContent='Pokémon '+(slot+1)+' of '+draft.length;$('teamSpecies').innerHTML=options(p.catalog.species,$('teamSpeciesSearch').value,m.species,null);$('teamSpecies').value=m.species;$('teamLevel').value=m.level;$('teamItem').innerHTML=options(p.catalog.items,$('teamItemSearch').value,m.item,'None');$('teamItem').value=m.item||'';
+ function itemOptions(map,q,current){const label=id=>itemDisplayName(id,map.get(id));const ids=sortItemChoices([...map.keys()].filter(id=>id===current||itemSearchMatch(q,label(id),id)),label,id=>id);return '<option value="">None</option>'+ids.map(id=>'<option value="'+esc(id)+'">'+esc(label(id))+'</option>').join('');}
+ function member(){const m=draft[slot];if(!m)return;$('teamMemberHeading').textContent='Pokémon '+(slot+1)+' of '+draft.length;$('teamSpecies').innerHTML=options(p.catalog.species,$('teamSpeciesSearch').value,m.species,null);$('teamSpecies').value=m.species;$('teamLevel').value=m.level;$('teamItem').innerHTML=itemOptions(p.catalog.items,$('teamItemSearch').value,m.item);$('teamItem').value=m.item||'';
  if(!$('teamAttributes')){$('teamMoves').insertAdjacentHTML('beforebegin','<div id="teamAttributes"></div>');}const available=p.catalog.abilityBySpecies?.get(m.species);$('teamAttributes').innerHTML=(available?.size?'<label>Ability<select id="teamAbility">'+options(new Map([...available].map(x=>[x,x])),'',m.ability,'Native default')+'</select></label>':'<p class="hint-line">Explicit ability unreviewed for this species.</p>')+(p.catalog.nature.size?'<label>Nature<select id="teamNature">'+options(p.catalog.nature,'',m.nature,'Native Hardy')+'</select></label>':'');for(const [id,key]of [['teamAbility','ability'],['teamNature','nature']])if($(id)){$(id).value=m[key]||'';$(id).onchange=e=>{if(e.target.value)m[key]=e.target.value;else delete m[key];draw();};}$('teamMoves').innerHTML=Array.from({length:4},(_,i)=>'<label>Move '+(i+1)+'<select data-team-move="'+i+'">'+options(p.catalog.moves,$('teamMoveSearch').value,m.moves[i],i?'No move':'Native/default (if all empty)')+'</select></label>').join('');
  content.querySelectorAll('[data-team-move]').forEach(b=>{b.value=m.moves[Number(b.dataset.teamMove)]||'';b.onchange=()=>{m.moves=[...content.querySelectorAll('[data-team-move]')].map(b=>b.value).filter(Boolean);draw();};});
  if(p.catalog.nativeMoves.size){
   $('teamMoveSearch').closest('label').hidden=true;
   mountTrainerMoves($('teamMoves'),{member:m,catalog:p.catalog,esc,onChange:sync});
   $('teamIVs').innerHTML=trainerStatMarkup(m,esc);
-  bindTrainerStats($('teamIVs'),m,sync);
+  bindTrainerStats($('teamIVs'),m,sync,{fixedIvs:true,defaultNature:'NATURE_HARDY',getBaseStats:mon=>panelStats.stats.get(mon.species)||null,getIcon:mon=>sourceEncounterAvatar(files,mon.species),evMax:Math.min(252,panelStats.evMax??252),evTotal:Math.min(510,panelStats.evTotal??510),ivMax:Math.min(31,panelStats.ivMax??31)});
  }else $('teamIVs').textContent='Native IVs retained: '+m.ivs.join(' / ')+' (HP, Atk, Def, SpA, SpD, Spe).';
  function sync(){const dirty=!same(draft,baseline);a('teamQueue').disabled=!dirty;a('teamDiscard').disabled=!dirty;}
 
@@ -31,7 +35,7 @@ export function sourceTrainerTeamsUI(api,{files,settings,content,actions,button,
  }
  function show(){state.trainerTeamId=group.trainer;baseline=clone(active()?.after||group.members);draft=clone(baseline);slot=0;list();$('teamIdentity').textContent=group.trainer+(group.doubleBattle?' · Double battle (minimum two Pokémon)':'')+' · '+(group.role==='Rematch stage'?'separate native Vs Seeker stage':group.role==='Gym leader'?'early Kanto normal mode':'separate conditional native rival branch');$('teamSpeciesSearch').value=$('teamItemSearch').value=$('teamMoveSearch').value='';draw();}
  $('teamTrainerSearch').oninput=list;$('teamTrainerRole').onchange=list;$('teamTrainer').onchange=e=>{try{canLeave();group=p.groups.find(g=>g.trainer===e.target.value)||group;show();}catch(err){$('teamTrainer').value=group.trainer;api.error(err);}};
- $('teamSpeciesSearch').oninput=member;$('teamItemSearch').oninput=member;$('teamMoveSearch').oninput=member;
+ $('teamSpeciesSearch').oninput=member;$('teamItemSearch').oninput=member;$('teamItemSearch').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();member();}});$('teamMoveSearch').oninput=member;
  $('teamSpecies').onchange=e=>{draft[slot].species=e.target.value;delete draft[slot].ability;delete draft[slot].nature;draw();};$('teamItem').onchange=e=>{draft[slot].item=e.target.value||null;draw();};$('teamLevel').onchange=e=>{draft[slot].level=e.target.valueAsNumber;draw();};
  $('teamAdd').onclick=()=>{if(draft.length<6){draft.push({species:draft[slot].species,level:Number.isInteger(draft[slot].level)?draft[slot].level:1,item:null,moves:[],ivs:[0,0,0,0,0,0]});slot=draft.length-1;draw();}};
  $('teamRemove').onclick=()=>{if(draft.length>(group.doubleBattle?2:1)){draft.splice(slot,1);slot=Math.min(slot,draft.length-1);draw();}};

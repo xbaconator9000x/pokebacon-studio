@@ -262,6 +262,7 @@ export async function buildRom(project,reader,{sourceId,renderMap,wallStyles=[],
  for(const m of project.maps){const bad=assemblyFindings(m).find(f=>f.severity==='error');if(bad)throw Error(m.name+': '+bad.message);}
  if(!sourceId||typeof renderMap!=='function')throw Error('Reopen the original ROM before exporting.');
  assertNoPortableBerrySoilInBinary(project,sourceId);
+ if(project.maps.some(m=>m.markers.some(n=>n.runtime?.action==='pickup'&&n.runtime.enabled!==false)))throw Error('Portable item pickup drafts require matching source review and source export. For direct binary authoring, use the reviewed native pickup preset. No ROM was written.');
  const omitted=project.maps.filter(m=>!m.rom||m.rom.isCopy||m.rom.sourceId!==sourceId&&!(m.rom.generated&&!m.rom.sourceId));if(omitted.length&&!allowUnboundMaps)throw Error(omitted.length+' project maps have no binding to this ROM. Bind/refresh them, or explicitly allow exporting only the linked maps. No map was silently omitted.');
  if(!project.developer?.enabled)project={...project,maps:project.maps.map(m=>({...m,markers:m.markers.filter(n=>!n.runtime?.debugOnly)}))};
  assertNativeSceneExportReady(project,project.maps.filter(m=>m.rom&&!m.rom.isCopy&&(m.rom.sourceId===sourceId||m.rom.generated&&!m.rom.sourceId)));

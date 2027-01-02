@@ -1,0 +1,42 @@
+/* Compact shared stats panel, using Studio theme tokens; no third-party UI or branding. */
+.ps-panel,.ps-base-panel{min-width:0;max-width:100%;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:12px;margin:9px 0;color:var(--ink);overflow-wrap:anywhere}
+.ps-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ps-header b{display:block;font-size:15px}
+.ps-status{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.ps-icon{width:40px;height:40px;flex:0 0 40px;image-rendering:pixelated;background:var(--surface-2);border:1px solid var(--line);border-radius:9px}
+.ps-budget,.ps-legend{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.ps-budget span{font-size:12px;font-weight:700;background:var(--surface-2);border:1px solid var(--line);border-radius:18px;padding:7px 11px;white-space:nowrap}
+.ps-budget [data-ps-remaining]{color:var(--accent-ink);background:var(--accent);border-color:var(--accent)}
+.ps-budget.ps-invalid [data-ps-remaining]{background:var(--field);color:var(--danger);border-color:var(--danger)}
+.ps-chart{background:var(--field);border:1px solid var(--line);border-radius:11px;margin:10px 0 0;padding:3px}
+.ps-radar{display:block;width:100%;max-width:350px;height:auto;margin:auto;overflow:visible}
+.ps-radar .ps-grid{stroke:var(--line);stroke-width:1;fill:none;opacity:.8}
+.ps-radar .ps-base-shape{stroke:#4c9cb8;fill:#4c9cb822;stroke-width:2;stroke-linejoin:round}
+.ps-radar .ps-stat-shape{stroke:var(--accent);fill:var(--accent);fill-opacity:.43;stroke-width:2.5;stroke-linejoin:round}
+.ps-radar .ps-axis{fill:var(--muted);font-size:10px;font-weight:700}
+.ps-radar .ps-value{fill:var(--ink);font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.ps-radar .ps-base-label{fill:var(--muted);font-size:10px;font-weight:500}
+.ps-legend{justify-content:center;font-size:11px;color:var(--muted);margin:7px 0}
+.ps-legend span::before{content:'';display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.ps-value-key::before{background:var(--accent);border:1px solid var(--line)}
+.ps-base-key::before{background:#4c9cb8}
+.ps-note,.ps-readonly,.ps-error{font-size:12px;line-height:1.45;color:var(--muted);margin:8px 0}
+.ps-error{color:var(--danger);font-weight:600}
+.ps-error:empty{display:none}
+.ps-rules,.ps-actions{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:8px 0}
+.ps-rules label{display:flex;align-items:center;gap:5px;font-size:13px;padding:2px 4px}
+.ps-rules input[type=checkbox]{width:18px;height:18px;min-width:18px;margin:0;accent-color:var(--accent)}
+.ps-actions button{flex:1 1 90px;min-height:40px;padding:6px 7px;font-size:12px;white-space:nowrap}
+.ps-rows{display:grid;gap:0}
+.ps-stat-row{min-width:0;border-top:1px solid var(--line);padding:10px 0 8px;display:grid;gap:5px}
+.ps-stat-row>b{font-size:13px;margin-bottom:1px}
+.ps-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ps-field{display:grid!important;grid-template-columns:35px minmax(0,1fr);align-items:center;gap:0!important;margin:0!important;border:1px solid var(--line);border-radius:8px;background:var(--field);overflow:hidden;min-width:0}
+.ps-field span{font-size:11px;font-weight:800;text-align:center;color:var(--muted)}
+.ps-panel .ps-field input[type=number]{min-width:0;width:100%;min-height:40px;padding:4px 6px;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;text-align:center;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.ps-field input.ps-invalid{color:var(--danger);outline:1px solid var(--danger)}
+.ps-slider{display:grid!important;grid-template-columns:25px minmax(0,1fr) 25px;align-items:center;gap:6px!important;margin:0!important;min-width:0;height:35px}
+.ps-slider small{font-size:11px;color:var(--muted);text-align:center}
+.ps-panel .ps-slider input[type=range]{min-width:0;width:100%;height:34px;margin:0;padding:0;accent-color:var(--accent);touch-action:pan-y}
+.ps-base-panel{padding:6px}
+@media(min-width:650px){.ps-panel .ps-rows{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}.ps-panel .ps-chart{max-width:380px;margin-inline:auto}}

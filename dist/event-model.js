@@ -1,3 +1,4 @@
+import {validatePortablePickup} from './portable-pickup.js';
 import {validateMugshot,rejectNativeMugshot} from './dialogue-mugshot.js';
 import{questReadSource,questWriteSource,questLogGuardSource}from'./quest-runtime.js';
 import {sceneActions} from './authoring-model.js';
@@ -27,7 +28,7 @@ export function needsQuest(n){
 export function sequenceOf(n){return n.runtime?.action==='scene'?sceneActions(n):n.runtime?.action==='dialogue'?[{type:'say',text:n.runtime.text}]:n.runtime?.steps||[];}
 export function validateEvent(n,project,map=null){
  if(n.runtime?.action==='scene'){if(pageStructureIssues(n.runtime).length)throw Error('Repair the invalid event pages before export.');if((!Array.isArray(n.runtime.steps)&&!scenePages(n.runtime))||JSON.stringify(n.runtime).length>256000)throw Error('The scene draft is too large or invalid.');sceneActions(n);return;}
- const r=n.runtime;if(!r)return;if(r.action==='dialogue'){wrapDialogue(r.text);return;}
+ const r=n.runtime;if(!r)return;if(r.action==='pickup'){validatePortablePickup(r);return;}if(r.action==='dialogue'){wrapDialogue(r.text);return;}
  if(r.action!=='sequence'||!['interact','step'].includes(r.trigger)||!Array.isArray(r.steps)||!r.steps.length||r.steps.length>64)throw Error('An event needs a trigger and 1–64 actions.');
  if(r.steps.some((s,i)=>s.type==='warp'&&i!==r.steps.length-1))throw Error('Put the map change last in the event.');
  if(r.onceFlag&&!project.questFlags?.some(q=>q.id===r.onceFlag))throw Error('Choose an existing named quest flag for this one-time event.');
@@ -36,6 +37,7 @@ export function validateEvent(n,project,map=null){
 }
 export function newEvent(x,y){return{id:uid(),x,y,kind:'event',title:'New interaction',text:'',runtime:{action:'sequence',trigger:'interact',enabled:true,blocksMovement:false,steps:[{type:'say',text:'Hello there!'}]}};}
 export function eventSource(n,context={}){
+ if(n.runtime?.action==='pickup')throw Error('Attach matching source and review this item pickup before native export.');
  if(n.runtime?.action==='scene')return sceneSource(n,context);
  const {resolveMap,gateCommands=new Map(),fieldProfile=null,fieldObjects=new Map(),gameProfile=null,questRuntime=null,questFlags=[],npcLocalId=null,nativeGift=null}=context;
  const r=n.runtime,steps=sequenceOf(n);for(const s of steps)rejectNativeMugshot(s.mugshot);const commands=[...(questRuntime?questLogGuardSource('@field_event_end',questRuntime):[]),'lockall'],data=[];const slot=id=>{const q=questFlags.find(q=>q.id===id);if(!q)throw Error('A quest flag is missing.');return q.slot;};const text=(label,value)=>data.push(label+':\n= '+wrapDialogue(value)+'$');const failed=(label,value)=>{commands.push(label+':','msgbox '+label+'text 4','goto @field_event_end');text(label+'text',value);};if(r.onceFlag){commands.push(...questReadSource(questRuntime,slot(r.onceFlag),'@quest_conflict'),'compare_var_to_value 0x800D 1','goto_if 1 @event_already_done');}

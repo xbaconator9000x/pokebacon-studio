@@ -25,6 +25,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Place a visible or hidden item](#native-item-pickups)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
+  - [Set IVs and EVs for a trainer Pokémon](#pokemon-individual-stats)
   - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
   - [Import your trainer’s battle artwork](#trainer-battle-artwork)
   - [Place a native Strength boulder](#native-strength-puzzle)
@@ -609,25 +610,30 @@ I do not want to write the same two dialogue boxes every time I place a Poké Ba
 
 ### Choose the pickup and reward
 
-1. Open your original ROM, import the map with its events, then choose Events → Events & triggers. Select Visible item (Poké Ball) or Hidden item (invisible) and tap the tile. If your map is copied from source, this opens the source pickup form instead.
-2. With an attached source project, you can also open Engine & source → Source maps. Choose the map, tap its tile or enter X and Y, expand Item pickups, and tap Add or edit pickup on selected tile.
+1. Open your map (a saved map JSON is fine) and choose Events → Events & triggers. Select Item pickup or Hidden item pickup and tap the tile. Search for the item, or type its name. It is collected once by default. You can see the complete standard sequence before saving, and add optional dialogue around it. No ROM is needed.
+2. Once the matching source ZIP is attached, reopen the item marker and select Review matching source. This resolves the exact item and reserves a native collection flag; a mismatched map or unsupported item remains an editable draft. You may also use Direct native pickup with an exact matching compiled ROM, or open Engine & source → Source maps. Choose the map, tap its tile or enter X and Y, expand Item pickups, and tap Add or edit pickup on selected tile.
 3. Search by the item name, choose its quantity and leave the extra dialogue blank if you just want the normal pickup. A visible item needs ordinary walkable ground. Hidden items still need an accessible adjacent tile. The purple marker is only an editor guide; nothing renders on that tile in-game.
+
+![Build the automatic event sequence](../../dist/manual-img/offline-pickup-sequence-4.90.0-draft.png)
+*PokéBacon Studio 4.90.0 development draft, synthetic practice map, no ROM or source attached. Optional dialogue surrounds the automatic native sequence.*
+
+_Capture: Studio · capture version not recorded_
 
 ![Choose the visible Poké Ball](../../dist/manual-img/native-item-visible-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. Select the item and quantity; leave the optional dialogue blank.*
 
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0; actual 412×915 synthetic source practice browser controls_
 
+
+### Queue, export and test
+
+4. Tap Save pickup to keep your editable draft in the map or project JSON. Tap Review matching source when ready; the native sequence, pocket and flag are resolved by the reviewed game source. For direct native workflows, tap Place pickup in the ROM editor or Queue pickup in the source editor. The preset creates its own saved collection flag; it is not linked to another item. To change a queued portable pickup, reopen its map marker and choose Edit draft (remove source review), then review it again.
+5. Export an edited GBA copy, or in source choose Review & build → Export source ZIP and reattach the exported source before building. Test the pickup, save, close the emulator, reopen the save and make sure it cannot be claimed twice.
+
 ![A hidden item is invisible in-game](../../dist/manual-img/native-item-hidden-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. It uses the same native reward checks without a visible Poké Ball.*
 
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0; actual 412×915 synthetic source practice browser controls_
-
-
-### Queue, export and test
-
-4. Tap Place pickup in the ROM editor or Queue pickup in the source editor. The preset creates its own saved collection flag; it is not linked to another item. To change a queued pickup, open the event and choose Edit.
-5. Export an edited GBA copy, or in source choose Review & build → Export source ZIP and reattach the exported source before building. Test the pickup, save, close the emulator, reopen the save and make sure it cannot be claimed twice.
 
 ![Reopen the native pickups](../../dist/manual-img/native-item-installed-practice-4.85.0.png)
 *PokéBacon Studio 4.85.0 development draft, synthetic practice source. Red and dashed purple markers distinguish installed visible and hidden events.*
@@ -693,7 +699,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 ### Build the team and dialogue
 
 4. Choose Battle format: Single battle, Double battle with one trainer sprite (for instance Pokémaniac), or Double battle with two adjacent sprites (for instance Twins). Add one to six Pokémon and set their levels; doubles need at least two, and the player must have two usable Pokémon. A paired battle uses one shared team, battle portrait and victory flag, but either actor can challenge; select the partner sprite, position, facing, sight and optional separate dialogue. Purple marks the partner. Tick Edit second trainer on map (position or sight) to place the partner or draw its sightline on the same map. The native game only moves the actor who initiates the battle, and once the team is beaten both actors give their post-battle text. Keep both approach routes clear. Expand a member to set held item, IVs, EVs, ability or nature. I leave Moveset on Level-up to let the game use that Pokémon’s level and save rules. For a hand-built party, I switch to Custom moves and check the verified method on the right. Type the move name or learning method to filter live; Enter runs the search without closing the workshop. I can allow non-standard moves deliberately if the battle calls for one.
-5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. In double battles the native whiteout and class-based reward remain unchanged. With a single battle the normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. With a full bag, make room and talk to the trainer to claim it. Read the AI flag descriptions before using advanced switching.
+5. Write what the trainer says before the battle, when you win and when you talk afterwards. The optional battle behaviour section offers native AI choices and up to four trainer bag slots. In double battles the native whiteout and class-based reward remain unchanged. With a single battle the normal whiteout and class-based prize stay on unless I change them. I can allow a retry or keep the story moving after losing, set a fixed base prize, and add a once-only item. When I select a once-only item, I can write optional dialogue before and after giving it. The reward sequence preview shows the conversation around the game’s normal item receipt. With a full bag, make room and talk to the trainer to claim it. The before dialogue may repeat on a retry; the after dialogue only plays when the item is successfully given. Normal talk afterwards remains separate. Item pickers list names alphabetically, with None or the native default first. Search by name or native ID; the trainer bag slots and PokéMart stock stay in the order I choose. Read the AI flag descriptions before using advanced switching.
 
 ![Read a move’s learning method](../../dist/manual-img/trainer-move-methods-4.85.0-draft.png)
 *The move is on the left. Its verified level, machine, tutor or egg method appears on the right.*
@@ -716,9 +722,46 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 >
 > The practice example was tested at 412 × 915 in Studio v4.85.0 draft, including creating and editing the same queued record, undo/redo, ZIP export and reattachment. A separate disposable native Route 1 test verified automatic sight, actual battle, Jolly Skill Link Shellder, held item and moves, victory and repeat post-battle dialogue. Only the disposable test build was modified.
 >
-> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. Matching reviewed compiled Yellow builds also let you set a new trainer’s individual IVs and EVs under Individual stats. Untouched fields retain the native defaults. Enable Allow nonstandard native moves if you want to set a move outside that Pokémon’s verified level-up list. The compiled picker marks those entries Override; attach source for TM, tutor and egg methods. Use the source ZIP for custom classes, custom loss, authored rematches and the full move-method catalogue. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
+> A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. Matching reviewed compiled Yellow builds also let you set a new trainer’s individual IVs and EVs under Individual stats. Untouched fields retain the native defaults. Enable Allow nonstandard native moves if you want to set a move outside that Pokémon’s verified level-up list. The compiled picker marks those entries Override; attach source for TM, tutor and egg methods. Use the source ZIP for custom classes, custom loss, authored rematches and the full move-method catalogue. Learn methods are shown only for reviewed data; the app marks the rest as unverified. In a custom moveset I can open a move slot and search by name, type, category, effect or learn method. Where the matching game supplies the data, the row shows type, damage category, effect, power, accuracy, PP and level-up/TM/tutor/egg details. A dash means the native value is zero, and a question mark means the value is unavailable. Classic and Modern follow the game’s own damage rules. In a reviewed compiled trainer I can also open Browse move details; it only claims verified native level-up levels, not source-only TM, tutor or egg methods.
 >
 > If I need to leave before queuing a trainer, I can reopen the same draft via Engine & source → Resume trainer draft. This is saved on this device for this project and source ZIP, not exported into the game until I queue it. Discard draft removes that unfinished trainer.
+
+## Set IVs and EVs for a trainer Pokémon
+<a id="pokemon-individual-stats"></a>
+
+I use the stat graph to see how a team member actually looks at its chosen level, before I start tweaking the spread.
+
+**Why it works this way.** The large numbers are calculated stats at the selected level and nature. The smaller numbers underneath are the native base stats, taken from the attached source or a reviewed ROM. The two shapes share the same scale. A missing or unreviewed base value is not guessed.
+
+
+### Read the graph and select fixed values
+
+1. Open the Trainer Workshop, choose a Pokémon and level, and expand the stat settings beneath it. Select a nature if the native adapter includes one. A separate editable base-stat screen in Pokémon Workshop shows the species shape only.
+2. Enable Set IVs or Set EVs to author explicit individual values. If you leave a setting off, Studio retains the native generation rules, rather than silently selecting fixed values for you. On reviewed native trainer source tables which require IVs, the existing IVs stay fixed.
+
+![A trainer Pokémon’s stat graph and EV budget](../../dist/manual-img/trainer-stats-practice-4.90.0-dev.png)
+*Practicefox is synthetic, level 50 and Adamant. I have allocated 510 EVs and set all six IVs to 31.*
+
+_Capture: Studio v4.90.0 · development preview · actual 412 × 915 mobile synthetic source exercise_
+
+
+### Allocate the EV budget and save the trainer
+
+3. Use the sliders or numeric values to adjust each stat. The EV counter shows the total used and how many are left. When you run out of available EVs, an attempt to add more is clamped to the remaining budget. You can reduce one stat to free up EVs for another.
+4. Random EVs creates a legal spread within the total budget, Random IVs chooses six valid values, and Clear EVs sets all six EVs to zero. These are deliberate edits to the current member only.
+5. Queue and export the trainer as usual. The graph is a normal-stat preview; challenge mode, save-specific settings and other battle modifiers can change the result in the game. If a source or compiled format only stores IV quality or native defaults, the graph remains read-only and the existing native controls are retained. A compiled custom-form gift stores the species and level, while the engine generates the remaining values.
+
+![Adjust the EV and IV fields independently](../../dist/manual-img/trainer-stats-practice-fields-4.90.0-dev.png)
+*The sliders keep their full scale. Here 6 HP EVs is a small part of the 252-EV range, while Attack is fully allocated.*
+
+_Capture: Studio v4.90.0 · development preview · actual 412 × 915 mobile synthetic source exercise_
+
+
+> The reviewed Heart & Soul trainer source supports 31 IVs, 252 EVs per stat, and 510 total EVs. Studio respects the reviewed writer limits for each format.
+>
+> Base stat values belong to the species. Individual stats are calculated from that base, level, nature, and explicit IV and EV values. A native engine-generated value is not assumed.
+>
+> Shedinja has 1 HP in the normal stat preview. There is no Hyper Training control in this trainer authoring workflow.
 
 ## Give an existing trainer a Vs Seeker rematch
 <a id="native-rematches"></a>
