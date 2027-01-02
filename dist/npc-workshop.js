@@ -2,7 +2,9 @@ import {createNPC} from './npc-mixer.js';
 import {npcTemplates} from './npc.js';
 import {authoring,conditionIssues} from './authoring-model.js';
 import {uid} from './model.js';
-import {makeSpriteGroup,studioData,validateSpriteStudio,VIEW_NAMES,VIEW_SIZES,ensureOptionalCharacterMugshot} from './sprite-workbench.js';
+import {npcBattleImage,suggestNpcBattleTarget} from './npc-battle-art.js';
+import {inspectTrainerArtwork,projectedTrainerArtwork,queueTrainerArtwork} from './source-trainer-artwork.js';
+import {makeSpriteGroup,studioData,validateSpriteStudio,VIEW_NAMES,VIEW_SIZES,ensureOptionalCharacterMugshot,spriteViewPalette} from './sprite-workbench.js';
 import {nativeTrainerId} from './native-trainer-bridge.js';
 
 
@@ -97,7 +99,7 @@ export function npcWorkshop(api){
   const placed=api.project().maps.flatMap(m=>m.markers.filter(n=>n.npc?.actorId===id).map(n=>({m,n})));
   const available=()=>!!(npcArtGroup(api.project(),actor)?.views.overworld||actor.native);
   const status=()=>available()?'Appearance linked':'Choose an overworld appearance first';
-  api.modal('NPC Workshop · '+actor.name,`<p><b>1. Identity & artwork</b> · <span id="nwAppearanceStatus">${status()}</span></p><div class="studio-actions"><button id="nwAppearance" type="button">Edit character & sprites</button><button id="nwMix" type="button">NPC Creator · swap heads & bodies</button></div><h3>Sprite set</h3><p class="hint-line">Each page opens in Sprite Workshop. Trainer front, backsprite and dialogue mugshot are optional artwork and export with the sprite group; they are not automatically applied to the ROM. To change a native battle portrait, use the native team editor below. For supported native overworld placement, use one static frame or nine standing/walking frames.</p><div id="nwArt"></div>
+  api.modal('NPC Workshop · '+actor.name,`<p><b>1. Identity & artwork</b> · <span id="nwAppearanceStatus">${status()}</span></p><div class="studio-actions"><button id="nwAppearance" type="button">Edit character & sprites</button><button id="nwMix" type="button">NPC Creator · swap heads & bodies</button></div><h3>Sprite set</h3><p class="hint-line">Edit opens Sprite Workshop for this character; Back returns here. Battle art and portraits are optional.</p><div id="nwArt" data-restore></div><button id="nwMakeTrainer" type="button">Make this a trainer (adds optional battle art)</button><div id="nwBattle"></div>
   <p><b>2. Role</b></p><label>Character type<select id="nwKind"><option value="npc">Ordinary NPC</option><option value="trainer">Trainer</option></select></label><div id="nwTrainer" hidden><p>Teams refer to existing native trainer slots. Editing a slot also affects every original trainer using it. New native slots and arbitrary AI behaviour are not allocated here.</p>
   <label>Default trainer ID<input id="nwFallback" type="number" min="1" max="65535" value="${esc(String(p.fallback||''))}"></label><button id="nwEditTeam" type="button">Edit native default team, items & portrait</button><label>Battle intro<textarea id="nwIntro">${esc(p.intro)}</textarea></label><label>Defeat dialogue<textarea id="nwDefeat">${esc(p.defeat)}</textarea></label>
   <h3>Conditional teams (first match wins)</h3><p>Use an existing project variable/option or flag to select a separate native team. A custom difficulty or starter choice must first be recorded as project state. Original ROM starter flags are not inferred.</p><div id="nwVariants"></div><button id="nwAdd" type="button">＋ Add conditional team</button>
@@ -116,7 +118,10 @@ export function npcWorkshop(api){
   function renderArt(){
    const group=npcArtGroup(api.project(),actor);
    $('#nwAppearanceStatus').textContent=status();
-   $('#nwArt').innerHTML=npcArtRoles(group,$('#nwKind').value).map(row=>`<article class="studio-record"><span><b>${esc(row.label)}</b><small>${row.optional?'Optional · ':''}${row.exists?row.frames+' frame'+(row.frames===1?'':'s'):row.role==='overworld'&&actor.native?'Native appearance · copy to edit independently':'Not added'}</small></span><button type="button" data-nw-art="${esc(row.role)}">${row.exists?'Edit':row.role==='overworld'&&actor.native?'Copy & edit':'Add & edit'}</button></article>${row.role==='back'&&row.exists&&characterArt(group)?`<div class="studio-actions"><button type="button" data-nw-back-add ${row.frames>=64?'disabled':''}>Add blank frame</button><label>Copy from<select id="nwBackFrame" aria-label="Back frame to duplicate">${Array.from({length:row.frames},(_,i)=>'<option value="'+i+'"'+(i===row.frames-1?' selected':'')+'>Frame '+(i+1)+'</option>').join('')}</select></label><button type="button" data-nw-back-duplicate ${row.frames>=64?'disabled':''}>Duplicate frame</button></div>`:''}`).join('');
+   const kind=$('#nwKind').value;$('#nwMakeTrainer').hidden=kind==='trainer';
+   $('#nwArt').innerHTML=npcArtRoles(group,kind).filter(row=>kind==='trainer'||row.exists||!['portrait','front','back'].includes(row.role)).map(row=>`<article class="studio-record"><span><b>${esc(row.label)}</b><small>${row.optional?'Optional · ':''}${row.exists?row.frames+' frame'+(row.frames===1?'':'s')+(group.views[row.role].frames.some(f=>f.some(Boolean))?'':' · empty'):row.role==='overworld'&&actor.native?'Native appearance · copy to edit independently':'Not added'}</small></span>${row.exists?'<canvas data-nw-thumb="'+esc(row.role)+'" aria-hidden="true" style="width:48px;height:48px;object-fit:contain;image-rendering:pixelated"></canvas>':''}<button type="button" data-nw-art="${esc(row.role)}">${row.exists?'Edit':row.role==='overworld'&&actor.native?'Copy & edit':'Add & edit'}</button></article>${row.role==='back'&&row.exists&&characterArt(group)?`<div class="studio-actions"><button type="button" data-nw-back-add ${row.frames>=64?'disabled':''}>Add blank frame</button><label>Copy from<select id="nwBackFrame" aria-label="Back frame to duplicate">${Array.from({length:row.frames},(_,i)=>'<option value="'+i+'"'+(i===row.frames-1?' selected':'')+'>Frame '+(i+1)+'</option>').join('')}</select></label><button type="button" data-nw-back-duplicate ${row.frames>=64?'disabled':''}>Duplicate frame</button></div>`:''}`).join('');
+   for(const canvas of $('#nwArt').querySelectorAll('[data-nw-thumb]'))paint(canvas,group,canvas.dataset.nwThumb);
+   renderBattle().catch(api.error);
    const append=async duplicate=>{
     try{
      const from=duplicate?Number($('#nwBackFrame').value):null;
@@ -140,6 +145,36 @@ export function npcWorkshop(api){
     }catch(e){api.error(e);}
    });
   }
+  function paint(canvas,group,role){
+   const view=group.views[role],ctx=canvas.getContext?.('2d');if(!view||!ctx)return;
+   const palette=spriteViewPalette(group,role);canvas.width=view.width;canvas.height=view.height;
+   const image=ctx.createImageData(view.width,view.height);
+   view.frames[0].forEach((n,i)=>{const c=parseInt(palette[n].slice(1),16);image.data.set([c>>>16,c>>>8&255,c&255,n?255:0],i*4);});
+   ctx.putImageData(image,0,0);
+  }
+  // Shown only when the attached source has reviewed trainer picture slots.
+  async function renderBattle(){
+   const host=$('#nwBattle'),tools=api.source?.(),project=api.project();
+   if(!host)return;host.innerHTML='';
+   if(!project.sourceEngine||!tools?.attached||!await tools.attached()||$('#nwBattle')!==host||api.project()!==project)return;
+   const settings=project.sourceEngine,files=tools.state.files;let found;
+   try{found=inspectTrainerArtwork(projectedTrainerArtwork(files,settings.engine,settings),settings.engine);}catch(e){host.innerHTML='<p class="callout">'+esc(e.message)+'</p>';return;}
+   const group=npcArtGroup(project,actor),kind=$('#nwKind').value;
+   if(kind!=='trainer'||!found?.candidates.length)return;
+   const roles=[['front','Opponent front'],['back','Battle partner back']].filter(([role])=>found.candidates.some(c=>c.role===role));
+   host.innerHTML='<h3>Use in the attached source</h3><p class="hint-line">Queues this art for one trainer. Review & build in Engine & source to export it.</p>'+roles.map(([role,label])=>{
+    const chosen=suggestNpcBattleTarget(found.candidates,role,actor,p),queued=settings.sourceTrainerArtwork?.rows.find(r=>r.role===role&&r.target===chosen);
+    let state='Not queued',ready=true;
+    try{const image=npcBattleImage(group,role);if(queued)state=JSON.stringify(queued.image)===JSON.stringify(image)?'Queued':'Art changed since it was queued';}catch(e){state=e.message;ready=false;}
+    return '<label>'+label+'<select data-nw-target="'+role+'"><option value="">Choose the trainer</option>'+found.candidates.filter(c=>c.role===role).map(c=>'<option value="'+esc(c.target)+'" '+(c.target===chosen?'selected':'')+'>'+esc(c.name+' · '+c.target.replace(/^(TRAINER_PB_CUSTOM_|PARTNER_)/,'').replaceAll('_',' '))+'</option>').join('')+'</select></label><p class="hint-line" role="status">'+esc(state)+'</p><button type="button" data-nw-queue="'+role+'" '+(ready&&chosen?'':'disabled')+'>'+(queued?'Update queued ':'Queue ')+(role==='front'?'front picture':'backsprite')+'</button>';
+   }).join('');
+   host.querySelectorAll('[data-nw-target]').forEach(select=>select.onchange=()=>{collect();p.battle={...p.battle,[select.dataset.nwTarget]:select.value};save();renderBattle().catch(api.error);});
+   host.querySelectorAll('[data-nw-queue]').forEach(button=>button.onclick=()=>{try{
+    const role=button.dataset.nwQueue,target=host.querySelector('[data-nw-target="'+role+'"]').value;
+    const queue=queueTrainerArtwork(files,settings.engine,settings.sourceTrainerArtwork,role,target,npcBattleImage(npcArtGroup(api.project(),actor),role),settings);
+    collect();p.battle={...p.battle,[role]:target};save();api.change(()=>{settings.sourceTrainerArtwork=queue;});api.refresh();renderBattle().catch(api.error);api.toast('Battle art queued for export.');
+   }catch(e){api.error(e);}});
+  }
   function update(){collect();$('#nwTrainer').hidden=p.kind!=='trainer';$('#nwIssues').textContent=npcPlanIssues(api.project(),p).join(' ')||'Role requirements satisfied. Native export still checks source and slots.';}
   function render(){
    const vars=data().variables.map(v=>['variable',v.id,v.name]),flags=(api.project().questFlags||[]).filter(f=>!f.hidden).map(f=>['flag',f.id,f.name]),choices=[...vars,...flags];
@@ -158,6 +193,8 @@ export function npcWorkshop(api){
   $('#nwSource').onclick=()=>{save();api.source().open();};$('#nwExport').onclick=()=>{save();api.exportROM();};
   $('#nwPlace').onclick=()=>{collect();const errors=npcPlanIssues(api.project(),p);if(errors.length||!available()){api.toast(errors.join(' ')||status());return;}save();api.actors().beginPlace(id);};
   document.querySelectorAll('[data-nw-scene]').forEach(b=>b.onclick=()=>{save();const e=placed.find(e=>e.n.id===b.dataset.nwScene);api.loadMap(e.m.id);api.scenes().edit(e.n);});
+  $('#nwMakeTrainer').onclick=()=>{$('#nwKind').value='trainer';update();renderArt();};
+  $('#nwArt')._onRestore=renderArt;
   render();update();renderArt();
  }
  return{open,edit};

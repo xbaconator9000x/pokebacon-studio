@@ -804,11 +804,21 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, native rematch draft
 A trainer’s battle picture is separate from how they look on the map. I use this tool when I want one trainer to have their own picture without changing everyone in their class.
 
 
-### Import and check the front picture
+### Draw the art on your character
 
-1. For an opponent, first queue the trainer in Trainer Workshop. Then open Engine & source → Tools → Trainer battle artwork. Studio binds the picture to that queued trainer. I can also pick an already installed trainer.
-2. Select the trainer for an opponent front picture, or a reviewed battle partner for a back picture. The back is used when the character fights on your side, not when you face them as an opponent.
-3. Choose a transparent PNG. Use one 64 × 64 front frame, or four 64 × 64 back frames in a 256 × 64 row or 64 × 256 column. Use up to 15 opaque colours plus transparency; if shades merge into the same colour on GBA, merge them deliberately in the palette editor first.
+1. Open NPC Workshop and choose your character. For an ordinary NPC, tap Make this a trainer. Battle art stays optional.
+2. Tap Add & edit or Edit beside Trainer front or Battle backsprite. Draw it, or use File → Import / resize picture. Tap Back to return to the same character. A native backsprite needs four frames, so use Duplicate frame or Add blank frame until it has four.
+
+![One character, all of their art](../../dist/manual-img/npc-workshop-art-list-4.91.0.png)
+*This made-up practice character has an overworld sprite, trainer front, backsprite and mugshot. The blocks of colour are test art.*
+
+_Capture: Studio v4.91.0 · development build before release, 412 px browser capture with a made-up character and flat test art_
+
+
+### Queue it for one trainer
+
+3. With a supported source attached, Use in the attached source appears under the art. Choose the trainer by name and tap Queue front picture or Queue backsprite. An opponent needs to be queued in Trainer Workshop first. The back is only used when the character fights on your side.
+4. If you change the art later, the workshop says so. Tap Update queued front picture or backsprite.
 
 ![Preview a private opponent front](../../dist/manual-img/trainer-battle-artwork-front-4.85.0.png)
 *This test pattern is a single 64 × 64 transparent frame. It is assigned to one opponent only.*
@@ -816,10 +826,10 @@ A trainer’s battle picture is separate from how they look on the map. I use th
 _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork_
 
 
-### Queue, export and test
+### Export and test
 
-4. Check the preview and tap Queue trainer artwork. I can undo this, or remove the queued change to keep the existing picture. Shared class art and the overworld sprite stay untouched.
 5. Export the source ZIP from Review & build and rebuild. Reattach the ZIP to check the picture survived. Test the actual battle introduction, or the partner animation in a paired battle.
+6. Optional: to use a finished PNG without a character, open Engine & source → Tools → Trainer battle artwork and import one 64 × 64 front, or four back frames in a 256 × 64 row or 64 × 256 column, with up to 15 colours plus transparency.
 
 ![Check all four partner frames after reattachment](../../dist/manual-img/trainer-battle-artwork-back-4.85.0.png)
 *I can see that all four frames and their order have been retained after exporting and reattaching.*
@@ -890,7 +900,7 @@ Your character’s dialogue mugshot has a separate sprite page to the trainer ba
 
 ### Draw the artwork and choose your speaker
 
-1. Open Sprite Workshop, choose a character group (or make a new Character group), then open the artwork group menu and choose Add dialogue mugshot. You can also open NPC Workshop, choose a character and Add & edit the Dialogue mugshot page.
+1. Open Sprite Workshop, choose a character group (or make a new Character group), then open the artwork group menu and choose Add dialogue mugshot. The shortest way is NPC Workshop: choose your character and tap Add & edit beside Dialogue mugshot, then tap Back to return to them.
 2. Each expression is 64 × 64 pixels and shares a dedicated 16-colour palette, including index 0 for transparency. Pick Neutral, Happy, Angry, Sad or Surprised in the artwork group menu. Draw the expression or use File → Import / resize picture. Keep the existing palette when importing another expression so you do not recolour the previous ones. Save the group.
 3. Open or make an event or visual scene. Add Show dialogue, write the line, expand Speaker mugshot · optional, and select the character, expression and side. Only expressions with artwork are available. Select No mugshot to hide it for that action.
 
