@@ -444,13 +444,59 @@ Four ways to get a map to work on.
 
 A named condition is something that must happen before someone can enter an area. A map group is the set of maps you want to share that same rule. These two are separate so you can reuse a condition across different places without creating duplicate flags.
 
+
+### Open the map and create a condition
+
 1. Open the map you want to work on, then Maps, then Map availability. The current map is already selected when you create a map group. If a matching native source is attached, its audited map is chosen automatically; without source this remains a portable project design.
 2. Read the source summary. Pick Use existing condition and group if your source already has the condition you want. In the reviewed Yellow source this copies the real Rocket Warehouse victory condition and the later era map group; it does not add a new gate.
 3. Alternatively choose New condition. Give it a readable name, select Existing game flag, search for the actual flag that the event sets, and select Set / complete. You can reuse this condition.
+
+![Map availability from the map editor](../../dist/manual-img/progression-access-practice-01-current-map-4.91.0-draft.png)
+*The current imported house is already identified. Begin with New condition.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Name and select the actual condition](../../dist/manual-img/progression-access-practice-02-condition-4.91.0-draft.png)
+*Search by its meaning. The example selects the existing victory flag and requires it to be set.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Choose the maps and link the gate
+
 4. Choose New map group, name it, search maps and tick the ones you need. The complete existing later era can be selected together; individually reviewed optional interiors can also be gated.
 5. Choose New access gate, name it, choose Enter a map, select the group and tick the required conditions. Save. All selected conditions across enabled gates must be met.
+
+![Connect the condition to a map group](../../dist/manual-img/progression-access-practice-04-gate-4.91.0-draft.png)
+*Choose the named group and condition, enable the rule, then Save to project.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Test both states before export
+
 6. Find a map in Preview and set each condition to Clear, then Set. Check both outcomes and the existing source access and routes. Permission does not create a route into the area.
+
+![Preview before victory](../../dist/manual-img/progression-access-practice-05-blocked-4.91.0-draft.png)
+*Clear: the house shows BLOCKED. The map itself is unchanged.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+![Preview after victory](../../dist/manual-img/progression-access-practice-06-allowed-4.91.0-draft.png)
+*Set: the same house now shows ALLOWED. Check both states.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
+
+### Review and rebuild
+
 7. Choose Review native gates. If the source adapter rejects a rule, leave it disabled as a portable design until it has native support. Rebuild the reviewed source and test the actual event, entry route and return route, then save and cold-load.
+
+![Review native access before exporting](../../dist/manual-img/progression-access-practice-07-review-4.91.0-draft.png)
+*Choose Review native gates. The separate native review checks source support and dependencies.*
+
+_Capture: Studio v4.91.0 · development draft · actual 412 × 915 mobile workflow_
+
 
 ### What the first native adapter supports
 
