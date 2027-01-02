@@ -144,8 +144,10 @@ CORE.push('./manual-img/palette-bank-practice-lossless.png','./manual-img/palett
 CORE.push('./native-blackout-money.js');
 
 CORE.push('./blackout-control.js');
+CORE.push('./economy-rules.js');
 
 CORE.push('./manual-img/blackout-money-practice-4.84.0.png');
+CORE.push('./manual-img/blackout-money-game-rules-4.91.0.png');
 
 CORE.push('./manual-img/blackout-money-practice-source-4.84.0.png');
 CORE.push('./hidden-item-codec.js');
@@ -214,3 +216,7 @@ CORE.push('./manual-img/native-trainer-dialogue-width.png');
 CORE.push('./manual-img/native-trainer-dialogue-auto-fit-enter.png','./manual-img/native-npc-dialogue-auto-fit-enter.png');
 
 CORE.push("./yellow-cerulean-house-guide.html","./manual-img/yellow-cerulean-later-link-review-4.91.0-draft.png","./manual-img/yellow-cerulean-link-review-4.91.0-draft.png","./manual-img/yellow-cerulean-bulbasaur-room-4.91.0-draft.png","./manual-img/yellow-celadon-early-room-4.91.0-draft.png","./manual-img/yellow-cerulean-later-after-transfer-4.91.0-draft.png","./manual-img/yellow-cerulean-after-transfer-4.91.0-draft.png","./manual-img/yellow-cerulean-new-room-4.91.0-draft.png","./manual-img/yellow-cerulean-source-review-4.91.0-draft.png","./manual-img/yellow-cerulean-later-spare-house-4.91.0-draft.png","./manual-img/yellow-celadon-early-door-overview-4.91.0-draft.png","./manual-img/yellow-cerulean-paint-save-4.91.0-draft.png","./manual-img/yellow-cerulean-link-selection-4.91.0-draft.png","./manual-img/yellow-cerulean-transfer-selection-4.91.0-draft.png","./manual-img/yellow-cerulean-early-spare-house-4.91.0-draft.png");
+
+CORE.push('./source-hns-economy.js');
+
+CORE.push("./manual-img/yellow-source-economy-01-4.91.0-draft.png","./manual-img/yellow-source-economy-02-4.91.0-draft.png","./manual-img/yellow-source-economy-03-4.91.0-draft.png","./manual-img/yellow-source-economy-04-4.91.0-draft.png");
