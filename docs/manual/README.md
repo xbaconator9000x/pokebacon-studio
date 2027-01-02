@@ -1066,19 +1066,19 @@ Emerald normally takes half the money in your wallet when you lose a battle. If 
 
 ### Choose the rule
 
-1. Open the original ROM in Studio. Go to Game data → More → Engine settings, then search for blackout. Expand Money lost on blackout.
-2. Choose Native default to keep Emerald’s half-wallet penalty, No money lost, Fixed percentage with a value from 0–100, or FireRed-style (party level + badges). Tap Save.
+1. Open the original ROM in Studio. Go to Game data and choose Game rules. Under Economy, open Money lost when you black out. Studio picks the right writer for your ROM; if the layout isn’t verified, it says so and leaves the original rule in place.
+2. Choose Native default to keep Emerald’s half-wallet penalty, No money lost, Fixed percentage with a whole number from 0 to 100, or FireRed-style (party level + badges). A table under the control shows what a blackout would cost in three examples, so you can check the rule before you tap Save. If you type something that isn’t a whole percentage from 0 to 100, Studio explains what to change and doesn’t save it. Undo and Redo work on this setting, and reopening Game rules shows the value you saved.
 3. FireRed-style counts the eight gym badges, takes the highest valid non-egg party Pokémon level, multiplies it by four and then by the badge multiplier (2, 4, 6, 9, 12, 16, 20, 25 or 30). It never takes more money than you have. For example, no badges and level 5 means a loss of 40.
 
-![Choose a different blackout penalty](../../dist/manual-img/blackout-money-practice-4.84.0.png)
-*The setting is shown on a verified stock Emerald ROM. The screenshot contains the editor controls, not game artwork.*
+![Choose a different blackout penalty](../../dist/manual-img/blackout-money-game-rules-4.91.0.png)
+*Game data → Game rules on a stock Emerald ROM, with FireRed-style chosen. The screenshot contains editor controls, not game artwork.*
 
-_Capture: Studio v4.84.0 · pre-release capture for v4.85.0 blackout money setting; actual 412×915 browser controls_
+_Capture: Studio v4.91.0 · actual 412×915 browser controls_
 
 
 ### Save and test it
 
-4. Use Restore source value to return to the original rule. Export a separate ROM and test losing a battle with some money in your wallet. You should still respawn and be healed as normal.
+4. Use Restore original rule to return to the original rule. Export a separate ROM and test losing a battle with some money in your wallet. You should still respawn and be healed as normal.
 5. For reviewed stock Emerald source, open Engine & source → Features → Economy. Choose the same rule and export the source ZIP to rebuild. The FireRed-style option appears only if the original badge, party and wallet functions are verified. Reviewed FireRed source has its native penalty scale setting (100% is unchanged).
 
 ![Set the same rule in source](../../dist/manual-img/blackout-money-practice-source-4.84.0.png)

@@ -645,3 +645,8 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
   --surface:color-mix(in srgb,var(--accent) 2%,#fff);
   --surface-2:color-mix(in srgb,var(--accent) 5%,#eef0f4);
 }
+.rule-preview{width:100%;border-collapse:collapse;margin:8px 0;font-size:.9rem}
+.rule-preview caption{text-align:left;font-weight:600;padding-bottom:4px}
+.rule-preview th,.rule-preview td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--line,#8884)}
+.rule-preview th:nth-child(n+2),.rule-preview td:nth-child(n+2){text-align:right;white-space:nowrap}
+.rule-preview small{display:block;opacity:.75}
