@@ -1041,12 +1041,30 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 
 Bag capacity is how many stacks fit in each pocket. One stack can hold more than one of the same item. The available number of item types can be much higher than the bag capacity.
 
+
+### Inspect the current pocket capacities
+
 1. Open Game data → Bag capacity (also under More or Items). You can inspect a previously attached source even before you open a ROM.
 2. The reviewed Yellow V1 example has 236 Items, 92 Medicine, 60 Key items, 39 Poké Balls, 160 TMs & HMs and 66 Berries. Compare these capacities with the defined item types. Defined does not mean obtainable.
 3. Attach the matching source once, then return to Bag capacity. The reviewed expansion is 560 Items, 100 Medicine, 112 Key items, 40 Poké Balls, 160 TMs & HMs and 76 Berries. Other engine layouts stay read-only until there is a reviewed adapter.
+
+![Compare current and proposed bag slots](../../dist/manual-img/bag-capacity-actual-4.91.0-draft.png)
+*The six native pocket capacities and defined item count are displayed. The attached Yellow source has been checked.*
+
+_Capture: Studio v4.91.0 · development preview · actual 412 × 915 browser with the reviewed complete Yellow source_
+
+
+### Export and move a save safely
+
 4. Read the save compatibility notice and confirm. Review & export expanded source creates a separate ZIP with the normal reviewed source changes, the native expansion and migration utility. The original attachment stays unchanged. If the reviewed layout files conflict, export stops.
 5. Rebuild the exported source separately. Keep the old ROM and all original saves. Start a new game or use Move an old save to V2 to convert a copy of an exact 128 KiB supported V1 save. Never use the V2 save on the old ROM.
 6. The native example opened 400 unique Items stacks, moved one above position 255, saved and cold loaded. Physical link saving and legacy external save tool access are not verified.
+
+![Review the new save format and export a source copy](../../dist/manual-img/bag-capacity-export-4.91.0-draft.png)
+*The actual source export completed. The old source stays attached; below, choose an existing V1 save and convert a separate copy.*
+
+_Capture: Studio v4.91.0 · development preview · actual 412 × 915 browser with the reviewed complete Yellow source_
+
 
 > Do not assume a generic ROM can support arbitrary new capacities. The new save layout is specific to the reviewed adapter.
 >

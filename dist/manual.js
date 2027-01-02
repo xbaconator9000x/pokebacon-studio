@@ -3,6 +3,7 @@
 // Capture versions are intentionally separate from the currently installed app.
 // Never infer a screenshot's capture version from a newer release.
 export function manualCaptureVersion(src){
+ if(src.startsWith('bag-capacity-')&&src.endsWith('-4.91.0-draft.png'))return 'Studio v4.91.0 · development preview · actual 412 × 915 browser with the reviewed complete Yellow source';
  if(src.startsWith('trainer-stats-practice-'))return 'Studio v4.90.0 · development preview · actual 412 × 915 mobile synthetic source exercise';
  if(src.startsWith('trainer-preset-practice-')||src.startsWith('custom-animation-practice-'))return 'Studio v4.86.0 · development preview · actual 412 × 915 mobile browser with synthetic practice content';
  if(src.startsWith('trainer-battle-artwork-'))return 'Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Artwork draft · actual 412 × 915 source controls with synthetic test artwork';
@@ -255,8 +256,10 @@ export const PARTS=[
  tips:['Only layouts Studio recognises can be edited here.']}]},
 {id:'data',title:'Part 4. Pokémon, data and art',chapters:[
 {id:'bag-capacity',title:'Inspect and expand the bag',
+ imgs:[I('bag-capacity-actual-4.91.0-draft.png','Compare current and proposed bag slots','The six native pocket capacities and defined item count are displayed. The attached Yellow source has been checked.'),I('bag-capacity-export-4.91.0-draft.png','Review the new save format and export a source copy','The actual source export completed. The old source stays attached; below, choose an existing V1 save and convert a separate copy.')],
  intro:'Bag capacity is how many stacks fit in each pocket. One stack can hold more than one of the same item. The available number of item types can be much higher than the bag capacity.',
  steps:['Open Game data → Bag capacity (also under More or Items). You can inspect a previously attached source even before you open a ROM.','The reviewed Yellow V1 example has 236 Items, 92 Medicine, 60 Key items, 39 Poké Balls, 160 TMs & HMs and 66 Berries. Compare these capacities with the defined item types. Defined does not mean obtainable.','Attach the matching source once, then return to Bag capacity. The reviewed expansion is 560 Items, 100 Medicine, 112 Key items, 40 Poké Balls, 160 TMs & HMs and 76 Berries. Other engine layouts stay read-only until there is a reviewed adapter.','Read the save compatibility notice and confirm. Review & export expanded source creates a separate ZIP with the normal reviewed source changes, the native expansion and migration utility. The original attachment stays unchanged. If the reviewed layout files conflict, export stops.','Rebuild the exported source separately. Keep the old ROM and all original saves. Start a new game or use Move an old save to V2 to convert a copy of an exact 128 KiB supported V1 save. Never use the V2 save on the old ROM.','The native example opened 400 unique Items stacks, moved one above position 255, saved and cold loaded. Physical link saving and legacy external save tool access are not verified.'],
+ layout:[{h:'Inspect the current pocket capacities',steps:[0,1,2],images:[0]},{h:'Export and move a save safely',steps:[3,4,5],images:[1]}],
  tips:['Do not assume a generic ROM can support arbitrary new capacities. The new save layout is specific to the reviewed adapter.','An incompatible save is refused; a damaged or torn save needs separate recovery. Do not overwrite it.']},
 {id:'game-data',title:'Game data',
  imgs:[I('game-data-open-rom.png','Game data before a ROM is open','Most Game data tools need a ROM. Bag capacity can also inspect an attached source.')],

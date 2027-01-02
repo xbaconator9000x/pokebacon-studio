@@ -2004,7 +2004,7 @@
     "dist/manual-img/yellow-shared-exit-06.png": "2aac31cf633be0df8b73f95cc25407dbded4bcdcd43b676d83b2213ef7aa0949",
     "dist/manual-img/yellow-shared-exit-07.png": "e68f82c354121612fd0fc17748904d9e58208d7f6d4f178c24475ab3ac3fc16f",
     "dist/manual.html": "3ee5626e20fd1a8cbecab8dcf6e91053de6f968e8fa9ab861215b0ac746fc77a",
-    "dist/manual.js": "8928b7b3460b8b8ef67affac6754b6882fb4ab039a3e616bf7371ee2a9eadec7",
+    "dist/manual.js": "7b3e3dd57524886883576938f7ecac9852a71945c3fbfa47d716f981d7b6c7bb",
     "dist/map-border.js": "e8bea1b46cb01ade0cd9ac6f1aae9bbbbcca6c8ef185b2f8b1a99c34b29c0097",
     "dist/map-check.js": "16a43c8d5645df5d3599d405f6db33bd793ce53e5259771da474ba028db26e53",
     "dist/map-environment.js": "d3fdddf330811cc05f4cfec5434146bfa82359fe5f649445623b074de94cbba6",
@@ -2460,9 +2460,11 @@
     "dist/world-ui.js": "92f36fe81021f5df373e14916b0438607d18d16374961995d9563780d3d97ca9",
     "dist/zip.js": "5a33f78a3c7e33cbbe83bbb3627ebd65b8bda174fd8511d0c53d98aecd0a9e8c",
     "dist/bag-capacity.js": "f29de9944f2fc729b50340ea15603dfd83dfb22eb57aa559c20cb5ac2d64ce5f",
-    "dist/bag-capacity-ui.js": "64074c7b7ce770da6a8458e3e032d636a49009dd1208d9a7d964307239be405e",
+    "dist/bag-capacity-ui.js": "c555eccedb9fc897cb070f87d4984496505cadf982aa8e0ec37a751560430b78",
     "dist/bag-capacity-native-profile.js": "f45771e77166b18ab6a546ea86835a69a6f0a41b620a2d06555bd6c914cb6dac",
-    "dist/bag-capacity-converter.js": "ee0dc570a29ccbac896a349778feb1bea35c47d5f491e91f59925dbbc410a0b3"
+    "dist/bag-capacity-converter.js": "ee0dc570a29ccbac896a349778feb1bea35c47d5f491e91f59925dbbc410a0b3",
+    "dist/manual-img/bag-capacity-actual-4.91.0-draft.png": "eb8c0ef0367e13ff69074c79b1a00885ed957d259b090b019c952e9c2ee313c2",
+    "dist/manual-img/bag-capacity-export-4.91.0-draft.png": "81a06adbf027c9d97de8623fa070152c51a3203e0c9962cd4ac95750f3566d8b"
   },
   "developmentBranch": "review/studio-v484-verified-integration",
   "releaseBaseAPK_SHA256": "7f0d2c02664d4b7d05152efbe8b47c677e3755357255f5a2b978618671fee42a",
