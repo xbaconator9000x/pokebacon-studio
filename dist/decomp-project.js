@@ -1542,11 +1542,11 @@ export function renderSourceMetatile(words,sheets,palettes,tileSplit,{blanks=fal
  if(words.length!==8)throw Error('Expected eight native tile words.');
  const rgba=new Uint8ClampedArray(16*16*4);
  if(blanks){
-  // 0: to draw, 1: past the end of the sheet, 2: there, but nothing in it (its palette can be one that maps don't load)
+  // 0: to draw, 1: past the end of the sheet, 2: nothing in it and in one of the palettes maps don't load (13 to 15 are the menus'). A palette the map should have stays missing.
   const kinds=words.map(v=>{
    const id=v&1023,s=sheets[id>=tileSplit?1:0],local=id-(id>=tileSplit?tileSplit:0),cols=s.width/8;
    if(local>=(s.count??s.width*s.height/64))return 1;
-   if(palettes.get(v>>>12))return 0;
+   if(palettes.get(v>>>12)||v>>>12<13)return 0;
    for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(s.pixels[(Math.floor(local/cols)*8+y)*s.width+(local%cols)*8+x])return 0;
    return 2;
   });

@@ -61,7 +61,8 @@ test('a block with some tiles past the end of its sheet shows the others, tall s
  const colours=Array.from({length:16},(_,i)=>i?[255,0,0]:[8,16,24]),sheet=n=>({width:16,height:8,pixels:Uint8Array.from({length:128},(_,i)=>i%16<8?0:n)});
  const half=renderSourceMetatile([700,0,0,0,1,0,0,0],[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true});
  assert.deepEqual([...half.slice(0,4)],[255,0,0,255]);assert.deepEqual([...half.slice(36,40)],[8,16,24,255]); // tile 1 on top, the backdrop elsewhere
- assert(renderSourceMetatile(Array(8).fill(0xF000),[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true}).length); // an empty tile needs no palette
+ assert(renderSourceMetatile(Array(8).fill(0xF000),[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true}).length); // an empty tile in a menu palette
+ assert.throws(()=>renderSourceMetatile(Array(8).fill(0x7000),[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true}),/missing/); // but one of the map's own is missing for real
  assert.throws(()=>renderSourceMetatile(Array(8).fill(0xF001),[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true}),/missing/);
  // pokeemerald-expansion has a second, unused name for the indoor tileset's files
  files.set('src/data/tilesets/metatiles.h',enc(new TextDecoder().decode(files.get('src/data/tilesets/metatiles.h'))+'const u16 gMetatiles_Unused[] = INCBIN_U16("data/tilesets/primary/synthetic/metatiles.bin");\nconst u16 gAttrs_Unused[] = INCBIN_U16("data/tilesets/primary/synthetic/metatile_attributes.bin");\n'));
