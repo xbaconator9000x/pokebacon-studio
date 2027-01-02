@@ -2,7 +2,7 @@ import {createNPC} from './npc-mixer.js';
 import {npcTemplates} from './npc.js';
 import {authoring,conditionIssues} from './authoring-model.js';
 import {uid} from './model.js';
-import {npcBattleImage,suggestNpcBattleTarget} from './npc-battle-art.js';
+import {npcBattleImage,suggestNpcBattleTarget,npcBattleArtStatus} from './npc-battle-art.js';
 import {inspectTrainerArtwork,projectedTrainerArtwork,queueTrainerArtwork} from './source-trainer-artwork.js';
 import {makeSpriteGroup,studioData,validateSpriteStudio,VIEW_NAMES,VIEW_SIZES,ensureOptionalCharacterMugshot,spriteViewPalette} from './sprite-workbench.js';
 import {nativeTrainerId} from './native-trainer-bridge.js';
@@ -154,22 +154,30 @@ export function npcWorkshop(api){
   }
   // Shown only when the attached source has reviewed trainer picture slots.
   async function renderBattle(){
-   const host=$('#nwBattle'),tools=api.source?.(),project=api.project();
+   const host=$('#nwBattle'),tools=api.source?.(),project=api.project(),settings=project.sourceEngine;
    if(!host)return;host.innerHTML='';
-   if(!project.sourceEngine||!tools?.attached||!await tools.attached()||$('#nwBattle')!==host||api.project()!==project)return;
-   const settings=project.sourceEngine,files=tools.state.files;let found;
+   if(!settings||!tools?.attached||$('#nwKind').value!=='trainer')return;
+   const attached=await tools.attached();
+   if($('#nwBattle')!==host||api.project()!==project||project.sourceEngine!==settings||$('#nwKind').value!=='trainer')return;
+   if(!attached){host.innerHTML='<p class="hint-line">Reattach the matching source to use native trainer artwork. Your editable art is still saved in this character.</p>';return;}
+   const files=tools.state.files;let found;
+   const current=()=>$('#nwBattle')===host&&api.project()===project&&project.sourceEngine===settings&&tools.state.files===files;
    try{found=inspectTrainerArtwork(projectedTrainerArtwork(files,settings.engine,settings),settings.engine);}catch(e){host.innerHTML='<p class="callout">'+esc(e.message)+'</p>';return;}
-   const group=npcArtGroup(project,actor),kind=$('#nwKind').value;
-   if(kind!=='trainer'||!found?.candidates.length)return;
-   const roles=[['front','Opponent front'],['back','Battle partner back']].filter(([role])=>found.candidates.some(c=>c.role===role));
-   host.innerHTML='<h3>Use in the attached source</h3><p class="hint-line">Queues this art for one trainer. Review & build in Engine & source to export it.</p>'+roles.map(([role,label])=>{
-    const chosen=suggestNpcBattleTarget(found.candidates,role,actor,p),queued=settings.sourceTrainerArtwork?.rows.find(r=>r.role===role&&r.target===chosen);
+   const group=npcArtGroup(project,actor);
+   if(!found){host.innerHTML='<p class="hint-line">This source has no reviewed native trainer artwork adapter. The character art remains editable and portable.</p>';return;}
+   const roles=[['front','Opponent front'],['back','Battle partner back']];
+   host.innerHTML='<h3>Use in the attached source</h3><p class="hint-line">Queue this art for one reviewed trainer only, then Review &amp; build to export it.</p>'+roles.map(([role,label])=>{
+    const available=found.candidates.filter(c=>c.role===role);
+    if(!available.length)return '<p class="hint-line"><strong>'+esc(label)+'</strong> · No reviewed '+(role==='front'?'opponent':'battle partner')+' picture slot in this attached source. Artwork stays editable and portable.</p>';
+    const chosen=suggestNpcBattleTarget(found.candidates,role,actor,p),queued=settings.sourceTrainerArtwork?.rows.find(r=>r.role===role&&r.target===chosen),installed=found.rows.find(r=>r.role===role&&r.target===chosen);
     let state='Not queued',ready=true;
-    try{const image=npcBattleImage(group,role);if(queued)state=JSON.stringify(queued.image)===JSON.stringify(image)?'Queued':'Art changed since it was queued';}catch(e){state=e.message;ready=false;}
-    return '<label>'+label+'<select data-nw-target="'+role+'"><option value="">Choose the trainer</option>'+found.candidates.filter(c=>c.role===role).map(c=>'<option value="'+esc(c.target)+'" '+(c.target===chosen?'selected':'')+'>'+esc(c.name+' · '+c.target.replace(/^(TRAINER_PB_CUSTOM_|PARTNER_)/,'').replaceAll('_',' '))+'</option>').join('')+'</select></label><p class="hint-line" role="status">'+esc(state)+'</p><button type="button" data-nw-queue="'+role+'" '+(ready&&chosen?'':'disabled')+'>'+(queued?'Update queued ':'Queue ')+(role==='front'?'front picture':'backsprite')+'</button>';
+    try{const image=npcBattleImage(group,role);state=npcBattleArtStatus(image,queued,installed);}catch(e){state=e.message;ready=false;}
+    if(p.battle?.[role]&&!chosen)state='Previous target is no longer available. Choose a reviewed '+(role==='front'?'trainer.':'battle partner.');
+    return '<label>'+label+'<select data-nw-target="'+role+'"><option value="">Choose the trainer</option>'+available.map(c=>'<option value="'+esc(c.target)+'" '+(c.target===chosen?'selected':'')+'>'+esc(c.name+' · '+c.target.replace(/^(TRAINER_PB_CUSTOM_|PARTNER_)/,'').replaceAll('_',' '))+'</option>').join('')+'</select></label><p class="hint-line" role="status">'+esc(state)+'</p><button type="button" data-nw-queue="'+role+'" '+(ready&&chosen?'':'disabled')+'>'+(queued?'Update queued ':installed?'Update installed ':'Queue ')+(role==='front'?'front picture':'backsprite')+'</button>';
    }).join('');
-   host.querySelectorAll('[data-nw-target]').forEach(select=>select.onchange=()=>{collect();p.battle={...p.battle,[select.dataset.nwTarget]:select.value};save();renderBattle().catch(api.error);});
+   host.querySelectorAll('[data-nw-target]').forEach(select=>select.onchange=()=>{try{if(!current())throw Error('Source changed. Reopen this character workshop.');collect();p.battle={...p.battle,[select.dataset.nwTarget]:select.value};save();renderBattle().catch(api.error);}catch(e){api.error(e);}});
    host.querySelectorAll('[data-nw-queue]').forEach(button=>button.onclick=()=>{try{
+    if(!current())throw Error('Source changed. Reopen this character workshop.');
     const role=button.dataset.nwQueue,target=host.querySelector('[data-nw-target="'+role+'"]').value;
     const queue=queueTrainerArtwork(files,settings.engine,settings.sourceTrainerArtwork,role,target,npcBattleImage(npcArtGroup(api.project(),actor),role),settings);
     collect();p.battle={...p.battle,[role]:target};save();api.change(()=>{settings.sourceTrainerArtwork=queue;});api.refresh();renderBattle().catch(api.error);api.toast('Battle art queued for export.');

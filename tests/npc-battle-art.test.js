@@ -1,6 +1,7 @@
+import {sha256Small} from '../dist/sha256.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {npcBattleImage,suggestNpcBattleTarget} from '../dist/npc-battle-art.js';
+import {npcBattleImage,suggestNpcBattleTarget,npcBattleArtStatus} from '../dist/npc-battle-art.js';
 import {trainerArtworkPNG,validateTrainerArtwork} from '../dist/source-trainer-artwork.js';
 import {makeSpriteGroup} from '../dist/sprite-workbench.js';
 
@@ -41,4 +42,15 @@ test('a trainer is preselected only when the match is unambiguous',()=>{
  assert.equal(suggestNpcBattleTarget([...rows,{role:'front',target:'TRAINER_PB_CUSTOM_857',name:'Rival'}],'front',{name:'Rival'},npc),'');
  assert.equal(suggestNpcBattleTarget(rows,'back',{name:'Rival'},npc),'');
  assert.equal(suggestNpcBattleTarget(rows,'front',{name:'Rival'},{...npc,battle:{front:'TRAINER_PB_CUSTOM_860'}}),'');
+});
+
+test('deliberately cleared trainer target stays clear, and reimported artwork status is accurate',()=>{
+ const rows=[{role:'front',target:'TRAINER_PB_CUSTOM_855',name:'Rival'}];
+ assert.equal(suggestNpcBattleTarget(rows,'front',{name:'Rival'},{kind:'trainer',fallback:855,battle:{front:''}}),'');
+ const g=group(),art=npcBattleImage(g,'front'),installed={pngHash:sha256Small(trainerArtworkPNG(art))};
+ assert.equal(npcBattleArtStatus(art,undefined,installed),'Installed in attached source');
+ assert.equal(npcBattleArtStatus(art,{image:art},installed),'Queued');
+ g.views.portrait.frames[0][67]=6;const changed=npcBattleImage(g,'front');
+ assert.equal(npcBattleArtStatus(changed,undefined,installed),'Art differs from installed picture');
+ assert.equal(npcBattleArtStatus(changed,{image:art},installed),'Art changed since it was queued');
 });
