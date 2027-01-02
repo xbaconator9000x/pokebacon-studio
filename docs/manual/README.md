@@ -709,7 +709,7 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, advanced trainer dra
 
 ### Queue, edit, export and test
 
-6. Tap Queue trainer placement. To make a change, choose Edit this trainer in the queued list. That edits the existing record, not another NPC. Keep your work in source ZIP exports; after reattaching, reviewed authored trainer teams remain editable from the linked event or Trainer teams.
+6. Tap Save trainer in Events (Queue trainer placement in the specialist source view). To make a change, choose Edit this trainer in the queued list. Return to the map, then use the main Export button when you’re ready to build. That edits the existing record, not another NPC. Keep your work in source ZIP exports; after reattaching, reviewed authored trainer teams remain editable from the linked event or Trainer teams.
 7. Open Review & build and export the source ZIP. Rebuild with the supported project toolchain. Test walking into the sightline, winning the fight and talking again afterwards. For double battles try one and two usable player Pokémon; for pairs, try both actors on separate saves and verify the shared victory flag. Save and reload independently before using it in your main project.
 
 ![Reopen a trainer without adding a duplicate](../../dist/manual-img/source-trainer-placement-queued-4.85.0-trainer-draft.png)
