@@ -1,7 +1,8 @@
 // Carries an NPC's own Sprite Workshop art into the reviewed source trainer
 // picture queue. Validation and export stay in source-trainer-artwork.js.
 import {spriteViewPalette} from './sprite-workbench.js';
-import {packTrainerArtworkRGBA} from './source-trainer-artwork.js';
+import {sha256Small} from './sha256.js';
+import {packTrainerArtworkRGBA,trainerArtworkPNG} from './source-trainer-artwork.js';
 
 export function npcBattleImage(group,role){
  const key=role==='back'?'back':group?.views.portrait?'portrait':'front',view=group?.views[key],need=role==='back'?4:1;
@@ -18,9 +19,14 @@ export function npcBattleImage(group,role){
 // matching the NPC's trainer number, or a single trainer with the same name.
 export function suggestNpcBattleTarget(candidates,role,actor,plan){
  const rows=candidates.filter(c=>c.role===role),only=list=>list.length===1?list[0].target:'';
- const saved=plan.battle?.[role];
- if(saved)return only(rows.filter(c=>c.target===saved));
+ if(plan.battle&&Object.hasOwn(plan.battle,role)){const saved=plan.battle[role];return saved?only(rows.filter(c=>c.target===saved)):'';}
  const slot=only(rows.filter(c=>plan.kind==='trainer'&&c.target==='TRAINER_PB_CUSTOM_'+plan.fallback));
  const name=String(actor.name||'').trim().toLowerCase();
  return slot||only(rows.filter(c=>String(c.name).trim().toLowerCase()===name));
+}
+
+export function npcBattleArtStatus(image,queued,installed){
+ if(queued)return JSON.stringify(queued.image)===JSON.stringify(image)?'Queued':'Art changed since it was queued';
+ if(installed)return sha256Small(trainerArtworkPNG(image))===installed.pngHash?'Installed in attached source':'Art differs from installed picture';
+ return 'Not queued';
 }
