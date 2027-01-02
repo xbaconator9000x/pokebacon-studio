@@ -108,6 +108,6 @@ export function queueNativeNpcMovement(files,settings,name,pin,request){
  const rows=(settings.sourceNativeNpcMovement||[]).filter(r=>r.map!==name||r.index!==pin.index);
  if(!same(request,selected.normal))rows.push({map:name,index:pin.index,identity:pin.identity,movement:structuredClone(request)});
  const next={...settings,sourceNativeNpcMovement:rows};validateSourceNativeNpcMovement(next);
- const effective=applySourceMapEdits(applySourceIndependentLayouts(applyPorymapConfig(files,settings),settings),settings).files;
+ const effective=applySourceMapEdits(applyPorymapConfig(files,settings),settings).files;
  applyMovement(effective,files,next);return rows;
 }
