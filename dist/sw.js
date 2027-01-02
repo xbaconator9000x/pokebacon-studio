@@ -182,3 +182,5 @@ CORE.push('./manual-img/startup-theme-repeat-4.90.0-draft.png','./manual-img/sta
 CORE.push('./portable-pickup.js','./portable-pickup-ui.js','./portable-pickup-source.js','./manual-img/offline-pickup-sequence-4.90.0-draft.png');
 
 CORE.push("./manual-img/progression-access-practice-01-current-map-4.91.0-draft.png","./manual-img/progression-access-practice-02-condition-4.91.0-draft.png","./manual-img/progression-access-practice-04-gate-4.91.0-draft.png","./manual-img/progression-access-practice-05-blocked-4.91.0-draft.png","./manual-img/progression-access-practice-06-allowed-4.91.0-draft.png","./manual-img/progression-access-practice-07-review-4.91.0-draft.png");
+
+CORE.push("./manual-img/yellow-progression-01-current-map-4.91.0-draft.png","./manual-img/yellow-progression-02-condition-4.91.0-draft.png","./manual-img/yellow-progression-03-group-4.91.0-draft.png","./manual-img/yellow-progression-05-blocked-4.91.0-draft.png","./manual-img/yellow-progression-06-allowed-4.91.0-draft.png","./manual-img/yellow-progression-07-pallet-blocked-4.91.0-draft.png","./manual-img/yellow-progression-08-pallet-allowed-4.91.0-draft.png");

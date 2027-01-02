@@ -1,6 +1,62 @@
 # Progression access: locking maps until an event happens
 
-**PokéBacon Studio 4.91.0 development draft**. This chapter describes the new editor, not the already-published version. All screenshots show the actual 412 × 915 mobile development draft.
+**PokéBacon Studio 4.91.0 development draft.** All images show the actual 412 × 915 mobile editor, using the real Yellow Heart & Soul map data.
+
+## Yellow Heart & Soul: check the actual Warehouse gate first
+
+The goal is to keep the later Kanto and Johto maps unavailable until the player really defeats Team Rocket at the Warehouse in the Sevii Islands. The current Yellow source already has this condition; we should not install a second identical rule.
+
+1. Open New Bark Town, then **Maps → Map availability**. The current native map is already chosen.
+2. Read **Existing source access**. Choose **Use existing condition and group** to copy the actual Warehouse victory condition and the group of later maps into your editable project. Nothing is changed in the game.
+
+![Open the actual New Bark Town map](../../dist/manual-img/yellow-progression-01-current-map-4.91.0-draft.png)
+*New Bark Town is selected. The source already identifies the Warehouse victory and the later era.*
+
+_Capture: Studio v4.91.0 development draft, actual Yellow Heart & Soul mobile UI._
+
+3. Check the two copied records. Edit the named condition to see the event it refers to and the required **Set / complete** state. Open the existing later era map group to see its 561 selected maps, including New Bark Town and its buildings.
+
+![Check the existing Warehouse condition](../../dist/manual-img/yellow-progression-02-condition-4.91.0-draft.png)
+*The real victory condition is selected and requires Set / complete. Search by meaning; no flag number needs to be entered.*
+
+_Capture: Studio v4.91.0 development draft, actual Yellow Heart & Soul mobile UI._
+
+![Check the complete later-era map group](../../dist/manual-img/yellow-progression-03-group-4.91.0-draft.png)
+*561 maps are selected, including New Bark Town and its buildings.*
+
+_Capture: Studio v4.91.0 development draft, actual Yellow Heart & Soul mobile UI._
+
+4. Scroll to **Preview**. Find New Bark Town and change the Warehouse condition to **Clear**. The original source rule shows the map is blocked. Change the same condition to **Set** and it becomes allowed.
+
+![New Bark Town before the Warehouse victory](../../dist/manual-img/yellow-progression-05-blocked-4.91.0-draft.png)
+*Clear: the original source blocks entry. No additional gate is necessary.*
+
+_Capture: Studio v4.91.0 development draft, actual Yellow Heart & Soul mobile UI._
+
+![New Bark Town after the Warehouse victory](../../dist/manual-img/yellow-progression-06-allowed-4.91.0-draft.png)
+*Set: the original source allows entry. This is a preview, not a modified save.*
+
+_Capture: Studio v4.91.0 development draft, actual Yellow Heart & Soul mobile UI._
+
+5. Search for later Pallet Town and repeat the preview. The same real condition blocks later Kanto before the victory and allows it after.
+
+![Later Pallet Town before the Warehouse victory](../../dist/manual-img/yellow-progression-07-pallet-blocked-4.91.0-draft.png)
+*The same existing rule applies to the later Kanto map: Clear is blocked.*
+
+_Capture: Studio v4.91.0 development draft, actual Yellow Heart & Soul mobile UI._
+
+![Later Pallet Town after the Warehouse victory](../../dist/manual-img/yellow-progression-08-pallet-allowed-4.91.0-draft.png)
+*Set is allowed in later Kanto too. The rule is shared across the existing later map group.*
+
+_Capture: Studio v4.91.0 development draft, actual Yellow Heart & Soul mobile UI._
+
+6. The original rule already does what we wanted, so do not create an extra gate. The source has no declared static early-to-later travel connection; opening access alone does not build the actual journey. Add and test the real travel event separately.
+
+These are editor previews of the actual source map permissions, not gameplay recordings or changes to a saved game.
+
+## Separate example: create a genuinely new map gate
+
+The following optional-house exercise shows how to author a new rule. It uses a real Pewter City map from Yellow, but the extra house lock is only an example. We're not adding this restriction to Yellow's storyline. Use the same tools when you genuinely need a new condition, group, or gate.
 
 ## 1. Decide what opens the area
 
