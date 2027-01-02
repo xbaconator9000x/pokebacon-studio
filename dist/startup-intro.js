@@ -12,6 +12,18 @@ export const INTRO_STYLES = Object.freeze({
   premier: 'Premier Ball',
   luxury: 'Luxury Ball',
   'dusk-ball': 'Dusk Ball',
+  quick: 'Quick Ball',
+  moon: 'Moon Ball',
+  beast: 'Beast Ball',
+  heavy: 'Heavy Ball',
+  timer: 'Timer Ball',
+  repeat: 'Repeat Ball',
+  net: 'Net Ball',
+  dive: 'Dive Ball',
+  heal: 'Heal Ball',
+  love: 'Love Ball',
+  friend: 'Friend Ball',
+  dream: 'Dream Ball',
   groudon: 'Groudon',
   random: 'Random each launch',
 });
@@ -64,18 +76,17 @@ export function makeReleaseSamples(rate) {
 // Resume inside the trusted gesture. Schedule samples only once the context
 // is running, rather than starting a tiny oscillator on a suspended clock.
 // A failing/slow device audio path never holds the workshop for more than 90ms.
-export function makeGroudonRoarSamples(rate){
-  const out=new Float32Array(Math.round(rate*.56));let rng=0x7ab19b26,slow=0,throat=0,phase=0;
-  for(let i=0;i<out.length;i++){
-    const t=i/rate;rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;
-    const w=(rng>>>0)/2147483648-1;slow+=(w-slow)*.021;throat+=(w-throat)*.13;
-    phase+=2*Math.PI*(105-39*Math.min(1,t/.47)+7*Math.sin(t*41))/rate;
-    const swell=Math.min(1,t/.023)*Math.exp(-Math.max(0,t-.12)*5.7)*Math.min(1,(out.length-i)/(rate*.06));
-    const rough=(.4*Math.sin(phase)+.22*Math.sin(phase*2.018)+.08*Math.sin(phase*3.02))*(.73+.27*Math.sin(t*93));
-    out[i]=Math.max(-.85,Math.min(.85,swell*(rough+.44*slow+.19*throat+.08*w)));
-  }
+// The source project's Groudon sound effect, converted without changing pitch or
+// duration. Preload the small offline asset; no external audio service.
+export const GROUDON_CRY_FRAMES=83817;
+export function decodeGroudonCry(bytes){
+  if(!(bytes instanceof ArrayBuffer)||bytes.byteLength!==GROUDON_CRY_FRAMES*2)return null;
+  const view=new DataView(bytes),out=new Float32Array(GROUDON_CRY_FRAMES);
+  for(let i=0;i<out.length;i++)out[i]=view.getInt16(i*2,true)/32768;
   return out;
 }
+let groudonSamples=null;
+if(globalThis.document)fetch(new URL('./assets/startup-groudon.pcm',import.meta.url)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{groudonSamples=decodeGroudonCry(b);}).catch(()=>{});
 function openWithSound(begin, isActive, style) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) { begin(); return; }
@@ -87,13 +98,14 @@ function openWithSound(begin, isActive, style) {
     if (!isActive()) { audio?.close().catch(()=>{}); return; }
     if (sound) {
       try {
-        const samples = style==='groudon'?makeGroudonRoarSamples(audio.sampleRate):makeReleaseSamples(audio.sampleRate);
-        const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+        const samples = style==='groudon'?groudonSamples:makeReleaseSamples(audio.sampleRate);
+        if(!samples)throw Error('Opening sound unavailable');
+        const buffer = audio.createBuffer(1, samples.length, style==='groudon'?48000:audio.sampleRate);
         buffer.getChannelData(0).set(samples);
         const voice = audio.createBufferSource();
         const level = audio.createGain();
         voice.buffer = buffer;
-        level.gain.value = .9;
+        level.gain.value = style==='groudon'?1:.9;
         voice.connect(level).connect(audio.destination);
         voice.onended = () => audio.close().catch(()=>{});
         voice.start();

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
-import {normaliseIntroStyle, makeReleaseSamples, pickRandomIntroStyle, makeGroudonRoarSamples, INTRO_STYLES} from '../dist/startup-intro.js';
+import {normaliseIntroStyle, makeReleaseSamples, pickRandomIntroStyle, decodeGroudonCry, GROUDON_CRY_FRAMES, INTRO_STYLES} from '../dist/startup-intro.js';
 
 test('clamshell preserves disabled preference and migrates legacy themes',()=>{
   assert.equal(normaliseIntroStyle('off'),'off');
@@ -38,13 +39,17 @@ test('Android static PCM is exactly the original sample rendered at 48kHz and 90
 
 test('random selects a real launcher skin without immediately repeating',()=>{
  const ids=Object.keys(INTRO_STYLES).filter(v=>v!=='off'&&v!=='random');
- assert.equal(ids.length,8);
+ assert.equal(ids.length,20);
  for(const last of ids)for(let i=0;i<40;i++){const chosen=pickRandomIntroStyle(last,()=>i/40);assert.ok(ids.includes(chosen));assert.notEqual(chosen,last);}
  assert.equal(normaliseIntroStyle('dusk'),'ultra');assert.equal(normaliseIntroStyle('dusk-ball'),'dusk-ball');assert.equal(normaliseIntroStyle('random'),'random');
 });
-test('original Groudon growl is deterministic, non-musical, safe and native PCM-identical',()=>{
- const s=makeGroudonRoarSamples(48000),pcm=fs.readFileSync('dist/assets/startup-groudon.pcm');
- assert.equal(s.length,26880);assert.deepEqual(s,makeGroudonRoarSamples(48000));assert.equal(pcm.length,s.length*2);
- assert.ok(Math.max(...s.map(Math.abs))>.3);assert.ok(Math.max(...s.map(Math.abs))<=.85);assert.equal(Math.abs(s[0]),0);
- for(let i=0;i<s.length;i++)assert.equal(pcm.readInt16LE(2*i),Math.round(s[i]*.9*32767)||0);
+test('Groudon uses the exact reviewed 48 kHz cry asset in web and Android',()=>{
+ const pcm=fs.readFileSync('dist/assets/startup-groudon.pcm');
+ assert.equal(GROUDON_CRY_FRAMES,83817);assert.equal(pcm.length,GROUDON_CRY_FRAMES*2);
+ assert.equal(createHash('sha256').update(pcm).digest('hex'),'c59761080dd2666497250385b7218a5c9e6b66bf699797935bb710f1394897ec');
+ const decoded=decodeGroudonCry(pcm.buffer.slice(pcm.byteOffset,pcm.byteOffset+pcm.byteLength));
+ assert.ok(decoded);assert.ok(decoded.some(v=>Math.abs(v)>.3));assert.ok(decoded.every(Number.isFinite));
+ for(let i=0;i<decoded.length;i++)assert.equal(decoded[i],pcm.readInt16LE(i*2)/32768);
+ assert.equal(decodeGroudonCry(new ArrayBuffer(2)),null);
+ assert.ok(fs.readFileSync('android/src/dev/pokebacon/studio/StartupSound.java','utf8').includes('groudon?83817:FRAMES'));
 });

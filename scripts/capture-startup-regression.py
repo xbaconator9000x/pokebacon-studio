@@ -201,13 +201,13 @@ def main():
     print('PASS fresh native first-frame/no-map-flash and actual media playback',flush=True)
     # Select the new theme via the actual native settings, not an injected
     # localStorage shortcut. Check the distinct PCM playback head.
-    ordinary_settings();open_ball_selector();tap('Groudon');close_dialog()
+    ordinary_settings();open_ball_selector();scroll_tap('Groudon');close_dialog()
     adb('logcat','-c');launch();p=wait_intro();cap.capture('regression-groudon-latch');verify_no_sound()
-    click(p);time.sleep(1.5);growl=logs('PBStartupGroudon')
+    click(p);time.sleep(2.3);growl=logs('PBStartupGroudon')
     (out/'startup-native-groudon-log.txt').write_text(growl)
     assert growl.count('gesture playback started')==1,growl
-    match=re.search(r'playbackHeadFrames=(\d+) expected=26880',growl)
-    assert match and int(match.group(1))>=26880,growl
+    match=re.search(r'playbackHeadFrames=(\d+) expected=83817',growl)
+    assert match and int(match.group(1))>=83817,growl
     assert 'gesture playback started' not in logs(),'Ball audio played instead of Groudon'
     receipt['groudonAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
     print('PASS native Groudon AudioTrack frames',match.group(1),flush=True)

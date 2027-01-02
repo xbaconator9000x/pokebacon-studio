@@ -24,7 +24,7 @@ let browser;try{
  const ready=()=>page.waitForFunction(()=>window.mapStudioStartupReady&&document.querySelector('#loading')?.hidden,{},{timeout:60000});
  await page.goto(url);await ready();await launcher.getByRole('button',{name:'Skip intro'}).click();await page.locator('#workspaceAppearance').click();
  const screenshot=async filename=>{if(screens){fs.mkdirSync(screens,{recursive:true});await page.screenshot({path:path.join(screens,filename+'.png')});}};
- const fixed=['classic','great','ultra','master','premier','luxury','dusk-ball','groudon'];
+ const fixed=['classic','great','ultra','master','premier','luxury','dusk-ball','quick','moon','beast','heavy','timer','repeat','net','dive','heal','love','friend','dream','groudon'];
  for(const id of fixed){
   await theme.selectOption(id);await preview.click();await launcher.waitFor();assert.equal(await launcher.getAttribute('data-style'),id);
   assert.ok(await launcher.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));const latch=launcher.getByRole('button',{name:'Open PokéBacon Studio'});const b=await latch.boundingBox();assert.ok(b.width>=48&&b.height>=48);
@@ -59,5 +59,17 @@ let browser;try{
   assert.equal(await page.locator('#app').evaluate(e=>getComputedStyle(e).visibility),'hidden');assert.equal(await page.evaluate(()=>document.documentElement.dataset.pbAccent),drawn);
   unblock();await ready();await page.unroute('**/assets/catalog.json',handler);await launcher.waitFor();assert.equal(await launcher.getAttribute('data-style'),drawn);assert.equal(await page.evaluate(()=>localStorage.getItem('pokebacon-startup-intro')),'random');await launcher.getByRole('button',{name:'Skip intro'}).click();await launcher.waitFor({state:'detached'});
  }
- assert.deepEqual(failures,[]);console.log('PASS actual mobile all eight launcher skins, two shell frames, trusted theme-specific sound bridge, accent light/dark independence, random preview and prepaint/cold no-repeat handoff');
+ // The same actual app also starts the supplied cry on the browser path.
+ await page.evaluate(()=>{window.NativeBridge=undefined;window.__webCry=null;
+  const original=AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start=function(...args){
+   if(this.buffer?.length===83817){const data=this.buffer.getChannelData(0);window.__webCry={frames:data.length,rate:this.buffer.sampleRate,peak:data.reduce((n,v)=>Math.max(n,Math.abs(v)),0),state:this.context.state};}
+   return original.apply(this,args);
+  };
+ });
+ await page.locator('#workspaceAppearance').click();await theme.selectOption('groudon');await preview.click();await launcher.waitFor();
+ await launcher.getByRole('button',{name:'Open PokéBacon Studio'}).click();await page.waitForFunction(()=>window.__webCry);
+ assert.equal(await page.evaluate(()=>__webCry.frames),83817);assert.equal(await page.evaluate(()=>__webCry.rate),48000);assert.equal(await page.evaluate(()=>__webCry.state),'running');assert.ok(await page.evaluate(()=>__webCry.peak>.8));
+ await launcher.waitFor({state:'detached'});
+ assert.deepEqual(failures,[]);console.log('PASS actual mobile all twenty launcher skins, two shell frames, trusted theme-specific sound bridge, accent light/dark independence, random preview and prepaint/cold no-repeat handoff');
 }finally{await browser?.close();server.close();}

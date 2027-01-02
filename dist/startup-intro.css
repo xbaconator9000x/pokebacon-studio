@@ -216,3 +216,76 @@ html[data-startup-boot] #studioStartupBoot{display:block}
 #studioStartupIntro:focus{outline:none}
 #studioStartupIntro.intro-opening .studio-intro-open{outline:none}
 :is(#studioStartupIntro[data-style=master],html[data-startup-boot=master] #studioStartupBoot) .intro-speaker{display:none}
+
+/* Expanded launcher library: each real ball retains its own graphic motif. */
+:is(#studioStartupIntro[data-style=quick],html[data-startup-boot=quick] #studioStartupBoot){--shell-a:#6a9ce5;--shell-b:#3467bb;--shell-c:#23457b;--accent:#ffe271;--seam-light:#f0d26b}
+:is(#studioStartupIntro[data-style=quick],html[data-startup-boot=quick] #studioStartupBoot) .intro-quick-mark{display:block}
+:is(#studioStartupIntro[data-style=quick],html[data-startup-boot=quick] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=moon],html[data-startup-boot=moon] #studioStartupBoot){--shell-a:#333b42;--shell-b:#21292e;--shell-c:#10171c;--accent:#f7d477;--seam-light:#f7d477}
+:is(#studioStartupIntro[data-style=moon],html[data-startup-boot=moon] #studioStartupBoot) .intro-moon-mark{display:block}
+:is(#studioStartupIntro[data-style=moon],html[data-startup-boot=moon] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot){--shell-a:#2467a3;--shell-b:#153d75;--shell-c:#142b4b;--accent:#91efff;--seam-light:#8ee5ed}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) .intro-beast-mark{display:block}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=heavy],html[data-startup-boot=heavy] #studioStartupBoot){--shell-a:#a4abb0;--shell-b:#69757f;--shell-c:#4a5660;--accent:#a4d8ff;--seam-light:#bddae7}
+:is(#studioStartupIntro[data-style=heavy],html[data-startup-boot=heavy] #studioStartupBoot) .intro-heavy-mark{display:block}
+:is(#studioStartupIntro[data-style=heavy],html[data-startup-boot=heavy] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=timer],html[data-startup-boot=timer] #studioStartupBoot){--shell-a:#e5e6e7;--shell-b:#c8ced3;--shell-c:#9fa7b0;--accent:#9c343b;--seam-light:#fca2a1}
+:is(#studioStartupIntro[data-style=timer],html[data-startup-boot=timer] #studioStartupBoot) .intro-timer-mark{display:block}
+:is(#studioStartupIntro[data-style=timer],html[data-startup-boot=timer] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=repeat],html[data-startup-boot=repeat] #studioStartupBoot){--shell-a:#f17759;--shell-b:#c64038;--shell-c:#8e282b;--accent:#ffdf7e;--seam-light:#f4c96f}
+:is(#studioStartupIntro[data-style=repeat],html[data-startup-boot=repeat] #studioStartupBoot) .intro-repeat-mark{display:block}
+:is(#studioStartupIntro[data-style=repeat],html[data-startup-boot=repeat] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=net],html[data-startup-boot=net] #studioStartupBoot){--shell-a:#6bbfc1;--shell-b:#408d97;--shell-c:#23616a;--accent:#b8ffff;--seam-light:#a3e5e4}
+:is(#studioStartupIntro[data-style=net],html[data-startup-boot=net] #studioStartupBoot) .intro-net-mark{display:block}
+:is(#studioStartupIntro[data-style=net],html[data-startup-boot=net] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=dive],html[data-startup-boot=dive] #studioStartupBoot){--shell-a:#73c3e2;--shell-b:#3887bb;--shell-c:#235c8c;--accent:#d4f4ff;--seam-light:#ceeef9}
+:is(#studioStartupIntro[data-style=dive],html[data-startup-boot=dive] #studioStartupBoot) .intro-dive-mark{display:block}
+:is(#studioStartupIntro[data-style=dive],html[data-startup-boot=dive] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=heal],html[data-startup-boot=heal] #studioStartupBoot){--shell-a:#f4b7d9;--shell-b:#cf83b9;--shell-c:#9e588e;--accent:#fff1bb;--seam-light:#e4a6cb}
+:is(#studioStartupIntro[data-style=heal],html[data-startup-boot=heal] #studioStartupBoot) .intro-heal-mark{display:block}
+:is(#studioStartupIntro[data-style=heal],html[data-startup-boot=heal] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=love],html[data-startup-boot=love] #studioStartupBoot){--shell-a:#ea83b2;--shell-b:#c44e85;--shell-c:#91345f;--accent:#ffe0ec;--seam-light:#ffc0d8}
+:is(#studioStartupIntro[data-style=love],html[data-startup-boot=love] #studioStartupBoot) .intro-love-mark{display:block}
+:is(#studioStartupIntro[data-style=love],html[data-startup-boot=love] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=friend],html[data-startup-boot=friend] #studioStartupBoot){--shell-a:#87ba65;--shell-b:#4f8b4a;--shell-c:#326037;--accent:#fbe495;--seam-light:#d4eb9d}
+:is(#studioStartupIntro[data-style=friend],html[data-startup-boot=friend] #studioStartupBoot) .intro-friend-mark{display:block}
+:is(#studioStartupIntro[data-style=friend],html[data-startup-boot=friend] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=dream],html[data-startup-boot=dream] #studioStartupBoot){--shell-a:#f5a2d2;--shell-b:#cf6bb0;--shell-c:#9c4b87;--accent:#f7daed;--seam-light:#f2b3da}
+:is(#studioStartupIntro[data-style=dream],html[data-startup-boot=dream] #studioStartupBoot) .intro-dream-mark{display:block}
+:is(#studioStartupIntro[data-style=dream],html[data-startup-boot=dream] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) .studio-intro-bottom{background:linear-gradient(130deg,#233d60,#305c88,#172e50)}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) :is(.intro-prompt strong,.intro-prompt span,.intro-offline,.intro-privacy,.studio-intro-skip){color:#e6f8ff}
+:is(#studioStartupIntro[data-style=heal],html[data-startup-boot=heal] #studioStartupBoot) .studio-intro-bottom{background:linear-gradient(130deg,#ead7ee,#fff4ef,#e5c9e6)}
+:is(#studioStartupIntro[data-style=heal],html[data-startup-boot=heal] #studioStartupBoot) :is(.intro-prompt strong,.intro-prompt span,.intro-offline,.intro-privacy,.studio-intro-skip){color:#492947}
+:is(#studioStartupIntro[data-style=dream],html[data-startup-boot=dream] #studioStartupBoot) .studio-intro-bottom{background:linear-gradient(130deg,#9073c6,#b6a2dd,#7456a4)}
+:is(#studioStartupIntro[data-style=dream],html[data-startup-boot=dream] #studioStartupBoot) :is(.intro-prompt strong,.intro-prompt span,.intro-offline,.intro-privacy,.studio-intro-skip){color:#492744}
+/* Groudon fills both moving screen halves. The upper and lower artwork meet at the mouth; no outer mascot frame. */
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) :is(.intro-groudon-face,.intro-groudon-jaw){height:100%;width:100%}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header{top:3%;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:90%;padding:9px 17px 7px;border:1px solid #f3a18477;border-radius:8px;background:#241c22c9;text-shadow:0 2px 2px #1a1119}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header h1{font-size:clamp(20px,6vw,28px)}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header span{font-size:11px}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header i{margin:2px auto 1px}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-prompt{top:auto;bottom:17%;padding:8px;background:#221b21d4;margin:0 auto;width:max-content;max-width:90%;border-radius:8px;gap:4px}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-skip{top:auto;bottom:2%;background:#221b21c9;border-radius:6px}
+@media(max-height:540px){:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header{top:2%;padding:4px 10px;gap:0}:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header small{display:none}:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-prompt{bottom:25%}}
+:is(#studioStartupIntro[data-style=quick],html[data-startup-boot=quick] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=moon],html[data-startup-boot=moon] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=heavy],html[data-startup-boot=heavy] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=timer],html[data-startup-boot=timer] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=repeat],html[data-startup-boot=repeat] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=net],html[data-startup-boot=net] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=dive],html[data-startup-boot=dive] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=heal],html[data-startup-boot=heal] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=love],html[data-startup-boot=love] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=friend],html[data-startup-boot=friend] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=dream],html[data-startup-boot=dream] #studioStartupBoot) .intro-speaker{display:none}
+:is(#studioStartupIntro[data-style=repeat],html[data-startup-boot=repeat] #studioStartupBoot) :is(.studio-intro-header h1,.studio-intro-header span,.studio-intro-header small){color:#fff4ea}
+:is(#studioStartupIntro[data-style=heal],html[data-startup-boot=heal] #studioStartupBoot) :is(.studio-intro-header h1,.studio-intro-header span,.studio-intro-header small){color:#38203a}
+:is(#studioStartupIntro[data-style=dream],html[data-startup-boot=dream] #studioStartupBoot) :is(.studio-intro-header h1,.studio-intro-header span,.studio-intro-header small){color:#312039}
+ :is(#studioStartupIntro[data-style=net],html[data-startup-boot=net] #studioStartupBoot) .studio-intro-stripes{mask-image:linear-gradient(#000 0 68%,transparent 100%)}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) .studio-intro-bottom::before{background:#8ee5ed}
+
+:is(#studioStartupIntro[data-style=timer],html[data-startup-boot=timer] #studioStartupBoot) :is(.studio-intro-header h1,.studio-intro-header span,.studio-intro-header small){color:#2a3039}
+:is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) .intro-offline::before{background:#91efff}

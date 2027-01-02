@@ -10,7 +10,7 @@ import android.util.Log;
 import java.io.InputStream;
 import java.io.ByteArrayOutputStream;
 
-/** One fixed, original launcher effect. No URLs, arbitrary samples or audio autoplay. */
+/** Fixed bundled launcher effects. No URLs, arbitrary samples or audio autoplay. */
 final class StartupSound {
     private static final String TAG="PBStartupSound";
     private static final int RATE=48000, FRAMES=18240;
@@ -23,7 +23,7 @@ final class StartupSound {
     StartupSound(Context context) { this(context,false); }
     StartupSound(Context context,boolean groudon) {
         this.tag=groudon?"PBStartupGroudon":TAG;
-        this.frames=groudon?26880:FRAMES;
+        this.frames=groudon?83817:FRAMES;
         try (InputStream stream=context.getAssets().open(groudon?"assets/startup-groudon.pcm":"assets/startup-release.pcm");
              ByteArrayOutputStream out=new ByteArrayOutputStream(frames*2)) {
             byte[] chunk=new byte[4096]; int n;
@@ -66,7 +66,7 @@ final class StartupSound {
                     if(track!=null&&generation==ticket)
                         Log.i(tag,"playbackHeadFrames="+track.getPlaybackHeadPosition()+" expected="+frames);
                 }
-            },650);
+            },Math.max(650,frames*1000L/RATE+180));
             return true;
         } catch(Exception error) {
             Log.w(tag,"Native startup playback failed; using Web Audio",error);
