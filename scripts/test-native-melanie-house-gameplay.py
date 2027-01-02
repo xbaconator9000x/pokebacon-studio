@@ -6,7 +6,7 @@ must perform the gift. Use the natural early Cerulean PC save for both phases.
 """
 import argparse,hashlib,importlib.util,os,re,struct,sys,time
 from pathlib import Path
-a=argparse.ArgumentParser();a.add_argument('phase',choices=('locked','positive','cold'));a.add_argument('--input-save',type=Path,required=True);a.add_argument('--output-save',type=Path);q=a.parse_args()
+a=argparse.ArgumentParser();a.add_argument('phase',choices=('locked','positive','cold'));a.add_argument('--input-save',type=Path,required=True);a.add_argument('--output-save',type=Path);a.add_argument('--legacy-upper-left',action='store_true',help='Reproduce the earlier native proof only; corrected room defaults to upper-right.');q=a.parse_args()
 D=Path(os.environ['NATIVE_ROOM_QA_DIR']);S=Path(os.environ['NATIVE_ROOM_QA_SOURCE']);sys.path.insert(0,str(D));from nativeqa import Game
 spec=importlib.util.spec_from_file_location('converter',os.environ['NATIVE_ROOM_QA_CONVERTER']);c=importlib.util.module_from_spec(spec);spec.loader.exec_module(c)
 rom=S/'pokepikayellow.gba';mp=S/'pokepikayellow.map';tag='melanie-'+q.phase+'-'+str(time.time_ns());sha=lambda x:hashlib.sha256(x).hexdigest();src=q.input_save;orig=src.read_bytes()
@@ -84,7 +84,8 @@ def inside():return loc()[2:]==(72,2)
 def verify_room(expect_bulba):
  rows=actors();want={1,3,4}|({2} if expect_bulba else set());assert set(rows)==want,rows
  assert rows[1][0]==rows[1][1]==(6,2) and rows[1][2]==8
- assert rows[4][0]==rows[4][1]==(4,4) and rows[4][2:]==(10,4,0,0),rows[4]
+ seat,face=((4,4),(10,4,0,0)) if q.legacy_upper_left else ((7,4),(9,3,0,0))
+ assert rows[4][0]==rows[4][1]==seat and rows[4][2:]==face,rows[4]
  if expect_bulba:assert rows[2][0]==rows[2][1]==(7,2) and rows[2][2]==8
  assert rows[3][0]==(1,4) and rows[3][2]==2 and rows[3][4:]==(1,1)
  assert 0<=rows[3][1][0]<=2 and 3<=rows[3][1][1]<=5
