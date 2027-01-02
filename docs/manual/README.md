@@ -2012,6 +2012,22 @@ _Capture: Studio v4.79.3 · unreleased Pallet encounter + native icon draft (d84
 _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development source, actual LCD_
 
 
+### Edit ordinary route tables safely
+
+6. For an ordinary route, choose the active map and encounter method, select a fixed-weight slot, search for the species, then set its level range and queue the table. The overall encounter frequency is separate from the species slot weight.
+7. If an encounter method is marked Read-only, leave it unchanged. Review and export the supported changes instead, keeping the matching source for future edits.
+
+![Edit a fixed encounter slot](../../dist/manual-img/yellow-route-encounters-4.90.0-draft.png)
+*This example uses a disposable 1% species slot, not the approved Yellow campaign rates.*
+
+_Capture: Studio v4.90.0 · development preview · actual 412 × 915 mobile synthetic source exercise_
+
+![Review unsupported native methods](../../dist/manual-img/yellow-readonly-encounters-4.90.0-draft.png)
+*Other methods can be edited without touching these malformed donor records.*
+
+_Capture: Studio v4.90.0 · development preview · actual 412 × 915 mobile synthetic source exercise_
+
+
 > The source editor supports this reviewed custom campaign table; other settings stay on their supported tools. The 1% is an exact nominal probability per eligible check rather than a 1% species slot. The combined campaign previously excluded the FireRed encounter tables at compile time. This source export now also enables the reviewed native early-Kanto tables; the separate Heart & Soul tables remain intact. Existing no-encounter flags, post-battle immunity and the starter guard still apply.
 >
 > The source export changed the encounter data, scoped runtime rule and reviewed generator. Original water/fishing data remained intact. In the combined native test, the FireRed encounter catalogue was present and an actual level 8 wild Pikachu appeared at the intended position.
@@ -2019,14 +2035,6 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R153 combined development
 > Studio 4.90.0 development draft (reviewed Yellow source): the same Encounters tool also opens the active early Kanto and Sevii FireRed tables and later Heart & Soul time-of-day tables. Pick a route and method, search for the Pokémon by name, edit the native encounter frequency and level range, and queue the table. The displayed slot percentages are fixed by this game. A rare 1% slot is one of the fixed species slots, not the overall grass encounter rate. Pallet Town keeps its separate 1% eligible-step control and its Oak scene guard.
 >
 > A method marked Read-only has a native table that cannot safely use the fixed-slot editor (for example excess entries, placeholder species, or a special map selector). You can still edit the other reviewed methods on that map. The inactive LeafGreen and Emerald donor tables stay untouched. Export through Review & build, or download just the Porymap JSON. Reattach the matching source before editing a changed table. Custom percentage hooks, new encounter methods and repaired overlong tables need separate native review.
-
-![Edit a fixed encounter slot](../../dist/manual-img/yellow-route-encounters-4.90.0-draft.png)
-
-*Capture: PokéBacon Studio 4.90.0 development draft · actual 412 × 915 mobile synthetic practice source. This is a disposable 1% species slot example, not the approved Yellow campaign rate.*
-
-![Review unsupported native methods](../../dist/manual-img/yellow-readonly-encounters-4.90.0-draft.png)
-
-*Capture: PokéBacon Studio 4.90.0 development draft · actual 412 × 915 mobile synthetic practice source; malformed methods stay read-only.*
 
 ## Yellow Heart & Soul: fix layers and keep exits working
 <a id="yellow-layer-warp"></a>
