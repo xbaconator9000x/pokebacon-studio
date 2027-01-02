@@ -58,7 +58,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: refine both sides of Oak’s cutscene](#yellow-oak-facing)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
-  - [Make an existing door work as a side exit](#source-side-warp)
+  - [Place and link a doorway or side exit in Map Maker](#source-side-warp)
   - [Plant a native berry garden](#source-native-berry-garden)
   - [Mark berry soil and add persistent planting plots](#berry-soil-and-persistent-plots)
   - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
@@ -79,6 +79,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
 - **Part 6. When things go wrong, and one full walkthrough**
   - [Troubleshooting](#troubleshoot)
   - [Walkthrough: your first hack in an afternoon](#walkthrough)
+  - [Set Game Corner prizes from source](#source-game-corner-prize-catalog)
   - [Glossary](#glossary)
 
 # Part 1. Before you start
@@ -2376,47 +2377,42 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 >
 > The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
 
-## Make an existing door work as a side exit
+## Place and link a doorway or side exit in Map Maker
 <a id="source-side-warp"></a>
 
-If you want to walk out of the side of a building, moving the existing warp alone isn’t enough. The tile needs the correct direction, and you need to make sure the return path actually works.
+A doorway needs to look right, but it also needs to know where it takes you. You can now work from the ordinary map linking tool with your matching source attached. You pick the tiles visually; the app deals with their native warp identities.
 
 
-### Prepare and find the direction tool
+### Choose the ordinary map link tool and place the entrance
 
-1. Open Engine & source and attach the reviewed source ZIP. In Source maps, choose the existing warp event on each map and move it to the side threshold. Keep each original destination and warp index. Check the path is clear and the approach tile is at the same elevation, then queue the maps.
-2. Open Tools → Map event additions → East / west side exit pair. Choose the east-facing map and existing warp index, then choose the west-facing map and its existing index. The pair has to be reciprocal.
+1. Attach the matching source project once. In Map Maker open Maps, import the relevant source maps, then open Connections and tap Link two tiles. Alternatively open Doors & portals and choose Link existing doorway tiles. Tap your entrance on the regular map.
+2. The native map-link screen opens with the selected tile marked. Pick the destination map and tap the actual arrival on its preview. If you are making a new entrance, choose a door or arrow from the native art choices. The preview shows the selected artwork and its existing collision rule. Both new native thresholds need a return route.
 
-![Find the side exit tool](../../dist/manual-img/side-warp-practice-select.png)
-*In Map event additions, open East / west side exit pair.*
+![Pick both ends in Map Maker](../../dist/manual-img/source-portal-map-maker-mobile.png)
+*Actual phone-size practice map. Blue marks the selected doorway, yellow marks a pre-existing native warp. The colours are deliberately synthetic.*
 
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
-
-
-### Specify the two ends and queue them
-
-3. If you want a visible mat, enter the native metatile ID of a matching left cap from a south-facing mat in the same bank. In this practice source I used ID 641. Leave the other cap empty to keep its existing art. The app makes a separate metatile rather than changing the original wherever it is used.
-4. Tap Add directional warp rule and Queue map additions. Open Review & build and check the map grid and bank changes. Export the source ZIP and rebuild using the correct target.
-
-![Select and queue the existing pair](../../dist/manual-img/side-warp-practice-queued.png)
-*Select each map and existing warp index. The practice east-facing endpoint has a mat cap, and the west-facing endpoint keeps the existing art.*
-
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+_Capture: Studio v4.91.0 · unreleased development draft · actual 412 × 915 Map Maker synthetic source exercise_
 
 
-### Review and test the route
+### Choose the direction and review the native source edit
 
-5. Walk through the actual side exit from both directions, revisit the map, and check that other doors and the surrounding walls still work. Don’t use a regular pond or water tile as a walking rule. The example screenshots are from a synthetic source exercise, not a playable game.
+3. For a normal existing doorway, choose the native link option and select Two-way, or One-way if you only want to change the entrance destination. For an existing reciprocal side exit, choose Turn existing west/east thresholds into side exits and the direction you walk out. You can keep its artwork or choose a native carpet edge from the preview. The app preserves the selected bank and checks the approach, collision, height and occupied tiles.
+4. Tap Review entrance link. If it passes, tap Queue native entrance. It is queued into your attached source rather than a separate decorative link. If either endpoint already has pending map/source edits, export and reattach those before starting the link.
 
-![Review the map and bank changes](../../dist/manual-img/side-warp-practice-review.png)
-*Two map grids and their secondary metatile and attribute banks are changed in this example.*
+![Review and queue the entrance](../../dist/manual-img/source-portal-review-mobile.png)
+*Both coordinates and the return journey are checked before the source change is queued.*
 
-_Capture: Studio v4.80.0 · unreleased side-exit tool, actual phone-size synthetic exercise_
+_Capture: Studio v4.91.0 · unreleased development draft · actual 412 × 915 Map Maker synthetic source exercise_
 
 
-> Use Source maps for the layout and collision first. The side exit tool is a native rule for an existing pair, not a replacement for map editing.
+### Build and test the actual doorway
+
+5. Review and export the source ZIP and rebuild with your matching toolchain. Walk through the entrance in actual gameplay, try the return journey, revisit the map, and confirm other doors and surrounding walls still work.
+
+
+> This is a native portal editing draft, not a PNG-to-native converter. Existing native north, south, east and west arrow artwork may be used when verified in the map bank. Converting ordinary thresholds is supported here only for opposing existing east/west reciprocal warps. New one-way warps without an existing valid native landing row, arbitrary rotated or drawn portable artwork, and unreviewed/shared source layouts are not yet supported. Don’t force an export around a warning.
 >
-> If you get a warning about the approach or original warp, check the map first. Don’t force the export.
+> The actual mobile practice exercise queued a new two-way doorway from the regular Map Maker tool, survived reload, and exported the native source ZIP with both warp rows correct. The reviewed side conversion was also checked against the existing native adapter in automated source tests. The screenshots use synthetic art, and this new app route has not yet been tested in a playable game.
 
 ## Plant a native berry garden
 <a id="source-native-berry-garden"></a>
@@ -3362,6 +3358,46 @@ This puts it all together. Do it once with something small and it will make sens
 10. Export an editable project as a backup. Then do it again with something bigger.
 
 > Small, tested steps beat one huge untested change.
+
+## Set Game Corner prizes from source
+<a id="source-game-corner-prize-catalog"></a>
+
+I can change what the prize clerks offer without needing to edit every dialogue, coin check and reward script by hand.
+
+**Why it works this way.** The reviewed Yellow Heart & Soul source profile has a shared prize catalogue for early and later Celadon. It uses the native scrolling menu and existing reward handling. Both the price shown and the coin deduction come from the same entry.
+
+
+### Make the catalogue
+
+1. Attach the matching source in Engine & source. Open PokéMart stock, then Game Corner prizes. This option is only shown for the reviewed source profile.
+2. Add a row or import a catalogue JSON. Pick the category and native ID; enter the displayed name, coin price and the level for a Pokémon. The source supplies TM availability. A move being present does not mean there is a TM for it.
+3. Choose After Johto unlock for prizes that should only become available after the Sevii Rocket Warehouse quest. The early menu otherwise uses the initial list.
+
+![Review the catalogue](../../dist/manual-img/prize-catalog-02-import.png)
+*This practice list has three early rewards and one available after Johto unlock.*
+
+_Capture: Studio v4.91.0 · unreleased development draft · actual 412 × 915 mobile practice catalogue (source subset; not a buildable game)_
+
+![Set a Pokémon prize](../../dist/manual-img/prize-catalog-03-edit.png)
+*Open the row and set its species, price and level.*
+
+_Capture: Studio v4.91.0 · unreleased development draft · actual 412 × 915 mobile practice catalogue (source subset; not a buildable game)_
+
+
+### Export and test
+
+4. Queue your catalogue and open Review & build. Export the reviewed source. Rebuild and playtest the actual game, including the last row in a scrolling menu, cancellation, insufficient coins and full pockets or PC.
+5. For supported fossils, the exported source includes revised restoration scripts rather than pretending that putting a fossil in the bag is sufficient. Check the actual fossil scientist and return for the revived Pokémon.
+
+![Review the source export](../../dist/manual-img/prize-catalog-04-review.png)
+*This small practice attachment is intentionally not a buildable game. Export your full matching source for a game build.*
+
+_Capture: Studio v4.91.0 · unreleased development draft · actual 412 × 915 mobile practice catalogue (source subset; not a buildable game)_
+
+
+> This is an unreleased 4.91.0 development draft. The catalogue is authored in source only. Native gameplay testing is required; unrelated games and existing non-Celadon prize clerks are not modified.
+>
+> Keep the original attached source and the editable project. Reattaching already generated prize code is currently read-only; do not queue another catalogue against it.
 
 ## Glossary
 <a id="glossary"></a>

@@ -8,6 +8,7 @@ const CORE=['./app-appearance.js','./ui-game-assets.js','./ui-captures.js','./mu
 CORE.push('./title-workshop-guide.html','./title-workshop.js','./title-workshop-model.js','./compiled-title.js','./compiled-title-c27.js','./rom-save-compatibility.js');
 CORE.push('./pokemon-reference.js','./pokemon-reference-data.js','./update-check.js','./version-ui.js','./npc-picker.js','./npc-graphics-native.js','./native-studio.js','./native-studio-code.js','./native-timeline.js');
 CORE.push('./viewport-menu.js');
+CORE.push('./source-portal-workshop.js','./manual-img/source-portal-map-maker-mobile.png','./manual-img/source-portal-review-mobile.png');
 CORE.push('./native-encounter-weights.js');
 CORE.push('./export-doctor.js','./export-doctor-ui.js');
 CORE.push(...RECOVERED_CORE,'./native-dialogue-composer.js');
@@ -170,7 +171,7 @@ CORE.push('./manual-img/trainer-battle-artwork-front-4.85.0.png','./manual-img/t
 
 CORE.push('./asset-set.js','./asset-template-native.js','./asset-set-guide.html','./manual-img/asset-workshop-copy-4.86.0-draft.png','./manual-img/asset-workshop-map-copy-4.86.0-draft.png','./manual-img/raw-artwork-library-4.87.0-draft.png');
 
-CORE.push('./pokemart-stock-guide.html','./manual-img/source-pokemart-stock-4.86.0-draft.png','./source-marts.js','./source-marts-ui.js','./startup-boot.js','./startup-intro.js','./startup-intro.css','./startup-intro-guide.html','./manual-img/startup-intro-preview-classic.png','./manual-img/startup-intro-preview-great.png','./manual-img/startup-intro-preview-ultra.png','./trainer-class-presets.js','./manual-img/trainer-preset-practice-4.86.0.png','./manual-img/custom-animation-practice-setup-4.86.0.png','./manual-img/custom-animation-practice-import-4.86.0.png');
+CORE.push('./pokemart-stock-guide.html','./manual-img/source-pokemart-stock-4.86.0-draft.png','./source-marts.js','./source-marts-ui.js','./source-prize-catalog.js','./source-prize-catalog-ui.js','./manual-img/prize-catalog-02-import.png','./manual-img/prize-catalog-03-edit.png','./manual-img/prize-catalog-04-review.png','./startup-boot.js','./startup-intro.js','./startup-intro.css','./startup-intro-guide.html','./manual-img/startup-intro-preview-classic.png','./manual-img/startup-intro-preview-great.png','./manual-img/startup-intro-preview-ultra.png','./trainer-class-presets.js','./manual-img/trainer-preset-practice-4.86.0.png','./manual-img/custom-animation-practice-setup-4.86.0.png','./manual-img/custom-animation-practice-import-4.86.0.png');
 
 CORE.push('./source-trainer-preview.js');
 

@@ -11,6 +11,7 @@ export function mapLinkWorkshop(api){
   const notify=()=>{flow();api.refresh();};
   function begin({arrival,label='Portal'}={}){state.pending={stage:'from',draft:{label,kind:'warp',twoWay:true,runtime:{type:'portal',style:'step'},...(arrival?{to:{...arrival}}:{})},origin:map().id};api.mode('link');api.collapse();notify();}
   function startAt(x,y){
+    if(!state.pending?.draft?.to&&api.nativePortalAvailable?.(map())){state.pending=null;api.nativePortal(map(),x,y).catch(api.error);notify();return;}
     const old=linkEndAt(project(),map().id,x,y);if(old&&!state.pending){edit(old.link,old.end);return;}
     if(state.pending?.stage==='from'&&state.pending.draft.to){const p=state.pending,from={mapId:map().id,x,y};try{checkLinkEnd(project(),p.draft,'from',from);p.draft.from=from;p.end='from';p.target=map().id;p.stage='confirm';api.mode('linkTarget');notify();}catch(e){api.error(e);}return;}
     state.pending={stage:'options',draft:{from:{mapId:map().id,x,y},label:'Portal',kind:'warp',twoWay:true,runtime:{type:'portal',style:'step'}},origin:map().id};destination();notify();
