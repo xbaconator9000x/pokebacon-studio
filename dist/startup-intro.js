@@ -86,7 +86,7 @@ export function decodeGroudonCry(bytes){
   return out;
 }
 let groudonSamples=null;
-if(globalThis.document)fetch(new URL('./assets/startup-groudon.pcm',import.meta.url)).then(r=>r.ok?r.arrayBuffer():null).then(b=>{groudonSamples=decodeGroudonCry(b);}).catch(()=>{});
+if(globalThis.document&&typeof fetch==='function')Promise.resolve().then(()=>fetch('./assets/startup-groudon.pcm')).then(r=>r.ok?r.arrayBuffer():null).then(b=>{groudonSamples=decodeGroudonCry(b);}).catch(()=>{});
 function openWithSound(begin, isActive, style) {
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if (!Ctx) { begin(); return; }
