@@ -220,3 +220,5 @@ CORE.push("./yellow-cerulean-house-guide.html","./manual-img/yellow-cerulean-lat
 CORE.push('./source-hns-economy.js');
 
 CORE.push("./manual-img/yellow-source-economy-01-4.91.0-draft.png","./manual-img/yellow-source-economy-02-4.91.0-draft.png","./manual-img/yellow-source-economy-03-4.91.0-draft.png","./manual-img/yellow-source-economy-04-4.91.0-draft.png");
+
+CORE.push('./native-patrol-format.js','./native-patrol-runtime.js','./native-patrol.js','./native-patrol-ui.js','./manual-img/native-patrol-L.png','./manual-img/native-patrol-blocked.png','./manual-img/native-patrol-square.png');

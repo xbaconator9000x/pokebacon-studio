@@ -571,7 +571,7 @@ export function paintSourceWalkingRule(view,block,original,rule,records){
 }
 // An independent existing object row can change its reviewed movement fields
 // without changing a shared layout, event list, coordinates, script or artwork.
-const REVIEWED_NPC_MOVEMENT_TYPES=new Set(['MOVEMENT_TYPE_NONE','MOVEMENT_TYPE_LOOK_AROUND','MOVEMENT_TYPE_FACE_UP','MOVEMENT_TYPE_FACE_DOWN','MOVEMENT_TYPE_FACE_LEFT','MOVEMENT_TYPE_FACE_RIGHT','MOVEMENT_TYPE_WANDER_AROUND','MOVEMENT_TYPE_WANDER_UP_AND_DOWN','MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT']);
+const REVIEWED_NPC_MOVEMENT_TYPES=new Set(['MOVEMENT_TYPE_NONE','MOVEMENT_TYPE_LOOK_AROUND','MOVEMENT_TYPE_FACE_UP','MOVEMENT_TYPE_FACE_DOWN','MOVEMENT_TYPE_FACE_LEFT','MOVEMENT_TYPE_FACE_RIGHT','MOVEMENT_TYPE_WANDER_AROUND','MOVEMENT_TYPE_WANDER_UP_AND_DOWN','MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT','MOVEMENT_TYPE_PB_PATROL']);
 export function writeReviewedNativeNpcMovement(files,name,index,identity,{mode,rx,ry}){
  const sourceIndex=sourceMapIndex(files);if(!eventListIsIndependent(files,name,sourceIndex))mapError('Native event ownership is shared.');
  const m=readCanonicalMap(files,name,sourceIndex,false),row=m.doc.parsed.object_events?.[index];
