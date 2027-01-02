@@ -11,6 +11,7 @@ final class EditorViewController: UIViewController, WKNavigationDelegate, WKUIDe
     private var received = 0
     private var share = false
     private var presentingExport = false
+    private var exportRequestId: String?
     private let back = UIButton(type: .system)
     private var appearanceIsLight: Bool?
 
@@ -112,6 +113,7 @@ final class EditorViewController: UIViewController, WKNavigationDelegate, WKUIDe
                 guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw ExportError.invalid }
                 output = try FileHandle(forWritingTo: url)
                 exportURL = url; expected = size; received = 0; share = body["share"] as? Bool ?? false
+                if let requestId = body["requestId"] as? String, requestId.count <= 128, !requestId.isEmpty { exportRequestId = requestId } else { exportRequestId = nil }
             case "chunk":
                 guard let output, let encoded = body["data"] as? String, encoded.count <= 700000, let data = Data(base64Encoded: encoded), received + data.count <= expected else { throw ExportError.invalid }
                 try output.write(contentsOf: data); received += data.count
@@ -136,13 +138,15 @@ final class EditorViewController: UIViewController, WKNavigationDelegate, WKUIDe
     }
     private enum ExportError: Error { case invalid }
     private func result(_ ok: Bool, _ message: String) {
-        let data = try? JSONSerialization.data(withJSONObject: ["ok": ok, "message": message])
+        var info: [String: Any] = ["ok": ok, "message": message]
+        if let requestId = exportRequestId { info["requestId"] = requestId }
+        let data = try? JSONSerialization.data(withJSONObject: info)
         if let data, let json = String(data: data, encoding: .utf8) { web.evaluateJavaScript("window.dispatchEvent(new CustomEvent('native-file-result',{detail:\(json)}))") }
     }
     private func cleanup() {
         try? output?.close(); output = nil
         if let url = exportURL { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
-        exportURL = nil; presentingExport = false
+        exportURL = nil; presentingExport = false; exportRequestId = nil
     }
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { result(true, "File saved."); cleanup() }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { result(false, "Save cancelled."); cleanup() }

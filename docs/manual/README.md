@@ -169,7 +169,7 @@ Studio autosaves your project on the device. A backup is a file you keep yoursel
 ### See what your project is working with
 
 1. Open the three-line menu to see Projects. The top card shows your project name, map count, connections and imported images, then a tag: Portable project, ROM loaded, Source attached, or a combination. Under it is the next step and a list of what needs a ROM or source. A portable project works without either, and exporting it gives an editable backup, not a playable game.
-2. If the tag says Source needs reattaching, the source project is not stored on this device, for example after you restored a backup on a new phone. Your maps and art are untouched. Attach the same source project again from Engine & source.
+2. If the tag says Source needs reattaching, the source archive is missing or failed verification on this device, for example after you restored a backup on a new phone. A different open ROM is not treated as the matching ROM for imported maps. Your maps and art are untouched. Attach the same source project again from Engine & source.
 
 ![A new portable project](../../dist/manual-img/projects-context-portable-4.91.0.png)
 *The Projects menu on a blank project. The orange or grey tag says what the project is working with.*
@@ -184,9 +184,9 @@ _Capture: Studio v4.91.0 · actual 412×915 browser controls, synthetic practice
 
 ### Back up and restore
 
-3. Tap Back up project to save an editable backup (.pokebacon.json) you can reopen on any device. The card shows when you last saved one from this device.
+3. Tap Back up project to save an editable backup (.pokebacon.json) you can reopen on any device. The card records a confirmed backup only. On a browser or an older save bridge that cannot confirm a download, check that the file was saved, then tap Confirm I saved the backup. Cancelled or unavailable share options do not count.
 4. New blank project starts clean. Your old one stays under Open a saved project. Rename project changes the name only.
-5. Restore or import a backup reads one of those files back in as a new, separate project. Your current project is not overwritten. If a project with the same name exists, the restored copy is named with (restored) at the end.
+5. Restore or import a backup reads one of those files back in as a new, separate project. Your current project is not overwritten. If a project with the same name exists, the restored copy gets a unique (restored) name; additional copies receive a number.
 6. Open a ROM again if the restored project has ROM maps, and attach the source again if it used one, before you save a playable copy. Share pack exports a pack for showing someone the changes you want.
 
 
