@@ -82,3 +82,17 @@ test('unknown dynamic text and advanced commands are clearly unmeasured, not sil
  assert.deepEqual(assertFieldDialogueLayout('Aa {STR_VAR_1}',metrics,{'{STR_VAR_1}':96}).unknown,[]);
  assert.equal(visualDialogueText(dialogueRuns(source)),source);
 });
+
+import {fitEditableFieldDialogue} from '../dist/native-dialogue-composer.js';
+test('live editable fitting preserves Enter and new pages while wrapping at the native width',()=>{
+ const m={width:30,glyphs:new Map([...('Aa Ww.!')].map(c=>[c,c===' '?3:5]))};
+ assert.equal(fitEditableFieldDialogue('Aa\\nAa',m),'Aa\\nAa');
+ assert.equal(fitEditableFieldDialogue('Aa\\nAa\\nAa',m),'Aa\\nAa\\lAa');
+ assert.equal(fitEditableFieldDialogue('Aa Aa Aa\\nWw\\pAa',m),'Aa Aa\\nAa\\lWw\\pAa');
+ assert.equal(fitEditableFieldDialogue('Aa\\n\\nAa',m),'Aa\\n\\lAa');
+ assert.equal(fitEditableFieldDialogue('Aa\\lAa',m),'Aa\\lAa');
+ const long=fitEditableFieldDialogue('Aa Aa Aa\\nWw\\pAa',m);
+ assert.equal(fitEditableFieldDialogue(long,m),long);
+ assert.equal(inspectFieldDialogueLayout(long,m).issues.length,0);
+ assert.throws(()=>fitEditableFieldDialogue('Aa {STR_VAR_1}',m),/cannot size/);
+});
