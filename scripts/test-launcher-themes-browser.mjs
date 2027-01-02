@@ -27,6 +27,7 @@ let browser;try{
  const fixed=['classic','great','ultra','master','premier','luxury','dusk-ball','quick','moon','beast','heavy','timer','repeat','net','dive','heal','love','friend','dream','groudon'];
  for(const id of fixed){
   await theme.selectOption(id);await preview.click();await launcher.waitFor();assert.equal(await launcher.getAttribute('data-style'),id);
+  assert.equal(await launcher.locator('.studio-intro-stripes > g:not(.intro-theme-mark)').count(),0,'Unscoped artwork would leak into all skins');
   assert.ok(await launcher.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));const latch=launcher.getByRole('button',{name:'Open PokéBacon Studio'});const b=await latch.boundingBox();assert.ok(b.width>=48&&b.height>=48);
   await launcher.evaluate(async e=>{for(const a of e.getAnimations({subtree:true}).filter(a=>/intro-latch-/.test(a.animationName))){a.pause();await a.ready;a.currentTime=1200;}});
   await screenshot('theme-'+id+'-closed');
@@ -36,7 +37,7 @@ let browser;try{
   await latch.click();await page.evaluate(()=>window.__themeMotion);
   assert.equal(await page.evaluate(()=>__themeFrames.length),2);
   const expected=id==='groudon'?'groudon':'ball';assert.equal(await page.evaluate(()=>__introNative.at(-1)),expected);
-  await launcher.evaluate((e,t)=>{for(const a of __themeFrames)a.currentTime=t;},id==='groudon'?250:155);
+  await launcher.evaluate((e,t)=>{for(const a of __themeFrames)a.currentTime=t;},id==='groudon'?245:155);
   await screenshot('theme-'+id+'-opening');
   await page.keyboard.press('Escape');await launcher.waitFor({state:'detached'});await page.evaluate(()=>{window.setTimeout=window.__themeTimeout;});
  }

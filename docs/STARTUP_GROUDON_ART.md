@@ -1,0 +1,4 @@
+# Groudon launcher theme (review)
+The optional Groudon launcher is a backgroundless full-screen stylised vector shell: interlocking red plates, angular black eye markings, yellow irises, grey lower jaw, and white teeth. The mouth seam is exactly halfway down the screen. Both sections open in the same fashion as the other Ball launcher skins.
+The actual rigged Groudon game model from the Pokémon 3D API public asset repository (regular 383.glb, Git blob 22abc332c5378d9ff61e7fad0173e643a27241ae) was inspected privately to guide the distinctive plate contours, eye placement and jaw. The optional theme does not embed that model or its rendered images. Pokémon character and Ball designs and cries belong to their original creators.
+The original Groudon cry from the existing game source is bundled as 48 kHz PCM for Android and web playback. User mute and reduced-motion choices are respected.

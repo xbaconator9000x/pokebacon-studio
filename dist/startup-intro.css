@@ -289,3 +289,26 @@ html[data-startup-boot] #studioStartupBoot{display:block}
 
 :is(#studioStartupIntro[data-style=timer],html[data-startup-boot=timer] #studioStartupBoot) :is(.studio-intro-header h1,.studio-intro-header span,.studio-intro-header small){color:#2a3039}
 :is(#studioStartupIntro[data-style=beast],html[data-startup-boot=beast] #studioStartupBoot) .intro-offline::before{background:#91efff}
+
+/* Refine the Heavy shell from the original ball's larger side studs. */
+:is(#studioStartupIntro[data-style=heavy],html[data-startup-boot=heavy] #studioStartupBoot){--shell-a:#a7a29e;--shell-b:#746d69;--shell-c:#3d3d42}
+:is(#studioStartupIntro[data-style=heavy],html[data-startup-boot=heavy] #studioStartupBoot) .studio-intro-stripes{height:70%}
+/* Continue the characteristic linked gold Repeat band right down to the latch. */
+:is(#studioStartupIntro[data-style=repeat],html[data-startup-boot=repeat] #studioStartupBoot) .studio-intro-stripes{height:100%}
+:is(#studioStartupIntro[data-style=repeat],html[data-startup-boot=repeat] #studioStartupBoot) .studio-intro-header{background:#311f22bf;width:max-content;min-width:66%;max-width:90%;margin:auto;padding:9px 12px;border-radius:8px}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-top{background:#241619}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-bottom{background:#695b54}
+
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-top{height:50%}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-bottom{height:50%}
+
+/* Full-bleed Groudon plate theme: actual species markings distilled into the same shell design as the Balls. */
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header{top:1.5%;gap:2px;padding:5px 13px;background:#211a20bd}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header h1{font-size:clamp(18px,5.6vw,26px)}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header small{display:none}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header i{display:none}
+
+
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-top{background:#a62a28;height:50%}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-bottom{background:#746760;height:50%}
+#studioStartupIntro[data-style=groudon].intro-opening .intro-prompt{opacity:0;transition:opacity 100ms}
