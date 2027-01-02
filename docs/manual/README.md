@@ -16,6 +16,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
+  - [Change a room after an event](#map-states)
   - [Locking areas until an event happens](#progression-access)
   - [Connecting maps, doors and gates](#connections)
   - [Generators: towns, interiors and whole regions](#generators)
@@ -438,6 +439,71 @@ Four ways to get a map to work on.
 5. Map notes: a scratch pad for each map.
 
 > Move protected exits and native events before cropping if they would fall outside.
+
+## Change a room after an event
+<a id="map-states"></a>
+
+A map can look different before and after an event while keeping its original game map ID. Here's an example using the actual Celadon trade house from Yellow Heart & Soul. I'm adding a little rug after the Sapphire is recovered as a practice exercise, not changing the real Yellow project.
+
+
+### Open the map and select the shared condition
+
+1. Open Map editor, Maps, Maps from source and open the actual trade house. Attach the matching source ZIP if asked. Export and reattach any pending changes to this original map first.
+2. Open Map settings, Map states, and Manage shared progression conditions. Create a named condition by searching for Sapphire and selecting Recovered the Sapphire (Reviewed native progression writer). Choose Set / complete and save.
+3. Return to Map settings, Map states. Name the new state After Sapphire, choose the named Sapphire condition and tap Create state and paint.
+
+![The original Celadon trade house in Map Maker](../../dist/manual-img/yellow-state-01-before-4.91.0-draft.png)
+*The actual room before my practice alteration.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Named Sapphire progression condition](../../dist/manual-img/yellow-state-02-condition-4.91.0-draft.png)
+*Select the reviewed game event by its name.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Choose a named After Sapphire state](../../dist/manual-img/yellow-state-03-choose-after-4.91.0-draft.png)
+*Use the condition that already exists in the project.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Paint and save the alternate
+
+4. Use the same ordinary Paint and Pick tools to pick the existing rug tiles and paint six cells alongside the table. Use Walking rules for supported collision, encounter grass and elevation changes. The original map remains untouched.
+5. Open Maps and choose Queue native map state. Save state preview only keeps the editable design without queuing it into the game.
+
+![Paint the alternate rug on the same ordinary Map Maker](../../dist/manual-img/yellow-state-05-paint-rug-4.91.0-draft.png)
+*The added rug occupies six existing native tiles.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Queue the alternate state from Maps](../../dist/manual-img/yellow-state-06-queued-4.91.0-draft.png)
+*Native alternate state queued for source build; no original-map change is queued.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Compare Before and After, then export
+
+6. Return to Map settings, Map states and select Before. Check the original rug is unchanged. Switch to After Sapphire; the edited six cells are still there.
+7. Open Review & build source and check the Map states report. Export the source ZIP; the tested exercise adds one alternate layout, preserves the original map.bin byte for byte and changes exactly six native block words in the new layout.
+8. Rebuild and test the actual room before and after the event, leaving and re-entering when the condition changes. Save and cold-load both states. Native gameplay and runtime save/load still need verification.
+
+![Return to the original Before room](../../dist/manual-img/yellow-state-07-before-4.91.0-draft.png)
+*The original tiles remain unchanged.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Return to After Sapphire](../../dist/manual-img/yellow-state-08-after-4.91.0-draft.png)
+*The six rug tiles remain; the active state is visible in the map title.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+> The reviewed native adapter protects existing exit and event cells. Unsupported artwork and layouts do not silently export. If the original map and alternate both need changes, save/export the original and reattach before queuing the alternate.
+>
+> Advanced native state review is still available for separate reviewed quest doorways and NPC visibility; they are not ordinary tile edits.
 
 ## Locking areas until an event happens
 <a id="progression-access"></a>
