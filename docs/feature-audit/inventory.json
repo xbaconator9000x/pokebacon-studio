@@ -2268,7 +2268,11 @@
         "dist/rom-npc-profile.js",
         "dist/event-model.js",
         "dist/game-edits.js",
-        "dist/source-gameplay-options.js"
+        "dist/source-gameplay-options.js",
+        "dist/source-wild-yellow.js",
+        "dist/source-wild-encounters.js",
+        "dist/source-wild-encounters-ui.js",
+        "dist/decomp-build/expansion-generators.js"
       ],
       "testEvidence": [
         "tests/game-tools.test.js",
@@ -2276,7 +2280,9 @@
         "tests/rom-items.test.js",
         "tests/field.test.js",
         "tests/source-fishing-options.test.js",
-        "tests/source-repel-options.test.js"
+        "tests/source-repel-options.test.js",
+        "tests/source-wild-yellow.test.mjs",
+        "scripts/test-yellow-wild-mobile.mjs"
       ],
       "dependencies": [
         "EVT"
@@ -2298,7 +2304,7 @@
         "gameplayVerified": false
       },
       "backlogGroup": "EVT",
-      "implementationNotes": "28 Dec: reviewed stock FireRed/Emerald rod-specific bite odds and reaction windows; Emerald separate lead ability bonus. Exact source transformations and extracted native C harness tested, mobile hosted acceptance pending. See SOURCE_FISHING_OPTIONS.md. Fishing mobile hosted acceptance subsequently passed. Repel durations (native fallback or up to 65535 steps), all-level native predicate toggle; exact source ZIP and C harness passed, hosted pending. See SOURCE_REPEL_OPTIONS.md. No native gameplay claim."
+      "implementationNotes": "28 Dec: reviewed stock FireRed/Emerald rod-specific bite odds and reaction windows; Emerald separate lead ability bonus. Exact source transformations and extracted native C harness tested, mobile hosted acceptance pending. See SOURCE_FISHING_OPTIONS.md. Fishing mobile hosted acceptance subsequently passed. Repel durations (native fallback or up to 65535 steps), all-level native predicate toggle; exact source ZIP and C harness passed, hosted pending. See SOURCE_REPEL_OPTIONS.md. No native gameplay claim. Reviewed Yellow source adapter: active FireRed/H&S fixed-slot methods only, curated species catalogue, read-only unsupported entries, donor variants preserved, guarded Pallet table, exact reviewed Yellow generator dispatch. No native gameplay/build claim for this change."
     },
     {
       "id": "NPC05",
