@@ -80,6 +80,7 @@ jobs:
           node scripts/test-source-cries-mobile.mjs
           node scripts/test-source-intro-display-mobile.mjs
           node scripts/test-pallet-land-encounters-mobile.mjs
+          node scripts/test-yellow-wild-mobile.mjs
           node scripts/test-hidden-item-packed-mobile.mjs
           node scripts/test-source-attachment-recovery-mobile.mjs
           node scripts/test-source-trainer-teams-mobile.mjs

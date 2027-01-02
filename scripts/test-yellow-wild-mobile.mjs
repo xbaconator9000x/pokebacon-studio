@@ -1,0 +1,42 @@
+import{studioQAPage}from'./qa-browser-fixture.mjs';
+import{yellowWildFixture,rewriteYellowWildQA}from'./synthetic-yellow-wild.mjs';
+import{YELLOW_WILD_PROFILE_FILES}from'../dist/source-wild-yellow.js';
+import{WILD_SOURCE_PATH}from'../dist/source-wild-encounters.js';
+import{readSourceZip,sourceText}from'../dist/source-archive.js';
+import fs from'node:fs';import path from'node:path';import http from'node:http';import assert from'node:assert/strict';import{createRequire}from'node:module';
+const exact=process.argv[2],fixture=exact?null:yellowWildFixture(),runtime=process.env.MAP_STUDIO_QA_RUNTIME;
+if(!runtime)throw Error('Set MAP_STUDIO_QA_RUNTIME to Playwright dependencies.');
+const{chromium}=createRequire(path.resolve(runtime,'package.json'))('playwright'),root=path.resolve('dist'),files=fixture?.files||new Map([...new Set([...Object.keys(YELLOW_WILD_PROFILE_FILES),WILD_SOURCE_PATH,'src/main.c','include/global.h','data/layouts/layouts.json','include/config/battle.h','include/global.fieldmap.h','include/fieldmap.h'])].map(p=>[p,fs.readFileSync(path.join(exact,p))]));
+const server=http.createServer((req,res)=>{const n=decodeURIComponent(new URL(req.url,'http://localhost').pathname.slice(1))||'index.html';if(n==='fixture.json'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify([...files].map(([p,b])=>[p,Buffer.from(b).toString('base64')])));}if(n==='assets/private-sprite-library.json'){res.setHeader('Content-Type','application/json');return res.end('null');}
+ const f=path.resolve(root,n);if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();
+ res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.png':'image/png','.wasm':'application/wasm'})[path.extname(f)]||'application/octet-stream');
+ const b=fs.readFileSync(f);res.end(n==='app.js'?b.toString()+'\nglobalThis.__yellowQA={source:()=>sourceTools,project:()=>project,persist,undo,redo};':n==='source-wild-yellow.js'&&fixture?rewriteYellowWildQA(b.toString(),fixture):b);
+});
+let browser;try{
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.launch({executablePath:process.env.MAP_STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:[...(process.env.MAP_STUDIO_SINGLE_PROCESS==='1'?['--single-process']:[]),'--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const page=await studioQAPage(browser,{viewport:{width:412,height:915},deviceScaleFactor:1,isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:'block'}),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const ready=()=>page.waitForFunction(()=>globalThis.__yellowQA&&document.querySelector('#loading')?.hidden,{},{timeout:60000}),queued=()=>page.evaluate(()=>__yellowQA.project().sourceEngine?.sourceWildEdits||[]);
+ const tap=async sel=>{const el=page.locator(sel);await el.evaluate(e=>e.scrollIntoView({block:'center'}));await el.click();};
+ const screenshot=async name=>{if(process.env.MAP_STUDIO_SCREENSHOTS){fs.mkdirSync(process.env.MAP_STUDIO_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.MAP_STUDIO_SCREENSHOTS,name),animations:'disabled'});}};
+ await page.goto('http://127.0.0.1:'+server.address().port,{waitUntil:'commit',timeout:60000});await ready();await page.locator('#closeDialog').click();
+ await page.evaluate(async()=>{const entries=await(await fetch('/fixture.json')).json();await __yellowQA.source().attach(new Map(entries.map(([p,b])=>[p,Uint8Array.from(atob(b),c=>c.charCodeAt(0))])),'Reviewed Yellow encounter practice');await __yellowQA.source().openEncounters();});
+ await page.locator('#wildRouteSearch').fill('Route17');await tap('[data-wild-route="MAP_ROUTE17"]');await tap('[data-wild-variant="sRoute17_FireRed"][data-wild-field="land_mons"]');
+ assert.equal(await page.locator('#wildWeight0').count(),0);assert.match(await page.locator('#wildSlotRows').innerText(),/Slot 11 · 1% weight/);
+ await tap('summary:has-text("Find and choose species for a slot")');await page.locator('#wildSpeciesSearch').fill('Eevee');await page.locator('#wildSpeciesPick').selectOption('SPECIES_EEVEE');await page.locator('#wildSpeciesSlot').selectOption('10');await tap('#wildSpeciesApply');
+ await page.locator('#wildMin10').fill('25');await page.locator('#wildMax10').fill('27');await page.locator('#wildRate').fill('22');
+ await page.locator('#wildSpecies10').evaluate(e=>e.scrollIntoView({block:'center'}));await screenshot('yellow-route-encounters-4.90.0-draft.png');
+ await tap('#wildQueue');assert.equal((await queued()).length,1);assert.equal((await queued())[0].after.mons[10].species,'SPECIES_EEVEE');
+ await page.evaluate(()=>__yellowQA.undo());assert.equal((await queued()).length,0);await page.evaluate(()=>__yellowQA.redo());assert.equal((await queued()).length,1);
+ await page.evaluate(()=>__yellowQA.source().openEncounters());
+ const bad=exact?'MAP_ROUTE30_HNS':'MAP_ROUTE17_HNS';await page.locator('#wildRouteSearch').fill(exact?'Route30':'Route17');await tap('[data-wild-route="'+bad+'"]');assert.match(await page.locator('#sourceContent').innerText(),/Read-only native methods/);
+ await page.locator('h3:has-text("Read-only native methods")').evaluate(e=>e.scrollIntoView({block:'center'}));await screenshot('yellow-readonly-encounters-4.90.0-draft.png');
+ await tap('#wildBrowseOthers');await page.locator('#wildRouteSearch').fill('Pallet Town');await tap('[data-wild-route="MAP_PALLET_TOWN"]');await tap('[data-wild-variant="sPalletTown_FireRed"][data-wild-field="land_mons"]');
+ assert.match(await page.locator('#sourceContent').innerText(),/100% Pikachu/);await page.locator('#palletRate').fill('2');await tap('#palletQueue');assert.equal((await queued()).length,2);
+ await page.evaluate(()=>__yellowQA.persist());await page.reload({waitUntil:'commit',timeout:60000});await ready();if(await page.locator('#closeDialog').isVisible())await page.locator('#closeDialog').click();assert.equal((await queued()).length,2);
+ await page.evaluate(()=>__yellowQA.source().openEncounters());await page.locator('#wildRouteSearch').fill('Route17');await tap('[data-wild-route="MAP_ROUTE17"]');await tap('[data-wild-variant="sRoute17_FireRed"][data-wild-field="land_mons"]');assert.equal(await page.locator('#wildMin10').inputValue(),'25');
+ await tap('#wildReview');const download=page.waitForEvent('download');await tap('#sourceExport');const out=await readSourceZip(new Uint8Array(fs.readFileSync(await(await download).path())));
+ assert.deepEqual([...files].filter(([p,b])=>!Buffer.from(b).equals(Buffer.from(out.get(p)))).map(([p])=>p),[WILD_SOURCE_PATH]);
+ const original=JSON.parse(sourceText(files.get(WILD_SOURCE_PATH))),changed=JSON.parse(sourceText(out.get(WILD_SOURCE_PATH)));
+ for(const[i,g]of original.wild_encounter_groups.entries())for(const[j,row]of g.encounters.entries())if(i!==0||!['sRoute17_FireRed','sPalletTown_FireRed'].includes(row.base_label))assert.deepEqual(changed.wild_encounter_groups[i].encounters[j],row);
+ assert.deepEqual(errors,[]);console.log('PASS Yellow 412px source encounter tool: active variant search, native slot weights, queued edit, undo/redo, explicit unsupported method, guarded Pallet, cold reopen, source ZIP changed only active tables.');
+}finally{await browser?.close();server.close();}
