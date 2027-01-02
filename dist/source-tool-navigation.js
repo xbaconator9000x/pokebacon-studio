@@ -14,6 +14,7 @@ const GROUPS=[
   ['music','Music','Replace supported source music']]],
  ['Maps & encounters',[
   ['maps','Source maps','Edit source maps, tiles, events and connections'],
+  ['mapStates','Map states','Duplicate a map layout and show it after a shared progression condition'],
   ['sourceMarts','PokéMart stock','Edit what a shop clerk sells and shared badge stock'],
   ['sourceTrainerPlacement','Trainer workshop','Create and place a new native trainer in one editable record'],
   ['sourceTrainerTeams','Trainer teams','Inspect and edit existing reviewed native trainer parties'],

@@ -157,6 +157,7 @@ CORE.push('./manual-img/startup-update-practice-mobile.png');
 CORE.push('./source-trainer-teams.js','./source-trainer-teams-ui.js','./source-trainer-placement.js','./source-trainer-placement-ui.js','./source-trainer-placement-draft.js');
 CORE.push('./pokemon-move-metadata.js','./pokemon-move-picker.css');
 CORE.push('./item-picker-order.js');
+CORE.push('./source-map-states.js','./source-map-states-ui.js','./map-states-guide.html');
 CORE.push('./source-trainer-policy.js','./source-trainer-policy-ui.js','./source-trainer-class.js','./source-trainer-learn-methods.js','./source-trainer-party-ui.js','./pokemon-stat-panel.js','./pokemon-stat-panel.css','./manual-img/trainer-stats-practice-4.90.0-dev.png','./manual-img/trainer-stats-practice-fields-4.90.0-dev.png');
 CORE.push('./manual-img/trainer-move-methods-4.85.0-draft.png');
 
