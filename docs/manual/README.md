@@ -37,7 +37,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Interface designer and Bag](#interface)
 - **Part 4. Pokémon, data and art**
   - [Game data](#game-data)
-  - [Change how much money you lose when you black out](#blackout-money)
+  - [Change blackout money and trainer rewards](#blackout-money)
   - [Wild Pokémon](#wild)
   - [Pokémon, moves and trainers](#pokemon-moves)
   - [Making a new Pokémon or form](#new-pokemon)
@@ -1038,18 +1038,18 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 ## Game data
 <a id="game-data"></a>
 
-Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encounters and more.
+Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encounters and more. Reviewed economy rules also work directly with an attached game source, even before compiling a ROM.
 
 
 ### Load your game data and make changes
 
-1. Open Game data, then Choose GBA ROM and pick the ROM the project uses.
+1. Open Game data, then Choose GBA ROM and pick the ROM the project uses. If the matching source is already attached, choose Game rules directly.
 2. Tabs run along the top: Overview, Pokémon, Moves, Items, Trainers, Wild Pokémon, and, where the ROM supports them, Abilities, Regional dex, Engine settings and Sprites.
 3. Overview shows what Studio recognised, such as how many Pokémon, moves and trainers.
 4. Change things and save. Nothing is written to a ROM until you export.
 
 ![Game data before a ROM is open](../../dist/manual-img/game-data-open-rom.png)
-*Game data needs a ROM. Choose GBA ROM first.*
+*For compiled game tables, choose GBA ROM first. With an attached source, Game rules can also open directly.*
 
 _Capture: Studio v4.74.6 · refreshed manual capture_
 
@@ -1058,13 +1058,13 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 >
 > Abilities, base experience, EV yield, held items and growth rate are not editable on Heart & Soul yet.
 
-## Change how much money you lose when you black out
+## Change blackout money and trainer rewards
 <a id="blackout-money"></a>
 
-Emerald normally takes half the money in your wallet when you lose a battle. If I want the penalty to feel more like FireRed, I can change that calculation instead of changing the battle or respawn itself.
+Game rules groups the global economy settings in one place. Emerald normally takes half the wallet when you lose; Heart & Soul and Yellow use the highest party level and badges. The attached source and compiled ROM are separate, and Studio only offers changes it can verify.
 
 
-### Choose the rule
+### Choose the compiled ROM rule
 
 1. Open the original ROM in Studio. Go to Game data and choose Game rules. Under Economy, open Money lost when you black out. Studio picks the right writer for your ROM; if the layout isn’t verified, it says so and leaves the original rule in place.
 2. Choose Native default to keep Emerald’s half-wallet penalty, No money lost, Fixed percentage with a whole number from 0 to 100, or FireRed-style (party level + badges). A table under the control shows what a blackout would cost in three examples, so you can check the rule before you tap Save. If you type something that isn’t a whole percentage from 0 to 100, Studio explains what to change and doesn’t save it. Undo and Redo work on this setting, and reopening Game rules shows the value you saved.
@@ -1076,15 +1076,36 @@ Emerald normally takes half the money in your wallet when you lose a battle. If 
 _Capture: Studio v4.91.0 · actual 412×915 browser controls_
 
 
-### Save and test it
+### Save and test the compiled game
 
 4. Use Restore original rule to return to the original rule. Export a separate ROM and test losing a battle with some money in your wallet. You should still respawn and be healed as normal.
-5. For reviewed stock Emerald source, open Engine & source → Features → Economy. Choose the same rule and export the source ZIP to rebuild. The FireRed-style option appears only if the original badge, party and wallet functions are verified. Reviewed FireRed source has its native penalty scale setting (100% is unchanged).
 
-![Set the same rule in source](../../dist/manual-img/blackout-money-practice-source-4.84.0.png)
-*Attach reviewed stock Emerald source and use Features → Economy. Export the source ZIP to rebuild.*
 
-_Capture: Studio v4.84.0 · pre-release capture for v4.85.0 blackout money setting; actual 412×915 browser controls_
+### Use the same Game rules entry for attached source
+
+5. For an attached source, open Game data → Game rules. The source Economy section opens directly, even if there is no compiled ROM. Tap About this rule to read the full explanation without crowding the preview.
+6. Reviewed stock Emerald offers the same rule options as the compiled game where the relevant code is verified. Reviewed FireRed and Heart & Soul / Yellow offer a native penalty scale: 100 is unchanged, 0 removes money loss, 200 doubles the native calculation subject to the wallet limit. Change Trainer battle prize money to 200 to double the native award or 0 to disable the award. This scales the ordinary native battle reward or loss command (including forfeits that already use it); separate scripted awards and deductions are not rewritten.
+7. Save each card, review its examples, and choose Review & build source. Export a fresh ZIP, rebuild and test actual trainer victory and defeat. Restore imported rule returns to the original source value. In this practice exercise, the actual Yellow source input subset was exported with only the single native battle command file modified; no compiled-ROM or gameplay result is claimed.
+
+![Open the actual Yellow source economy](../../dist/manual-img/yellow-source-economy-01-4.91.0-draft.png)
+*Game data → Game rules · Source. Change the native prize and blackout scale without switching to Features.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Read the complete native rule explanation](../../dist/manual-img/yellow-source-economy-04-4.91.0-draft.png)
+*Open About this rule for the full explanation, including the prize cap and how Mom savings uses the same amount.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Double ordinary trainer prizes](../../dist/manual-img/yellow-source-economy-02-4.91.0-draft.png)
+*The practice source starts at 100%. Set 200% and compare the expected reward before saving.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+![Remove the ordinary native blackout penalty](../../dist/manual-img/yellow-source-economy-03-4.91.0-draft.png)
+*Set the loss scale to 0%. The preview shows that the player keeps all their money. These are source editor controls, not game screenshots.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
 
 
 > Compiled support is exact English Emerald 1.0 and exports produced solely by this reviewed adapter. Modified builds need their own adapter. Existing save format and respawn logic are unchanged.

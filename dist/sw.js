@@ -184,3 +184,5 @@ CORE.push('./manual-img/startup-theme-repeat-4.90.0-draft.png','./manual-img/sta
 CORE.push('./portable-pickup.js','./portable-pickup-ui.js','./portable-pickup-source.js','./manual-img/offline-pickup-sequence-4.90.0-draft.png');
 
 CORE.push('./source-hns-economy.js');
+
+CORE.push("./manual-img/yellow-source-economy-01-4.91.0-draft.png","./manual-img/yellow-source-economy-02-4.91.0-draft.png","./manual-img/yellow-source-economy-03-4.91.0-draft.png","./manual-img/yellow-source-economy-04-4.91.0-draft.png");
