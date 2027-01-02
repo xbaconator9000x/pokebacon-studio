@@ -446,11 +446,10 @@ Four ways to get a map to work on.
 A map can look different before and after an event while keeping its original game map ID. Here's an example using the actual Celadon trade house from Yellow Heart & Soul. I'm adding a little rug after the Sapphire is recovered as a practice exercise, not changing the real Yellow project.
 
 
-### Open the map and select the shared condition
+### Open the actual map and shared condition
 
 1. Open Map editor, Maps, Maps from source and open the actual trade house. Attach the matching source ZIP if asked. Export and reattach any pending changes to this original map first.
 2. Open Map settings, Map states, and Manage shared progression conditions. Create a named condition by searching for Sapphire and selecting Recovered the Sapphire (Reviewed native progression writer). Choose Set / complete and save.
-3. Return to Map settings, Map states. Name the new state After Sapphire, choose the named Sapphire condition and tap Create state and paint.
 
 ![The original Celadon trade house in Map Maker](../../dist/manual-img/yellow-state-01-before-4.91.0-draft.png)
 *The actual room before my practice alteration.*
@@ -461,6 +460,11 @@ _Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 
 *Select the reviewed game event by its name.*
 
 _Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 source editor capture_
+
+
+### Choose the alternate state
+
+3. Return to Map settings, Map states. Name the new state After Sapphire, choose the named Sapphire condition and tap Create state and paint.
 
 ![Choose a named After Sapphire state](../../dist/manual-img/yellow-state-03-choose-after-4.91.0-draft.png)
 *Use the condition that already exists in the project.*
