@@ -73,6 +73,7 @@ jobs:
           node scripts/test-relative-palette-browser.mjs
           node scripts/test-palette-optimiser-browser.mjs
           node scripts/test-app-appearance-browser.mjs
+          node scripts/test-source-map-states-mobile.mjs
           node scripts/test-startup-intro-browser.mjs
           MAP_STUDIO_THEME_SCREENSHOTS="$MAP_STUDIO_SCREENSHOTS" node scripts/test-launcher-themes-browser.mjs
           node scripts/test-viewport-more-browser.mjs

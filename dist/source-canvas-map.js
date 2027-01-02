@@ -2,7 +2,10 @@
 // preserved; a flattened visual atlas cannot be treated as arbitrary GBA art.
 import {newMap} from './model.js';
 import {sourceMapView,sourceMapArtwork,sourceMapWalkingCatalogue,paintSourceWalkingRule,blockMetatile,blockCollision,blockElevation,snapshotSourceMapEdit,applySourceMapEdits,applyPorymapConfig,assertSourceBulkWarpSafe} from './decomp-project.js';
+import {sourceMapStateCanvasDraft,updateSourceMapStateCanvasDraft,sourceMapStateView,previewSourceMapState,validateSourceMapStates} from './source-map-states.js';
 import {crc32} from './zip.js';
+import {nativeObjectLabel} from './native-object-sprite-preview.js';
+import {nativeEventMovement,nativeEventInteraction} from './native-object-event-summary.js';
 const fail=m=>{throw Error('Native map: '+m);};
 const sig=v=>JSON.stringify(v??null),same=(a,b)=>sig(a)===sig(b),digest=s=>crc32(new TextEncoder().encode(s));
 const dependencySettings=s=>sig([s.porymapConfigText,s.tilesetPaletteEdits,s.tilesetBvdEdits,s.sourceLayerClones]);
@@ -11,7 +14,7 @@ const cellsOf=(s,name)=>s.mapEdits?.find(e=>e.name===name)?.cells||[];
 function catalogue(files,settings,name){try{return sourceMapWalkingCatalogue(applyPorymapConfig(files,settings),name);}catch{return null;}}
 // Read-only presentation cache. Bind it to the exact native attribute catalogue;
 // export still uses source bytes and independently checks every candidate.
-function movementMetadata(records,drawn){
+export function movementMetadata(records,drawn){
  const ids=new Set(drawn),rows=[...(records?.values()||[])].filter(r=>ids.has(r.id));
  const sameVariant=(a,b)=>a.kind===b.kind&&a.art===b.art&&a.variantMask===b.variantMask&&((a.raw&~a.variantMask)>>>0)===((b.raw&~b.variantMask)>>>0);
  return Object.fromEntries(rows.map(r=>[r.id,{behavior:r.behavior,grass:!!r.grass,layer:r.layer,grassVariant:r.grass?r.id:(rows.find(q=>q.grass&&sameVariant(r,q))?.id??null),foregroundVariant:r.layer===2?r.id:(rows.find(q=>{const mask=(r.variantMask&0x07000000)?0x60000000:0xf000;return q.kind===r.kind&&q.art===r.art&&q.layer===2&&(q.raw&~mask)===(r.raw&~mask);})?.id??null)}]));
@@ -19,7 +22,7 @@ function movementMetadata(records,drawn){
 const roleWord=(word,rec)=>({mode:blockCollision(word)?'block':'walk',collision:blockCollision(word),elevation:blockElevation(word),...(rec?{behavior:rec.behavior}:{}),sourceInitial:true});
 const tile=(a,id)=>({a,sx:id%16*16,sy:Math.floor(id/16)*16,size:16});
 export async function openSourceCanvasMap(files,settings,project,name,encodeAtlas){
- if(!settings?.archiveId||project.maps.some(m=>m.sourceCanvasBinding?.name===name&&m.sourceCanvasBinding.archiveId===settings.archiveId))fail('Map already open, or source missing.');
+ if(!settings?.archiveId||project.maps.some(m=>m.sourceCanvasBinding?.name===name&&!m.sourceCanvasBinding.stateId&&m.sourceCanvasBinding.archiveId===settings.archiveId))fail('Map already open, or source missing.');
  if(settings.mapCreate||settings.sourceLayerClones?.length||settings.tilesetBvdEdits?.length||settings.tilesetPaletteEdits?.length)fail('Export and reattach pending layout or bank changes before opening this canvas.');
  const f=applyPorymapConfig(files,settings),v=sourceMapView(f,name);
  if(v.width>256||v.height>256||v.owners.length!==1||!v.metatileChoices?.verified)fail('This geometry or shared layout requires reviewed source editing.');
@@ -35,7 +38,7 @@ export async function openSourceCanvasMap(files,settings,project,name,encodeAtla
  map.layers.ground=blocks.map(w=>tile(a,blockMetatile(w)));map.movement=blocks.map(w=>roleWord(w,records?.get(blockMetatile(w))));
  map.background='#000000';map.autoCollision=false;map.notes='Native source map. Existing map data and events remain in the original source. Use native tiles and supported walking rules.';
  map.sourceImport={name,primary:v.primaryTileset,secondary:v.secondaryTileset};
- map.sourceCanvasBinding={archiveId:settings.archiveId,name,layout:v.layout,blockdata:v.blockdata,original:v.blocks.slice(),initial:blocks,atlasId:a,atlasCrc:digest(data),drawn:[...art.keys()],movementMetadata:movementMetadata(records,[...art.keys()]),queuedCells:structuredClone(prior?.cells||[]),dependencies:dependencySettings(settings)};
+ map.sourceCanvasBinding={archiveId:settings.archiveId,name,layout:v.layout,blockdata:v.blockdata,original:v.blocks.slice(),initial:blocks,atlasId:a,atlasCrc:digest(data),drawn:[...art.keys()],movementMetadata:movementMetadata(records,[...art.keys()]),queuedCells:structuredClone(prior?.cells||[]),eventPins:nativeCanvasEventPinsFromView(v,settings,files),dependencies:dependencySettings(settings)};
  return {map,asset};
 }
 // viewOverride supports a separately validated conditional-map state adapter;
@@ -72,10 +75,31 @@ export function sourceCanvasBlockWords(files,map,project,settings,viewOverride){
  assertSourceBulkWarpSafe(v,v.blocks,blocks,{queuedEdits:settings.mapEdits??[],operation:'Canvas paint'});
  return {view:v,blocks};
 }
-export function sourceCanvasSettings(files,settings,project){
+export function openSourceStateCanvas(files,settings,project,base,stateId){
+ const b=base.sourceCanvasBinding;
+ if(!b||b.stateId||b.archiveId!==settings.archiveId)fail('Open the exact original game map first.');
+ const draft=sourceMapStateCanvasDraft(files,settings.engine,settings,b.name,stateId),v=draft.view;
+ if(draft.readOnly)fail('Installed map states are read-only; use the advanced state review to inspect them.');
+ if(!same(v.blocks,b.original)||v.width!==base.width||v.height!==base.height)fail('State map geometry changed.');
+ const records=catalogue(files,settings,b.name),map=newMap(base.name+' · '+draft.record.name,v.width,v.height);
+ map.world={...base.world};map.background=base.background;map.autoCollision=false;
+ map.sourceImport={...base.sourceImport};map.notes='Alternate state of '+b.name+'. The original game map ID is unchanged.';
+ map.layers.ground=draft.blocks.map(w=>tile(b.atlasId,blockMetatile(w)));
+ map.movement=draft.blocks.map(w=>roleWord(w,records?.get(blockMetatile(w))));
+ map.sourceCanvasBinding={...structuredClone(b),stateId,baseCanvasId:base.id,stateRecord:structuredClone(draft.record),initial:Array.from(draft.blocks),queuedCells:[]};
+ return map;
+}
+function stateRecord(settings,map,project){
+ const b=map.sourceCanvasBinding,r=settings.sourceMapStates?.records?.find(r=>r.id===b.stateId&&r.map===b.name);
+ if(!r||!same(r,b.stateRecord))fail('Alternate state changed or was removed. Preserve the canvas and review the saved state.');
+ const c=project.progressionAccess?.conditions?.find(c=>c.id===r.condition.conditionId);
+ if(!c||c.kind!==r.condition.kind||c.ref!==r.condition.ref||c.expected!==r.condition.expected)fail('The shared progression condition changed. Review the state before saving.');
+ return r;
+}
+export function sourceCanvasSettings(files,settings,project,{savingStateId=null,queueState=true}={}){
  const maps=(project?.maps||[]).filter(m=>m.sourceCanvasBinding);if(!maps.length)return settings;
- const f=applyPorymapConfig(files,settings);let next=[...(settings.mapEdits||[])];const seen=new Set();
- for(const map of maps){const b=map.sourceCanvasBinding;if(seen.has(b.name))fail('Duplicate native canvas map.');seen.add(b.name);
+ const f=applyPorymapConfig(files,settings);let next=[...(settings.mapEdits||[])],out={...settings};const seen=new Set();
+ for(const map of maps.filter(m=>!m.sourceCanvasBinding.stateId)){const b=map.sourceCanvasBinding;if(seen.has(b.name))fail('Duplicate native canvas map.');seen.add(b.name);
   const prior=next.find(e=>e.name===b.name);
   if(!same(prior?.cells||[],b.queuedCells)||prior?.resize)fail('Another source editor changed this map. Review and reopen the native canvas.');
   const {view,blocks}=sourceCanvasBlockWords(files,map,project,settings);
@@ -83,10 +107,34 @@ export function sourceCanvasSettings(files,settings,project){
   const merged=prior?{...prior,cells:edit?.cells||[]}:edit;
   next=next.filter(e=>e.name!==b.name);if(merged)next.push(merged);
  }
- const out={...settings,mapEdits:next};applySourceMapEdits(f,out);return out;
+ out.mapEdits=next;applySourceMapEdits(f,out);
+ const stateIds=new Set();
+ for(const map of maps.filter(m=>m.sourceCanvasBinding.stateId)){
+  const b=map.sourceCanvasBinding;if(stateIds.has(b.stateId))fail('Duplicate alternate state canvas.');stateIds.add(b.stateId);
+  const record=stateRecord(settings,map,project),v=sourceMapStateView(files,settings.engine,b.name);
+  const {blocks}=sourceCanvasBlockWords(files,map,project,settings,v);
+  const previous=previewSourceMapState(files,record);
+  if(b.stateId===savingStateId){
+   out.sourceMapStates=updateSourceMapStateCanvasDraft(files,settings.engine,out,project,record,blocks,{queue:queueState});
+  }else if(!same(blocks,previous))fail('Save the edited alternate state '+record.name+' before reviewing source export.');
+ }
+ validateSourceMapStates(out);return out;
 }
-export function saveSourceCanvasSettings(files,settings,project){
- const next=sourceCanvasSettings(files,settings,project);
- for(const map of project.maps.filter(m=>m.sourceCanvasBinding))map.sourceCanvasBinding.queuedCells=structuredClone(cellsOf(next,map.sourceCanvasBinding.name));
+export function saveSourceCanvasSettings(files,settings,project,activeMap=project.maps.find(m=>m.id===project.activeMapId),queueState=true){
+ const stateId=activeMap?.sourceCanvasBinding?.stateId??null,next=sourceCanvasSettings(files,settings,project,{savingStateId:stateId,queueState});
+ for(const map of project.maps.filter(m=>m.sourceCanvasBinding)){
+  const b=map.sourceCanvasBinding;if(b.stateId){if(b.stateId===stateId)b.stateRecord=structuredClone(next.sourceMapStates.records.find(r=>r.id===stateId));}
+  else b.queuedCells=structuredClone(cellsOf(next,b.name));
+ }
  project.sourceEngine=next;return next;
 }
+
+// Native event pins are presentation metadata, never portable map.markers.
+// The reviewed event writer is the only way to move an existing native event.
+const eventKey=e=>e.list+':'+e.index;
+const readable=s=>String(s||'').replace(/^OBJ_EVENT_GFX_|^MAP_/,'').replaceAll('_',' ').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+function projectedEvents(view,settings){const prior=settings.mapEdits?.find(e=>e.name===view.name)?.events||[],edits=new Map(prior.map(e=>[eventKey(e),e]));return view.events.map(e=>{const p=edits.get(eventKey(e)),row=JSON.parse(e.identity);if(p&&(p.identity!==e.identity||p.beforeX!==e.x||p.beforeY!==e.y))fail('Native event identity changed.');return {...structuredClone(e),x:p?.afterX??e.x,y:p?.afterY??e.y,properties:{...e.properties,...Object.fromEntries((p?.fields||[]).map(f=>[f.key,f.after]))},row};});}
+function localEventName(map,row){const prefix=String(map).replace(/^PB_/,'').match(/^[A-Z][a-z0-9]*/)?.[0]?.toUpperCase(),id=String(row.local_id||'');if(!prefix)return '';const match=new RegExp('^LOCALID_(?:PB_)?'+prefix+'_(.+)$').exec(id);return match&&/[A-Z]/.test(match[1])?readable(match[1]):'';}
+export function nativeCanvasEventPinsFromView(view,settings,files){return projectedEvents(view,settings).map(e=>{const row=e.row,npc=e.list==='object_events',warp=e.list==='warp_events',trigger=e.list==='coord_events',kind=npc?'NPC':warp?'Warp':trigger?'Trigger':'Background event',nativeName=npc&&files?nativeObjectLabel(files,row.graphics_id):null,name=npc?(nativeName?.species?nativeName.name:localEventName(view.name,row)||nativeName?.name||readable(row.graphics_id)):warp?readable(row.dest_map):readable(row.script||row.item||e.label);return {id:eventKey(e),list:e.list,index:e.index,identity:e.identity,x:e.x,y:e.y,kind,name:name||kind,label:npc?'N':warp?'W':trigger?'T':'B',script:row.script||'',destination:warp?String(row.dest_map||''):'',destinationIndex:warp?String(row.dest_warp_id??''):'',flag:String(row.flag??''),graphics:npc?String(row.graphics_id||''):'',species:Boolean(nativeName?.species),localId:String(row.local_id??''),movementType:String(row.movement_type??''),movement:npc?nativeEventMovement(row):'',interaction:files&&!warp&&(npc||row.script)?nativeEventInteraction(files,view.name,row):null,movable:(npc&&row.trainer_type==='TRAINER_TYPE_NONE'&&String(row.flag??'0')==='0'||trigger)&&!warp};});}
+export function refreshNativeCanvasEventPins(files,settings,map){const b=map.sourceCanvasBinding;if(!b||b.archiveId!==settings.archiveId)fail('Reattach the matching native source.');const v=sourceView(files,settings,b.name);if(v.layout!==b.layout||v.blockdata!==b.blockdata||!same(v.blocks,b.original))fail('Native map binding changed.');return nativeCanvasEventPinsFromView(v,settings,files);}
+export function moveNativeCanvasEvent(files,settings,project,map,pin,x,y){if(map.sourceCanvasBinding?.stateId)fail("Edit the base map’s native event; alternate visibility is edited in Map states.");const {view,blocks}=sourceCanvasBlockWords(files,map,project,settings),events=projectedEvents(view,settings),e=events.find(v=>eventKey(v)===pin.id);if(!e||e.identity!==pin.identity||e.x!==pin.x||e.y!==pin.y)fail('Native event changed; reopen it.');if(!(e.list==='object_events'&&e.row.trainer_type==='TRAINER_TYPE_NONE'&&String(e.row.flag??'0')==='0'||e.list==='coord_events'))fail('This native event cannot be moved here.');if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=view.width||y>=view.height)fail('Choose an in-bounds tile.');if(events.some(v=>v!==e&&v.x===x&&v.y===y))fail('Another native event occupies that tile.');const b=blocks[y*view.width+x],old=blocks[e.y*view.width+e.x];if(blockCollision(b)!==0||blockElevation(b)!==blockElevation(old))fail('Choose a walkable tile at the same elevation.');const all=events.map(v=>{const {row,...r}=v;return v===e?{...r,x,y}:r;});const edit=snapshotSourceMapEdit(view,{blocks,events:all});const prior=settings.mapEdits?.find(v=>v.name===view.name);if(prior?.resize||!same(edit?.cells||[],prior?.cells||[]))fail('Save native tile changes before moving an event.');const merged=prior?{...prior,cells:edit?.cells||[],events:edit?.events||[]}:edit;const next={...settings,mapEdits:(settings.mapEdits||[]).filter(v=>v.name!==view.name)};if(merged)next.mapEdits.push(merged);applySourceMapEdits(applyPorymapConfig(files,settings),next);return {settings:next,pins:nativeCanvasEventPinsFromView(view,next,files),queuedCells:structuredClone(merged?.cells||[])};}
