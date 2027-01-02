@@ -1,9 +1,12 @@
+import{prizeProfile}from'./source-prize-catalog.js';
+import{sourcePrizeCatalogUI}from'./source-prize-catalog-ui.js';
 import{sortItemChoices,itemSearchMatch}from'./item-picker-order.js';
 import{applySourceMartEdits,martItemName}from'./source-marts.js';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const human=s=>s.replace(/_(?:Frlg|hns)$/i,'').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');
 export function sourceMartsUI(api,{catalog,files,settings,content,actions,button,state,status}){
  const esc=api.esc, {items,meta,shops,existingOnly}=catalog;
+ const prize=prizeProfile(files);
  if(!shops.length){content.innerHTML='<p>No supported PokéMart script was found in this source attachment. No files changed.</p>';actions('');return;}
  let shop=shops.find(c=>c.key===state.martShop)||shops.find(c=>c.stock)||shops[0],draft=[],baseline=[],scope='isolated',baseScope='isolated',slot=0,urls=new Map();
  const name=id=>meta.get(id)?.name||martItemName(id);
@@ -36,4 +39,5 @@ export function sourceMartsUI(api,{catalog,files,settings,content,actions,button
  a('martDiscard').onclick=show;
  a('martRestore').onclick=()=>{try{save(true);}catch(e){api.error(e);}};
  itemList();show();
+ if(prize&&!prize.installed){const b=document.createElement('button');b.type='button';b.textContent='Game Corner prizes';b.onclick=()=>{try{leave();sourcePrizeCatalogUI(api,{catalog,files,settings,content,actions,button,state,status},()=>sourceMartsUI(api,{catalog,files,settings,content,actions,button,state,status}));}catch(e){api.error(e);}};content.prepend(b);}
 }
