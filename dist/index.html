@@ -43,23 +43,23 @@
  <rect width="412" height="457" fill="url(#gdArmor)"/>
  <!-- Black angular orbital markings and the species' golden eyes. -->
  <path fill="#241f28" d="M0 171 69 190 122 305 96 364 50 385 0 350ZM412 171 343 190 290 305 316 364 362 385 412 350Z"/>
- <path fill="url(#gdIris)" stroke="#1c1921" stroke-width="2.5" d="M19 239Q49 220 84 264L101 299Q83 335 54 324 24 303 19 239ZM393 239Q363 220 328 264L311 299Q329 335 358 324 388 303 393 239Z"/>
- <ellipse cx="60" cy="283" rx="15" ry="22" transform="rotate(-29 60 283)" fill="#25202a"/>
- <ellipse cx="352" cy="283" rx="15" ry="22" transform="rotate(29 352 283)" fill="#25202a"/>
- <circle cx="55" cy="274" r="4" fill="#fff8d3"/><circle cx="357" cy="274" r="4" fill="#fff8d3"/>
- <!-- Cropped ivory cheek spikes are part of the full bleed shell. -->
- <path fill="#e8e5d8" stroke="#40383a" stroke-width="2.5" d="M0 185 34 206 0 240ZM412 185 378 206 412 240Z"/>
+ <path fill="url(#gdIris)" stroke="#1c1921" stroke-width="2.5" d="M21 255Q47 247 83 279L97 301Q82 323 56 315 35 303 21 255ZM391 255Q365 247 329 279L315 301Q330 323 356 315 377 303 391 255Z"/>
+ <ellipse cx="62" cy="286" rx="13" ry="17" transform="rotate(-29 62 286)" fill="#25202a"/>
+ <ellipse cx="350" cy="286" rx="13" ry="17" transform="rotate(29 350 286)" fill="#25202a"/>
+ <circle cx="57" cy="276" r="3" fill="#fff8d3"/><circle cx="355" cy="276" r="3" fill="#fff8d3"/>
+ <!-- The ivory spikes belong behind the cheeks, so they are not drawn as floating triangles in this face-only theme. -->
+ <path fill="#ba3329" stroke="#42292d" stroke-width="3" d="M0 192 41 217 87 260 105 296 71 281 36 263 0 252ZM412 192 371 217 325 260 307 296 341 281 376 263 412 252Z"/>
  <path fill="#ad2d28" stroke="#772329" stroke-width="3" d="M0 240 23 250 38 338 29 457H0ZM412 240 389 250 374 338 383 457H412Z"/>
  <!-- Four long overlapping plates. They extend beyond the screen top
       rather than outlining a mascot against a background. -->
- <path fill="url(#gdPlateL)" stroke="#78232a" stroke-width="3" stroke-linejoin="round" d="M0 0H93L118 110 161 225 186 340 206 420 118 360 70 264 36 175 0 112Z"/>
- <path fill="url(#gdPlateR)" stroke="#78232a" stroke-width="3" stroke-linejoin="round" d="M412 0H319L294 110 251 225 226 340 206 420 294 360 342 264 376 175 412 112Z"/>
- <path fill="url(#gdPlateL)" stroke="#82262b" stroke-width="3" stroke-linejoin="round" d="M85 0H201L194 93 201 212 206 420 170 389 120 245 93 128Z"/>
- <path fill="url(#gdPlateR)" stroke="#82262b" stroke-width="3" stroke-linejoin="round" d="M327 0H211L218 93 211 212 206 420 242 389 292 245 319 128Z"/>
+ <path fill="url(#gdPlateL)" stroke="#3f3034" stroke-width="5" stroke-linejoin="round" d="M0 0H93L118 110 161 225 186 340 206 420 118 360 70 264 36 175 0 112Z"/>
+ <path fill="url(#gdPlateR)" stroke="#3f3034" stroke-width="5" stroke-linejoin="round" d="M412 0H319L294 110 251 225 226 340 206 420 294 360 342 264 376 175 412 112Z"/>
+ <path fill="url(#gdPlateL)" stroke="#3f3034" stroke-width="5" stroke-linejoin="round" d="M85 0H201L194 93 201 212 206 420 170 389 120 245 93 128Z"/>
+ <path fill="url(#gdPlateR)" stroke="#3f3034" stroke-width="5" stroke-linejoin="round" d="M327 0H211L218 93 211 212 206 420 242 389 292 245 319 128Z"/>
  <path d="M15 0 43 166 85 251 118 343M96 0 114 127 151 255 191 389M397 0 369 166 327 251 294 343M316 0 298 127 261 255 221 389" fill="none" stroke="#f18464" stroke-width="2.5" opacity=".65"/>
  <!-- The broad tapered snout ends at the teeth; no chin/background gap. -->
  <path fill="#a62a28" d="M71 333 121 354 170 391 206 420 242 391 291 354 341 333 390 397 412 429V457H0V429L22 397Z"/>
- <path fill="#35252a" stroke="#6d272a" stroke-width="2.5" d="M0 423Q63 401 125 419L206 431 287 419Q349 401 412 423V457H0Z"/>
+ <path fill="#35252a" stroke="#6d272a" stroke-width="2.5" d="M0 425Q70 416 125 421L206 425 287 421Q342 416 412 425V457H0Z"/>
  <g fill="#fbf5e9" stroke="#625252" stroke-width="1.5" stroke-linejoin="round">
   <path d="M18 421 48 418 37 448ZM51 418 86 418 70 454ZM88 418 126 422 109 457ZM129 423 166 428 147 457ZM169 429 206 435 187 457ZM243 429 206 435 225 457ZM283 423 246 428 265 457ZM324 418 286 422 303 457ZM361 418 326 418 342 454ZM394 421 364 418 375 448Z"/>
  </g>
@@ -84,18 +84,23 @@
       <svg class="intro-groudon-jaw" aria-hidden="true" viewBox="0 0 412 457" preserveAspectRatio="none">
  <defs><linearGradient id="gdJawShade" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#a99a8b"/><stop offset=".48" stop-color="#766860"/><stop offset="1" stop-color="#514644"/></linearGradient><linearGradient id="gdCheekL" x1="0" y1="0" x2="1" y2=".6"><stop stop-color="#d74b37"/><stop offset="1" stop-color="#84232b"/></linearGradient><linearGradient id="gdCheekR" x1="1" y1="0" x2="0" y2=".6"><stop stop-color="#d74b37"/><stop offset="1" stop-color="#84232b"/></linearGradient></defs>
  <rect width="412" height="457" fill="url(#gdJawShade)"/>
- <path fill="#3a252b" d="M0 0H412V43Q206 112 0 43Z"/>
- <g fill="#f9f4e7" stroke="#625252" stroke-width="1.5" stroke-linejoin="round">
+ <path fill="#3a252b" d="M0 0H412V32Q206 68 0 32Z"/>
+ <g fill="#f9f4e7" stroke="#625252" stroke-width="1.5" stroke-linejoin="round" transform="scale(1 .62)">
   <path d="M29 30 53 1 70 43ZM73 44 94 4 113 55ZM116 55 137 8 157 63ZM159 62 180 10 200 67ZM253 62 232 10 212 67ZM296 55 275 8 255 63ZM339 44 318 4 299 55ZM383 30 359 1 342 43Z"/>
  </g>
- <!-- Large continuous lower jaw armor, filling the entire lower panel. -->
- <path fill="url(#gdJawShade)" stroke="#514643" stroke-width="2.5" d="M0 32Q103 78 206 82 309 78 412 32V457H0Z"/>
- <path fill="#aa9b8b" opacity=".7" d="M36 62Q206 136 376 62L357 166Q206 221 55 166Z"/>
- <path fill="#645752" opacity=".7" d="M55 166Q206 225 357 166L337 326 206 413 75 326Z"/>
- <path fill="#4e4141" opacity=".4" d="M75 326 206 413 337 326 365 457H47Z"/>
+ <!-- The grey jaw ends below the teeth. The lower shell then becomes
+      Groudon's broad, stepped red armour plates and charcoal joints. -->
+ <path fill="#372e32" d="M0 27Q103 49 206 50 309 49 412 27V457H0Z"/>
+ <path fill="url(#gdJawShade)" stroke="#4c3e40" stroke-width="3.5" d="M0 27Q103 49 206 50 309 49 412 27L392 122Q299 177 206 181 113 177 20 122Z"/>
+ <path fill="#aa9b8b" opacity=".66" d="M43 46Q206 93 369 46L356 93Q206 144 56 93Z"/>
+ <defs><linearGradient id="gdBackPlate" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#de4b36"/><stop offset=".55" stop-color="#bc332b"/><stop offset="1" stop-color="#98242a"/></linearGradient></defs>
+ <path fill="url(#gdBackPlate)" stroke="#373337" stroke-width="7" stroke-linejoin="round" d="M0 138 48 154 91 175H321L364 154 412 138V244L380 257 354 252 339 268H73L58 252 32 257 0 244Z"/>
+ <path fill="url(#gdBackPlate)" stroke="#373337" stroke-width="7" stroke-linejoin="round" d="M0 247 32 260 58 255 73 271H339L354 255 380 260 412 247V351L374 368 352 362 335 381H77L60 362 38 368 0 351Z"/>
+ <path fill="url(#gdBackPlate)" stroke="#373337" stroke-width="7" stroke-linejoin="round" d="M0 356 38 373 60 367 77 385H335L352 367 374 373 412 356V457H0Z"/>
+ <path fill="none" stroke="#fa8d68" stroke-width="2.2" opacity=".55" d="M55 165 95 185H317L357 165M43 269 70 278 82 283H330L342 278 369 269M49 382 82 396H330L363 382"/>
  <path fill="url(#gdCheekL)" stroke="#76242a" stroke-width="3" d="M0 0H29L48 92 38 254 66 457H0Z"/>
  <path fill="url(#gdCheekR)" stroke="#76242a" stroke-width="3" d="M412 0H383L364 92 374 254 346 457H412Z"/>
- <path fill="#e9e5dc" stroke="#534949" stroke-width="2" d="M0 89 30 121 0 145ZM412 89 382 121 412 145Z"/>
+
  <path d="M13 43 29 115 24 255 45 418M399 43 383 115 388 255 367 418" fill="none" stroke="#ec7a59" stroke-width="2.5" opacity=".55"/>
 </svg>
       <div class="intro-prompt"><strong>TAP TO OPEN</strong><span>Your workshop is ready.</span></div>

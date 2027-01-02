@@ -75,7 +75,7 @@ export function makeReleaseSamples(rate) {
 
 // Resume inside the trusted gesture. Schedule samples only once the context
 // is running, rather than starting a tiny oscillator on a suspended clock.
-// A failing/slow device audio path never holds the workshop for more than 90ms.
+// A failing/slow device audio path never holds the workshop for more than 220ms. This also gives a cold web audio context time to initialise; Android still uses its immediate native bridge.
 // The source project's Groudon sound effect, converted without changing pitch or
 // duration. Preload the small offline asset; no external audio service.
 export const GROUDON_CRY_FRAMES=83817;
@@ -115,7 +115,7 @@ function openWithSound(begin, isActive, style) {
   };
   try {
     audio = new Ctx();
-    timer = setTimeout(() => finish(false), 90);
+    timer = setTimeout(() => finish(false), 220);
     audio.resume().then(() => finish(audio.state === 'running'), () => finish(false));
   } catch { finish(false); }
 }
