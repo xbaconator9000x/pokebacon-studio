@@ -58,7 +58,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Yellow Heart & Soul: refine both sides of Oak’s cutscene](#yellow-oak-facing)
   - [Yellow Heart & Soul: review declared warps and repair doorways](#yellow-doorway)
   - [Yellow Heart & Soul: fix a door mat that won’t let you out](#yellow-crossbank-exit)
-  - [Place and link a doorway or side exit in Map Maker](#source-side-warp)
+  - [Connect a door or side exit in Map Maker](#source-side-warp)
   - [Plant a native berry garden](#source-native-berry-garden)
   - [Mark berry soil and add persistent planting plots](#berry-soil-and-persistent-plots)
   - [Bring an edited portable map into reviewed source](#source-reviewed-native-map-conversion)
@@ -2377,42 +2377,48 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R164 source, actual LCD_
 >
 > The Pallet home right mat and existing left exit were checked through normal gameplay. Five further independent mat repairs in the rival’s house, Cerulean House 2 and Copycat’s house were also tested with isolated native QA starting positions and normal controller movement. This does not establish that all other shared layouts or gates are safe.
 
-## Place and link a doorway or side exit in Map Maker
+## Connect a door or side exit in Map Maker
 <a id="source-side-warp"></a>
 
-A doorway needs to look right, but it also needs to know where it takes you. You can now work from the ordinary map linking tool with your matching source attached. You pick the tiles visually; the app deals with their native warp identities.
+I used Oak’s lab in Yellow Heart & Soul to make an exit into his pasture. The two maps are already built, and the inside mat and outdoor exit are already in place. I’m using a practice copy of my real maps to show how I would connect the doorway. The app uses the same ordinary Connections tool that I use for other map links.
 
 
-### Choose the ordinary map link tool and place the entrance
+### Find the existing doorway on your map
 
-1. Attach the matching source project once. In Map Maker open Maps, import the relevant source maps, then open Connections and tap Link two tiles. Alternatively open Doors & portals and choose Link existing doorway tiles. Tap your entrance on the regular map.
-2. The native map-link screen opens with the selected tile marked. Pick the destination map and tap the actual arrival on its preview. If you are making a new entrance, choose a door or arrow from the native art choices. The preview shows the selected artwork and its existing collision rule. Both new native thresholds need a return route.
+1. Attach the matching source once and import the relevant maps into Map Maker. Open Oak’s lab and choose Connections → Link two tiles. If using the Doors & portals tool instead, choose Link existing doorway tiles.
 
-![Pick both ends in Map Maker](../../dist/manual-img/source-portal-map-maker-mobile.png)
-*Actual phone-size practice map. Blue marks the selected doorway, yellow marks a pre-existing native warp. The colours are deliberately synthetic.*
+![Tap the lab entrance](../../dist/manual-img/yellow-lab-pasture-portal-origin.png)
+*The red door mat on the east wall is the exit into the pasture. I used the normal Connections tool in Map Maker.*
 
-_Capture: Studio v4.91.0 · unreleased development draft · actual 412 × 915 Map Maker synthetic source exercise_
-
-
-### Choose the direction and review the native source edit
-
-3. For a normal existing doorway, choose the native link option and select Two-way, or One-way if you only want to change the entrance destination. For an existing reciprocal side exit, choose Turn existing west/east thresholds into side exits and the direction you walk out. You can keep its artwork or choose a native carpet edge from the preview. The app preserves the selected bank and checks the approach, collision, height and occupied tiles.
-4. Tap Review entrance link. If it passes, tap Queue native entrance. It is queued into your attached source rather than a separate decorative link. If either endpoint already has pending map/source edits, export and reattach those before starting the link.
-
-![Review and queue the entrance](../../dist/manual-img/source-portal-review-mobile.png)
-*Both coordinates and the return journey are checked before the source change is queued.*
-
-_Capture: Studio v4.91.0 · unreleased development draft · actual 412 × 915 Map Maker synthetic source exercise_
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
 
 
-### Build and test the actual doorway
+### Choose which way the door opens
 
-5. Review and export the source ZIP and rebuild with your matching toolchain. Walk through the entrance in actual gameplay, try the return journey, revisit the map, and confirm other doors and surrounding walls still work.
+2. Tap the upper part of the existing red mat in the lab’s right wall. I used X 12, Y 6. Choose Pallet Town (early Kanto) as the arrival map, keep Two-way and set Door direction to Exit right / east. This tells the app how the player walks through the existing doorway, without changing its artwork. Tap Pick arrival on map.
+
+![Choose the arrival map and exit direction](../../dist/manual-img/yellow-lab-pasture-portal-selection.png)
+*I chose early Kanto Pallet Town, kept the return trip and set the direction to east.*
+
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
 
 
-> This is a native portal editing draft, not a PNG-to-native converter. Existing native north, south, east and west arrow artwork may be used when verified in the map bank. Converting ordinary thresholds is supported here only for opposing existing east/west reciprocal warps. New one-way warps without an existing valid native landing row, arbitrary rotated or drawn portable artwork, and unreviewed/shared source layouts are not yet supported. Don’t force an export around a warning.
+### Tap the destination on the actual map
+
+3. The app takes you to the normal outdoor Pallet map. Zoom in if needed, tap the grass directly outside the eastern lab wall (X 20, Y 12 in this map), then tap Link here. The destination and return journey are checked automatically, using the source’s existing native doorway rules.
+4. Review and export the source ZIP when you’re ready to build. Rebuild with the matching toolchain and try the doorway in game: enter the pasture, return to the lab and check the original front entrance still works.
+
+![Tap the pasture and link here](../../dist/manual-img/yellow-lab-pasture-portal-review.png)
+*The selected arrival is just outside the lab’s eastern wall, inside the fenced pasture. Link here queues the native source change.*
+
+_Capture: Studio v4.91.0 · unreleased Map Maker draft · actual 412 × 915 Yellow Heart & Soul lab and pasture practice copy_
+
+
+> You do not need a native warp index or a separate directional tool for this workflow. Existing fixed native doorway links can also be retargeted one-way or two-way. To create a new native two-way link, use two free verified doorway tiles; the same tool offers existing native door or arrow artwork when needed.
 >
-> The actual mobile practice exercise queued a new two-way doorway from the regular Map Maker tool, survived reload, and exported the native source ZIP with both warp rows correct. The reviewed side conversion was also checked against the existing native adapter in automated source tests. The screenshots use synthetic art, and this new app route has not yet been tested in a playable game.
+> The attached source must match the map and both thresholds must have a compatible approach. Ordinary threshold conversion currently supports existing opposing east/west reciprocal doors. New one-way routes without a real native landing, unreviewed shared layouts and conversion of arbitrary drawn or rotated portable artwork are not yet supported. Pending edits to these maps must be exported and reattached before linking.
+>
+> This example uses the actual Yellow lab and pasture in an isolated practice copy, with the two existing side-exit walking behaviours reset to ordinary ground before the exercise. The art and original warp rows were unchanged. The phone-size Map Maker workflow, independent reload and six-file source export were tested; this particular practice copy is not a new native gameplay-tested build.
 
 ## Plant a native berry garden
 <a id="source-native-berry-garden"></a>
@@ -3267,7 +3273,7 @@ _Capture: Native gameplay · Studio v4.79.3 unreleased R170 source, actual LCD_
 
 > Keep the enclosure accessible only through the Lab, and never mark the pasture as encounter grass. The Pokémon event marks Seen only after obtaining the Pokédex, not Caught, and preserves party and progression.
 >
-> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Make an existing door work as a side exit and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
+> An editor preview is not native gameplay proof. The actual phone-size source export and R170 native gameplay passed both door directions, all four cry/Seen actions, pre-dex interactions, the fence and pond, both resident variants, ordinary saving and independent cold reopening. For later refined pastures, see Connect a door or side exit in Map Maker and Match ground under decorations and make a two-tile side mat. The R186 invisible-ground tool keeps the outdoor directional warp while blending it into grass; the earlier actual screenshots remain the R170 stages.
 
 ## Playtesting
 <a id="playtest"></a>

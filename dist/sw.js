@@ -8,7 +8,7 @@ const CORE=['./app-appearance.js','./ui-game-assets.js','./ui-captures.js','./mu
 CORE.push('./title-workshop-guide.html','./title-workshop.js','./title-workshop-model.js','./compiled-title.js','./compiled-title-c27.js','./rom-save-compatibility.js');
 CORE.push('./pokemon-reference.js','./pokemon-reference-data.js','./update-check.js','./version-ui.js','./npc-picker.js','./npc-graphics-native.js','./native-studio.js','./native-studio-code.js','./native-timeline.js');
 CORE.push('./viewport-menu.js');
-CORE.push('./source-portal-workshop.js','./manual-img/source-portal-map-maker-mobile.png','./manual-img/source-portal-review-mobile.png');
+CORE.push('./source-portal-workshop.js','./manual-img/yellow-lab-pasture-portal-origin.png','./manual-img/yellow-lab-pasture-portal-selection.png','./manual-img/yellow-lab-pasture-portal-review.png');
 CORE.push('./native-encounter-weights.js');
 CORE.push('./export-doctor.js','./export-doctor-ui.js');
 CORE.push(...RECOVERED_CORE,'./native-dialogue-composer.js');
