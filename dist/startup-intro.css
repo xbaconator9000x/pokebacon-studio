@@ -145,3 +145,74 @@ html[data-startup-boot] #studioStartupBoot{display:block}
 #studioStartupBoot .intro-prompt span{font-size:0}
 #studioStartupBoot .intro-prompt span::after{content:"Opening your workshop…";font-size:13px}
 #studioStartupBoot .studio-intro-skip{visibility:hidden}
+
+/* Additional device shell variants: the artwork lives on the moving panels.
+   The explicit Dusk Ball ID preserves the old "dusk" -> Ultra migration. */
+.intro-theme-mark{display:none}
+:is(#studioStartupIntro[data-style=master],html[data-startup-boot=master] #studioStartupBoot) {
+  --shell-a:#a47bd3;--shell-b:#7050ae;--shell-c:#47316f;--accent:#efbae1;
+}
+:is(#studioStartupIntro[data-style=master],html[data-startup-boot=master] #studioStartupBoot) .intro-master-mark,
+:is(#studioStartupIntro[data-style=premier],html[data-startup-boot=premier] #studioStartupBoot) .intro-premier-mark,
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot) .intro-luxury-mark,
+:is(#studioStartupIntro[data-style=dusk-ball],html[data-startup-boot=dusk-ball] #studioStartupBoot) .intro-dusk-mark{display:block}
+:is(#studioStartupIntro[data-style=master],#studioStartupIntro[data-style=premier],#studioStartupIntro[data-style=luxury],#studioStartupIntro[data-style=dusk-ball],html[data-startup-boot=master] #studioStartupBoot,html[data-startup-boot=premier] #studioStartupBoot,html[data-startup-boot=luxury] #studioStartupBoot,html[data-startup-boot=dusk-ball] #studioStartupBoot) :is(.intro-stripe,.intro-stripe-edge){display:none}
+:is(#studioStartupIntro[data-style=premier],html[data-startup-boot=premier] #studioStartupBoot){
+  --shell-a:#fcfcfa;--shell-b:#e5e9ec;--shell-c:#bdc9d2;--accent:#bc3045;--seam:#c62b41;--seam-light:#e87883;
+}
+:is(#studioStartupIntro[data-style=premier],html[data-startup-boot=premier] #studioStartupBoot) :is(.studio-intro-header h1,.studio-intro-header span,.studio-intro-header small){color:#293842}
+:is(#studioStartupIntro[data-style=premier],html[data-startup-boot=premier] #studioStartupBoot) .intro-speaker{background:#8898a38a}
+:is(#studioStartupIntro[data-style=premier],html[data-startup-boot=premier] #studioStartupBoot) .studio-intro-bottom::before{background:#a52037}
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot){
+  --shell-a:#484248;--shell-b:#22212a;--shell-c:#111118;--accent:#e4bf79;--seam:#a63b43;--seam-light:#e9c575;
+}
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot) .studio-intro-bottom{
+  background:linear-gradient(130deg,#303039,#1c1b22 48%,#29242a);color:#fff1d5
+}
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot) :is(.intro-prompt strong,.intro-prompt span,.intro-offline,.intro-privacy,.studio-intro-skip){color:#f0ddbd}
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot) .intro-offline{border-color:#7e6647}
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot) .intro-offline::before{background:#e4bf79}
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot) .intro-latch-rim{stroke:#a9884d;fill:#27242a}
+:is(#studioStartupIntro[data-style=luxury],html[data-startup-boot=luxury] #studioStartupBoot) .intro-latch-steel{fill:#c09a56;stroke:#e8c87e}
+:is(#studioStartupIntro[data-style=dusk-ball],html[data-startup-boot=dusk-ball] #studioStartupBoot){
+  --shell-a:#52764a;--shell-b:#345d3b;--shell-c:#203a2d;--accent:#e6b874
+}
+:is(#studioStartupIntro[data-style=dusk-ball],html[data-startup-boot=dusk-ball] #studioStartupBoot) .studio-intro-bottom{
+  background:linear-gradient(130deg,#d5d9c8,#f1f0d9 48%,#aab6a1)
+}
+
+/* Groudon uses the same full-screen, accessible two-piece shell, but the
+   upper snout and jaw separate first as a roar, then reveal the workshop. */
+.intro-groudon-face,.intro-groudon-jaw{display:none;position:absolute;inset-inline:0;width:100%;pointer-events:none}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-top{background:radial-gradient(ellipse at 50% 80%,#582d30,#26232b 72%);border:0}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-bottom{background:radial-gradient(ellipse at 50% 0,#582d30,#26232b 65%);border:0;color:#f4ece3}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-top::after,:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-bottom::before{display:none}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) :is(.studio-intro-stripes,.intro-speaker,.intro-vents,.intro-offline,.intro-privacy){display:none}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-groudon-face{display:block;bottom:0;height:79%}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-groudon-jaw{display:block;top:0;height:58%}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header{top:5%;bottom:auto;--accent:#e5ab59}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-prompt{top:64%}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-prompt strong{color:#f6d281}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-prompt span{color:#f3ebe3}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-skip{top:79%;color:#f3ebe3}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-open{bottom:calc(-1 * var(--latch)/2);display:grid;place-items:center;background:transparent}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-open svg{display:none}
+:is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-open::after{content:'⌄';display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:#ffde83;background:#20191deb;border:1px solid #ffde83;font:700 28px/1 system-ui;box-sizing:border-box}
+#studioStartupIntro[data-style=groudon].intro-opening .studio-intro-open::after{opacity:0}
+#studioStartupIntro[data-style=groudon].intro-opening .studio-intro-top{animation:groudon-upper 740ms cubic-bezier(.3,.7,.3,1) both}
+#studioStartupIntro[data-style=groudon].intro-opening .studio-intro-bottom{animation:groudon-lower 740ms cubic-bezier(.3,.7,.3,1) both}
+@keyframes groudon-upper{0%{transform:translateY(0)}28%{transform:translateY(-12%)}45%{transform:translateY(-15%)}100%{transform:translateY(calc(-100% - var(--latch)/2 - 8px))}}
+@keyframes groudon-lower{0%{transform:translateY(0)}28%{transform:translateY(22%)}45%{transform:translateY(25%)}100%{transform:translateY(calc(100% + 8px))}}
+@media(max-height:540px){
+ :is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-header{top:3%;gap:1px}
+ :is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-groudon-face{height:70%}
+ :is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-groudon-jaw{height:51%}
+ :is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .intro-prompt{top:55%}
+ :is(#studioStartupIntro[data-style=groudon],html[data-startup-boot=groudon] #studioStartupBoot) .studio-intro-skip{top:auto;bottom:0}
+}
+@media(prefers-reduced-motion:reduce){#studioStartupIntro[data-style=groudon].intro-opening :is(.studio-intro-top,.studio-intro-bottom){animation:none}}
+/* Initial focus is on the labelled modal, not on its latch. Keep the
+   keyboard focus ring when the user tabs to a control. */
+#studioStartupIntro:focus{outline:none}
+#studioStartupIntro.intro-opening .studio-intro-open{outline:none}
+:is(#studioStartupIntro[data-style=master],html[data-startup-boot=master] #studioStartupBoot) .intro-speaker{display:none}

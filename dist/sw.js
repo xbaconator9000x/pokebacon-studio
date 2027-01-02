@@ -171,3 +171,5 @@ CORE.push('./asset-set.js','./asset-template-native.js','./asset-set-guide.html'
 CORE.push('./pokemart-stock-guide.html','./manual-img/source-pokemart-stock-4.86.0-draft.png','./source-marts.js','./source-marts-ui.js','./startup-boot.js','./startup-intro.js','./startup-intro.css','./startup-intro-guide.html','./manual-img/startup-intro-preview-classic.png','./manual-img/startup-intro-preview-great.png','./manual-img/startup-intro-preview-ultra.png','./trainer-class-presets.js','./manual-img/trainer-preset-practice-4.86.0.png','./manual-img/custom-animation-practice-setup-4.86.0.png','./manual-img/custom-animation-practice-import-4.86.0.png');
 
 CORE.push('./source-trainer-preview.js');
+
+CORE.push('./manual-img/startup-theme-master-4.90.0-draft.png','./manual-img/startup-theme-premier-4.90.0-draft.png','./manual-img/startup-theme-luxury-4.90.0-draft.png','./manual-img/startup-theme-dusk-ball-4.90.0-draft.png','./manual-img/startup-theme-groudon-4.90.0-draft.png');

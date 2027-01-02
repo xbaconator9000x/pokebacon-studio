@@ -14,20 +14,25 @@ import java.io.ByteArrayOutputStream;
 final class StartupSound {
     private static final String TAG="PBStartupSound";
     private static final int RATE=48000, FRAMES=18240;
+    private final String tag;
+    private final int frames;
     private final Handler ui=new Handler(Looper.getMainLooper());
     private AudioTrack track;
     private int generation=0;
 
-    StartupSound(Context context) {
-        try (InputStream stream=context.getAssets().open("assets/startup-release.pcm");
-             ByteArrayOutputStream out=new ByteArrayOutputStream(FRAMES*2)) {
+    StartupSound(Context context) { this(context,false); }
+    StartupSound(Context context,boolean groudon) {
+        this.tag=groudon?"PBStartupGroudon":TAG;
+        this.frames=groudon?26880:FRAMES;
+        try (InputStream stream=context.getAssets().open(groudon?"assets/startup-groudon.pcm":"assets/startup-release.pcm");
+             ByteArrayOutputStream out=new ByteArrayOutputStream(frames*2)) {
             byte[] chunk=new byte[4096]; int n;
             while((n=stream.read(chunk))!=-1) {
-                if(out.size()+n>FRAMES*2) throw new IllegalStateException("Unexpected startup audio size");
+                if(out.size()+n>frames*2) throw new IllegalStateException("Unexpected startup audio size");
                 out.write(chunk,0,n);
             }
             byte[] pcm=out.toByteArray();
-            if(pcm.length!=FRAMES*2)throw new IllegalStateException("Incomplete startup audio");
+            if(pcm.length!=frames*2)throw new IllegalStateException("Incomplete startup audio");
             track=new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -40,10 +45,10 @@ final class StartupSound {
                 &&track.getState()!=AudioTrack.STATE_INITIALIZED) throw new IllegalStateException("AudioTrack unavailable");
             if(track.write(pcm,0,pcm.length,AudioTrack.WRITE_BLOCKING)!=pcm.length
                 ||track.getState()!=AudioTrack.STATE_INITIALIZED)throw new IllegalStateException("AudioTrack did not load PCM");
-            Log.i(TAG,"ready pcmFrames="+FRAMES+" rate="+RATE);
+            Log.i(tag,"ready pcmFrames="+frames+" rate="+RATE);
         } catch(Exception error) {
             release();
-            Log.w(TAG,"Native startup audio unavailable; Web Audio may be used",error);
+            Log.w(tag,"Native startup audio unavailable; Web Audio may be used",error);
         }
     }
     /** Invoked only by the bundled trusted-latch gesture, never on page load. */
@@ -54,17 +59,17 @@ final class StartupSound {
             if(track.reloadStaticData()!=AudioTrack.SUCCESS)throw new IllegalStateException("Could not reset startup audio");
             track.play();
             final int ticket=++generation;
-            Log.i(TAG,"gesture playback started");
+            Log.i(tag,"gesture playback started");
             // Actual native playback-head receipt, not merely a JS promise.
             ui.postDelayed(()->{
                 synchronized(StartupSound.this) {
                     if(track!=null&&generation==ticket)
-                        Log.i(TAG,"playbackHeadFrames="+track.getPlaybackHeadPosition()+" expected="+FRAMES);
+                        Log.i(tag,"playbackHeadFrames="+track.getPlaybackHeadPosition()+" expected="+frames);
                 }
             },650);
             return true;
         } catch(Exception error) {
-            Log.w(TAG,"Native startup playback failed; using Web Audio",error);
+            Log.w(tag,"Native startup playback failed; using Web Audio",error);
             return false;
         }
     }

@@ -12,7 +12,7 @@ TAG='PBStartupSound'
 def launch():
     adb('shell','am','force-stop',package)
     adb('shell','am','start','-W','-n',package+'/'+activity)
-def logs():return adb('logcat','-d','-s',TAG+':I').decode(errors='replace')
+def logs(tag=TAG):return adb('logcat','-d','-s',tag+':I').decode(errors='replace')
 def wait_intro():
     for _ in range(30):
         rows=nodes();p=control(rows,'Open PokéBacon Studio')
@@ -66,7 +66,7 @@ def checkbox(label,expected=None):
     raise AssertionError('Missing checkbox '+label)
 def open_ball_selector():
     for _ in range(8):
-        matching=[n for n in nodes() if n.get('text')=='Ball theme' and n.get('class')=='android.view.View']
+        matching=[n for n in nodes() if n.get('text') in ('Ball theme','Launcher theme') and n.get('class')=='android.view.View']
         if len(matching)>=2:click(node_point(matching[-1]));return
         scroll_once()
     raise AssertionError('Missing native Ball theme selector')
@@ -93,7 +93,7 @@ def verify_project():
     rows=wait_home()
     assert any('PBStartupUpgrade' in n.get('text','') for n in rows),'Existing saved project name lost after replacement APK'
 def verify_no_sound():
-    assert 'gesture playback started' not in logs(),'Muted/off/skip launch unexpectedly started native sound'
+    assert 'gesture playback started' not in logs() and 'gesture playback started' not in logs('PBStartupGroudon'),'Muted/off/skip launch unexpectedly started native sound'
 def baseline_install():
     adb('install','-r',str(baseline));launch()
 def candidate_install(record=False):
@@ -199,11 +199,23 @@ def main():
     receipt=dict(frameAudit=metrics,audioHeadFrames=int(match.group(1)),hostAudio=audio)
     (out/'startup-regression-receipt.json').write_text(json.dumps(receipt,indent=2))
     print('PASS fresh native first-frame/no-map-flash and actual media playback',flush=True)
+    # Select the new theme via the actual native settings, not an injected
+    # localStorage shortcut. Check the distinct PCM playback head.
+    ordinary_settings();open_ball_selector();tap('Groudon');close_dialog()
+    adb('logcat','-c');launch();p=wait_intro();cap.capture('regression-groudon-latch');verify_no_sound()
+    click(p);time.sleep(1.5);growl=logs('PBStartupGroudon')
+    (out/'startup-native-groudon-log.txt').write_text(growl)
+    assert growl.count('gesture playback started')==1,growl
+    match=re.search(r'playbackHeadFrames=(\d+) expected=26880',growl)
+    assert match and int(match.group(1))>=26880,growl
+    assert 'gesture playback started' not in logs(),'Ball audio played instead of Groudon'
+    receipt['groudonAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
+    print('PASS native Groudon AudioTrack frames',match.group(1),flush=True)
     adb('uninstall',package)
     # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
     baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
     verify_project();verify_no_sound();ordinary_settings()
-    checkbox('Show startup intro',True);assert any('Ball theme Ultra Ball' in n.get('text','') for n in nodes()),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
+    checkbox('Show startup intro',True);assert any(any(k in n.get('text','') for k in ('Ball theme Ultra Ball','Launcher theme Ultra Ball')) for n in nodes()),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
     print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)
     # Explicit opt-out is a separate baseline fixture, not a forced new default.
     adb('uninstall',package);baseline_install();settings_baseline(off=True);candidate_install();verify_project()
