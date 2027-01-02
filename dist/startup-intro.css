@@ -347,7 +347,13 @@ html[data-startup-boot] #studioStartupBoot{display:block}
 @media(min-aspect-ratio:4/3){:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) .intro-snorlax-lip-seam{width:min(100%,92vh);left:50%;transform:translateX(-50%)}}
 
 #studioStartupIntro[data-style=snorlax].intro-opening :is(.intro-snorlax-open-upper,.intro-snorlax-open-lower){display:block;position:absolute;left:0;width:100%;height:17.5439%}
-#studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-open-upper{bottom:0}
-#studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-open-lower{top:0}
+#studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-open-upper{bottom:0;animation:snorlax-lip-upper 990ms cubic-bezier(.3,.7,.3,1) both}
+#studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-open-lower{top:0;animation:snorlax-lip-lower 990ms cubic-bezier(.3,.7,.3,1) both}
 #studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-lip-seam{display:none}
 @media(min-aspect-ratio:4/3){#studioStartupIntro[data-style=snorlax].intro-opening :is(.intro-snorlax-open-upper,.intro-snorlax-open-lower){width:min(100%,92vh);left:50%;transform:translateX(-50%)}}
+
+/* The closed lip is a thin seam. Inner lip art expands with the physical
+   separation from the same first frame, rather than popping open suddenly. */
+@keyframes snorlax-lip-upper{0%{clip-path:inset(90% 0 0 0)}28%,100%{clip-path:inset(0)}}
+@keyframes snorlax-lip-lower{0%{clip-path:inset(0 0 90% 0)}28%,100%{clip-path:inset(0)}}
+@media(prefers-reduced-motion:reduce){#studioStartupIntro[data-style=snorlax].intro-opening :is(.intro-snorlax-open-upper,.intro-snorlax-open-lower){animation:none}}

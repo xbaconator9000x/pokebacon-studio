@@ -33,9 +33,9 @@ poly(d,'cream_mid',[(32,26),(37,27),(43,27),(48,26),(46,28),(37,29),(33,28)])
 # The mouth seam spans the viewport. Corners are cropped, not a small oval.
 # The lower face and huge mouth will pull apart at this exact screen seam.
 poly(d,'cream_shadow',[(0,49),(6,49),(14,51),(21,52),(30,52),(38,51),(45,49),(51,49),(51,56),(0,56)])
-poly(d,'black',[(0,52),(6,52),(14,54),(21,55),(30,55),(38,54),(45,52),(51,52),(51,56),(0,56)])
-poly(d,'teeth',[(4,53),(8,53),(7,56),(5,56)])
-poly(d,'teeth',[(43,53),(47,53),(46,56),(44,56)])
+poly(d,'black',[(0,55),(6,55),(14,56),(38,56),(45,55),(51,55),(51,56),(0,56)])
+poly(d,'teeth',[(5,55),(7,55),(6,56)])
+poly(d,'teeth',[(44,55),(46,55),(45,56)])
 # The lower jaw fills the whole panel. Its rounded chin shading recedes
 # into the cropped blue collar at the far lower corners: no torso/waist.
 lower=im('body');d=ImageDraw.Draw(lower)
@@ -43,7 +43,7 @@ poly(d,'cream_shadow',[(0,0),(51,0),(51,45),(49,51),(44,56),(7,56),(2,51),(0,45)
 poly(d,'cream',[(0,0),(51,0),(51,40),(48,46),(43,51),(36,54),(15,54),(8,51),(3,46),(0,40)])
 poly(d,'cream_mid',[(0,0),(51,0),(51,8),(47,12),(40,16),(33,18),(18,18),(11,16),(4,12),(0,8)])
 poly(d,'cream_shadow',[(0,0),(51,0),(51,5),(45,9),(37,11),(14,11),(6,9),(0,5)])
-poly(d,'black',[(0,0),(51,0),(51,2),(45,3),(38,4),(14,4),(6,3),(0,2)])
+r(d,'black',(0,0,51,0))
 # Side and underside planes follow the broad round lower jaw, filling screen.
 poly(d,'cream_mid',[(0,19),(4,26),(5,37),(8,45),(15,50),(22,53),(15,54),(8,51),(3,46),(0,40)])
 poly(d,'cream_mid',[(51,19),(47,28),(46,37),(43,45),(36,50),(29,53),(36,54),(43,51),(48,46),(51,40)])
