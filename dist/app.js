@@ -71,6 +71,7 @@ import {listSourceMaps,importSourceMaps,MAX_SOURCE_IMPORT} from './source-map-im
 import {openSourceCanvasMap,saveSourceCanvasSettings,refreshNativeCanvasEventPins,moveNativeCanvasEvent,sourceCanvasBlockWords} from './source-canvas-map.js';
 import {inspectNativeNpcMovement,queueNativeNpcMovement,nativeMovementPreviewContext} from './native-object-movement.js';
 import {openNativeNpcMovementEditor} from './native-object-movement-ui.js';
+import {clearEventPlacement,mapEventTapTarget} from './event-placement-priority.js';
 import {loadNativeObjectSprite} from './native-object-sprite-preview.js';
 import {TEMPLATE_TYPES,RECIPE_NAMES,listStyles,generateNativeMap} from './native-templates.js';
 import {hmaHexWorkshop} from './hma-hex-ui.js';
@@ -452,6 +453,7 @@ function drawThumb(c,map){const render=image=>{if(!c.isConnected)return;const tc
 function setTool(tool,{follow=true}={}){
   if(pointers.size)cancelGesture();pickLayerOnly=false;
   if(sceneUI?.state.pending&&!['scenePlace','sceneArea','scenePath','sceneWarp'].includes(tool)){sceneUI.state.pending=null;sceneUI.flow();}
+  if(eventsUI?.state&&!['event','eventTarget'].includes(tool))clearEventPlacement(eventsUI.state);
   if(authorTools?.state.pendingActor&&tool!=='actorPlace')authorTools.state.pendingActor=null;
   if(mapCrop?.state.active&&tool!=='crop'){mapCrop.state.active=false;mapCrop.state.rect=null;mapCrop.flow();}
   if(mapLinks?.state.pending&&!['link','linkTarget'].includes(tool)){mapLinks.state.pending=null;mapLinks.flow();}
@@ -562,7 +564,7 @@ function finishGesture(){
     if(['scenePlace','sceneWarp'].includes(g.tool))sceneUI.tap(t.x,t.y);if(g.tool==='actorPlace')authorTools.tapActor(t.x,t.y);
     if(['portal','talk','gate','play'].includes(g.tool))world.tap(t.x,t.y,g.tool);
     if(g.tool==='door'||g.tool==='doorTarget')doors.tap(t.x,t.y);
-    if(g.tool==='nativeGift')creatureTools.giftAt(t.x,t.y);if(g.tool==='field')fieldTools.tap(t.x,t.y);if(g.tool==='nativeCanvasEvent'||g.tool==='event'&&m().sourceCanvasBinding)openNativeCanvasEvent(t.x,t.y).catch(showError);else if(g.tool==='event'||g.tool==='eventTarget')eventsUI.tap(t.x,t.y);
+    if(g.tool==='nativeGift')creatureTools.giftAt(t.x,t.y);if(g.tool==='field')fieldTools.tap(t.x,t.y);const eventRoute=mapEventTapTarget(g.tool,!!m().sourceCanvasBinding,eventsUI?.state);if(eventRoute==='native')openNativeCanvasEvent(t.x,t.y).catch(showError);else if(eventRoute==='event')eventsUI.tap(t.x,t.y);
     if(g.tool==='extract')smart.extractCorner(t.x,t.y);
     if(g.tool==='note')markerDialog(t.x,t.y);
     if(g.tool==='link'||g.tool==='linkTarget')mapLinks.tap(t.x,t.y);if(g.tool==='interior')interiors.tap(t.x,t.y);if(g.tool==='nativeStamp')nativeObjects.tap(t.x,t.y).catch(showError);
