@@ -1,3 +1,6 @@
+// Historical first-pass actual UI proof (upper-left chair). The corrected room is
+// separately verified: move Sandshrew to (7,4), stationary face left. Do not use
+// this exact first-pass harness to claim the corrected final appearance.
 import {studioQAPage} from './qa-browser-fixture.mjs';
 import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {readSourceZip} from '../dist/source-archive.js';
 import {sourceMapView,sourceMapWalkingCatalogue,blockMetatile} from '../dist/decomp-project.js';import{resolveNativeObjectSprite,loadNativeObjectSprite}from '../dist/native-object-sprite-preview.js';
