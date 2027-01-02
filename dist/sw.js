@@ -202,3 +202,5 @@ CORE.push('./native-trainer-dialogue-ui.js');
 CORE.push("./native-object-movement.js","./native-object-movement-ui.js","./manual-img/native-actions-compact.png","./manual-img/native-actions-composer.png","./manual-img/native-actions-reordered.png","./manual-img/native-actions-cold.png");
 
 CORE.push("./manual-img/native-movement-current.png","./manual-img/native-movement-blocked.png","./manual-img/native-movement-clear.png","./manual-img/native-movement-cold.png");
+
+CORE.push('./event-placement-priority.js');
