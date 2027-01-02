@@ -102,7 +102,7 @@ def candidate_install(record=False):
     launch();return rec
 def start_record(name):
     remote='/sdcard/'+name+'.mp4';adb('shell','rm','-f',remote)
-    p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','4500000','--time-limit','20',remote],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    p=subprocess.Popen(['adb','shell','screenrecord','--size','540x1200','--bit-rate','4500000','--time-limit','60',remote],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     time.sleep(.65);return p,remote
 def stop_record(record,name):
     p,remote=record
@@ -151,7 +151,7 @@ def analyse_video(video,positive,theme="classic"):
     shell=[shell_ratio(f,theme) for f in rgb_frames(video)]
     good=next(rgb_frames(positive));reference=lime_ratio(good)
     assert reference>.035,('Map positive control has no recognised export colour',reference)
-    assert len(scores)>=4 and any(r>.3 and w>.3 for r,w in shell),'Cold-launch clip missed clamshell'
+    assert len(scores)>=4 and any(r>.3 and w>.3 for r,w in shell),('Cold-launch clip missed clamshell',len(scores),max((r for r,w in shell),default=0),max((w for r,w in shell),default=0),max((min(r,w) for r,w in shell),default=0))
     assert max(scores)<reference*.65,('Editor coloured toolbar appeared before latch',max(scores),reference)
     print('PASS native cold-launch frames',len(scores),'max pre-latch toolbar',max(scores),'map positive',reference,flush=True)
     return dict(frames=len(scores),pre_latch_max=max(scores),map_positive=reference)
@@ -188,7 +188,7 @@ def main():
     try:adb('shell','cmd','media_session','volume','--stream','3','--set','10')
     except subprocess.CalledProcessError:pass
     record=start_record('startup-cold')
-    launch();p=wait_intro();time.sleep(1.1);video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
+    launch();p=wait_intro();time.sleep(2);video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
     host=media_capture_start();time.sleep(.35);click(p);time.sleep(1.5);audio=media_capture_end(host)
     receipt=logs();(out/'startup-native-audio-log.txt').write_text(receipt)
     assert receipt.count('gesture playback started')==1,receipt
@@ -225,7 +225,7 @@ def main():
     print('PASS native Snorlax Yawn AudioTrack frames',match.group(1),flush=True)
     adb('uninstall',package)
     # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
-    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();time.sleep(1.1);upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
+    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();time.sleep(2);upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
     verify_project();verify_no_sound();ordinary_settings()
     checkbox('Show startup intro',True);assert any(any(k in n.get('text','') for k in ('Ball theme Ultra Ball','Launcher theme Ultra Ball')) for n in nodes()),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
     print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)

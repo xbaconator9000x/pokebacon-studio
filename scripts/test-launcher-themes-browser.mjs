@@ -33,11 +33,11 @@ let browser;try{
   await screenshot('theme-'+id+'-closed');
   // Pause the true animation exactly as it begins so preview is deterministic.
   await page.evaluate(()=>{const original=setTimeout;window.__themeTimeout=original;window.setTimeout=(f,ms,...a)=>original(f,ms===780||ms===1080?30000:ms,...a);});
-  await launcher.evaluate(e=>{window.__themeMotion=new Promise(resolve=>{const o=new MutationObserver(async()=>{if(!e.classList.contains('intro-opening'))return;o.disconnect();const a=e.getAnimations({subtree:true}).filter(x=>/^(intro-shell-|groudon-|snorlax-(upper|lower|cavity))/.test(x.animationName));for(const x of a){x.pause();await x.ready;}window.__themeFrames=a;resolve();});o.observe(e,{attributes:true,attributeFilter:['class']});});});
+  await launcher.evaluate(e=>{window.__themeMotion=new Promise(resolve=>{const o=new MutationObserver(async()=>{if(!e.classList.contains('intro-opening'))return;o.disconnect();const a=e.getAnimations({subtree:true}).filter(x=>/^(intro-shell-|groudon-|snorlax-(upper|lower))/.test(x.animationName));for(const x of a){x.pause();await x.ready;}window.__themeFrames=a;resolve();});o.observe(e,{attributes:true,attributeFilter:['class']});});});
   await latch.click();await page.evaluate(()=>window.__themeMotion);
-  assert.equal(await page.evaluate(()=>__themeFrames.length),id==='snorlax'?3:2);
+  assert.equal(await page.evaluate(()=>__themeFrames.length),2);
   const expected=id==='groudon'?'groudon':id==='snorlax'?'snorlax':'ball';assert.equal(await page.evaluate(()=>__introNative.at(-1)),expected);
-  await launcher.evaluate((e,t)=>{for(const a of __themeFrames)a.currentTime=t;},id==='groudon'?245:id==='snorlax'?460:155);
+  await launcher.evaluate((e,t)=>{for(const a of __themeFrames)a.currentTime=t;},id==='groudon'?245:id==='snorlax'?300:155);
   await screenshot('theme-'+id+'-opening');
   await page.keyboard.press('Escape');await launcher.waitFor({state:'detached'});await page.evaluate(()=>{window.setTimeout=window.__themeTimeout;});
  }

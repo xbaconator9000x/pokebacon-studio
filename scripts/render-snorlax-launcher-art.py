@@ -9,7 +9,7 @@ C={'outline':'#103038','deep':'#103941','body':'#315a7b','body_mid':'#528bac','l
 def im(bg):return Image.new('RGB',(W,H),C[bg])
 def poly(d,key,pts):d.polygon(pts,fill=C[key])
 def r(d,key,box):d.rectangle(box,fill=C[key])
-def pal(a):return '#%02x%02x%02x'%a
+def pal(a):return '#%02x%02x%02x'%a[:3]
 upper=im('deep');d=ImageDraw.Draw(upper)
 # Rounded teal head, oversized ears above both cheeks. Side edges bleed into
 # the screen, but the two ear silhouettes remain pronounced at the top.
@@ -52,25 +52,18 @@ poly(d,'cream_mid',[(6,38),(9,34),(7,45),(7,60),(9,71),(6,71),(4,60),(4,46)])
 poly(d,'cream_mid',[(56,34),(59,39),(60,49),(60,63),(58,71),(55,71),(57,60),(57,45)])
 poly(d,'black',[(18,0),(46,0),(43,1),(21,1)])
 poly(d,'cream_mid',[(18,3),(23,4),(41,4),(46,3),(44,5),(20,5)])
-# Mouth cavity exposed only during the initial yawn. Dark inner shape and
-# tongue, no detached outline or sprite bubble; the moving panels cover it.
-cavity=Image.new('RGB',(64,38),C['cream']);d=ImageDraw.Draw(cavity)
-# The visible centre slice continues the cream cheeks at both panel edges.
-# Only the inner mouth expands; the outer cheeks don't detach into blocks.
-r(d,'cream_shadow',(0,0,1,37));r(d,'cream_shadow',(62,0,63,37));r(d,'cream_mid',(2,0,5,37));r(d,'cream_mid',(59,0,61,37))
-poly(d,'black',[(18,0),(46,0),(46,6),(49,9),(52,14),(53,20),(52,26),(49,31),(46,34),(46,37),(18,37),(18,34),(15,31),(12,26),(11,20),(12,14),(15,9),(18,6)])
-poly(d,'mouth',[(20,2),(44,2),(44,7),(47,11),(50,15),(51,20),(50,25),(47,30),(44,33),(44,35),(20,35),(20,33),(17,30),(14,25),(13,20),(14,15),(17,11),(20,7)])
-poly(d,'tongue_shadow',[(16,27),(19,23),(24,21),(29,21),(32,23),(35,21),(40,21),(45,23),(48,27),(44,32),(40,34),(24,34),(20,32)])
-poly(d,'tongue',[(19,27),(22,24),(27,23),(31,25),(33,25),(37,23),(42,24),(45,27),(44,29),(40,31),(24,31),(20,29)])
-# Match the exact visible cheek edges to the moving face and jaw at yawn hold.
-for y in range(38):
- for x in range(17):
-  source=upper.getpixel((x,71)) if y<20 else lower.getpixel((x,0))
-  if x<10 or y<8 or y>34:cavity.putpixel((x,y),source)
- for x in range(47,64):
-  source=upper.getpixel((x,71)) if y<20 else lower.getpixel((x,0))
-  if x>53 or y<8 or y>34:cavity.putpixel((x,y),source)
-# Teeth stay on the moving upper lip; the cavity itself has none.
+# Separate inner lip layers stay attached to the moving panels. They appear
+# as the jaw separates, not as a fixed picture floating over the workshop.
+upperlip=Image.new('RGBA',(64,12),(0,0,0,0));d=ImageDraw.Draw(upperlip)
+poly(d,'black',[(17,11),(19,8),(22,5),(42,5),(45,8),(47,11)])
+poly(d,'mouth',[(20,11),(22,8),(25,7),(39,7),(42,8),(44,11)])
+poly(d,'teeth',[(21,8),(25,8),(23,11),(22,11)])
+poly(d,'teeth',[(39,8),(43,8),(42,11),(41,11)])
+lowerlip=Image.new('RGBA',(64,12),(0,0,0,0));d=ImageDraw.Draw(lowerlip)
+poly(d,'black',[(17,0),(47,0),(45,4),(41,7),(23,7),(19,4)])
+poly(d,'mouth',[(20,0),(44,0),(42,3),(39,5),(25,5),(22,3)])
+poly(d,'tongue_shadow',[(24,0),(40,0),(38,3),(26,3)])
+poly(d,'tongue',[(27,0),(37,0),(36,2),(28,2)])
 def svg(img,klass):
  colors=defaultdict(list);w,h=img.size
  for y in range(h):
@@ -78,7 +71,7 @@ def svg(img,klass):
   while x<w:
    c=img.getpixel((x,y));start=x;x+=1
    while x<w and img.getpixel((x,y))==c:x+=1
-   colors[c].append(f'M{start} {y}h{x-start}v1h-{x-start}z')
+   if len(c)==3 or c[3]:colors[c].append(f'M{start} {y}h{x-start}v1h-{x-start}z')
  return f'<svg class="{klass}" aria-hidden="true" viewBox="0 0 {w} {h}" preserveAspectRatio="none" shape-rendering="crispEdges">'+''.join(f'<path fill="{pal(c)}" d="{"".join(runs)}"/>' for c,runs in colors.items())+'</svg>'
 def main():
  parser=argparse.ArgumentParser(description="Render the original Snorlax launcher artwork as integer pixel paths.")
@@ -88,13 +81,13 @@ def main():
  if args.preview_dir:
   target=Path(args.preview_dir);target.mkdir(parents=True,exist_ok=True)
   closed=Image.new('RGB',(64,144));closed.paste(upper,(0,0));closed.paste(lower,(0,72));closed.save(target/'snorlax-native-closed.png')
-  cavity.save(target/'snorlax-native-mouth.png');opened=Image.new('RGB',(64,144),C['body']);opened.paste(cavity,(0,53));opened.paste(upper,(0,-12));opened.paste(lower,(0,91));opened.save(target/'snorlax-native-yawn.png')
+  top=upper.convert('RGBA');top.alpha_composite(upperlip,(0,60));bottom=lower.convert('RGBA');bottom.alpha_composite(lowerlip,(0,0));opened=Image.new('RGB',(64,144),'#24262d');opened.paste(top,(0,-12));opened.paste(bottom,(0,91));opened.save(target/'snorlax-native-yawn.png')
  p=Path(args.index);text=p.read_text()
- assets=[(upper,'intro-snorlax-face'),(upper.crop((0,71,64,72)),'intro-snorlax-lip-seam'),(lower,'intro-snorlax-jaw'),(cavity,'intro-snorlax-mouth')]
+ assets=[(upper,'intro-snorlax-face'),(upper.crop((0,71,64,72)),'intro-snorlax-lip-seam'),(lower,'intro-snorlax-jaw'),(upperlip,'intro-snorlax-open-upper'),(lowerlip,'intro-snorlax-open-lower')]
  for img,klass in assets:
   replacement=svg(img,klass);pattern=r'<svg class="'+re.escape(klass)+r'"[^>]*>.*?</svg>'
   if len(re.findall(pattern,text,re.S))!=1:raise ValueError('Expected exactly one existing '+klass+' layer')
   text=re.sub(pattern,lambda _:replacement,text,count=1,flags=re.S)
  p.write_text(text)
- print('Original palette colours',len(set(upper.getdata())|set(lower.getdata())|set(cavity.getdata())))
+ print('Original palette colours',len({v[:3] for img in (upper,lower,upperlip,lowerlip) for v in img.getdata() if len(v)==3 or v[3]}))
 if __name__=='__main__':main()
