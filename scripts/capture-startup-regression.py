@@ -188,7 +188,7 @@ def main():
     try:adb('shell','cmd','media_session','volume','--stream','3','--set','10')
     except subprocess.CalledProcessError:pass
     record=start_record('startup-cold')
-    launch();p=wait_intro();video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
+    launch();p=wait_intro();time.sleep(1.1);video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
     host=media_capture_start();time.sleep(.35);click(p);time.sleep(1.5);audio=media_capture_end(host)
     receipt=logs();(out/'startup-native-audio-log.txt').write_text(receipt)
     assert receipt.count('gesture playback started')==1,receipt
@@ -213,7 +213,7 @@ def main():
     print('PASS native Groudon AudioTrack frames',match.group(1),flush=True)
     adb('uninstall',package)
     # First exercise actual ordinary APK replacement, retaining IndexedDB and localStorage.
-    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
+    baseline_install();settings_baseline();rec=candidate_install(record=True);p=wait_intro();time.sleep(1.1);upgrade_video=stop_record(rec,'startup-upgrade');cap.capture('regression-upgraded-ultra');click(p)
     verify_project();verify_no_sound();ordinary_settings()
     checkbox('Show startup intro',True);assert any(any(k in n.get('text','') for k in ('Ball theme Ultra Ball','Launcher theme Ultra Ball')) for n in nodes()),'Legacy chosen theme not retained';checkbox('Play opening sound',False);close_dialog()
     print('PASS baseline 4.90.0 → candidate APK update, project/Ultra/mute retained',flush=True)
