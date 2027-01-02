@@ -610,3 +610,38 @@ dialog .close-button,dialog .dialog-back{background:var(--field);color:var(--ink
 
 /* Wide/full-size sprite sheets must not have the mini preview obscuring pixels. */
 .sprite-mobile-stage.sprite-wide-art #spriteMini{display:none}
+
+/* Optional launcher-linked editor colours. Only UI chrome is tinted; the
+   independent light/dark/system setting and game artwork remain untouched. */
+:root[data-pb-accent="classic"]{--pb-launch-accent:#f18d93;--pb-launch-light:#a3293a}
+:root[data-pb-accent="great"]{--pb-launch-accent:#9dbefa;--pb-launch-light:#315794}
+:root[data-pb-accent="ultra"]{--pb-launch-accent:#e9c965;--pb-launch-light:#725108}
+:root[data-pb-accent="master"]{--pb-launch-accent:#d3b5f5;--pb-launch-light:#69429b}
+:root[data-pb-accent="premier"]{--pb-launch-accent:#ff9fae;--pb-launch-light:#b12641}
+:root[data-pb-accent="luxury"]{--pb-launch-accent:#e9cb91;--pb-launch-light:#755519}
+:root[data-pb-accent="dusk-ball"]{--pb-launch-accent:#b0d297;--pb-launch-light:#395e34}
+:root[data-pb-accent="groudon"]{--pb-launch-accent:#f9a28a;--pb-launch-light:#a33329}
+:root[data-pb-accent="quick"]{--pb-launch-accent:#a5ccff;--pb-launch-light:#315b94}
+:root[data-pb-accent="moon"]{--pb-launch-accent:#f7d477;--pb-launch-light:#755517}
+:root[data-pb-accent="beast"]{--pb-launch-accent:#93e8f1;--pb-launch-light:#225e79}
+:root[data-pb-accent="heavy"]{--pb-launch-accent:#a5d0fa;--pb-launch-light:#3a5f83}
+:root[data-pb-accent="timer"]{--pb-launch-accent:#fcaca8;--pb-launch-light:#9c343b}
+:root[data-pb-accent="repeat"]{--pb-launch-accent:#ffba81;--pb-launch-light:#9d4b19}
+:root[data-pb-accent="net"]{--pb-launch-accent:#8ce3e3;--pb-launch-light:#21676e}
+:root[data-pb-accent="dive"]{--pb-launch-accent:#a3d7fb;--pb-launch-light:#2c6487}
+:root[data-pb-accent="heal"]{--pb-launch-accent:#f5afd5;--pb-launch-light:#97386c}
+:root[data-pb-accent="love"]{--pb-launch-accent:#ffb4d7;--pb-launch-light:#923263}
+:root[data-pb-accent="friend"]{--pb-launch-accent:#bcdf9b;--pb-launch-light:#3e6c3e}
+:root[data-pb-accent="dream"]{--pb-launch-accent:#e9b2e3;--pb-launch-light:#813d78}
+:root[data-pb-accent][data-pb-theme="dark"]{
+  --accent:var(--pb-launch-accent);--accent-ink:#191821;
+  --accent-soft:color-mix(in srgb,var(--accent) 18%,#212329);
+  --surface:color-mix(in srgb,var(--accent) 4%,#212329);
+  --surface-2:color-mix(in srgb,var(--accent) 7%,#2a2d35);
+}
+:root[data-pb-accent][data-pb-theme="light"]{
+  --accent:var(--pb-launch-light);--accent-ink:#fff;
+  --accent-soft:color-mix(in srgb,var(--accent) 11%,#fff);
+  --surface:color-mix(in srgb,var(--accent) 2%,#fff);
+  --surface-2:color-mix(in srgb,var(--accent) 5%,#eef0f4);
+}

@@ -1,3 +1,4 @@
+import {validatePortablePickup} from './portable-pickup.js';
 import {validateMugshot} from './dialogue-mugshot.js';
 // Portable authored events. Never import native script pointers, patch metadata,
 // ROM-local object identities, raw native flags or save owner/slot assignments.
@@ -116,6 +117,7 @@ function makeChecker(project,map,flagRef,{exporting=false}={}){
  return {runtime(r){
   if(!plain(r))fail('Event runtime must be an object.');
   const common={action:choice(r.action),trigger:(v,w)=>one(v??'interact',['interact','step'],w),enabled:opt(bool),blocksMovement:opt(bool)};
+  if(r.action==='pickup'){const out=structuredClone(r);validatePortablePickup(out);if(out.pickup.binding)fail('Native pickup bindings are not portable.');if(Object.keys(out).some(k=>!['action','trigger','enabled','blocksMovement','itemAppearance','pickup'].includes(k)))fail('Unknown pickup runtime fields.');return out;}
   if(r.action==='sequence'||r.action==='dialogue'){
    const out=fields(r,r.action==='dialogue'?{...common,text}:{...common,steps:(v,w)=>steps(v,w,false,0,1),once:opt(bool),repeatText:opt((v,w)=>v===''?'':text(v,w)),itemAppearance:opt(choice('visible','hidden'))},'Runtime');
    if(out.action==='dialogue'){out.action='sequence';out.steps=[{type:'say',text:out.text}];delete out.text;}
@@ -205,6 +207,7 @@ export function exportEventJSON(project,map,n){
  delete runtime.completionFlag;delete runtime.areaActiveFlag;
  const flagRef=(v,w)=>{const q=project.questFlags?.find(q=>q.id===v&&!q.hidden);if(!q)fail(w+' is a native, hidden or missing flag.');flags.set(q.id,{id:q.id,name:q.name});return q.id;};
  // Export uses the same strict action validator; unsupported data is not silently lost.
+ if(runtime.action==='pickup')delete runtime.pickup.binding;
  const clean=makeChecker(project,map,flagRef,{exporting:true}).runtime(runtime);
  const out={format:EVENT_JSON_FORMAT,version:1,event:{title:n.title,runtime:clean},flags:[...flags.values()],placement:{mapName:map.name,x:n.x,y:n.y}};
  const encoded=JSON.stringify(out,null,2);parseEventJSON(encoded);return encoded;

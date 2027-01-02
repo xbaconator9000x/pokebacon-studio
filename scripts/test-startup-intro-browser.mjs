@@ -25,21 +25,67 @@ try{
   android.on('pageerror',e=>errors.push(e.message));
   const next=JSON.parse(fs.readFileSync("package.json","utf8")).version.split(".").map(Number);next[2]++;
   await android.addInitScript(newer=>{
-    window.__introAudio=0;window.__introAudioData=[];window.__introAudioPeak=0;window.__introAudioRate=0;window.__introAudioStart=null;
+    window.__introAudio=0;window.__introAudioData=[];window.__introAudioPeak=0;window.__introAudioRate=0;window.__introAudioStart=null;window.__introFirstFrame=null;window.__introCtx=null;window.__introTrace=[];
+    const trace=(name,ctx,more={})=>{if(window.__introTrace.length<64)window.__introTrace.push({name,t:performance.now(),state:ctx?.state??null,audioTime:ctx?.currentTime??null,...more});};
     const Audio=window.AudioContext;
+    // Record the actual rendered gain output in the audio rendering thread.
+    // ScriptProcessor delivers mutable buffers on a busy UI thread and loses
+    // the short leading transient on overloaded headless runners.
+    const recorderSource=`
+      class PCMReceipt extends AudioWorkletProcessor {
+        constructor(){super();this.frames=new Float32Array(1024);this.count=0;this.first=0;}
+        process(inputs,outputs){
+          const data=inputs[0]?.[0],out=outputs[0]?.[0];
+          if(out)out.fill(0); // the test tap is silent; only the normal path is audible
+          if(!data)return true;
+          for(let i=0;i<data.length;i++){
+            if(!this.count)this.first=currentFrame+i;
+            this.frames[this.count++]=data[i];
+            if(this.count===this.frames.length){const block=this.frames;this.port.postMessage({frame:this.first,data:block},[block.buffer]);this.frames=new Float32Array(1024);this.count=0;}
+          }
+          return true;
+        }
+      }
+      registerProcessor('pb-pcm-receipt',PCMReceipt);
+    `;
     if(Audio)window.AudioContext=class extends Audio {
-      constructor(){super();window.__introAudio++;window.__introAudioRate=this.sampleRate;}
+      constructor(){
+        super();window.__introAudio++;window.__introAudioRate=this.sampleRate;window.__introCtx=this;
+        trace('construct',this,{rate:this.sampleRate,active:navigator.userActivation?.isActive});
+        this.addEventListener('statechange',()=>trace('statechange',this));
+        const url=URL.createObjectURL(new Blob([recorderSource],{type:'text/javascript'}));
+        this.receiptReady=this.audioWorklet.addModule(url).then(()=>{
+          URL.revokeObjectURL(url);
+          const tap=this.receiptTap=new AudioWorkletNode(this,'pb-pcm-receipt',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],channelCount:1});
+          tap.port.onmessage=({data:{frame,data}})=>{
+            if(window.__introFirstFrame===null){
+              const first=data.findIndex(n=>Math.abs(n)>.0001);
+              if(first>=0){window.__introFirstFrame=frame+first;window.__introAudioStart=performance.now();trace('rendered onset',this,{frame:window.__introFirstFrame});}
+            }
+            for(const n of data){window.__introAudioPeak=Math.max(window.__introAudioPeak,Math.abs(n));window.__introAudioData.push(n);}
+          };
+          tap.connect(this.destination);
+          trace('capture ready',this);
+        },e=>{URL.revokeObjectURL(url);trace('capture rejected',this,{message:String(e)});throw e;});
+      }
+      resume(){
+        trace('resume call',this);
+        return Promise.all([super.resume(),this.receiptReady]).then(()=>{trace('resume and capture ready',this);});
+      }
       createGain(){
         const gain=super.createGain();
-        const tap=this.createScriptProcessor(256,1,1);
-        gain.connect(tap);tap.connect(this.destination);
-        tap.onaudioprocess=e=>{
-          const frames=e.inputBuffer.getChannelData(0);
-          if(window.__introAudioStart===null && frames.some(n=>Math.abs(n)>.0001))window.__introAudioStart=performance.now();
-          for(const n of frames){window.__introAudioPeak=Math.max(window.__introAudioPeak,Math.abs(n));window.__introAudioData.push(n);}
-        };
+        if(!this.receiptTap)throw Error('Actual PCM tap not ready');
+        gain.connect(this.receiptTap);
+        trace('gain connected',this);
         return gain;
       }
+      createBufferSource(){
+        const voice=super.createBufferSource(),start=voice.start.bind(voice);
+        voice.start=(...args)=>{trace('source.start',this,{frames:voice.buffer?.length});return start(...args);};
+        voice.addEventListener('ended',()=>trace('source.ended',this));
+        return voice;
+      }
+      close(){trace('close',this);return super.close();}
     };
     window.NativeBridge={
       getSystemTheme:()=> 'dark',
@@ -58,7 +104,7 @@ try{
   await android.goto(url,{waitUntil:'commit'});await ready(android);await startup.waitFor();assert.equal(await startup.getAttribute('data-style'),'classic');assert.equal(await android.evaluate(()=>__introAudio),0);await startup.getByRole('button',{name:'Skip intro'}).click();await hidden();
   await notice.waitFor();await notice.getByRole('button',{name:'Dismiss update notice'}).click();
   await appearance.click();assert.equal(await style.inputValue(),'classic');assert.equal(await enabled.isChecked(),true);assert.equal(await sound.isChecked(),true);assert.equal(await preview.isDisabled(),false);
-  assert.deepEqual(await style.locator('option').allTextContents(),['Poké Ball','Great Ball','Ultra Ball']);
+  assert.deepEqual(await style.locator('option').allTextContents(),['Poké Ball','Great Ball','Ultra Ball','Master Ball','Premier Ball','Luxury Ball','Dusk Ball','Quick Ball','Moon Ball','Beast Ball','Heavy Ball','Timer Ball','Repeat Ball','Net Ball','Dive Ball','Heal Ball','Love Ball','Friend Ball','Dream Ball','Groudon','Random each launch']);
   for(const variant of ['classic','great','ultra']){
     await style.selectOption(variant);await preview.click();await startup.waitFor();
     assert.equal(await startup.getAttribute('data-style'),variant);assert.equal(await android.evaluate(()=>__introAudio),0);
@@ -152,11 +198,20 @@ try{
   await boot();await startup.waitFor();
   assert.equal(await startup.getAttribute('data-style'),'great');
   await startup.evaluate(e=>{const observer=new MutationObserver(()=>{
-    if(e.classList.contains('intro-opening')){window.__introVisualStart=performance.now();observer.disconnect();}
+    if(e.classList.contains('intro-opening')){window.__introVisualStart=performance.now();window.__introVisualAudioTime=window.__introCtx?.currentTime??null;observer.disconnect();}
   });observer.observe(e,{attributes:true,attributeFilter:['class']});});
   await open().click();await hidden();assert.equal(await android.evaluate(()=>__introAudio),1);
-  await android.waitForFunction(()=>__introAudioPeak>.1&&__introAudioData.length>=__introAudioRate*.29);
-  const audio=await android.evaluate(()=>({samples:__introAudioData,peak:__introAudioPeak,rate:__introAudioRate,timing:__introAudioStart-__introVisualStart}));
+  try {
+    await android.waitForFunction(()=>__introAudioPeak>.1&&__introAudioData.length>=__introAudioRate*.29);
+  } finally {
+    console.log('ACTUAL AUDIO LIFECYCLE '+JSON.stringify(await android.evaluate(()=>({trace:__introTrace,rate:__introAudioRate,frames:__introAudioData.length,peak:__introAudioPeak,firstFrame:__introFirstFrame,visualAudioTime:__introVisualAudioTime,arrivalTime:__introAudioStart,visualTime:__introVisualStart}))));
+  }
+  const audio=await android.evaluate(()=>({
+    samples:__introAudioData,peak:__introAudioPeak,rate:__introAudioRate,
+    // Compare actual render-thread PCM onset to the audio clock sampled
+    // at the CSS animation's DOM start; message delivery latency is not sound latency.
+    timing:__introFirstFrame!==null&&__introVisualAudioTime!==null?(__introFirstFrame/__introAudioRate-__introVisualAudioTime)*1000:NaN,
+  }));
   assert.ok(audio.samples.filter(x=>Math.abs(x)>.001).length>audio.rate*.12,'Recorded actual output PCM');
   assert.ok(audio.peak>.1&&audio.peak<1);
   assert.ok(Math.abs(audio.timing)<120,'Audio begins as the moving shell begins: '+audio.timing+'ms');
@@ -192,5 +247,36 @@ try{
   const unsupported=await browser.newPage(mobile);
   await unsupported.addInitScript(()=>{const orig=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){if(this.id==='studioStartupIntro')throw Error('Unsupported introductory modal');return orig.call(this);};});
   await unsupported.goto(url,{waitUntil:'commit'});await ready(unsupported);assert.equal(await unsupported.locator('#studioStartupIntro').count(),0);
+  // Hold the actual catalog response to inspect the first rendered HTML before
+  // ordinary boot readiness. Sampling every frame must never expose the editor.
+  const early=await browser.newPage(mobile);
+  await early.addInitScript(()=>{localStorage.setItem('pokebacon-startup-intro','dusk');
+    window.__nativePlays=0;window.__webFallbacks=0;const Audio=window.AudioContext;if(Audio)window.AudioContext=class extends Audio{constructor(){super();window.__webFallbacks++;}};
+    window.NativeBridge={getSystemTheme:()=> 'dark',playStartupIntroSound:()=>{window.__nativePlays++;return true;}};
+  });
+  let unblock;const blocked=new Promise(r=>unblock=r);
+  await early.route('**/assets/catalog.json',async route=>{await blocked;await route.continue();});
+  await early.goto(url,{waitUntil:'domcontentloaded'});await early.locator('#studioStartupBoot').waitFor({state:'visible'});
+  assert.equal(await early.locator('html').getAttribute('data-startup-boot'),'ultra');
+  assert.equal(await early.locator('#app').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+  await early.evaluate(()=>new Promise((resolve,reject)=>{let n=0;const check=()=>{if(getComputedStyle(document.querySelector('#app')).visibility!=='hidden'||getComputedStyle(document.querySelector('#studioStartupBoot')).display==='none')return reject(Error('Editor exposed during early loading'));if(++n===40)return resolve();requestAnimationFrame(check);};requestAnimationFrame(check);}));
+  assert.equal(await early.evaluate(()=>__nativePlays),0,'no native audio before intentional gesture');
+  unblock();await ready(early);await early.locator('#studioStartupIntro[data-style=ultra]').waitFor();
+  assert.equal(await early.locator('#studioStartupBoot').count(),0,'prepaint shell removed after modal handoff');
+  assert.equal(await early.locator('html').getAttribute('data-startup-boot'),null);
+  await early.getByRole('button',{name:'Open PokéBacon Studio'}).click();await early.locator('#studioStartupIntro').waitFor({state:'detached'});
+  assert.deepEqual(await early.evaluate(()=>[__nativePlays,__webFallbacks]),[1,0],'native latch uses one bridge effect without WebAudio duplicate');
+  await early.locator('#workspaceAppearance').click();await early.locator('#studioIntroSound').uncheck();await early.locator('#studioIntroPreview').click();await early.getByRole('button',{name:'Open PokéBacon Studio'}).click();await early.locator('#studioStartupIntro').waitFor({state:'detached'});assert.deepEqual(await early.evaluate(()=>[__nativePlays,__webFallbacks]),[1,0]);
+  await early.close();
+  const disabled=await browser.newPage(mobile);await disabled.addInitScript(()=>localStorage.setItem('pokebacon-startup-intro','off'));
+  let releaseDisabled;const blockedDisabled=new Promise(r=>releaseDisabled=r);
+  await disabled.route('**/assets/catalog.json',async route=>{await blockedDisabled;await route.continue();});
+  await disabled.goto(url,{waitUntil:'domcontentloaded'});assert.equal(await disabled.locator('html').getAttribute('data-startup-boot'),null);
+  assert.equal(await disabled.locator('#studioStartupBoot').isVisible(),false);
+  assert.equal(await disabled.locator('#app').evaluate(e=>getComputedStyle(e).visibility),'visible');
+  releaseDisabled();await ready(disabled);assert.equal(await disabled.locator('#studioStartupIntro').count(),0);await disabled.close();
+  const failing=await browser.newPage(mobile);await failing.route('**/assets/catalog.json',route=>route.abort());
+  await failing.goto(url);await failing.locator('#retryBoot').waitFor({state:'visible'});assert.equal(await failing.locator('html').getAttribute('data-startup-boot'),null);await failing.close();
+  console.log('PASS first-paint guard during delayed boot, legacy Ultra handoff, native bridge gesture only, explicit opt-out and boot error recovery');
   console.log('PASS actual mobile Chromium: default-on clean Android/web launches, separate disable/mute and theme recall; three previews; Escape/keyboard/skip; prior off preserved, reduced motion, landscape and unsupported modal fail-open; tap-only audio; unaffected update notice and offline web preview.');
 }finally{await browser?.close();server.close();}

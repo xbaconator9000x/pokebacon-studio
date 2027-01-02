@@ -973,7 +973,7 @@ async function boot(){
     brush={assetId:catalog.find(a=>a.name==='The Basics').id,sx:16,sy:0,cols:1,rows:1,tileSize:16};
     tileBrush=clone(brush);useROMTiles(m(),true);await loadMapImages(m());await ensureImage(brush.assetId);$('#loading').hidden=true;$('.topbar').inert=false;$('.topbar').removeAttribute('aria-busy');if(phone())setPanel(activePanel,false);fit();refresh();if(db)await persist();homeNotice=storageNotice||(db?'':'Local saves are unavailable. Export before closing.');if(!$('#dialog').open)workspaceMenu();window.mapStudioStartupReady=true;window.dispatchEvent(new Event('studio-workshop-ready'));
     if(!window.NativeBridge&&'serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{if(navigator.serviceWorker.controller)$('#saveState').title='Editor is available offline after its files finish caching.';}).catch(e=>console.warn('Offline cache unavailable',e));
-  }catch(error){$('#loading').innerHTML='<b>Could not open the workshop</b><span>'+esc(error.message)+'</span><button id="retryBoot">Try again</button>';$('#retryBoot').onclick=()=>location.reload();showError(error);}
+  }catch(error){$('#loading').innerHTML='<b>Could not open the workshop</b><span>'+esc(error.message)+'</span><button id="retryBoot">Try again</button>';$('#retryBoot').onclick=()=>location.reload();window.dispatchEvent(new Event('studio-workshop-failed'));showError(error);}
 }
 boot();
 
@@ -1179,7 +1179,7 @@ window.mapStudioResume=()=>{protectMapImages();requestDraw();};
 function disposeEditor(){disposed=true;clearTimeout(saveTimer);clearTimeout(pointerTimer);cancelAnimationFrame(renderFrame);cancelImageJobs();imageCache.clear();tileChunks.clear();mapPreviews.clear();musicTools?.stop();projectStore?.close();}
 window.addEventListener("pagehide",e=>{if(!e.persisted)disposeEditor();});
 
-window.mapStudioHealth=()=>({version:'4.90.0',at:Date.now(),workspace,view,tool:activeTool,dialogOpen:$('#dialog').open,appInert:$('#app').hasAttribute('inert'),appHasClickHandler:typeof $('#app').onclick==='function',dialogGeneration,pointers:pointers.size,savePending:!!saveInFlight,maps:project?.maps.length||0,images:imageCache.stats(),recentActions,recentErrors});
+window.mapStudioHealth=()=>({version:'4.91.0',at:Date.now(),workspace,view,tool:activeTool,dialogOpen:$('#dialog').open,appInert:$('#app').hasAttribute('inert'),appHasClickHandler:typeof $('#app').onclick==='function',dialogGeneration,pointers:pointers.size,savePending:!!saveInFlight,maps:project?.maps.length||0,images:imageCache.stats(),recentActions,recentErrors});
 window.mapStudioRecover=()=>{noteAction('recovery','keep-project-open');dialogGeneration++;if(pointers.size)cancelGesture();const d=$('#dialog');if(d.open)d.close();$('#app').onclick=null;$('#app').inert=false;$('#app').removeAttribute('inert');workspaceSwitchPending=false;workspace='map';if(project){setView('map');syncNavigation();requestDraw();}return true;};
 
 async function makeNativeTerrain(){

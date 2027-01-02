@@ -10,7 +10,7 @@ let browser;try{
  await page.locator('#sourceToolsToggle').click();await page.locator('#sourceToolsSearch').fill('pokemart');await page.locator('[data-source-tab=sourceMarts]').click();
  await page.locator('#martShop').selectOption({label:'Viridian City Mart · Clerk'});
  assert.match(await page.locator('#martInfo').innerText(),/2 native stock branches/);
- await page.locator('#martItemFind').fill('max potion');await page.locator('#martItem').selectOption('ITEM_MAX_POTION');
+ const allNames=await page.locator('#martItem option').allTextContents();assert.deepEqual(allNames,[...allNames].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true})));await page.locator('#martItemFind').fill('max potion');await page.locator('#martItemFind').press('Enter');await page.locator('#martItem').selectOption('ITEM_MAX_POTION');
  await page.locator('#martReplace').click();assert.match(await page.locator('[data-mart-row="0"]').innerText(),/Max Potion/);
  await page.locator('#martItemFind').fill('antidote');await page.locator('#martItem').selectOption('ITEM_ANTIDOTE');
  await page.locator('#martAdd').click();await page.locator('#martUp').click();assert.match(await page.locator('[data-mart-row="0"]').innerText(),/Antidote/);

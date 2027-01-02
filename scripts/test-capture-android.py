@@ -14,12 +14,27 @@ class PreviewControls(unittest.TestCase):
         latch = rows('Open PokéBacon Studio')[0]
         latch.attrib['text']='';latch.attrib['content-desc']='Open PokéBacon Studio'
         self.assertEqual(capture.startup_action([latch]),(60,40))
-        with patch.object(capture,'nodes',side_effect=[[latch],rows('Project menu')]), patch.object(capture,'click') as click, patch.object(capture,'capture') as screenshot:
+        with patch.object(capture,'nodes',side_effect=[[latch],rows('Project menu'),rows('Project menu')]), patch.object(capture,'click') as click, patch.object(capture,'capture') as screenshot:
             self.assertTrue(capture.wait_for_editor())
             click.assert_called_once_with((60,40))
             screenshot.assert_called_once_with('00-startup-intro')
         with patch.object(capture,'nodes',return_value=rows('Project menu')):
             self.assertFalse(capture.wait_for_editor(), 'existing opt-out still opens directly')
+    def test_late_home_requires_observed_close_and_stable_editor(self):
+        home=rows('Workspaces','Close','Current project','Open GBA ROM')
+        with patch.object(capture,'nodes',side_effect=[rows('Project menu'),home,rows('Project menu'),rows('Project menu')]), patch.object(capture,'click') as click, patch.object(capture,'capture') as screenshot, patch.object(capture.time,'sleep'):
+            self.assertFalse(capture.wait_for_editor())
+            click.assert_called_once_with((60,40))
+            screenshot.assert_called_once_with('01-home')
+        # Even if Home appears after wait_for_editor returns, reacquire
+        # the real Project menu before tapping. Never dismiss a system/app ANR.
+        close=rows('Close')[0];close.attrib['bounds']='[120,30][200,80]'
+        with patch.object(capture,'nodes',side_effect=[[close,*rows('Workspaces','Open GBA ROM')],rows('Project menu')]), patch.object(capture,'click') as click:
+            capture.tap('Project menu')
+            self.assertEqual([entry.args[0] for entry in click.call_args_list],[(160,55),(60,40)])
+        with patch.object(capture,'click') as click:
+            self.assertFalse(capture.close_home_workspaces(rows('Open GBA ROM','Close app')))
+            click.assert_not_called()
     def test_studio_anr_is_a_failure(self):
         with self.assertRaisesRegex(RuntimeError,'ANR'):capture.startup_action(rows("PokéBacon Studio isn't responding",'Close app'))
     def test_invisible_and_invalid_controls_are_not_tapped(self):

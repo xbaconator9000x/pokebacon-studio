@@ -1,3 +1,4 @@
+import{sortItemChoices,itemSearchMatch}from'./item-picker-order.js';
 // Generalised held-item rule authoring. Source allocation and compilation are
 // separately reviewed; a saved draft never means an executable rule.
 const MAX_RULES=16,MAX_EFFECTS=4,MAX_MATCHES=100;
@@ -23,21 +24,21 @@ export function sourceHeldRulesUI({api,settings,files,content,helpers,review,ren
  const choices=(entries,current,placeholder='Choose…')=>val('',placeholder,current)+entries.map(([id,label])=>val(id,label,current)).join('')+(current&&!entries.some(([id])=>id===current)?val(current,'Unavailable: '+current,current):'');
  const fixed=(field,entries,current,attrs='')=>`<label>${esc(field)}<select ${attrs}>${entries.map(([id,label])=>val(id,label,current)).join('')}</select></label>`;
  const picker=(label,dataKey,kind,current)=>{
-   const q=queries.get(dataKey)||'',all=options[kind],matches=all.filter(([id,name])=>(id+' '+name).toLowerCase().includes(q.toLowerCase()));
-   let entries=matches.slice(0,MAX_MATCHES);
-   const existing=all.find(([id])=>id===current);if(existing&&!entries.some(([id])=>id===current))entries=[existing,...entries];
-   return `<label>Search ${esc(label)}<input type="search" data-held-search="${esc(dataKey)}" value="${esc(q)}" placeholder="Name or ID" autocomplete="off"></label><label>${esc(label)}<select data-held-pick="${esc(dataKey)}" data-held-kind="${kind}">${choices(entries,current)}</select></label><small data-held-results="${esc(dataKey)}">${matches.length>MAX_MATCHES?`Showing first ${MAX_MATCHES} of ${matches.length}; search to narrow.`:`${matches.length} choices`}</small>`;
+   const q=queries.get(dataKey)||'',all=options[kind],matches=all.filter(([id,name])=>kind==='items'?itemSearchMatch(q,name,id):(id+' '+name).toLowerCase().includes(q.toLowerCase()));
+   let entries=kind==='items'?matches:matches.slice(0,MAX_MATCHES);
+   const existing=all.find(([id])=>id===current);if(existing&&!entries.some(([id])=>id===current))entries=[existing,...entries];if(kind==='items')entries=sortItemChoices(entries,r=>r[1],r=>r[0]);
+   return `<label>Search ${esc(label)}<input type="search" data-held-search="${esc(dataKey)}" value="${esc(q)}" placeholder="Name or ID" autocomplete="off"></label><label>${esc(label)}<select data-held-pick="${esc(dataKey)}" data-held-kind="${kind}">${choices(entries,current)}</select></label><small data-held-results="${esc(dataKey)}">${kind!=='items'&&matches.length>MAX_MATCHES?`Showing first ${MAX_MATCHES} of ${matches.length}; search to narrow.`:`${matches.length} choices`}</small>`;
  };
  const identify=key=>{const [r,e]=key.split(':');return {rule:rules[+r],effect:e===undefined?null:rules[+r].effects[+e]};};
  function getPicker(key){const [r,e,field]=key.split(':');const rule=rules[+r];if(field==='target')return rule.effects[+e].ref;if(e==='item')return rule.item;if(e==='selector')return rule.selector.ref;return '';}
  function setPicker(key,value){const [r,e,field]=key.split(':');const rule=rules[+r];if(field==='target')rule.effects[+e].ref=value;else if(e==='item')rule.item=value;else if(e==='selector')rule.selector.ref=value;}
  function syncSearch(el){
    const key=el.dataset.heldSearch,pick=content.querySelector('[data-held-pick="'+key+'"]'),q=el.value;
-   queries.set(key,q);const current=getPicker(key),all=options[pick.dataset.heldKind],matches=all.filter(([id,name])=>(id+' '+name).toLowerCase().includes(q.toLowerCase()));
-   let entries=matches.slice(0,MAX_MATCHES),existing=all.find(([id])=>id===current);
-   if(existing&&!entries.some(([id])=>id===current))entries=[existing,...entries];
+   queries.set(key,q);const current=getPicker(key),kind=pick.dataset.heldKind,all=options[kind],matches=all.filter(([id,name])=>kind==='items'?itemSearchMatch(q,name,id):(id+' '+name).toLowerCase().includes(q.toLowerCase()));
+   let entries=kind==='items'?matches:matches.slice(0,MAX_MATCHES),existing=all.find(([id])=>id===current);
+   if(existing&&!entries.some(([id])=>id===current))entries=[existing,...entries];if(kind==='items')entries=sortItemChoices(entries,r=>r[1],r=>r[0]);
    pick.innerHTML=choices(entries,current);
-   content.querySelector('[data-held-results="'+key+'"]').textContent=matches.length>MAX_MATCHES?'Showing first '+MAX_MATCHES+' of '+matches.length+'; search to narrow.':matches.length+' choices';
+   content.querySelector('[data-held-results="'+key+'"]').textContent=kind!=='items'&&matches.length>MAX_MATCHES?'Showing first '+MAX_MATCHES+' of '+matches.length+'; search to narrow.':matches.length+' choices';
  }
  const move=(entries,i,dir)=>{const j=i+dir;if(j>=0&&j<entries.length)[entries[i],entries[j]]=[entries[j],entries[i]];};
  function draw(){
@@ -64,7 +65,7 @@ export function sourceHeldRulesUI({api,settings,files,content,helpers,review,ren
    <div class="held-rule-controls"><button type="button" id="heldRulesAdd" ${rules.length<MAX_RULES?'':'disabled'}>Add held-item rule</button><button type="button" id="heldRulesReview" class="primary">Review custom rules</button></div>`;
    const bind=(query,handler)=>content.querySelectorAll(query).forEach(el=>handler(el));
    const redraw=()=>{queries.clear();draw();};
-   bind('[data-held-search]',el=>el.oninput=()=>syncSearch(el));
+   bind('[data-held-search]',el=>{el.oninput=()=>syncSearch(el);el.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();syncSearch(el);}});});
    bind('[data-held-pick]',el=>el.onchange=()=>{setPicker(el.dataset.heldPick,el.value);if(el.dataset.heldKind==='items')draw();});
    bind('[data-held-selector]',el=>el.onchange=()=>{const r=rules[+el.dataset.heldSelector];r.selector=el.value==='all'?{kind:'all'}:{kind:el.value,ref:r.selector.ref||''};redraw();});
    bind('[data-held-effect]',el=>el.onchange=()=>{const {rule}=identify(el.dataset.heldEffect),j=+el.dataset.heldEffect.split(':')[1];rule.effects[j]=el.value==='type'?newEffect():{kind:'species',ref:''};redraw();});

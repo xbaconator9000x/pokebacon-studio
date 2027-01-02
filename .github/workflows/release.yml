@@ -1,5 +1,5 @@
 name: Release
-# One-shot automatic v4.90.0 release; other versions remain manual. Signs with the original
+# One-shot automatic v4.91.0 release; other versions remain manual. Signs with the original
 # release key held in repository secrets, refuses to publish unless the signing
 # certificate matches the pinned original, then creates the GitHub release.
 on:
@@ -7,7 +7,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/release.yml'
-      - 'release-notes/v4.90.0.md'
+      - 'release-notes/v4.91.0.md'
   workflow_dispatch:
     inputs:
       version:
@@ -52,12 +52,12 @@ jobs:
           fi
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             test -n "$PREVIOUS_SHA"
-            if [ "$VERSION" != 4.90.0 ] || ! git diff --diff-filter=A --name-only "$PREVIOUS_SHA" "$GITHUB_SHA" -- release-notes/v4.90.0.md | grep -Fxq release-notes/v4.90.0.md; then
-              echo "Not the new v4.90.0 release-note addition; nothing to release."
+            if [ "$VERSION" != 4.91.0 ] || ! git diff --diff-filter=A --name-only "$PREVIOUS_SHA" "$GITHUB_SHA" -- release-notes/v4.91.0.md | grep -Fxq release-notes/v4.91.0.md; then
+              echo "Not the new v4.91.0 release-note addition; nothing to release."
               echo "publish=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            test -f "release-notes/v4.90.0.md"
+            test -f "release-notes/v4.91.0.md"
           else
             test "$VERSION" = "$REQUESTED_VERSION" || { echo "package.json version does not match requested version."; exit 1; }
           fi
@@ -101,6 +101,9 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$OUT" | tee "$RUNNER_TEMP/verify.txt"
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" "$RUNNER_TEMP/verify.txt"
           grep -q "certificate SHA-256 digest: $PINNED_CERT_SHA256" "$RUNNER_TEMP/verify.txt" || { echo "Signing certificate does not match the pinned original. Not publishing."; exit 1; }
+          VERSION_CODE="$(node -p "require('./qa/source-manifest.json').versionCode")"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging "$OUT" > "$RUNNER_TEMP/signed-badging.txt"
+          grep -Fq "package: name='dev.shattered.mapstudio.next' versionCode='$VERSION_CODE' versionName='$VERSION'" "$RUNNER_TEMP/signed-badging.txt" || { echo "APK manifest identity or version does not match. Not publishing."; exit 1; }
           sha256sum "$OUT"
           echo "APK=$OUT" >> "$GITHUB_ENV"
       - name: Create release

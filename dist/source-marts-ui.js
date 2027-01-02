@@ -1,3 +1,4 @@
+import{sortItemChoices,itemSearchMatch}from'./item-picker-order.js';
 import{applySourceMartEdits,martItemName}from'./source-marts.js';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const human=s=>s.replace(/_(?:Frlg|hns)$/i,'').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2');
@@ -16,7 +17,7 @@ export function sourceMartsUI(api,{catalog,files,settings,content,actions,button
  state.martCanLeave=leave;
  const title=c=>c.dynamicTier?'Shared Johto stock · '+human(c.label.replace('sShopInventory_','').replace(/_PC$/,'') )+(c.label.endsWith('_PC')?' · Pokémon Center challenge':' · Normal'):human(c.map||c.path.split('/').pop().replace(/\.inc$/,''))+(c.actors.length?' · '+c.actors.map(a=>(a.map!==c.map?human(a.map)+' ':'')+'NPC '+a.number+' ('+a.x+', '+a.y+')').join(', '):'')+' · '+human(c.label)+(c.stock?'':' · read-only');
  function shopsList(){const q=$('martFind').value.toLowerCase();$('martShop').innerHTML=shops.filter(c=>c===shop||(title(c)+' '+c.arg).toLowerCase().includes(q)).map(c=>'<option value="'+esc(c.key)+'">'+esc(title(c))+'</option>').join('');$('martShop').value=shop.key;}
- function itemList(){const q=$('martItemFind').value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');$('martItem').innerHTML=[...items.keys()].filter(id=>(!existingOnly.has(id)||shop.stock?.includes(id))&&(name(id)+' '+id).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'').includes(q)).sort((x,y)=>name(x).localeCompare(name(y))).slice(0,100).map(id=>'<option value="'+esc(id)+'">'+esc(name(id))+'</option>').join('');}
+ function itemList(){const q=$('martItemFind').value,current=$('martItem').value,ids=sortItemChoices([...items.keys()].filter(id=>(!existingOnly.has(id)||shop.stock?.includes(id))&&itemSearchMatch(q,name(id),id)),name,id=>id);$('martItem').innerHTML=ids.map(id=>'<option value="'+esc(id)+'">'+esc(name(id))+'</option>').join('');if(ids.includes(current))$('martItem').value=current;}
  function icon(id){const p=meta.get(id)?.icon;if(!p||!files.get(p))return '';if(!urls.has(p))urls.set(p,URL.createObjectURL(new Blob([files.get(p)],{type:'image/png'})));return '<img width="24" height="24" alt="" style="image-rendering:pixelated;vertical-align:middle" src="'+esc(urls.get(p))+'"> ';}
  function enable(){const v=!!shop.stock, hasItem=!!$('martItem').value;$('martReplace').disabled=!v||!hasItem;$('martAdd').disabled=!v||!hasItem||draft.length>=50;$('martRemove').disabled=draft.length<=1;$('martUp').disabled=slot===0;$('martDown').disabled=slot>=draft.length-1;a('martQueue').disabled=!v||!dirty();a('martDiscard').disabled=!dirty();a('martRestore').disabled=!active();}
  function draw(){$('martStock').innerHTML=draft.map((id,i)=>'<button type="button" data-mart-row="'+i+'" aria-pressed="'+(i===slot)+'" style="display:block;text-align:left;width:100%">'+icon(id)+esc(name(id))+'</button>').join('');$('martStock').querySelectorAll('[data-mart-row]').forEach(n=>n.onclick=()=>{slot=+n.dataset.martRow;draw();$('martStock').querySelector('[data-mart-row="'+slot+'"]')?.focus();});enable();}
@@ -24,7 +25,7 @@ export function sourceMartsUI(api,{catalog,files,settings,content,actions,button
  function save(restore=false){if(api.project().sourceEngine!==settings)throw Error('Active source changed. Reopen PokéMart stock.');const edits=(settings.sourceMartEdits||[]).filter(e=>e.key!==shop.key);if(!restore&&(!same(draft,shop.stock)||!!shared()&&scope==='isolated'))edits.push({key:shop.key,arg:shop.arg,before:shop.stock,after:[...draft],scope});applySourceMartEdits(files,files,{sourceMartEdits:edits.length?edits:undefined});api.change(()=>{if(edits.length)settings.sourceMartEdits=edits;else delete settings.sourceMartEdits;});api.refresh();show();status('PokéMart stock saved to this project. Review & build to export.');}
  $('martFind').oninput=shopsList;
  $('martShop').onchange=e=>{try{leave();shop=shops.find(c=>c.key===e.target.value)||shop;show();}catch(err){shopsList();api.error(err);}};
- $('martItemFind').oninput=()=>{itemList();enable();};$('martItem').onchange=enable;
+ $('martItemFind').oninput=()=>{itemList();enable();};$('martItemFind').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();e.stopPropagation();itemList();enable();}});$('martItem').onchange=enable;
  $('martScope').onchange=e=>{scope=e.target.value;enable();};
  $('martReplace').onclick=()=>{draft[slot]=$('martItem').value;draw();};
  $('martAdd').onclick=()=>{draft.push($('martItem').value);slot=draft.length-1;draw();};

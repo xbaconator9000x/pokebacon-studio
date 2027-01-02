@@ -16,3 +16,28 @@ test('missing/forged source and flag collisions fail closed; unsupported rewards
  assert.throws(()=>model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...e,policy:{...e.policy,reward:'ITEM_TEST_CHARM'}}),/Reward item/);
  assert.throws(()=>model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...e,policy:{...e.policy,lossText:''}}),/Invalid loss/);
 });
+
+test('optional item conversation is native-only, success-gated, and round-trips without changing legacy defaults',()=>{
+ const old={loss:'whiteout',lossText:'',basePrize:null,reward:'ITEM_RARE_CANDY'},before='You earned this!',after='Put it to good use!',e={...base,policy:{...old,rewardBefore:before,rewardAfter:after}};
+ const q=model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',e),portable=JSON.parse(JSON.stringify(q));
+ assert.deepEqual(portable.entries[0].policy,e.policy);
+ const out=model.applySourceTrainerPlacements(fx.files,fx.files,'pokeemerald',{sourceTrainerPlacements:portable});
+ assert.equal(policy.sourceTrainerPolicySupported(out,'pokeemerald'),true);
+ for(const sp of ['data/maps/'+fx.map+'/scripts.inc','data/pikayellow/maps/'+fx.map+'/scripts.inc']){
+  const script=read(out,sp);
+  assert.match(script,/goto_if_unset FLAG_PB_TRAINER_REWARD_EARNED_855, PBTrainer855_RegularPost\n\tgoto_if_set FLAG_PB_TRAINER_REWARD_PAID_855, PBTrainer855_RegularPost\n\tmsgbox PBTrainer855_RewardBefore, MSGBOX_AUTOCLOSE\n\tcheckitemspace ITEM_RARE_CANDY, 1\n\tgoto_if_eq VAR_RESULT, FALSE, PBTrainer855_RewardFull\n\tgiveitem ITEM_RARE_CANDY, 1\n\tgoto_if_ne VAR_0x8007, TRUE, PBTrainer855_RewardFull\n\tsetflag FLAG_PB_TRAINER_REWARD_PAID_855\n\tmsgbox PBTrainer855_RewardAfter, MSGBOX_AUTOCLOSE\n\tgoto PBTrainer855_RegularPost/);
+  assert.match(script,/RewardBefore::\n\t.string "You earned this!\$"/);assert.match(script,/RewardAfter::\n\t.string "Put it to good use!\$"/);
+  assert.equal([...script.matchAll(/msgbox PBTrainer855_RewardAfter,/g)].length,1);
+  assert.match(script,/PBTrainer855_RewardFull::\n\tmsgbox PBTrainer855_RewardFullText, MSGBOX_AUTOCLOSE\n\treleaseall\n\tend/);
+ }
+ const q2=model.queueSourceTrainerPlacement({},out,'pokeemerald',{...base,x:5,policy:{...old,rewardAfter:'See you!'}}),out2=model.applySourceTrainerPlacements(out,out,'pokeemerald',{sourceTrainerPlacements:q2});
+ assert.equal(policy.sourceTrainerPolicySupported(out2,'pokeemerald'),true);
+ const sp='data/pikayellow/maps/'+fx.map+'/scripts.inc',scripts=read(out2,sp);
+ assert.ok(scripts.startsWith(read(out,sp)));assert.doesNotMatch(scripts,/PBTrainer856_RewardBefore/);assert.match(scripts,/PBTrainer856_RewardAfter/);
+ const legacy=model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...base,policy:old}),legacyOut=model.applySourceTrainerPlacements(fx.files,fx.files,'pokeemerald',{sourceTrainerPlacements:legacy});
+ assert.doesNotMatch(read(legacyOut,sp),/RewardBefore|RewardAfter/);
+ assert.throws(()=>model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...e,policy:{...old,reward:null,rewardBefore:before}}),/Optional reward dialogue/);
+ assert.throws(()=>model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...e,policy:{...old,rewardAfter:'a'.repeat(201)}}),/Optional reward dialogue/);
+ assert.throws(()=>model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...e,policy:{...old,rewardBefore:42}}),/Optional reward dialogue/);
+ assert.throws(()=>model.queueSourceTrainerPlacement({},fx.files,'pokeemerald',{...e,battleMode:'double',members:[...base.members,...base.members]}),/standard native/);
+});
