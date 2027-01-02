@@ -36,6 +36,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Story workspace and quests](#story-flow)
   - [Interface designer and Bag](#interface)
 - **Part 4. Pokémon, data and art**
+  - [Inspect and expand the bag](#bag-capacity)
   - [Game data](#game-data)
   - [Change how much money you lose when you black out](#blackout-money)
   - [Wild Pokémon](#wild)
@@ -1035,6 +1036,22 @@ _Capture: Studio v4.74.6 · refreshed manual capture_
 
 # Part 4. Pokémon, data and art
 
+## Inspect and expand the bag
+<a id="bag-capacity"></a>
+
+Bag capacity is how many stacks fit in each pocket. One stack can hold more than one of the same item. The available number of item types can be much higher than the bag capacity.
+
+1. Open Game data → Bag capacity (also under More or Items). You can inspect a previously attached source even before you open a ROM.
+2. The reviewed Yellow V1 example has 236 Items, 92 Medicine, 60 Key items, 39 Poké Balls, 160 TMs & HMs and 66 Berries. Compare these capacities with the defined item types. Defined does not mean obtainable.
+3. Attach the matching source once, then return to Bag capacity. The reviewed expansion is 560 Items, 100 Medicine, 112 Key items, 40 Poké Balls, 160 TMs & HMs and 76 Berries. Other engine layouts stay read-only until there is a reviewed adapter.
+4. Read the save compatibility notice and confirm. Review & export expanded source creates a separate ZIP with the normal reviewed source changes, the native expansion and migration utility. The original attachment stays unchanged. If the reviewed layout files conflict, export stops.
+5. Rebuild the exported source separately. Keep the old ROM and all original saves. Start a new game or use Move an old save to V2 to convert a copy of an exact 128 KiB supported V1 save. Never use the V2 save on the old ROM.
+6. The native example opened 400 unique Items stacks, moved one above position 255, saved and cold loaded. Physical link saving and legacy external save tool access are not verified.
+
+> Do not assume a generic ROM can support arbitrary new capacities. The new save layout is specific to the reviewed adapter.
+>
+> An incompatible save is refused; a damaged or torn save needs separate recovery. Do not overwrite it.
+
 ## Game data
 <a id="game-data"></a>
 
@@ -1044,12 +1061,12 @@ Game data reads the tables in your ROM: Pokémon, moves, items, trainers, encoun
 ### Load your game data and make changes
 
 1. Open Game data, then Choose GBA ROM and pick the ROM the project uses.
-2. Tabs run along the top: Overview, Pokémon, Moves, Items, Trainers, Wild Pokémon, and, where the ROM supports them, Abilities, Regional dex, Engine settings and Sprites.
+2. Tabs run along the top: Overview, Pokémon, Moves, Items, Trainers, Wild Pokémon, and under More: Bag capacity, Abilities, Regional dex, Engine settings and Sprites.
 3. Overview shows what Studio recognised, such as how many Pokémon, moves and trainers.
 4. Change things and save. Nothing is written to a ROM until you export.
 
 ![Game data before a ROM is open](../../dist/manual-img/game-data-open-rom.png)
-*Game data needs a ROM. Choose GBA ROM first.*
+*Most Game data tools need a ROM. Bag capacity can also inspect an attached source.*
 
 _Capture: Studio v4.74.6 · refreshed manual capture_
 
