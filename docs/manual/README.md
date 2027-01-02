@@ -16,6 +16,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Reduce the number of map palette banks](#map-palette-bank-optimiser)
   - [Stamps, brushes and the asset library](#objects-brushes)
   - [New maps, ROM maps, crop and reference](#new-maps)
+  - [Edit one room without changing other rooms](#shared-map-layouts)
   - [Change a room after an event](#map-states)
   - [Locking areas until an event happens](#progression-access)
   - [Connecting maps, doors and gates](#connections)
@@ -439,6 +440,44 @@ Four ways to get a map to work on.
 5. Map notes: a scratch pad for each map.
 
 > Move protected exits and native events before cropping if they would fall outside.
+
+## Edit one room without changing other rooms
+<a id="shared-map-layouts"></a>
+
+Many small Pokémon houses share the same underlying tile layout. The actors, scripts and map IDs are different, but editing those shared tiles could change every house. Here I am opening the Bulbasaur caretaker’s house in Cerulean City from the actual Yellow Heart & Soul source as a practice example.
+
+
+### Open the shared room
+
+1. Open Map editor → Maps → Edit maps in attached source. Search for CeruleanCity_House3_Frlg and open the actual game map. You can see the original house and its caretaker and Pokémon even though the tile layout is shared.
+2. Tap an existing native event to inspect it. Reviewed events that have their own event list can be edited on this map without altering the other houses. The tiles themselves are protected.
+
+![Original shared Cerulean caretaker house](../../dist/manual-img/yellow-independent-house-01-4.91.0-draft.png)
+*The actual house opens in the normal editor. All existing actors are visible.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 Map Maker source capture_
+
+
+### Separate the layout explicitly
+
+3. Open Maps or Map settings and choose Make independent layout. If you start painting instead, Studio opens the same review. It lists every other room using the shared tiles. Choose Make independent layout only if you want to change this room; choose Keep shared layout to cancel.
+4. The new layout starts as an identical copy, still using the same map ID, tileset, actors, scripts and doors. Paint or use Walking rules as normal; your tile changes now belong just to this room. I picked the four corners of the existing rug and painted a smaller square rug beside it.
+
+![Paint the independent copy](../../dist/manual-img/yellow-independent-house-03-4.91.0-draft.png)
+*The same normal canvas now edits only this room; the new four-tile rug is visible.*
+
+_Capture: Studio v4.91.0 · development draft · actual Yellow Heart & Soul 412 × 915 Map Maker source capture_
+
+
+### Save and verify only this map changes
+
+5. Open Maps → Save native map changes, then Review & build source. Export the source ZIP. The actual source export changed only the selected map’s layout reference and appended a new layout entry plus its two binary files. The new map contains exactly four edited tile words, the original shared map and border are byte-identical, and all seven other maps retain their original layout and map data.
+6. Rebuild and enter this room, then check the other houses. If an old save is already standing in the room, leave and re-enter so the game loads its new layout. Export and reattach before adding native doors, alternate map states or conflicting structural changes. Native gameplay still needs to be tested.
+
+
+> The verified adapter covers the reviewed Heart & Soul / Yellow or Emerald Expansion layout compiler. Unsupported geometry or compiler variants are not silently patched.
+>
+> Existing source layout IDs are not renumbered. A new independent layout is appended. Map-specific event lists are checked separately from layout sharing.
 
 ## Change a room after an event
 <a id="map-states"></a>

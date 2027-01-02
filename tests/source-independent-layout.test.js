@@ -18,6 +18,8 @@ test('actual shared Yellow house canvas can be separated without changing any ot
  const settings={version:1,engine:'pokeemerald',archiveId:'source-'+'a'.repeat(64),name:'Yellow practice',features:{},sprites:[],music:[]},project={maps:[],assets:[],links:[],sourceEngine:settings};
  const r=await openSourceCanvasMap(files,settings,project,name,async()=> 'data:image/png;base64,QA');
  project.maps.push(r.map);project.assets.push(r.asset);project.activeMapId=r.map.id;assert.equal(r.map.sourceCanvasBinding.sharedOwners.length,8);
+ const peer=await openSourceCanvasMap(files,settings,project,'CeruleanCity_House4_Frlg',async()=> 'data:image/png;base64,PEER');
+ project.maps.push(peer.map);project.assets.push(peer.asset);assert.equal(peer.map.sourceCanvasBinding.sharedOwners.length,8);
  const tile=(at,id)=>({a:r.asset.id,sx:id%16*16,sy:Math.floor(id/16)*16,size:16});
  const occupied=new Set(v.events.map(e=>e.y*v.width+e.x)),protectedCells=new Set(v.warpProtection.map(x=>x.at));
  const at=v.blocks.findIndex((w,i)=>!occupied.has(i)&&!protectedCells.has(i)&&i>0&&i<v.blocks.length-1&&blockMetatile(w)!==blockMetatile(v.blocks[i+1])&&r.map.sourceCanvasBinding.drawn.includes(blockMetatile(v.blocks[i+1])));
@@ -25,7 +27,8 @@ test('actual shared Yellow house canvas can be separated without changing any ot
  assert.throws(()=>sourceCanvasSettings(files,settings,project),/make an independent layout/);r.map.layers.ground[at]=old;
  const p=r.map.sourceCanvasBinding.eventPins.find(e=>e.movable&&e.kind==='NPC'),dest=p&&v.blocks.findIndex((w,i)=>!occupied.has(i)&&!protectedCells.has(i)&&i!==at&&blockCollision(w)===0&&blockElevation(w)===blockElevation(v.blocks[p.y*v.width+p.x]));
  assert(p&&dest>=0);const moved=moveNativeCanvasEvent(files,settings,project,r.map,p,dest%v.width,Math.floor(dest/v.width));project.sourceEngine=moved.settings;r.map.sourceCanvasBinding.eventPins=moved.pins;r.map.sourceCanvasBinding.queuedCells=moved.queuedCells;assert.equal(moved.settings.mapEdits[0].events.length,1);
- const review=previewSourceIndependentCanvasLayout(files,project.sourceEngine,r.map),q=queueSourceIndependentCanvasLayout(files,project.sourceEngine,project,r.map,review);project.sourceEngine=q.settings;r.map.sourceCanvasBinding=q.bindings[0].binding;assert(!r.map.sourceCanvasBinding.sharedOwners);assert.equal(r.map.sourceCanvasBinding.layout,plan.layout);
+ const review=previewSourceIndependentCanvasLayout(files,project.sourceEngine,r.map),q=queueSourceIndependentCanvasLayout(files,project.sourceEngine,project,r.map,review);project.sourceEngine=q.settings;for(const b of q.bindings)project.maps.find(m=>m.id===b.id).sourceCanvasBinding=b.binding;
+ assert.equal(peer.map.sourceCanvasBinding.sharedOwners.length,7);assert(!peer.map.sourceCanvasBinding.sharedOwners.includes(name));assert(!r.map.sourceCanvasBinding.sharedOwners);assert.equal(r.map.sourceCanvasBinding.layout,plan.layout);
  r.map.layers.ground[at]=tile(at,id);saveSourceCanvasSettings(files,project.sourceEngine,project,r.map);
  const exportSettings=sourceCanvasSettings(files,JSON.parse(JSON.stringify(project.sourceEngine)),JSON.parse(JSON.stringify(project))),out=applySourceMapEdits(files,exportSettings).files;
  assert.deepEqual(out.get(plan.baseBlockdata),files.get(plan.baseBlockdata));assert.deepEqual(out.get(plan.baseBorder),files.get(plan.baseBorder));assert.deepEqual(out.get(plan.border),files.get(plan.baseBorder));
