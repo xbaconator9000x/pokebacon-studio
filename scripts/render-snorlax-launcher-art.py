@@ -12,24 +12,29 @@ def poly(d,key,pts):d.polygon(pts,fill=C[key])
 def r(d,key,box):d.rectangle(box,fill=C[key])
 def pal(a):return '#%02x%02x%02x'%a[:3]
 upper=im('body');d=ImageDraw.Draw(upper)
-# The forehead and ear roots are cropped by the screen. We are right in
-# Snorlax's face: no distant head silhouette or surrounding background.
-poly(d,'deep',[(0,0),(10,0),(6,2),(3,5),(0,11)])
-poly(d,'body_mid',[(0,5),(4,2),(11,0),(22,0),(17,2),(10,4),(4,9),(0,16)])
-poly(d,'deep',[(42,0),(51,0),(51,17),(48,11),(44,6),(39,3)])
-poly(d,'outline',[(0,14),(3,10),(8,7),(14,6),(19,7),(23,10),(25,13),(26,13),(29,10),(33,7),(38,6),(44,7),(49,11),(51,14),(51,56),(0,56)])
-poly(d,'cream_shadow',[(0,16),(4,12),(8,9),(14,8),(18,9),(22,12),(25,15),(26,15),(29,12),(34,9),(38,8),(43,9),(48,13),(51,16),(51,56),(0,56)])
-poly(d,'cream',[(0,18),(3,14),(9,10),(14,10),(18,11),(22,14),(25,17),(26,17),(29,14),(34,11),(38,10),(43,11),(47,15),(50,21),(51,34),(51,46),(48,51),(43,54),(8,54),(3,51),(0,46)])
-# Warm stepped cheek planes, with the darker teal/cream boundary only
-# visible high in the cropped face. No separate mascot outline.
-poly(d,'cream_mid',[(0,21),(2,27),(3,36),(5,44),(9,49),(14,51),(17,54),(8,54),(3,51),(0,46)])
-poly(d,'cream_shadow',[(51,21),(49,29),(48,37),(46,43),(42,48),(36,51),(34,54),(43,54),(48,51),(51,46)])
-poly(d,'cream_mid',[(1,39),(4,46),(7,49),(13,51),(18,52),(17,54),(8,54),(3,51),(0,46)])
-# Wide sleepy Snorlax eyelids, now up near the top corners of the screen.
-poly(d,'black',[(2,24),(5,21),(9,20),(14,20),(19,22),(21,24),(18,24),(15,23),(9,23),(5,24)])
-poly(d,'black',[(30,24),(32,22),(37,20),(42,20),(47,21),(50,24),(47,24),(43,23),(37,23),(34,24)])
-poly(d,'cream_mid',[(3,26),(8,27),(14,27),(19,26),(17,28),(8,29),(4,28)])
-poly(d,'cream_mid',[(32,26),(37,27),(43,27),(48,26),(46,28),(37,29),(33,28)])
+# Slight low-angle alternative: the blue rounded forehead and cropped ear
+# roots are visible above the cream mask, while the huge full-width mouth
+# remains at the exact same seam. The face is foreshortened below the eyes.
+poly(d,'deep',[(0,0),(8,0),(7,5),(3,10),(0,16)])
+poly(d,'outline',[(0,2),(4,0),(8,7),(12,11),(6,13),(0,20)])
+poly(d,'body_mid',[(0,4),(3,1),(7,8),(9,10),(5,12),(0,17)])
+poly(d,'outline',[(44,0),(48,0),(51,3),(51,20),(45,13),(40,11),(44,7)])
+poly(d,'body',[(46,1),(49,1),(51,5),(51,17),(46,12),(43,11)])
+poly(d,'body_mid',[(6,9),(11,5),(18,3),(27,2),(34,3),(39,5),(35,7),(25,6),(17,7),(10,11),(5,16),(0,22),(0,18)])
+poly(d,'deep',[(40,5),(46,9),(50,15),(51,21),(51,35),(47,26),(46,19),(42,13),(36,9)])
+# The cream heart mask is shifted down a little, with a more oblique
+# top edge and more of the blue head showing. Its cheeks still fill the screen.
+poly(d,'outline',[(0,21),(3,17),(8,13),(14,12),(19,13),(23,16),(25,19),(26,19),(29,16),(33,13),(38,12),(44,13),(49,17),(51,21),(51,56),(0,56)])
+poly(d,'cream_shadow',[(0,23),(4,19),(8,15),(14,14),(18,15),(22,18),(25,21),(26,21),(29,18),(34,15),(38,14),(43,15),(48,19),(51,23),(51,56),(0,56)])
+poly(d,'cream',[(0,25),(3,21),(9,16),(14,16),(18,17),(22,20),(25,23),(26,23),(29,20),(34,17),(38,16),(43,17),(47,21),(50,26),(51,35),(51,46),(48,51),(43,54),(8,54),(3,51),(0,46)])
+poly(d,'cream_mid',[(0,27),(2,31),(3,38),(5,44),(9,49),(14,51),(17,54),(8,54),(3,51),(0,46)])
+poly(d,'cream_shadow',[(51,27),(49,33),(48,39),(46,44),(42,48),(36,51),(34,54),(43,54),(48,51),(51,46)])
+poly(d,'cream_mid',[(1,40),(4,46),(7,49),(13,51),(18,52),(17,54),(8,54),(3,51),(0,46)])
+# The inward ends sit a pixel lower, a gentle downward sleepy expression.
+poly(d,'black',[(2,29),(5,26),(9,25),(14,25),(19,28),(21,30),(18,30),(15,28),(9,28),(5,29)])
+poly(d,'black',[(30,30),(32,28),(37,25),(42,25),(47,26),(50,29),(47,29),(43,28),(37,28),(34,30)])
+poly(d,'cream_mid',[(3,31),(8,32),(14,32),(19,31),(17,33),(8,34),(4,33)])
+poly(d,'cream_mid',[(32,31),(37,32),(43,32),(48,31),(46,33),(37,34),(33,33)])
 # The mouth seam spans the viewport. Corners are cropped, not a small oval.
 # The lower face and huge mouth will pull apart at this exact screen seam.
 poly(d,'cream_shadow',[(0,49),(6,49),(14,51),(21,52),(30,52),(38,51),(45,49),(51,49),(51,56),(0,56)])
