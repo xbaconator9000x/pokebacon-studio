@@ -628,7 +628,55 @@ function applySourceMapCreate(files,r){const actual=snapshotSourceMapCreate(file
  const layout={id:r.layout,name:r.layoutName,width:r.width,height:r.height,primary_tileset:r.primary,secondary_tileset:r.secondary,border_filepath:layoutFolder+'/border.bin',blockdata_filepath:layoutFolder+'/map.bin',layout_version:'emerald'};
  const header=Object.fromEntries([...CREATE_HEADER_SYMBOLS,...CREATE_HEADER_FLAGS].map(k=>[k,old[k]]));const warp_events=r.exitIndex<0?[]:[{...old.warp_events[r.exitIndex]}];const map={id:r.id,name:r.name,layout:r.layout,...header,connections:null,object_events:[],warp_events,coord_events:[],bg_events:[]};
  const host=fileText(files,'data/event_scripts.s'),anchor='\t.include "data/maps/'+r.template+'/scripts.inc"',nl=host.includes('\r\n')?'\r\n':'\n';const next=new Map(files);next.set(index.paths.groups,appendSourceArray(strictJSON(files,index.paths.groups),r.group,r.name));next.set(index.paths.layouts,appendSourceArray(strictJSON(files,index.paths.layouts),'layouts',layout));next.set('data/event_scripts.s',enc.encode(host.split(/(\r?\n)/).map(line=>line===anchor?line+nl+'\t.include "'+folder+'/scripts.inc"':line).join('')));next.set(folder+'/map.json',enc.encode(JSON.stringify(map,null,2)+'\n'));next.set(folder+'/scripts.inc',enc.encode(r.scripts+'::\n\t.byte 0\n'));next.set(layout.blockdata_filepath,new Uint8Array(files.get(m.blockdata)));next.set(layout.border_filepath,new Uint8Array(files.get(l.border_filepath)));return{files:next,changedMaps:[{name:r.name,layout:r.layout,created:true,group:r.group,groupIndex:r.groupIndex,mapIndex:r.mapIndex,layoutIndex:r.layoutIndex,width:r.width,height:r.height,template:r.template,exit:r.exit??null,affectedLayoutOwners:[r.name],cells:r.width*r.height,events:warp_events.length,flags:0}]};}
+// Map-local copy of a shared native layout. Append a layout ID without
+// renumbering any existing IDs; retain the map ID, event arrays, scripts,
+// connections, tileset assignments, dimensions and original layout bytes.
+const INDEPENDENT_LAYOUT_PROFILES=[
+ {'include/fieldmap.h':[3449,0x95f371af],'src/fieldmap.c':[34222,0x973a9522],'tools/mapjson/mapjson.cpp':[37747,0xd90a376a],'include/global.fieldmap.h':[14705,0x05536a5b],'asm/macros/map.inc':[6217,0x404f7e57]},
+ SOURCE_RESIZE_PROFILE
+];
+function eventListIsIndependent(files,name,index=sourceMapIndex(files)){
+ const j=mapDocument(files,name,index).j;
+ return !j.shared_events_map&&!j.object_events_no_include&&!index.names.some(n=>n!==name&&[name,j.id].includes(mapDocument(files,n,index).j.shared_events_map));
+}
+export function sourceMapEventsIndependent(files,name){return eventListIsIndependent(files,name);}
+function independentLayoutProfile(files,index){
+ return index.paths.layouts==='data/layouts/layouts.json'&&index.paths.maps==='data/maps'&&index.paths.layoutFolder==='data/layouts'&&
+  /^GAME_VERSION[ \t]*\?=[ \t]*EMERALD[ \t]*\r?$/m.test(fileText(files,'Makefile'))&&
+  INDEPENDENT_LAYOUT_PROFILES.some(profile=>Object.entries(profile).every(([p,[len,crc]])=>files.get(p)?.length===len&&crc32(files.get(p))===crc));
+}
+export function planSourceIndependentLayout(files,name){
+ const index=sourceMapIndex(files);if(!independentLayoutProfile(files,index))mapError('An independent layout requires a reviewed Emerald Expansion / Heart & Soul layout compiler.');
+ const m=readCanonicalMap(files,name,index),j=m.doc.parsed,l=index.layouts.get(m.layout),table=strictJSON(files,index.paths.layouts);
+ if(m.owners.length<2||!m.owners.includes(name)||!m.border||!sourceMapView(files,name).metatileChoices?.verified)mapError('Choose a shared map with verified original tile and border data.');
+ if(!eventListIsIndependent(files,name,index)||j.shared_scripts_map||!EVENT_LISTS.every(k=>Array.isArray(j[k])))mapError('Map event or script ownership is shared; review it separately.');
+ if(!['emerald','frlg'].includes(l.layout_version)||table.parsed.layouts.length>=65534||index.names.some(n=>n!==name&&mapDocument(files,n,index).j.id===m.id))mapError('Layout format or map identity is not reviewed.');
+ const slug=name.replace(/[^A-Za-z0-9_]/g,'_'),layout='LAYOUT_PB_INDEPENDENT_'+slug.toUpperCase(),layoutName='PB_Independent_'+slug+'_Layout',folder='data/layouts/PB_Independent_'+slug;
+ const blockdata=folder+'/map.bin',border=folder+'/border.bin';
+ if(!pathName(layout)||!pathName(layoutName)||table.parsed.layouts.some(r=>r?.id===layout||r?.name===layoutName||[r?.blockdata_filepath,r?.border_filepath].some(p=>p===blockdata||p===border))||files.has(blockdata)||files.has(border))mapError('Independent layout name is already in use; attach its reviewed source instead.');
+ return {name,id:m.id,baseLayout:m.layout,baseBlockdata:m.blockdata,baseBorder:m.border.path,owners:[...m.owners],layout,layoutName,blockdata,border,width:m.width,height:m.height,layoutCrc:crc32(enc.encode(JSON.stringify(l))),blocksCrc:crc32(files.get(m.blockdata)),borderCrc:crc32(files.get(m.border.path))};
+}
+export function validateSourceIndependentLayouts(settings){
+ const rows=settings?.sourceIndependentLayouts;if(rows===undefined)return;
+ if(!Array.isArray(rows)||rows.length>32||new Set(rows.map(r=>r?.name)).size!==rows.length||new Set(rows.map(r=>r?.layout)).size!==rows.length)mapError('Invalid independent layouts.');
+ for(const r of rows){if(!r||Object.keys(r).length!==15||![r.name,r.id,r.baseLayout,r.layout,r.layoutName].every(pathName)||!Array.isArray(r.owners)||r.owners.length<2||r.owners.length>4096||!r.owners.includes(r.name)||new Set(r.owners).size!==r.owners.length||r.owners.some(x=>!pathName(x))||!int(r.width,1,512)||!int(r.height,1,512)||r.width*r.height>CELLS_MAX||![r.layoutCrc,r.blocksCrc,r.borderCrc].every(n=>int(n,0,0xffffffff)))mapError('Invalid independent layout binding.');for(const p of [r.baseBlockdata,r.baseBorder,r.blockdata,r.border])layoutPath(p);}
+ if(rows.length&&(settings.mapCreate||settings.sourceLayerClones?.length||settings.tilesetBvdEdits?.length||settings.tilesetPaletteEdits?.length||settings.sourceDoorwayRuleEdits?.length))mapError('Export the independent layout before applying native bank or structural doorway changes.');
+}
+export function applySourceIndependentLayouts(original,settings){
+ validateSourceIndependentLayouts(settings);let files=original;
+ for(const r of settings.sourceIndependentLayouts||[]){
+  const actual=planSourceIndependentLayout(files,r.name);if(JSON.stringify(actual)!==JSON.stringify(r))mapError('Original shared map layout changed. Reattach and review before making independent.');
+  const index=sourceMapIndex(files),entry=mapDocument(files,r.name,index),row=index.layouts.get(r.baseLayout),out=new Map(files);
+  out.set(index.paths.layouts,appendSourceArray(strictJSON(files,index.paths.layouts),'layouts',{...row,id:r.layout,name:r.layoutName,blockdata_filepath:r.blockdata,border_filepath:r.border}));
+  out.set(entry.path,editJSON(entry.doc,[{path:['layout'],before:r.baseLayout,after:r.layout}]));
+  out.set(r.blockdata,files.get(r.baseBlockdata).slice());out.set(r.border,files.get(r.baseBorder).slice());
+  const v=sourceMapView(out,r.name);if(v.owners.length!==1||v.owners[0]!==r.name||v.id!==r.id||v.width!==r.width||v.height!==r.height||v.layout!==r.layout||v.blockdata!==r.blockdata||v.border?.path!==r.border||crc32(out.get(r.blockdata))!==r.blocksCrc||crc32(out.get(r.border))!==r.borderCrc)mapError('Independent layout validation failed.');
+  files=out;
+ }
+ return files;
+}
 export function validateSourceMapEdits(s){
+ validateSourceIndependentLayouts(s);
  const r=s?.mapCreate;if(r!==undefined){if(!r||!pathName(r.template)||!createName.test(r.raw)||!pathName(r.name)||!pathName(r.id)||!pathName(r.layout)||!pathName(r.layoutName)||!pathName(r.scripts)||!pathName(r.group)||!int(r.groupIndex,0,254)||!int(r.mapIndex,1,254)||!int(r.layoutIndex,2,65534)||!int(r.width,1,512)||!int(r.height,1,512)||(r.width+15)*(r.height+14)>10240||!pathName(r.primary)||!pathName(r.secondary)||!int(r.exitIndex,-1,254)||!['mapCrc','layoutCrc','blocksCrc','borderCrc','groupsCrc','layoutsCrc','scriptsCrc'].every(k=>int(r[k],0,0xffffffff))||s.mapEdits?.length)mapError('Invalid new room or conflicting map edits. Export this creation first.');}
  const a=s?.mapEdits;if(a===undefined)return;if(!Array.isArray(a)||a.length>128)mapError('Invalid saved source-map edits.');
  const names=new Set();let count=0;
@@ -674,8 +722,9 @@ export function snapshotSourceMapEdit(view,{blocks=view.blocks,header=view.heade
  }
  if(!e.cells.length&&!e.flags.length&&!e.events.length&&!e.connections?.length&&!e.border&&!e.newConnection&&!e.removedConnection&&!e.warpDestinations?.length&&!e.objectDuplicate)return null;validateSourceMapEdits({mapEdits:[e]});return e;
 }
+const independentLayoutReport=r=>({name:r.name,layout:r.layout,affectedLayoutOwners:[r.name],cells:0,flags:0,events:0,independentLayout:{previousLayout:r.baseLayout,previousOwners:[...r.owners],newLayout:r.layout}});
 export function applySourceMapEdits(files,settings){
- validateSourceMapEdits(settings);for(const e of settings.sourceLayerClones||[])if(e.crossBank&&!settings.sourceDoorwayRuleEdits?.some(r=>r.kind===(e.sharedOwners?'south-exit-shared-cross':'south-exit-cross')&&r.name===e.name&&r.at===e.warpAt&&r.newId===e.newId&&r.warpIdentity===e.warpIdentity&&r.sharedOwners===e.sharedOwners))mapError('A cross-bank South exit needs its original queued selected cell. Remove or reapply that rule before exporting.');files=applySourceLayerClones(files,settings);if(settings.sourceDoorwayRuleEdits?.length&&(settings.mapCreate||!settings.mapEdits?.length))mapError('A doorway rule needs its queued selected cell.');if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:[]};
+ validateSourceMapEdits(settings);files=applySourceIndependentLayouts(files,settings);for(const e of settings.sourceLayerClones||[])if(e.crossBank&&!settings.sourceDoorwayRuleEdits?.some(r=>r.kind===(e.sharedOwners?'south-exit-shared-cross':'south-exit-cross')&&r.name===e.name&&r.at===e.warpAt&&r.newId===e.newId&&r.warpIdentity===e.warpIdentity&&r.sharedOwners===e.sharedOwners))mapError('A cross-bank South exit needs its original queued selected cell. Remove or reapply that rule before exporting.');files=applySourceLayerClones(files,settings);if(settings.sourceDoorwayRuleEdits?.length&&(settings.mapCreate||!settings.mapEdits?.length))mapError('A doorway rule needs its queued selected cell.');if(settings.mapCreate)return applySourceMapCreate(files,settings.mapCreate);if(!settings.mapEdits?.length)return {files,changedMaps:(settings.sourceIndependentLayouts||[]).map(independentLayoutReport)};
  const index=sourceMapIndex(files),planned=new Map(),changedMaps=[],seenBlocks=new Set(),jsonPlanned=new Map(),newSeams=new Map(),objectAdds=new Map();
  // A queued event move or destination edit cannot invalidate a just-authored
  // warp variant. Review that warp separately before changing endpoints.
@@ -790,7 +839,8 @@ export function applySourceMapEdits(files,settings){
  // Only publish after all rows pass; inputs are never mutated.
  const jsonPaths=new Set([...jsonPlanned.keys(),...newSeams.keys(),...objectAdds.keys(),...bgFieldAdds.keys()]);
  for(const path of jsonPaths){const rows=[jsonPlanned.get(path),newSeams.get(path),objectAdds.get(path),bgFieldAdds.get(path)].filter(Boolean);planned.set(path,editJSON(rows[0].doc,jsonPlanned.get(path)?.changes??[],rows.flatMap(r=>r.edit?[r.edit]:r.edits??[])));}
- const next=new Map(files);for(const [p,b] of planned)next.set(p,b);return {files:next,changedMaps};
+ const next=new Map(files);for(const [p,b] of planned)next.set(p,b);for(const r of settings.sourceIndependentLayouts||[]){const prior=changedMaps.find(v=>v.name===r.name),report=independentLayoutReport(r);if(prior)prior.independentLayout=report.independentLayout;else changedMaps.push(report);}
+ return {files:next,changedMaps};
 }
 
 

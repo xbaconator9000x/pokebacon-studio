@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';import path from 'node:path';
+import {sourceMapView,planSourceIndependentLayout,validateSourceIndependentLayouts,applySourceIndependentLayouts,applySourceMapEdits,blockMetatile,blockCollision,blockElevation,snapshotSourceMapEdit} from '../dist/decomp-project.js';
+import {openSourceCanvasMap,previewSourceIndependentCanvasLayout,queueSourceIndependentCanvasLayout,sourceCanvasSettings,saveSourceCanvasSettings,moveNativeCanvasEvent} from '../dist/source-canvas-map.js';
+test('invalid independent native layout queues are refused',()=>{
+ assert.throws(()=>validateSourceIndependentLayouts({sourceIndependentLayouts:[{name:'Bad'}]}),/Invalid independent layout binding/);
+ assert.throws(()=>validateSourceIndependentLayouts({sourceIndependentLayouts:[{},{}]}),/Invalid independent layouts/);
+ assert.throws(()=>planSourceIndependentLayout(new Map(),'AnyMap'),/Missing|recognised|configured|layout|JSON/);
+});
+test('actual shared Yellow house canvas can be separated without changing any other owner',{skip:!process.env.PB_SHARED_LAYOUT_SOURCE},async()=>{
+ const root=process.env.PB_SHARED_LAYOUT_SOURCE,files=new Map(),add=p=>{const f=path.join(root,p);if(fs.existsSync(f)&&fs.statSync(f).isFile())files.set(p,new Uint8Array(fs.readFileSync(f)));};
+ for(const m of fs.readdirSync(path.join(root,'data/maps')))add('data/maps/'+m+'/map.json');
+ for(const p of ['Makefile','src/main.c','src/fieldmap.c','src/overworld.c','tools/mapjson/mapjson.cpp','asm/macros/map.inc','include/global.h','include/global.fieldmap.h','include/fieldmap.h','include/constants/metatile_behaviors_frlg.h','include/constants/metatile_behaviors.h','data/maps/map_groups.json','data/layouts/layouts.json','data/layouts/House1_Frlg/map.bin','data/layouts/House1_Frlg/border.bin','src/data/tilesets/headers.h','src/data/tilesets/graphics.h','src/data/tilesets/metatiles.h','data/pikayellow/maps/CeruleanCity_House3_Frlg/scripts.inc','data/event_scripts.s'])add(p);
+ for(const d of ['data/tilesets/primary/building_frlg','data/tilesets/secondary/generic_building_1_frlg'])for(const p of fs.readdirSync(path.join(root,d),{recursive:true}))add(d+'/'+p);
+ const name='CeruleanCity_House3_Frlg',v=sourceMapView(files,name),plan=planSourceIndependentLayout(files,name);
+ assert.equal(v.owners.length,8);assert.equal(plan.baseLayout,'LAYOUT_HOUSE1_FRLG');
+ const settings={version:1,engine:'pokeemerald',archiveId:'source-'+'a'.repeat(64),name:'Yellow practice',features:{},sprites:[],music:[]},project={maps:[],assets:[],links:[],sourceEngine:settings};
+ const r=await openSourceCanvasMap(files,settings,project,name,async()=> 'data:image/png;base64,QA');
+ project.maps.push(r.map);project.assets.push(r.asset);project.activeMapId=r.map.id;assert.equal(r.map.sourceCanvasBinding.sharedOwners.length,8);
+ const tile=(at,id)=>({a:r.asset.id,sx:id%16*16,sy:Math.floor(id/16)*16,size:16});
+ const occupied=new Set(v.events.map(e=>e.y*v.width+e.x)),protectedCells=new Set(v.warpProtection.map(x=>x.at));
+ const at=v.blocks.findIndex((w,i)=>!occupied.has(i)&&!protectedCells.has(i)&&i>0&&i<v.blocks.length-1&&blockMetatile(w)!==blockMetatile(v.blocks[i+1])&&r.map.sourceCanvasBinding.drawn.includes(blockMetatile(v.blocks[i+1])));
+ assert(at>=0);const id=blockMetatile(v.blocks[at+1]),old=r.map.layers.ground[at];r.map.layers.ground[at]=tile(at,id);
+ assert.throws(()=>sourceCanvasSettings(files,settings,project),/make an independent layout/);r.map.layers.ground[at]=old;
+ const p=r.map.sourceCanvasBinding.eventPins.find(e=>e.movable&&e.kind==='NPC'),dest=p&&v.blocks.findIndex((w,i)=>!occupied.has(i)&&!protectedCells.has(i)&&i!==at&&blockCollision(w)===0&&blockElevation(w)===blockElevation(v.blocks[p.y*v.width+p.x]));
+ assert(p&&dest>=0);const moved=moveNativeCanvasEvent(files,settings,project,r.map,p,dest%v.width,Math.floor(dest/v.width));project.sourceEngine=moved.settings;r.map.sourceCanvasBinding.eventPins=moved.pins;r.map.sourceCanvasBinding.queuedCells=moved.queuedCells;assert.equal(moved.settings.mapEdits[0].events.length,1);
+ const review=previewSourceIndependentCanvasLayout(files,project.sourceEngine,r.map),q=queueSourceIndependentCanvasLayout(files,project.sourceEngine,project,r.map,review);project.sourceEngine=q.settings;r.map.sourceCanvasBinding=q.bindings[0].binding;assert(!r.map.sourceCanvasBinding.sharedOwners);assert.equal(r.map.sourceCanvasBinding.layout,plan.layout);
+ r.map.layers.ground[at]=tile(at,id);saveSourceCanvasSettings(files,project.sourceEngine,project,r.map);
+ const exportSettings=sourceCanvasSettings(files,JSON.parse(JSON.stringify(project.sourceEngine)),JSON.parse(JSON.stringify(project))),out=applySourceMapEdits(files,exportSettings).files;
+ assert.deepEqual(out.get(plan.baseBlockdata),files.get(plan.baseBlockdata));assert.deepEqual(out.get(plan.baseBorder),files.get(plan.baseBorder));assert.deepEqual(out.get(plan.border),files.get(plan.baseBorder));
+ const after=sourceMapView(out,name),expected=v.blocks.slice();expected[at]=(expected[at]&0xfc00)|id;assert.deepEqual(after.blocks,expected);assert.deepEqual(after.owners,[name]);assert.equal(after.id,v.id);
+ for(const other of v.owners.filter(x=>x!==name))assert.deepEqual(out.get('data/maps/'+other+'/map.json'),files.get('data/maps/'+other+'/map.json'));
+ const oldMap=JSON.parse(new TextDecoder().decode(files.get('data/maps/'+name+'/map.json'))),newMap=JSON.parse(new TextDecoder().decode(out.get('data/maps/'+name+'/map.json')));oldMap.layout=plan.layout;oldMap.object_events[p.index].x=dest%v.width;oldMap.object_events[p.index].y=Math.floor(dest/v.width);assert.deepEqual(newMap,oldMap);
+ const drift=new Map(files),bytes=files.get(plan.baseBlockdata).slice();bytes[0]^=1;drift.set(plan.baseBlockdata,bytes);assert.throws(()=>applySourceIndependentLayouts(drift,exportSettings),/changed/);
+});
