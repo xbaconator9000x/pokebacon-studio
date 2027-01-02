@@ -8,17 +8,21 @@ I wanted the Pokémon Yellow gift back without losing the existing Jynx trade. I
 
 1. Attach the matching project source once. In Map Maker → Maps, open Cerulean City and its existing house (House 3, early Kanto).
 2. Inspect the existing doorway and interior mat. The normal Connections tool links the outside door to the interior, and the existing return links remain intact. This house reuses the original room layout.
+![The actual Bulbasaur caretaker's room](../../dist/manual-img/yellow-cerulean-bulbasaur-room-4.91.0-draft.png)
+
+_The caretaker, Bulbasaur, Oddish and Sandshrew; the three existing return mat markers are visible. Capture: Studio v4.91.0 development draft, actual Yellow source editor 412 × 915, shared-layout map-view draft bdb2205. The map was opened without editing its shared layout or events; the shared-view fix is still pending merge._
+
 3. In the house, the caretaker stands at (2,2); Bulbasaur is beside her at (3,2). Oddish and Sandshrew are also there as roaming Pokémon, not gift events. They display their cries and can be marked seen. Check that their walking ranges stay within the room.
 4. The actual gift is a **level 10 Bulbasaur**, once per save, unlocked when any Pokémon in the player's party has maximum happiness (255). If the player isn't eligible, the caretaker explains why. An eligible player can accept or decline. If the party is full, it goes to the PC when there is room; if both are full, they must make room and try again. The displayed Bulbasaur disappears only after a successful gift. After claiming it, the 1% Viridian Forest encounter becomes available.
 5. **Current authoring gap:** Ordinary Events has a gift option, but the current integrated draft does not expose the verified source-backed party happiness condition there. The full authoring sequence, including selecting the recipient Pokémon, the happiness condition, the once-only reward, and the after-gift display state, is pending a native export and playtest. Do not use player friendship/base species friendship as a substitute for the party condition.
 
-**Validation required before completing the tutorial:** actual 412 × 915 Cerulean exterior and interior captures from the matching source; edit the caretaker's gift in Events; preview failure at 254, success at 255, decline, full party/PC and successful claim; verify display disappearance and repeat visit after native Save/Continue. Keep this exercise in a practice project.
+**Validation required before completing the tutorial:** the actual Cerulean interior has been captured with the separate shared-layout view repair, but the exterior and editing the installed caretaker gift remain to be captured and verified; preview failure at 254, success at 255, decline, full party/PC and successful claim; verify display disappearance and repeat visit after native Save/Continue. Keep this exercise in a practice project.
 
 ## 2. A separate house for the Jynx trade
 
 I moved the original Jynx trade and the trader's wife to a separate house in Celadon City, rather than deleting the trade to make room for Bulbasaur. Both early Kanto and later Kanto have the new building and their respective interiors, keeping the same story and trade.
 
-1. Open the actual early Celadon City and locate the new front entrance at (45,29). The ordinary New map and Connections controls are the map workspace; the current native map already has the new doorway and a return mat linked.
+1. Open the actual early Celadon City and locate the new front entrance at (45,29). In the actual Map Maker test, tapping that existing native warp opened the event inspector and confirmed it leads to the Celadon trade house (arrival warp 1). The ordinary New map and Connections controls are the map workspace; the current native map already has the new doorway and a return mat linked.
 ![Actual southeast of Celadon in Map Maker](../../dist/manual-img/yellow-celadon-early-door-overview-4.91.0-draft.png)
 
 _Existing southeast street and houses, with native warp markers visible. The original imported map also displays the 18/13 palette warning; no artwork or palette changes were made for this capture. Capture: Studio v4.91.0 development draft, actual Yellow source editor, 412 × 915._
@@ -35,7 +39,7 @@ _The two relocated NPCs and original three-tile return mat in the actual early t
 
 _The actual later Celadon trade house, shown in the existing map-state tutorial. Capture: Studio v4.91.0 · development draft · actual 412 × 915 Yellow Heart & Soul source editor._
 
-**Validation required before completing the tutorial:** the early Celadon exterior and interior have been captured; select and verify the intended doorway in the event inspector, then move or reuse the original NPC trade without changing its identity; edit in the ordinary Events workflow; decline and wrong species leave inventory intact, successful Poliwhirl trade gives ZYNX once, both map versions share completion and persist after cold Continue.
+**Validation required before completing the tutorial:** the early Celadon exterior and interior have been captured, and the intended doorway destination was verified in the event inspector. Next move or reuse the original NPC trade without changing its identity; edit in the ordinary Events workflow; decline and wrong species leave inventory intact, successful Poliwhirl trade gives ZYNX once, both map versions share completion and persist after cold Continue.
 
 ## Related map tools
 
