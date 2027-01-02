@@ -90,6 +90,7 @@ jobs:
           node scripts/test-source-trainer-preview-mobile.mjs
           node scripts/test-source-trainer-policy-mobile.mjs
           node scripts/test-source-trainer-party-mobile.mjs
+          node scripts/test-source-creature-services-mobile.mjs
           node scripts/test-exact-frame-strip-browser.mjs
           node scripts/test-source-assigned-metatiles-browser.mjs
           node scripts/test-berry-soil-browser.mjs

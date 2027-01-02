@@ -25,6 +25,7 @@ A step by step guide to making your own ROM hack with PokéBacon Studio. The sam
   - [Place a visible or hidden item](#native-item-pickups)
   - [Make a trainer battle from a matching GBA](#compiled-trainer-workshop)
   - [Make a trainer battle from source](#source-trainer-workshop)
+  - [Create a gift Pokémon or trade-back NPC](#source-creature-services)
   - [Give an existing trainer a Vs Seeker rematch](#native-rematches)
   - [Import your trainer’s battle artwork](#trainer-battle-artwork)
   - [Place a native Strength boulder](#native-strength-puzzle)
@@ -719,6 +720,23 @@ _Capture: Studio v4.85.0 · pre-release capture for 4.86.0, Trainer Workshop dra
 > A trainer slot cannot be allocated if the matching native profile or free ID is missing. The original source files are never overwritten on import. This is the reviewed source path. Matching reviewed compiled Yellow builds also let you set a new trainer’s individual IVs and EVs under Individual stats. Untouched fields retain the native defaults. Enable Allow nonstandard native moves if you want to set a move outside that Pokémon’s verified level-up list. The compiled picker marks those entries Override; attach source for TM, tutor and egg methods. Use the source ZIP for custom classes, custom loss, authored rematches and the full move-method catalogue. Learn methods are shown only for reviewed data; the app marks the rest as unverified.
 >
 > If I need to leave before queuing a trainer, I can reopen the same draft via Engine & source → Resume trainer draft. This is saved on this device for this project and source ZIP, not exported into the game until I queue it. Discard draft removes that unfinished trainer.
+
+## Create a gift Pokémon or trade-back NPC
+<a id="source-creature-services"></a>
+
+I use the native Pokémon gifts and trades tool to make a character who hands you a Pokémon, exchanges Pokémon, or helps evolve the one you already have. The trade-back mechanic is particularly handy for players who do not have someone else to trade with.
+
+**Why it works this way.** These are native source events, not a second fake Pokémon record. I can make a one-time gift that goes to the PC if my party is full, a normal trade that uses the original trade scene, or a repeatable trade-evolution service that returns my own Pokémon.
+
+1. Attach the matching reviewed Yellow/Heart & Soul source ZIP in Engine & source. Open Source maps, choose an ordinary empty tile and select Add event: Pokémon gifts & trades. You can also start from Events & triggers on a linked native map.
+2. Choose Gift Pokémon, Trade Pokémon or Trade-back evolution service. Give the NPC an editor label, select its native overworld graphic, position and facing. The panel will remember an unqueued draft if you leave it.
+3. For a gift, choose the Pokémon, level, and optionally its held item, nature, ability slot, exact IVs, EVs, moves and shininess. Leaving fields at native defaults lets the game generate them normally. One-time gifts only mark their flag when the Pokémon actually reaches the party or PC.
+4. For a normal trade, choose which Pokémon the player must offer and the NPC’s Pokémon. This uses the native trade scene and obtains an NPC-owned Pokémon at the original traded Pokémon’s level. For trade-back, choose a fee (zero is free), and edit the dialogue. It uses the original Pokémon and native trade-evolution conditions, not two swaps or a recreated record.
+5. Queue the NPC, then review and export your source ZIP. Reattach the exported ZIP to check the installed service and test in a fresh or backed-up save. The reviewed source supports sixteen service slots; this tool does not edit installed services yet.
+
+> Trade-back only charges on a confirmed, valid native evolution. Pressing No, cancelling the selection, insufficient money, eggs, or a Pokémon not eligible to evolve are not successful trades. The original party slot is used even if all six slots are filled. The normal engine can consume a required evolution held item.
+>
+> Species-specific partner trades (such as Karrablast/Shelmet) and randomised evolution methods are refused. A matching compiled GBA alone, unsupported source engines and non-native map copies cannot use this source-only editor. Normal native trades use their regular friendship and ownership rules, while trade-back does not swap or recreate the Pokémon.
 
 ## Give an existing trainer a Vs Seeker rematch
 <a id="native-rematches"></a>
