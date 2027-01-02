@@ -58,7 +58,7 @@ try{
   await android.goto(url,{waitUntil:'commit'});await ready(android);await startup.waitFor();assert.equal(await startup.getAttribute('data-style'),'classic');assert.equal(await android.evaluate(()=>__introAudio),0);await startup.getByRole('button',{name:'Skip intro'}).click();await hidden();
   await notice.waitFor();await notice.getByRole('button',{name:'Dismiss update notice'}).click();
   await appearance.click();assert.equal(await style.inputValue(),'classic');assert.equal(await enabled.isChecked(),true);assert.equal(await sound.isChecked(),true);assert.equal(await preview.isDisabled(),false);
-  assert.deepEqual(await style.locator('option').allTextContents(),['Poké Ball','Great Ball','Ultra Ball','Master Ball','Premier Ball','Luxury Ball','Dusk Ball','Groudon','Random each launch']);
+  assert.deepEqual(await style.locator('option').allTextContents(),['Poké Ball','Great Ball','Ultra Ball','Master Ball','Premier Ball','Luxury Ball','Dusk Ball','Quick Ball','Moon Ball','Beast Ball','Heavy Ball','Timer Ball','Repeat Ball','Net Ball','Dive Ball','Heal Ball','Love Ball','Friend Ball','Dream Ball','Groudon','Random each launch']);
   for(const variant of ['classic','great','ultra']){
     await style.selectOption(variant);await preview.click();await startup.waitFor();
     assert.equal(await startup.getAttribute('data-style'),variant);assert.equal(await android.evaluate(()=>__introAudio),0);
