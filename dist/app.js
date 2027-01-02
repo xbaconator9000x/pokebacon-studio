@@ -245,7 +245,7 @@ function redo(){if(!future.length)return;const edit=future.pop();applyEdit(proje
 function setUndoCounter(el,n){if(!el)return;el.textContent='↶ '+n;el.hidden=!n;const label=n+' reversible edit'+(n===1?'':'s')+' in the undo history. Not an export limit.';el.title=label;el.setAttribute('aria-label',label);}
 function updateChrome() {renderToolButtons();
   if(!project)return;
-  $('#projectTitle').textContent=project.name;$('#mapTitle').textContent=m().name;
+  $('#projectTitle').textContent=project.name;$('#mapTitle').textContent=m().sourceCanvasBinding?.stateId?m().sourceCanvasBinding.stateRecord.name+' · '+m().sourceCanvasBinding.name:m().name;
   if(!$('#saveState').classList.contains('error')&&!loadingCount){$('#saveState').textContent=dirty?'Saving…':'Saved on device';$('#saveState').dataset.state=dirty?'saving':'saved';$('#saveState').title=$('#saveState').textContent;}
   $('#undoButton').disabled=!history.length;setUndoCounter($('#editCounter'),history.length);syncShellState();$('#redoButton').disabled=!future.length;
   $('#mapStatus').textContent=`${m().width} × ${m().height} tiles · 16 px`;
