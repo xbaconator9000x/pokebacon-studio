@@ -140,6 +140,27 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
  const doc=root.ownerDocument,sel=()=>doc.getSelection(),chips=new WeakMap();
  let savedRange=null,opaque=[],step=0,rawDirty=false;
  const fit=$('[data-dialogue-fit]');fit.hidden=!fitMetrics;
+ // Native line controls, not browser wrapping, determine preview rows.
+ // Reduce the illustrative (not native) font proportionally when necessary.
+ let previewFits=true,lastPreviewWidth=0;
+ function fitPreview(){
+  if(!view.style)return;
+  view.style.fontSize='';
+  const width=view.clientWidth,needed=view.scrollWidth;
+  if(width>0&&needed>width){
+   const size=parseFloat(doc.defaultView?.getComputedStyle(view).fontSize)||16;
+   const scaled=size*Math.max(0,(width-1)/needed);
+   view.style.fontSize=(previewFits?scaled:Math.max(11,scaled))+'px';
+  }
+  lastPreviewWidth=width;
+ }
+ if(doc.defaultView?.ResizeObserver){
+  const observer=new doc.defaultView.ResizeObserver(()=>{
+   if(!view.isConnected){observer.disconnect();return;}
+   if(view.clientWidth!==lastPreviewWidth)fitPreview();
+  });
+  observer.observe(view);
+ }
  function chip(r){
   const node=doc.createElement('span');node.className='native-dialogue-chip';node.contentEditable='false';node.textContent=r.label;chips.set(node,r);return node;
  }
@@ -170,6 +191,7 @@ export function mountDialogueComposer(root, validate, fitMetrics=null, placehold
    $('[data-dialogue-count]').textContent=(step+1)+' of '+steps.length;
    const layout=inspectFieldDialogueLayout(src,fitMetrics,typeof placeholderWidths==='function'?placeholderWidths():placeholderWidths);
    const problem=layout.issues[0],unmeasured=layout.unknown[0];
+   previewFits=!!fitMetrics&&!problem&&!unmeasured;fitPreview();
    status.textContent=problem?(problem.message+(layout.issues.length>1?' '+(layout.issues.length-1)+' more layout issue(s).':'')):unmeasured?unmeasured.message:fitMetrics?'Checked '+layout.measured+' line(s) against '+fitMetrics.width+' native pixels.':'';
    status.classList.toggle('native-dialogue-layout-warning',!!(problem||unmeasured));
   }catch(error){status.textContent=error.message;}
