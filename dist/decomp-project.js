@@ -569,6 +569,21 @@ export function paintSourceWalkingRule(view,block,original,rule,records){
  if(!next||!allowedMapIds(view).includes(next.id))mapError('No reviewed encounter-grass variant with identical artwork. Choose native grass from the tile palette; shared tile attributes will not be changed.');
  return (block&0xf000)|next.id;
 }
+function eventListIsIndependent(files,name,index=sourceMapIndex(files)){
+ const j=mapDocument(files,name,index).j;
+ return !j.shared_events_map&&!j.object_events_no_include&&!index.names.some(n=>n!==name&&[name,j.id].includes(mapDocument(files,n,index).j.shared_events_map));
+}
+export function sourceMapEventsIndependent(files,name){return eventListIsIndependent(files,name);}
+// An independent existing object row can change its reviewed movement fields
+// without changing a shared layout, event list, coordinates, script or artwork.
+const REVIEWED_NPC_MOVEMENT_TYPES=new Set(['MOVEMENT_TYPE_NONE','MOVEMENT_TYPE_LOOK_AROUND','MOVEMENT_TYPE_FACE_UP','MOVEMENT_TYPE_FACE_DOWN','MOVEMENT_TYPE_FACE_LEFT','MOVEMENT_TYPE_FACE_RIGHT','MOVEMENT_TYPE_WANDER_AROUND','MOVEMENT_TYPE_WANDER_UP_AND_DOWN','MOVEMENT_TYPE_WANDER_LEFT_AND_RIGHT']);
+export function writeReviewedNativeNpcMovement(files,name,index,identity,{mode,rx,ry}){
+ const sourceIndex=sourceMapIndex(files);if(!eventListIsIndependent(files,name,sourceIndex))mapError('Native event ownership is shared.');
+ const m=readCanonicalMap(files,name,sourceIndex,false),row=m.doc.parsed.object_events?.[index];
+ if(!row||JSON.stringify(row)!==identity||row.trainer_type!=='TRAINER_TYPE_NONE'||String(row.flag??'0')!=='0'||!REVIEWED_NPC_MOVEMENT_TYPES.has(row.movement_type)||!REVIEWED_NPC_MOVEMENT_TYPES.has(mode)||!int(rx,0,15)||!int(ry,0,15))mapError('Native movement fields or identity changed.');
+ const changes=[['movement_type',mode],['movement_range_x',rx],['movement_range_y',ry]].map(([key,after])=>({path:['object_events',index,key],before:row[key],after}));
+ const out=new Map(files);out.set(m.path,editJSON(m.doc,changes));return out;
+}
 export function sourceMapView(files,name){
   const index=sourceMapIndex(files),m=readCanonicalMap(files,name,index);const {doc,path,...view}=m;const metatileChoices=mapMetatileChoices(files,m,index);return {...view,metatileChoices,...(metatileChoices.verified?{primarySplit:metatileChoices.split}:{})};
 }

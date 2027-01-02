@@ -186,3 +186,5 @@ CORE.push("./native-npc-events-guide.html","./manual-img/native-map-sprites.png"
 CORE.push('./native-object-actions-format.js','./native-object-actions.js','./native-object-actions-ui.js');
 
 CORE.push('./native-trainer-dialogue-ui.js');
+
+CORE.push("./native-object-movement.js","./native-object-movement-ui.js","./manual-img/native-actions-compact.png","./manual-img/native-actions-composer.png","./manual-img/native-actions-reordered.png","./manual-img/native-actions-cold.png");
