@@ -13,6 +13,16 @@ def launch():
     adb('shell','am','force-stop',package)
     adb('shell','am','start','-W','-n',package+'/'+activity)
 def logs(tag=TAG):return adb('logcat','-d','-s',tag+':I').decode(errors='replace')
+def wait_playback_receipt(tag,frames,timeout=12):
+    # Android playback callbacks use the emulator's monotonic clock; a fixed
+    # host sleep can expire before that callback on a heavily loaded runner.
+    # Poll for the actual exact receipt; never accept gesture dispatch alone.
+    deadline=time.monotonic()+timeout
+    pattern=r'playbackHeadFrames=(\d+) expected='+str(frames)+r'\b'
+    while True:
+        receipt=logs(tag);match=re.search(pattern,receipt)
+        if match or time.monotonic()>=deadline:return receipt,match
+        time.sleep(.35)
 def wait_intro(label='Open PokéBacon Studio'):
     for _ in range(30):
         rows=nodes();p=control(rows,label)
@@ -190,9 +200,8 @@ def main():
     record=start_record('startup-cold')
     launch();p=wait_intro();time.sleep(2);video=stop_record(record,'startup-cold');cap.capture('regression-fresh-latch');verify_no_sound()
     host=media_capture_start();time.sleep(.35);click(p);time.sleep(1.5);audio=media_capture_end(host)
-    receipt=logs();(out/'startup-native-audio-log.txt').write_text(receipt)
+    receipt,match=wait_playback_receipt(TAG,18240);(out/'startup-native-audio-log.txt').write_text(receipt)
     assert receipt.count('gesture playback started')==1,receipt
-    match=re.search(r'playbackHeadFrames=(\d+) expected=18240',receipt)
     assert match and int(match.group(1))>=18240,receipt
     print('PASS native Android AudioTrack playback-head frames',match.group(1),flush=True)
     cap.wait_for_editor();cap.capture('regression-map-positive');metrics=analyse_video(video,out/'regression-map-positive.png')
@@ -203,10 +212,9 @@ def main():
     # localStorage shortcut. Check the distinct PCM playback head.
     ordinary_settings();open_ball_selector();scroll_tap('Groudon');close_dialog()
     adb('logcat','-c');launch();p=wait_intro();cap.capture('regression-groudon-latch');verify_no_sound()
-    click(p);time.sleep(2.3);growl=logs('PBStartupGroudon')
+    click(p);growl,match=wait_playback_receipt('PBStartupGroudon',83817)
     (out/'startup-native-groudon-log.txt').write_text(growl)
     assert growl.count('gesture playback started')==1,growl
-    match=re.search(r'playbackHeadFrames=(\d+) expected=83817',growl)
     assert match and int(match.group(1))>=83817,growl
     assert 'gesture playback started' not in logs(),'Ball audio played instead of Groudon'
     receipt['groudonAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
@@ -215,10 +223,9 @@ def main():
     # must only play after its accessible mouth latch, never on startup or skip.
     ordinary_settings();open_ball_selector();scroll_tap('Snorlax');close_dialog()
     adb('logcat','-c');launch();p=wait_intro('Wake Snorlax and open PokéBacon Studio');cap.capture('regression-snorlax-latch');verify_no_sound()
-    click(p);time.sleep(1.8);yawn=logs('PBStartupSnorlax')
+    click(p);yawn,match=wait_playback_receipt('PBStartupSnorlax',46080)
     (out/'startup-native-snorlax-log.txt').write_text(yawn)
     assert yawn.count('gesture playback started')==1,yawn
-    match=re.search(r'playbackHeadFrames=(\d+) expected=46080',yawn)
     assert match and int(match.group(1))>=46080,yawn
     assert 'gesture playback started' not in logs() and 'gesture playback started' not in logs('PBStartupGroudon'),'Other launcher audio played instead of Snorlax'
     receipt['snorlaxAudioHeadFrames']=int(match.group(1));cap.wait_for_editor()
