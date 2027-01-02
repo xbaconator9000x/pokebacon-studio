@@ -6,7 +6,7 @@ export function trainerPartyFixture(){
  const f=policyFixture(),files=f.files,put=(k,s)=>files.set(k,enc(s)),read=k=>new TextDecoder().decode(files.get(k));
  const labels={
   'include/constants/moves.h':read('include/constants/moves.h').replace(/};\s*$/m,'    MOVE_TUTOR_DEMO = 23,\n    MOVE_EGG_DEMO = 24,\n    MOVE_STRANGE_DEMO = 25,\n    MOVES_COUNT_GEN9,\n};'),
-  'src/data/moves_info.h':'    [MOVE_TEST_SPLASH] =\n    [MOVE_QUICK_HOP] =\n    [MOVE_TUTOR_DEMO] =\n    [MOVE_EGG_DEMO] =\n    [MOVE_STRANGE_DEMO] =\n',
+  'src/data/moves_info.h':'    [MOVE_TEST_SPLASH] = {\n        .type = TYPE_WATER,\n        .category = DAMAGE_CATEGORY_SPECIAL,\n        .power = 45,\n        .accuracy = 95,\n        .pp = 20,\n        .description = COMPOUND_STRING("A small splash hits the target."),\n    },\n    [MOVE_QUICK_HOP] =\n    [MOVE_TUTOR_DEMO] =\n    [MOVE_EGG_DEMO] =\n    [MOVE_STRANGE_DEMO] =\n',
   [p+'species_info/gen_1_families.h']:'    [SPECIES_PRACTICEFOX] =\n    {\n        .levelUpLearnset = sFoxLevelUpLearnset,\n        .teachableLearnset = sFoxTeachableLearnset,\n        .eggMoveLearnset = sFoxEggMoveLearnset,\n    },\n',
   [p+'species_info/gen_4_families.h']:'    [SPECIES_PRACTICEBIRD] =\n    {\n        .levelUpLearnset = sFoxLevelUpLearnset,\n        .teachableLearnset = sFoxTeachableLearnset,\n        .eggMoveLearnset = sFoxEggMoveLearnset,\n    },\n',
   [p+'level_up_learnsets/gen_3.h']:'sFoxLevelUpLearnset[] = {\n   LEVEL_UP_MOVE(1, MOVE_QUICK_HOP),\n   LEVEL_UP_MOVE(8, MOVE_TEST_SPLASH),\n};',

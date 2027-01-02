@@ -17,10 +17,12 @@ try{await new Promise(r=>server.listen(0,'127.0.0.1',r));browser=await chromium.
  await moved.locator('[data-party-mode]').selectOption('custom');await moved.locator('details').first().locator('summary').click();
  const label = moved.locator('[data-party-move-option="MOVE_TEST_SPLASH"]');
  assert.match(await label.innerText(),/Lv 8 · Classic.*Lv 4 · Modern.*TM01/s);
+ assert.match(await label.innerText(),/Water · Special.*A small splash hits the target.*Acc 95 · PP 20.*Power.*45/s);
  assert.match(await moved.locator('[data-party-move-option="MOVE_TUTOR_DEMO"]').innerText(),/Tutor/);
  assert.match(await moved.locator('[data-party-move-option="MOVE_EGG_DEMO"]').innerText(),/Egg move/);
  assert.equal(await moved.locator('[data-party-move-option="MOVE_STRANGE_DEMO"]').count(),0);
  const search=moved.locator('details').first().locator('input[type=search]');
+ await search.fill('water special');assert.equal(await label.count(),1);
  await search.fill('test splash');assert.equal(await moved.locator('[data-party-move-option="MOVE_TEST_SPLASH"]').count(),1);assert.equal(await moved.locator('[data-party-move-option="MOVE_EGG_DEMO"]').count(),0);
  await search.press('Enter');assert.equal(await page.locator('#dialog').evaluate(d=>d.open),true);assert.equal(await page.locator('#placementName').inputValue(),'Practice');
  await search.fill('missing demo');assert.match(await moved.locator('[data-move-results]').first().innerText(),/No matching moves/);

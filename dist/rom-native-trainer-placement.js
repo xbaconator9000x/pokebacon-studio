@@ -1,3 +1,4 @@
+import {compiledMoveMetadata} from './pokemon-move-metadata.js';
 import {trainerEvsOK} from './source-trainer-teams.js';
 import {validateTrainerAi,trainerAiMask} from './source-trainer-policy.js';
 // Reviewed Yellow BPEE modern trainer authoring. All allocations go through the
@@ -19,7 +20,8 @@ export function validateCompiledTrainerMarker(n){const p=compiledTrainerMarker(n
  validateTrainerAi(p.ai);for(const k of ['intro','defeat','post'])textBytes(p[k]);
 }
 function name(b,o,n=32){if(!bounded(b,o,1))return null;try{const x=decodeScriptText(b,o);return x.length<=n&&x.text.trim()&&!/\\x|\\[nlp]|\{|\}/.test(x.text)?x.text:null;}catch{return null;}}
-function listMoves(b,at,level){if(!bounded(b,at,4))return [];let a=[];for(let j=0;j<128;j++){if(!bounded(b,at+j*4,4))return [];const m=u16(b,at+j*4),l=u16(b,at+j*4+2);if(m===65535)return [...new Set(a)];if(!nat(m,1,934)||!nat(l,0,100))return [];if(l<=level)a.push(m);}return [];}
+function learnLevels(b,at,level){if(!bounded(b,at,4))return new Map();let a=new Map();for(let j=0;j<128;j++){if(!bounded(b,at+j*4,4))return new Map();const m=u16(b,at+j*4),l=u16(b,at+j*4+2);if(m===65535)return a;if(!nat(m,1,934)||!nat(l,0,100))return new Map();if(l<=level){const ls=a.get(m)||[];a.set(m,[...new Set([...ls,l])]);}}return new Map();}
+const listMoves=(b,at,level)=>[...learnLevels(b,at,level).keys()];
 // Exact linked profiles use the reviewed non-gimmick move boundary before FIRST_Z_MOVE.
 const ordinaryCompiledMove=id=>nat(id,1,847)&&id!==165&&(id<822||id>826);
 function meta(b,p,id){if(!nat(id,1,p.gSpeciesInfoCount-1))return null;let o=p.gSpeciesInfo+id*268;if(!bounded(b,o,268)||b.slice(o,o+6).some(x=>x===0))return null;let title=name(b,o+44,13);if(!title||!bounded(b,pointer(b,o+152),4))return null;return{id,title,abilities:[...new Set([u16(b,o+24),u16(b,o+26),u16(b,o+28)].filter(x=>nat(x,1,p.gAbilitiesInfoCount-1)))],learnset:pointer(b,o+152)};}
@@ -31,8 +33,8 @@ function checkProfile(b,p){for(const c of Object.values(p.classes)){if(hex(row(b
 export async function compiledTrainerProfile(reader,sourceId){const b=reader?.bytes;if(!(b instanceof Uint8Array)||b.length!==33554432||!COMPILED_TRAINER_PROFILES[sourceId])return null;if(await digestBytes(b)!==sourceId)return null;const p=COMPILED_TRAINER_PROFILES[sourceId],slots=checkProfile(b,p);return{...p,sourceId,slots};}
 export function compiledTrainerCatalog(reader,p){if(!p)return null;const b=reader.bytes,species=[];for(let i=1;i<p.gSpeciesInfoCount;i++){const x=meta(b,p,i);if(x)species.push({id:i,name:x.title});}
  const held=[];for(let i=1;i<p.gItemsInfoCount;i++){let a=p.gItemsInfo+i*44;if(b[a+28]===0)continue;const title=itemName(b,p,i);if(title)held.push({id:i,name:title});}
- const allMoves=Array.from({length:847},(_,i)=>i+1).filter(ordinaryCompiledMove).map(id=>({id,name:moveName(b,p,id)})).filter(x=>x.name);
- return{species,held,allMoves,items:USE.map(id=>({id,name:itemName(b,p,id)})).filter(x=>x.name),member(id,level){const m=meta(b,p,id);return m?{ability:m.abilities.map(id=>({id,name:abilityName(b,p,id)})).filter(x=>x.name),moves:listMoves(b,m.learnset,level).map(id=>({id,name:moveName(b,p,id)})).filter(x=>x.name)}:{ability:[],moves:[]};}};
+ const allMoves=Array.from({length:847},(_,i)=>i+1).filter(ordinaryCompiledMove).map(id=>({id,name:moveName(b,p,id),details:compiledMoveMetadata(b,p,id)})).filter(x=>x.name);
+ return{species,held,allMoves,items:USE.map(id=>({id,name:itemName(b,p,id)})).filter(x=>x.name),member(id,level){const m=meta(b,p,id);return m?{ability:m.abilities.map(id=>({id,name:abilityName(b,p,id)})).filter(x=>x.name),moves:[...learnLevels(b,m.learnset,level)].map(([id,levels])=>({id,name:moveName(b,p,id),method:levels.map(l=>'Lv '+l).join(' / '),details:compiledMoveMetadata(b,p,id)})).filter(x=>x.name)}:{ability:[],moves:[]};}};
 }
 function nativeMap(reader,p,map){const b=reader.bytes,k=String(map?.rom?.key||''),[g,m]=k.split('.').map(Number);if(map.rom?.sourceId!==p.sourceId||map.rom?.isCopy||map.rom?.generated||!EARLY_TRAINER_MAP_RANGES[g]?.some(([a,z])=>m>=a&&m<=z))fail('Use an original reviewed early Kanto map from the matching ROM.');const group=pointer(b,p.gMapGroups+g*4),h=pointer(b,group+m*4),l=pointer(b,h);if(!bounded(b,h,28)||!bounded(b,l,28)||l!==map.rom.layoutAddress||h!==map.rom.headerAddress||b[l+24]!==1||u32(b,l)!==map.width||u32(b,l+4)!==map.height)fail('Original FRLG-style map geometry changed; reattach the source project.');return{header:h,layout:l,blocks:pointer(b,l+12),primary:pointer(b,l+16),secondary:pointer(b,l+20)};}
 function assertGround(reader,p,map,entry,events,query,words,attrs){const b=reader.bytes,n=nativeMap(reader,p,map),plan=compiledTrainerMarker(entry),[dx,dy]=DIRECTIONS[plan.facing];if(n.secondary===p.compactLab)fail('The compact lab attribute bank needs a separate native adapter.');
