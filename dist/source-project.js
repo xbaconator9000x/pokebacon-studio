@@ -1,5 +1,6 @@
 // Public source-project API. Existing callers retain their imports while the
 // GBA implementation is owned by a platform runtime.
+import {sourceCanvasSettings} from './source-canvas-map.js';
 import { resolveSourceRuntime } from './platform-runtime.js';
 export { sourceDigest, makeSourceSettings, validateSourceSettings, sourceChanges } from './gba-source-project.js';
 import { sourceDigest, makeSourceSettings } from './gba-source-project.js';
@@ -13,7 +14,7 @@ export function sourceInventory(files, engine = detectSourceEngine(files)) {
   return resolveSourceRuntime(engine).inspect(files);
 }
 export function prepareSourceExport(original, settings, project, options = {}) {
-  return resolveSourceRuntime(settings?.engine).export(original, settings, project, options);
+  const planned=sourceCanvasSettings(original,settings,project);return resolveSourceRuntime(planned?.engine).export(original, planned, project, options);
 }
 // Source export is synchronous for existing workflows. Native art plans need
 // an explicit async review on the effective attached source, with that plan

@@ -1,3 +1,4 @@
+import {normalizeNativeObjectActionStructure,ownedNativeActionTextLabels} from './native-object-actions-format.js';
 import {readFieldDialogueMetrics,assertFieldDialogueLayout} from './native-dialogue-composer.js';
 import {movementMacroProfile,normalizeMovementStructure} from './source-map-movement-parser.js';
 import {crc32} from './zip.js';
@@ -17,7 +18,9 @@ const profiles=[
  // Exact post-pasture/catch sequence source: all 99 dialogue labels and
  // their preprocessed bytes verified against the retained native build.
  {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:17861,crc:0x50c5f4d8},
- {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:55052,crc:0x66e6bd37}
+ {path:'data/pikayellow/maps/PalletTown_ProfessorOaksLab_Frlg/scripts.inc',name:"Professor Oak's Lab (early Kanto)",size:55052,crc:0x66e6bd37},
+ // Exact authorized Yellow source snapshot with the later Pallet scenes.
+ {path:'data/pikayellow/maps/PalletTown_Frlg/scripts.inc',name:'Pallet Town (early Kanto)',size:23442,crc:0x239f8a44}
 ];
 const profileFor=path=>profiles.find(p=>p.path===path);
 const text=(files,path)=>files.has(path)?dec.decode(files.get(path)):'';
@@ -46,8 +49,8 @@ export function inspectSourceDialogue(files,engine){
  for(const p of profiles){
   if(!files.has(p.path))continue;
   const script=text(files,p.path);
-  try{const normalized=enc.encode(normalizeMovementStructure(normalizeDialogueStructure(script),movementMacroProfile(files)));if(normalized.length!==p.size||crc32(normalized)!==p.crc)continue;
-  reviewed.push({...p,rows:sourceDialogueBlocks(script)});}catch{}
+  try{const normalized=enc.encode(normalizeMovementStructure(normalizeDialogueStructure(normalizeNativeObjectActionStructure(script)),movementMacroProfile(files)));if(normalized.length!==p.size||crc32(normalized)!==p.crc)continue;
+  reviewed.push({...p,rows:sourceDialogueBlocks(script).filter(r=>!ownedNativeActionTextLabels(script).has(r.label))});}catch{}
  }
  return reviewed;
 }
@@ -104,3 +107,21 @@ export function applySourceDialogueEdits(original,files,engine,settings){
  if(settings.sourceDialogueEdits.some(e=>!before.some(p=>p.path===e.path)))throw Error('Source dialogue profile missing.');
  return out;
 }
+
+// A direct Map Maker Event edit must be narrower than the specialist text list:
+// exactly one ordinary NPC, one direct literal message and no shared call sites.
+const rxEscape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const countToken=(s,label)=>[...s.matchAll(new RegExp('\\b'+rxEscape(label)+'\\b','g'))].length;
+function inactiveCounterpart(files,map,active){const other='data/maps/'+map+'/scripts.inc',host=text(files,'data/event_scripts.s');const region=host.match(/^\.if IS_PIKAYELLOW\s*\r?\n([\s\S]*?)^\.elseif IS_FRLG\s*\r?\n([\s\S]*?)^\.endif\s*$/m);if(!region||!region[1].split(/\r?\n/).some(l=>l.trim()==='.include "'+active+'"')||!region[2].split(/\r?\n/).some(l=>l.trim()==='.include "'+other+'"'))return null;return other;}
+export function inspectNativeEventDialogue(files,settings,map,pin){
+ if(!pin||pin.list!=='object_events'||!Number.isInteger(pin.index)||!LABEL.test(map)||typeof pin.identity!=='string')throw Error('Choose an existing native NPC.');
+ const mp='data/maps/'+map+'/map.json',doc=JSON.parse(text(files,mp)),row=doc.object_events?.[pin.index];if(!row||JSON.stringify(row)!==pin.identity||row.trainer_type!=='TRAINER_TYPE_NONE'||!LABEL.test(row.script||''))throw Error('The native NPC or its direct dialogue script is not reviewed.');
+ const path='data/pikayellow/maps/'+map+'/scripts.inc',profile=inspectSourceDialogue(files,settings.engine).find(p=>p.path===path);if(!profile)throw Error('This map dialogue source is not the exact reviewed profile.');const inactive=inactiveCounterpart(files,map,path);if(!inactive)throw Error('The active Yellow map dialogue include is not verified.');
+ const raw=text(files,path),label=row.script,body=[...raw.matchAll(new RegExp('^'+rxEscape(label)+'::?\\s*\\r?\\n([\\s\\S]*?)(?=^[A-Za-z_]\\w*::?\\s*$|$(?![\\s\\S]))','gm'))];if(body.length!==1)throw Error('The NPC script label is ambiguous.');
+ const lines=body[0][1].split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!s.startsWith('@')),messages=lines.filter(s=>/^msgbox [A-Za-z_]\w*, MSGBOX_NPC$/.test(s));if(messages.length!==1||lines.at(-1)!=='end'||lines.some(s=>!['lock','faceplayer','release','end',messages[0]].includes(s)))throw Error('This interaction contains complex native scripts and cannot be edited as a literal message.');const message=messages[0].match(/^msgbox ([A-Za-z_]\w*),/)[1],original=profile.rows.find(r=>r.label===message);if(!original)throw Error('The native message body is not reviewed.');
+ // Canonical map JSON owns event usage; generated events.inc is not an independent call site.
+ let callers=0;for(const [p,b] of files){if(/^data\/maps\/[^/]+\/map\.json$/.test(p)){const d=JSON.parse(dec.decode(b));for(const k of ['object_events','bg_events','coord_events'])for(const e of d[k]||[])if(e.script===label)callers++;}else if(/^(?:data|src|include)\/.+\.(?:inc|s|c|h)$/.test(p)&&p!==path&&p!==inactive&&!/^data\/maps\/[^/]+\/events\.inc$/.test(p)){const s=dec.decode(b);if(countToken(s,label)||countToken(s,message))throw Error('This dialogue or its event is shared by another native script. No text changed.');}}
+ if(callers!==1||countToken(raw,label)!==1||countToken(raw,message)!==2)throw Error('The native message or event is shared by multiple call sites. No text changed.');
+ const queued=settings.sourceDialogueEdits?.find(e=>e.path===path&&e.label===message);if(queued&&queued.original!==original.text)throw Error('The original dialogue has changed; reopen the source.');return {path,label:message,original:original.text,text:queued?.text??original.text};
+}
+export function queueNativeEventDialogueEdit(files,settings,map,pin,raw){const reviewed=inspectNativeEventDialogue(files,settings,map,pin);return queueSourceDialogueEdit(settings,files,settings.engine,reviewed.path,reviewed.label,raw);}

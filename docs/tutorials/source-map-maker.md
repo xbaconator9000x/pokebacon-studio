@@ -1,0 +1,5 @@
+# Edit a game map in Map Maker (4.91.0 draft)
+
+Attach the original source ZIP. Open Map Maker → Maps → Edit maps in attached source, search, and tap a map. The actual map opens on the ordinary editing canvas, using the original native tile sheet. Choose Paint, Eyedropper, Rectangle, Fill or Rules as usual. The native walking rule preview preserves collision values and elevation. Use the native grass / foreground variant only where an identical verified native tile exists; unsupported changes stop source export rather than disappearing. Existing events and connections are kept in the source.
+
+Tap Maps → Save native map changes to review the exact cell changes and queue them. Undo/Redo is normal project history. Review & build source uses the same planner; it refuses stale source identity, incompatible art, unsupported layers and changed layouts. The source archive itself remains untouched. Copy source maps for design only remains separate; arbitrary artwork is not silently converted into native tiles.

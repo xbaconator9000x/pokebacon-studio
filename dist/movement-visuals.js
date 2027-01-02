@@ -25,9 +25,10 @@ export function movementVisual(rule,{water=false,foregroundCovered=false}={}){
  if(ledge)return MOVEMENT_VISUALS['ledge_'+ledge];
  if(rule.mode==='berry'||rule.berrySoil)return MOVEMENT_VISUALS.berry;
  if(rule.collision)return MOVEMENT_VISUALS.block;
+ if(rule.nativeRuleUnavailable)return MOVEMENT_VISUALS.original;
  if(foregroundCovered)return MOVEMENT_VISUALS.behind;
  if(surfaceVisual(rule))return surfaceVisual(rule);
  if(rule.mode==='water'||rule.behavior===16||water)return MOVEMENT_VISUALS.water;
- if([2,3].includes(rule.behavior))return MOVEMENT_VISUALS.grass;
+ if(rule.encounterGrass===true||rule.encounterGrass===undefined&&[2,3].includes(rule.behavior))return MOVEMENT_VISUALS.grass;
  return MOVEMENT_VISUALS.walk;
 }
