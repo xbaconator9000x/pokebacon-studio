@@ -179,4 +179,5 @@ CORE.push('./assets/startup-groudon.pcm','./manual-img/startup-theme-master-4.90
 CORE.push('./manual-img/startup-theme-quick-4.90.0-draft.png','./manual-img/startup-theme-moon-4.90.0-draft.png','./manual-img/startup-theme-beast-4.90.0-draft.png','./manual-img/startup-theme-heavy-4.90.0-draft.png');
 
 CORE.push('./manual-img/startup-theme-repeat-4.90.0-draft.png','./manual-img/startup-theme-groudon-opening-4.90.0-draft.png');
+CORE.push('./assets/startup-snorlax-yawn.pcm','./manual-img/startup-theme-snorlax-closed-4.91.0-draft.png','./manual-img/startup-theme-snorlax-yawn-4.91.0-draft.png','./manual-img/startup-theme-snorlax-reveal-4.91.0-draft.png');
 CORE.push('./portable-pickup.js','./portable-pickup-ui.js','./portable-pickup-source.js','./manual-img/offline-pickup-sequence-4.90.0-draft.png');

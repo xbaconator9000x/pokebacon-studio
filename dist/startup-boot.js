@@ -6,7 +6,7 @@
     const stored=localStorage.getItem('pokebacon-startup-intro');
     if(stored!==null)style=({emerald:'great',dusk:'ultra'})[stored] || stored;
   } catch {}
-  const themes=['classic','great','ultra','master','premier','luxury','dusk-ball','quick','moon','beast','heavy','timer','repeat','net','dive','heal','love','friend','dream','groudon'];
+  const themes=['classic','great','ultra','master','premier','luxury','dusk-ball','quick','moon','beast','heavy','timer','repeat','net','dive','heal','love','friend','dream','groudon','snorlax'];
   if(style==='random'){
     let last=null;
     try{last=localStorage.getItem('pokebacon-startup-intro-last-random');}catch{}
