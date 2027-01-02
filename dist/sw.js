@@ -196,3 +196,5 @@ CORE.push('./event-placement-priority.js');
 CORE.push('./manual-img/native-trainer-dialogue-width.png');
 
 CORE.push('./native-patrol-format.js','./native-patrol-runtime.js','./native-patrol.js','./native-patrol-ui.js');
+
+CORE.push('./manual-img/native-patrol-L.png','./manual-img/native-patrol-square.png','./manual-img/native-patrol-blocked.png');
