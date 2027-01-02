@@ -15,7 +15,7 @@
     "dist/ability-runtime-profile.js": "8bd8af6bb3f294175480e5d10808018feeebd29b3c6a55b3c1720ab3638ad377",
     "dist/ability-studio-model.js": "1c21d3141cc436e3ace6a7bae4b7fd482a86cd275e72748891c55486631754e0",
     "dist/app-appearance.js": "d06124c36e11e1deab821ae9c29374135d3db35ebf7d8bf069655561e5f0a761",
-    "dist/app.js": "40dc052542ee2fcde018627c6eab347b0a8d015922d487c1ba17d3757f26bce3",
+    "dist/app.js": "b3bb82a1f9876b48461985f97ca36918993e32072baeae65ad8dafbcd50a9dfe",
     "dist/asset-browser.js": "d22d328fc64b027d07b1897f91a18f6ab6c1bcb647103bf9cdf88f45436b5a79",
     "dist/asset-extras.js": "b5ec338dd23c6cf3538dde70240b72ae0627e328559b2a646016919b0a2eeb21",
     "dist/asset-organizer.js": "5b7d5f2ceba107ef5da8ab3ba57128ab88f987a847a1709bfc6d80ebb8ed16bf",
@@ -2460,7 +2460,7 @@
     "dist/world-map-settlement-relocation.js": "e6aaab649b963647d9eadf3dabd112fc9507507e648300e3fcaaf6a416bfe917",
     "dist/world-map-workshop.js": "95f46ac0c9d8054c85529804d44ff4fb6980f6d2687967ff71f4169608cf2568",
     "dist/world-model.js": "d939d848868fb0611932d392f5bcb26cec00453b6f809233c1f93ff3fd087dac",
-    "dist/world-ui.js": "ccba5db809a258a11dfa7b299a294e65f33e4a1e2ef8027be0eaa612e42922d6",
+    "dist/world-ui.js": "8a331469914fb3aecb17fa6ec42926ad2bbd5787a6159796abe578bb8e9a7c7c",
     "dist/zip.js": "5a33f78a3c7e33cbbe83bbb3627ebd65b8bda174fd8511d0c53d98aecd0a9e8c"
   },
   "developmentBranch": "review/studio-v484-verified-integration",
