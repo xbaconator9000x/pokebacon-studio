@@ -112,3 +112,20 @@ export function applySourceMapStates(original,f,engine,s,project={}){validateSou
 
 // Resolve Map Maker's current map without trusting its editable display name.
 export function resolveSourceMapStateCanvasMap(f,map){const g=json(f,'data/maps/map_groups.json'),r=map?.rom;let name=map?.sourceImport?.name;if(!name&&r&&!r.isCopy&&nat(r.bank,0,g.group_order.length-1)&&nat(r.index,0,255)&&r.key===r.bank+'.'+r.index)name=g[g.group_order[r.bank]]?.[r.index];if(!name)fail('This canvas is not linked to a native map. Import a map from the matching source first.');const v=sourceMapView(f,name);if(map.width!==v.width||map.height!==v.height)fail('The canvas dimensions do not match the attached native map.');if(map.sourceImport){if(map.sourceImport.primary!==v.primaryTileset||map.sourceImport.secondary!==v.secondaryTileset)fail('The map tilesets do not match the attached source.');}else if(r.originalWidth!==v.width||r.originalHeight!==v.height||!Array.isArray(r.originalBlocks)||r.originalBlocks.length!==v.blocks.length||r.originalBlocks.some((b,i)=>b!==v.blocks[i]))fail('The original map blocks do not match this source ZIP.');return name;}
+
+// The normal Map Maker owns painting/tools. This adapter only supplies an
+// isolated native block draft and turns its edited words back into a state
+// record; it never updates the ordinary base-map edit queue or changes a map ID.
+export function sourceMapStateCanvasDraft(files,engine,settings,map,id){
+ const view=sourceMapStateView(files,engine,map),installedState=installedSourceMapStates(files,map).find(r=>r.id===id);
+ if(installedState)return {map,id,view,binding:structuredClone(view.binding),originalBlocks:Array.from(view.blocks),blocks:installedSourceMapStateBlocks(files,map,id),readOnly:true,record:null};
+ const record=settings?.sourceMapStates?.records?.find(r=>r.map===map&&r.id===id);if(!record)fail('Choose a saved editable map state.');
+ return {map,id,view,binding:structuredClone(view.binding),originalBlocks:Array.from(view.blocks),blocks:previewSourceMapState(files,record),readOnly:false,record:structuredClone(record)};
+}
+export function updateSourceMapStateCanvasDraft(files,engine,settings,project,record,editedBlocks,{queue=false}={}){
+ validateRecord(record);const a=openMap(files,record.map);if(JSON.stringify(a.binding)!==JSON.stringify(record.binding))fail('The original native map changed. Reattach its matching source and make a fresh variant.');
+ if(!(Array.isArray(editedBlocks)||editedBlocks instanceof Uint16Array)||editedBlocks.length!==a.view.blocks.length||Array.from(editedBlocks).some(b=>!nat(b,0,65535)))fail('The state canvas must retain the original map dimensions and native block words.');
+ const cells=[];for(let i=0;i<editedBlocks.length;i++)if(editedBlocks[i]!==a.view.blocks[i])cells.push({at:i,before:a.view.blocks[i],after:editedBlocks[i]});
+ const next={...structuredClone(record),cells,queued:Boolean(queue)};previewSourceMapState(files,next);const records=structuredClone(settings?.sourceMapStates?.records||[]),i=records.findIndex(r=>r.id===next.id);if(i>=0){if(records[i].map!==next.map)fail('This state ID belongs to a different map.');records[i]=next;}else records.push(next);
+ const result={version:1,records};validateSourceMapStates({sourceMapStates:result});if(queue)applySourceMapStates(files,files,engine,{...settings,sourceMapStates:result},project);return result;
+}
