@@ -428,7 +428,7 @@ _Capture: Studio v4.74.5 · original manual capture_
 9. Sideways doorway: turn a doorway with a see-through background, set Walking defaults to Walkable, save it, and stamp it over any matching wall. Its destination is not part of the item. Add that with Connections.
 
 ![Turn or mirror an item](../../dist/manual-img/asset-workshop-turn-4.91.0.png)
-*A test doorway after Rotate right. It saves as a new item.*
+*A test doorway before and after Rotate right.*
 
 _Capture: Studio v4.91.0 · unreleased asset transform draft_
 
