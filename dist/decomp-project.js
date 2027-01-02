@@ -397,9 +397,9 @@ function appendObject(doc,row){
    const boundaryFor=variant?mixedBankBoundary(files,paths,defs,'Metatiles',total,variant):()=>split;
    const count=(label,secondary,boundary,layout)=>{
     const bank=header.get(label);if(!bank||bank.secondary!==secondary)throw Error('Unverified assigned tileset.');
-    const path=bvdPath(src,bank.tiles,16),folder=palettePath(paths,secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
+    const path=bvdPath(src,bank.tiles,16,true),folder=palettePath(paths,secondary?'data_secondary_tilesets_folders':'data_primary_tilesets_folders',secondary?'data/tilesets/secondary':'data/tilesets/primary',true);
     const bytes=files.get(path);if(!path.startsWith(folder+'/')||!(bytes instanceof Uint8Array)||!bytes.length||bytes.length%16||bytes.length/16>(secondary?total-boundary:boundary))throw Error('Unverified metatile binary geometry.');
-    const attrs=[];for(const width of [16,32])try{const p=bvdPath(src,bank.attrs,width),a=files.get(p);if(p!==path&&p.startsWith(folder+'/')&&a instanceof Uint8Array&&[2,4].includes(a.length/(bytes.length/16)))attrs.push({path:p,width:a.length/(bytes.length/16)});}catch{}
+    const attrs=[];for(const width of [16,32])try{const p=bvdPath(src,bank.attrs,width,true),a=files.get(p);if(p!==path&&p.startsWith(folder+'/')&&a instanceof Uint8Array&&[2,4].includes(a.length/(bytes.length/16)))attrs.push({path:p,width:a.length/(bytes.length/16)});}catch{}
     if(attrs.length!==1||variant==='upc-frlg'&&attrs[0].width!==(layout.layout_version==='frlg'?4:2))throw Error('Unverified associated native metatile attributes.');
     return bytes.length/16;
    };
@@ -1041,11 +1041,12 @@ function bvdHeader(src){
   out.set(m[1],{tiles:tiles[0][1],attrs:attrs[0][1],secondary:sec[0][1]==='TRUE'});
  }return out;
 }
-function bvdPath(src,sym,width){
+// shared: for reading only. pokeemerald-expansion names one file twice (gMetatiles_InsideBuilding, and gMetatiles_Building which nothing uses).
+function bvdPath(src,sym,width,shared=false){
  if(!pathName(sym))bvdError('Invalid native symbol.');
  const match=[...src.matchAll(new RegExp('\\bconst\\s+u'+width+'\\s+'+sym+'\\s*\\[\\s*\\]\\s*=\\s*INCBIN_U'+width+'\\(\\s*"([^"\\r\\n]+)"\\s*\\)\\s*;','g'))];
  if(match.length!==1)bvdError('Unsupported or ambiguous direct '+sym+' binary declaration.');
- const p=safeRelative(match[0][1]);if(!p.endsWith('.bin')||src.split('"'+p+'"').length!==2)bvdError('Ambiguous native binary path.');return p;
+ const p=safeRelative(match[0][1]);if(!p.endsWith('.bin')||!shared&&src.split('"'+p+'"').length!==2)bvdError('Ambiguous native binary path.');return p;
 }
 function bvdProfile(files,paths){
  const d=detectDecomp(files);if(!d)bvdError('Unsupported source engine.');
@@ -1535,10 +1536,28 @@ export function applySourceBvdEdits(files,s){
 // Read-only flattened lower/upper metatile preview. Palette index zero is
 // transparent on the upper layer; the backdrop uses the lower tile's bank.
 class SourceTileUnavailable extends Error {}
-export function renderSourceMetatile(words,sheets,palettes,tileSplit){
+// blanks: a block may use tiles past the end of its tileset. The game has whatever lies in video memory there, mostly nothing, so those
+// eighths stay empty and the rest is drawn. A block made only of such tiles is still unavailable.
+export function renderSourceMetatile(words,sheets,palettes,tileSplit,{blanks=false}={}){
  if(words.length!==8)throw Error('Expected eight native tile words.');
  const rgba=new Uint8ClampedArray(16*16*4);
+ if(blanks){
+  // 0: to draw, 1: past the end of the sheet, 2: nothing in it and in one of the palettes maps don't load (13 to 15 are the menus'). A palette the map should have stays missing.
+  const kinds=words.map(v=>{
+   const id=v&1023,s=sheets[id>=tileSplit?1:0],local=id-(id>=tileSplit?tileSplit:0),cols=s.width/8;
+   if(local>=(s.count??s.width*s.height/64))return 1;
+   if(palettes.get(v>>>12)||v>>>12<13)return 0;
+   for(let y=0;y<8;y++)for(let x=0;x<8;x++)if(s.pixels[(Math.floor(local/cols)*8+y)*s.width+(local%cols)*8+x])return 0;
+   return 2;
+  });
+  if(kinds.some(Boolean)&&kinds.some(k=>k!==1)){
+   const back=[...(palettes.get(0)?.[0]??[0,0,0]).map(c=>((c>>3)<<3)|(c>>5)),255];
+   for(let at=0;at<rgba.length;at+=4)rgba.set(back,at);
+   words=words.map((v,i)=>kinds[i]?null:v);
+  }
+ }
  for(let i=0;i<8;i++){
+  if(words[i]===null)continue;
   const v=words[i],id=v&1023,bank=id>=tileSplit?1:0,s= sheets[bank],local=id-(bank?tileSplit:0),cols=s.width/8,colors=palettes.get(v>>>12);
   if(!colors||local>=(s.count??s.width*s.height/64))throw new SourceTileUnavailable('Metatile references missing source graphics or palette.');
   for(let y=0;y<8;y++)for(let x=0;x<8;x++){
@@ -1592,7 +1611,7 @@ function mixedArtworkBanks(files,paths,view,choices){
  const headers=bvdHeader(fileText(files,palettePath(paths,'tilesets_headers','src/data/tilesets/headers.h'))),source=fileText(files,palettePath(paths,'tilesets_metatiles','src/data/tilesets/metatiles.h'));
  return [view.primaryTileset,view.secondaryTileset].map((label,i)=>{
   const h=headers.get(label);if(!h||h.secondary!==!!i)mapError('Unverified mixed tileset binding.');
-  const path=bvdPath(source,h.tiles,16),tiles=files.get(path),count=tiles?.length/16;
+  const path=bvdPath(source,h.tiles,16,true),tiles=files.get(path),count=tiles?.length/16;
   if(!int(count,1,i?1024-choices.split:choices.split))mapError('Unsupported mixed metatile geometry.');
   return{kind:i?'secondary':'primary',tiles,count};
  });
@@ -1608,7 +1627,7 @@ function mixedArtworkPalettes(files,paths,view,header,graphics,paletteSplit,tota
   for(let slot=i?paletteSplit:0;slot<(i?total:paletteSplit);slot++){
    const p=entries[slot];if(!p)continue;
    const source=safeRelative(p.source);
-   if(!source.startsWith(folder+'/')||!source.endsWith('.pal')||p.compiled&&files.has(p.compiled)||graphics.split('"'+p.reference+'"').length!==2)continue;
+   if(!source.startsWith(folder+'/')||!source.endsWith('.pal')||p.compiled&&files.has(p.compiled))continue; // the same file under a second name is no matter for reading
    const b=files.get(source);if(!(b instanceof Uint8Array))continue;
    try{const d=jascSource(strictDec.decode(b));if(d.colors.length===16)slots.push({slot,colors:d.colors});}catch{}
   }
@@ -1653,7 +1672,7 @@ export async function sourceMapArtwork(files,name,ids,{allowUnavailable=false}={
   const bank=meta.banks.find(b=>b.kind===(id>=profile.split?'secondary':'primary')),local=id-(id>=profile.split?profile.split:0);
   if(!int(id,0,profile.total-1)||!bank||local>=bank.count)mapError('Metatile is outside the verified original source bank.');
   const words=Array.from({length:8},(_,j)=>bank.tiles[local*16+j*2]|bank.tiles[local*16+j*2+1]<<8);
-  try{out.set(id,renderSourceMetatile(words,sheets,palettes,tileSplit));}
+  try{out.set(id,renderSourceMetatile(words,sheets,palettes,tileSplit,{blanks:allowUnavailable}));}
   catch(e){if(!allowUnavailable||!(e instanceof SourceTileUnavailable))throw e;}
  }
  return out;

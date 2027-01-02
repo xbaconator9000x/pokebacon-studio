@@ -851,7 +851,8 @@ try{
   files.set('src/data/tilesets/metatiles.h',enc('const u16 gTiles_A[] = INCBIN_U16("'+pt+'");\nconst u16 gAttrs_A[] = INCBIN_U16("'+pa+'");\nconst u16 gTiles_B[] = INCBIN_U16("'+st+'");\nconst u16 gAttrs_B[] = INCBIN_U16("'+sa+'");'));
   for(const name of [pt,st])files.set(name,new Uint8Array(32));for(const name of [pa,sa])files.set(name,new Uint8Array(4));
 
-  new DataView(files.get(st).buffer).setUint16(0,0xf000,true);
+  // palette 5: one the map should have and doesn't. (An empty tile in 13 to 15, the menus' palettes, is plain background and gets drawn.)
+  new DataView(files.get(st).buffer).setUint16(0,0x5000,true);
   const {spritePNG}=await import('/source-assets.js');for(const path of ['data/tilesets/primary/test/tiles.png','data/tilesets/secondary/test/tiles.png'])files.set(path,spritePNG(new Uint8Array(64),8,8,['#ff0000',...Array(15).fill('#000000')]));
   const {makeZip}=await import('/zip.js');await qa.openWorkspace('source');
   return Array.from(new Uint8Array(await makeZip([...files]).arrayBuffer()));

@@ -51,6 +51,28 @@ test('converted FRLG and Emerald artwork select opposite runtime banks, not the 
  assert.equal(sourceTilesetMetatiles(files,'EmeraldTown').banks.length,2);
 });
 
+test('a block with some tiles past the end of its sheet shows the others, tall sheets open, and a file named twice can be read',async()=>{
+ const {converterArtworkFixture}=await import('../scripts/synthetic-source-metatile-banks.mjs'),{readIndexedPNG}=await import('../dist/ui-game-assets.js'),{renderSourceMetatile}=await import('../dist/decomp-project.js');
+ const enc=s=>new TextEncoder().encode(s),files=converterArtworkFixture(),bin=files.get('data/tilesets/primary/synthetic/metatiles.bin'),words=new DataView(bin.buffer,bin.byteOffset,bin.byteLength);
+ for(let j=0;j<8;j++)words.setUint16(15*16+j*2,j<4?639:0,true);                                  // below: nothing there. Above: the one tile of the sheet
+ await assert.rejects(()=>sourceMapArtwork(files,'EarlyTown',[15]),/missing source graphics/);
+ const art=await sourceMapArtwork(files,'EarlyTown',[14,15],{allowUnavailable:true});
+ assert.deepEqual([...art.get(15).slice(0,4)],[255,0,0,255]);assert(!art.has(14));
+ const colours=Array.from({length:16},(_,i)=>i?[255,0,0]:[8,16,24]),sheet=n=>({width:16,height:8,pixels:Uint8Array.from({length:128},(_,i)=>i%16<8?0:n)});
+ const half=renderSourceMetatile([700,0,0,0,1,0,0,0],[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true});
+ assert.deepEqual([...half.slice(0,4)],[255,0,0,255]);assert.deepEqual([...half.slice(36,40)],[8,16,24,255]); // tile 1 on top, the backdrop elsewhere
+ assert(renderSourceMetatile(Array(8).fill(0xF000),[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true}).length); // an empty tile in a menu palette
+ assert.throws(()=>renderSourceMetatile(Array(8).fill(0x7000),[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true}),/missing/); // but one of the map's own is missing for real
+ assert.throws(()=>renderSourceMetatile(Array(8).fill(0xF001),[sheet(1),sheet(1)],new Map([[0,colours]]),640,{blanks:true}),/missing/);
+ // pokeemerald-expansion has a second, unused name for the indoor tileset's files
+ files.set('src/data/tilesets/metatiles.h',enc(new TextDecoder().decode(files.get('src/data/tilesets/metatiles.h'))+'const u16 gMetatiles_Unused[] = INCBIN_U16("data/tilesets/primary/synthetic/metatiles.bin");\nconst u16 gAttrs_Unused[] = INCBIN_U16("data/tilesets/primary/synthetic/metatile_attributes.bin");\n'));
+ files.set('src/data/tilesets/graphics.h',enc(new TextDecoder().decode(files.get('src/data/tilesets/graphics.h'))+'const u16 gPals_Unused[][16] = { INCGFX_U16("data/tilesets/primary/synthetic/00.pal", ".gbapal"), };\n'));
+ const view=sourceMapView(files,'EarlyTown');assert.equal(view.metatileChoices.verified,true,view.metatileChoices.reason);assert((await sourceMapArtwork(files,'EarlyTown',[1])).has(1));
+ const {deflateSync}=await import('node:zlib'),chunk=(type,body)=>{const b=Buffer.alloc(12+body.length);b.writeUInt32BE(body.length);b.write(type,4);body.copy(b,8);return b;},png=(w,h)=>{const head=Buffer.alloc(13);head.writeUInt32BE(w);head.writeUInt32BE(h,4);head[8]=4;head[9]=3;return new Uint8Array(Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',head),chunk('PLTE',Buffer.alloc(48)),chunk('IDAT',deflateSync(Buffer.alloc((w/2+1)*h))),chunk('IEND',Buffer.alloc(0))]));};
+ assert.equal((await readIndexedPNG(png(8,2936))).height,2936);                                    // one tile wide, as the Upgrade Project writes some
+ await assert.rejects(()=>readIndexedPNG(png(8,8200)));await assert.rejects(()=>readIndexedPNG(png(1024,4096)));
+});
+
 test('converter graphics fail closed for unsupported selector, conflicting compiler metadata or native attribute width',async()=>{
  const {converterArtworkFixture}=await import('../scripts/synthetic-source-metatile-banks.mjs'),enc=s=>new TextEncoder().encode(s);
  const edit=(f,path,fn)=>f.set(path,enc(fn(new TextDecoder().decode(f.get(path)))));

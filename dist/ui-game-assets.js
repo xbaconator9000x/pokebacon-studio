@@ -21,7 +21,7 @@ export async function readIndexedPNG(bytes) {
     const body = bytes.subarray(at + 8, at + 8 + size);
     if (type === "IHDR") {
       width = view.getUint32(at + 8); height = view.getUint32(at + 12); depth = body[8];
-      if (body[9] !== 3 || body[12] || ![1, 2, 4, 8].includes(depth) || width < 1 || height < 1 || width > 1024 || height > 2048) throw bad();
+      if (body[9] !== 3 || body[12] || ![1, 2, 4, 8].includes(depth) || width < 1 || height < 1 || width > 1024 || height > 8192 || width * height > 2097152) throw bad();
     } else if (type === "PLTE") palette = Array.from({ length: Math.floor(size / 3) }, (_, i) => "#" + [0, 1, 2].map((k) => body[i * 3 + k].toString(16).padStart(2, "0")).join(""));
     else if (type === "IDAT") data.push(body);
     else if (type === "IEND") break;
