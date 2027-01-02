@@ -9,6 +9,13 @@ const dependencySettings=s=>sig([s.porymapConfigText,s.tilesetPaletteEdits,s.til
 const sourceView=(files,s,name)=>sourceMapView(applyPorymapConfig(files,s),name);
 const cellsOf=(s,name)=>s.mapEdits?.find(e=>e.name===name)?.cells||[];
 function catalogue(files,settings,name){try{return sourceMapWalkingCatalogue(applyPorymapConfig(files,settings),name);}catch{return null;}}
+// Read-only presentation cache. Bind it to the exact native attribute catalogue;
+// export still uses source bytes and independently checks every candidate.
+function movementMetadata(records,drawn){
+ const ids=new Set(drawn),rows=[...(records?.values()||[])].filter(r=>ids.has(r.id));
+ const sameVariant=(a,b)=>a.kind===b.kind&&a.art===b.art&&a.variantMask===b.variantMask&&((a.raw&~a.variantMask)>>>0)===((b.raw&~b.variantMask)>>>0);
+ return Object.fromEntries(rows.map(r=>[r.id,{behavior:r.behavior,grass:!!r.grass,layer:r.layer,grassVariant:r.grass?r.id:(rows.find(q=>q.grass&&sameVariant(r,q))?.id??null),foregroundVariant:r.layer===2?r.id:(rows.find(q=>{const mask=(r.variantMask&0x07000000)?0x60000000:0xf000;return q.kind===r.kind&&q.art===r.art&&q.layer===2&&(q.raw&~mask)===(r.raw&~mask);})?.id??null)}]));
+}
 const roleWord=(word,rec)=>({mode:blockCollision(word)?'block':'walk',collision:blockCollision(word),elevation:blockElevation(word),...(rec?{behavior:rec.behavior}:{}),sourceInitial:true});
 const tile=(a,id)=>({a,sx:id%16*16,sy:Math.floor(id/16)*16,size:16});
 export async function openSourceCanvasMap(files,settings,project,name,encodeAtlas){
@@ -28,7 +35,7 @@ export async function openSourceCanvasMap(files,settings,project,name,encodeAtla
  map.layers.ground=blocks.map(w=>tile(a,blockMetatile(w)));map.movement=blocks.map(w=>roleWord(w,records?.get(blockMetatile(w))));
  map.background='#000000';map.autoCollision=false;map.notes='Native source map. Existing map data and events remain in the original source. Use native tiles and supported walking rules.';
  map.sourceImport={name,primary:v.primaryTileset,secondary:v.secondaryTileset};
- map.sourceCanvasBinding={archiveId:settings.archiveId,name,layout:v.layout,blockdata:v.blockdata,original:v.blocks.slice(),initial:blocks,atlasId:a,atlasCrc:digest(data),drawn:[...art.keys()],queuedCells:structuredClone(prior?.cells||[]),dependencies:dependencySettings(settings)};
+ map.sourceCanvasBinding={archiveId:settings.archiveId,name,layout:v.layout,blockdata:v.blockdata,original:v.blocks.slice(),initial:blocks,atlasId:a,atlasCrc:digest(data),drawn:[...art.keys()],movementMetadata:movementMetadata(records,[...art.keys()]),queuedCells:structuredClone(prior?.cells||[]),dependencies:dependencySettings(settings)};
  return {map,asset};
 }
 // viewOverride supports a separately validated conditional-map state adapter;
@@ -41,6 +48,7 @@ export function sourceCanvasBlockWords(files,map,project,settings,viewOverride){
  if(map.objects?.length||map.markers?.length||map.fieldObjects?.length||map.gates?.length||map.wallCells?.some(Boolean)||map.nativeAssemblies?.length||map.paletteMerges?.length||project.links?.some(l=>l.from.mapId===map.id||l.to.mapId===map.id)||
  ['details','objects','overhead'].some(k=>map.layers[k]?.some(Boolean)))fail('Unsupported extra artwork, objects, events or links; use the reviewed native tools or a design copy. No edits exported.');
  const records=catalogue(files,settings,b.name),allowed=new Set(v.metatileChoices.ids),drawn=new Set(b.drawn),blocks=[];
+ if(!same(b.movementMetadata,movementMetadata(records,b.drawn)))fail('Native walking overlay metadata changed. Reopen the original map.');
  if(map.layers.ground.length!==v.blocks.length||map.movement?.length!==v.blocks.length||b.initial.length!==v.blocks.length)fail('Map cell geometry changed.');
  for(let at=0;at<v.blocks.length;at++){
   const t=map.layers.ground[at],r=map.movement[at],initial=b.initial[at];
@@ -53,10 +61,10 @@ export function sourceCanvasBlockWords(files,map,project,settings,viewOverride){
    const c=r.collision??(r.mode==='block'?1:0),h=r.elevation??blockElevation(initial);
    if(!Number.isInteger(c)||c<0||c>3||!Number.isInteger(h)||h<0||h>15)fail('Invalid collision or elevation.');
    word=id|c<<10|h<<12;
-   if(r.behavior!==undefined&&r.behavior!==records?.get(id)?.behavior){if(r.behavior!==2)fail('This behaviour requires an exact native variant.');word=paintSourceWalkingRule(v,word,v.blocks[at],'grass',records);word=(word&1023)|c<<10|h<<12;}
+   if(r.behavior!==undefined&&(r.behavior!==records?.get(id)?.behavior||r.behavior===2&&!records?.get(id)?.grass)){if(r.behavior!==2)fail('This behaviour requires an exact native variant.');word=paintSourceWalkingRule(v,word,v.blocks[at],'grass',records);word=(word&1023)|c<<10|h<<12;if(!drawn.has(blockMetatile(word)))fail('Encounter grass variant is not drawn in the native atlas.');}
    if(r.mode==='behind'){
     const old=records?.get(blockMetatile(word));if(!old)fail('Native layer priority unknown.');
-    if(old.layer!==2){const mask=old.raw>65535?0x60000000:0xf000;const variant=[...records.values()].find(q=>q.kind===old.kind&&q.art===old.art&&q.layer===2&&(q.raw&~mask)===(old.raw&~mask)&&allowed.has(q.id)&&drawn.has(q.id));if(!variant)fail('No identical native foreground variant. Use the reviewed layer allocator.');word=(word&0xfc00)|variant.id;}
+    if(old.layer!==2){const mask=(old.variantMask&0x07000000)?0x60000000:0xf000;const variant=[...records.values()].find(q=>q.kind===old.kind&&q.art===old.art&&q.layer===2&&(q.raw&~mask)===(old.raw&~mask)&&allowed.has(q.id)&&drawn.has(q.id));if(!variant)fail('No identical native foreground variant. Use the reviewed layer allocator.');word=(word&0xfc00)|variant.id;}
    }
   }
   blocks.push(word);
