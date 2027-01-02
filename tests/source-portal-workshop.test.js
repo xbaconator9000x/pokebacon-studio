@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {fixture} from './source-map-additions.test.js';
+import {fixture} from '../scripts/source-map-additions-fixture.mjs';
 import {planSourcePortal,sourcePortalCanvasMap,sourcePortalChoices} from '../dist/source-portal-workshop.js';
 import {sourceMapView} from '../dist/decomp-project.js';
 import {importSourceEntries,prepareSourceExport} from '../dist/gba-source-project.js';

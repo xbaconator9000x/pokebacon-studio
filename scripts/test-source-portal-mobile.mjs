@@ -1,4 +1,4 @@
-import {studioQAPage} from './qa-browser-fixture.mjs';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {readSourceZip} from '../dist/source-archive.js';import {fixture} from '../tests/source-map-additions.test.js';
+import {studioQAPage} from './qa-browser-fixture.mjs';import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';import {readSourceZip} from '../dist/source-archive.js';import {fixture} from './source-map-additions-fixture.mjs';
 const files=fixture();
 // Deliberately synthetic colours, never source artwork from a game. Make
 // the door and floor visibly distinct in the phone-size teaching fixture.
