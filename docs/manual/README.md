@@ -421,9 +421,25 @@ _Capture: Studio v4.74.5 · original manual capture_
 _Capture: Studio v4.74.5 · original manual capture_
 
 
+### Turn art and make a sideways doorway
+
+7. Turn a piece of art: Objects, Manage saved objects, Edit, duplicate & back up, then Editable copy on the item. Use Rotate left, Rotate right or Mirror, then Save new item. The original and anything already placed stay as they are.
+8. Check Walking rule preview before saving. Painted walking and layer cells turn with the art. A rule that means the bottom of the art, such as a tree trunk, is cleared so you choose it again.
+9. Sideways doorway: turn a doorway with a see-through background, set Walking defaults to Walkable, save it, and stamp it over any matching wall. Its destination is not part of the item. Add that with Connections.
+
+![Turn or mirror an item](../../dist/manual-img/asset-workshop-turn-4.91.0.png)
+*A test doorway after Rotate right. It saves as a new item.*
+
+_Capture: Studio v4.91.0 · unreleased asset transform draft_
+
+
 > You can always edit single tiles after a brush.
 >
 > Objects tied to events or scripts stay fixed when reconstructing.
+>
+> ROM objects and native metatile templates cannot be turned. A turned library item is Studio artwork. It has not been tested as native game graphics in an emulator.
+>
+> Map Undo does not remove an item from My library. Use Remove on the item.
 
 ## New maps, ROM maps, crop and reference
 <a id="new-maps"></a>
