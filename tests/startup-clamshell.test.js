@@ -60,5 +60,6 @@ test('Snorlax original yawn is deterministic, safe and byte-identical to native 
  assert.equal(pcm.length,SNORLAX_YAWN_FRAMES*2);
  for(const rate of [44100,48000]){const x=makeYawnSamples(rate);assert.equal(x.length,Math.ceil(rate*.96));assert.deepEqual(x,makeYawnSamples(rate));assert.ok(x.every(Number.isFinite));assert.ok(x.reduce((m,v)=>Math.max(m,Math.abs(v)),0)>.2);assert.ok(x.reduce((m,v)=>Math.max(m,Math.abs(v)),0)<.99);assert.ok(Math.abs(x.at(-1))<.02);}
  for(let i=0;i<data.length;i++)assert.equal(pcm.readInt16LE(i*2),Math.round(Math.max(-1,Math.min(1,data[i]*.9))*32767)||0);
- const main=fs.readFileSync('android/src/dev/pokebacon/studio/MainActivity.java','utf8');assert.ok(main.includes('assets/startup-snorlax-yawn.pcm",46080,"PBStartupSnorlax"')&&main.includes('playStartupSnorlaxSound')&&main.includes('snorlaxSound.stop()')&&main.includes('snorlaxSound.release()'));
+ const main=fs.readFileSync('android/src/dev/pokebacon/studio/MainActivity.java','utf8');assert.ok(main.includes('assets/startup-snorlax-yawn.pcm",46080,"PBStartupSnorlax"')&&main.includes('playStartupSnorlaxSound')&&main.includes('StartupSound snorlax=snorlaxSound;if(snorlax!=null)snorlax.stop()')&&main.includes('StartupSound snorlax=snorlaxSound;if(snorlax!=null)snorlax.release()'));
+ assert.ok(main.includes('prepareStartupSnorlaxSound')&&main.includes('io.execute(()->{try{ensureSnorlaxSound();}'));assert.ok(!main.slice(main.indexOf('void onCreate'),main.indexOf('FrameLayout root =')).includes('snorlaxSound=new StartupSound'));
 });

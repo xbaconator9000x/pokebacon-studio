@@ -341,13 +341,13 @@ html[data-startup-boot] #studioStartupBoot{display:block}
 @media(max-height:540px){:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) .studio-intro-header{top:1%;padding:3px 8px}:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) .intro-prompt{bottom:24%;gap:1px;padding:4px 8px}}
 @media(prefers-reduced-motion:reduce){:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) .intro-prompt strong{animation:none}#studioStartupIntro[data-style=snorlax].intro-opening :is(.studio-intro-top,.studio-intro-bottom){animation:none}}
 
-@media(min-aspect-ratio:4/3){:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) :is(.intro-snorlax-face,.intro-snorlax-jaw){width:min(100%,88vh);left:50%;right:auto;transform:translateX(-50%)}}
+@media(min-aspect-ratio:4/3){:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) :is(.intro-snorlax-face,.intro-snorlax-jaw){width:min(100%,92vh);left:50%;right:auto;transform:translateX(-50%)}}
 
 :is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) .intro-snorlax-lip-seam{display:block;position:absolute;left:0;bottom:-2px;width:100%;height:4px}
-@media(min-aspect-ratio:4/3){:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) .intro-snorlax-lip-seam{width:min(100%,88vh);left:50%;transform:translateX(-50%)}}
+@media(min-aspect-ratio:4/3){:is(#studioStartupIntro[data-style=snorlax],html[data-startup-boot=snorlax] #studioStartupBoot) .intro-snorlax-lip-seam{width:min(100%,92vh);left:50%;transform:translateX(-50%)}}
 
-#studioStartupIntro[data-style=snorlax].intro-opening :is(.intro-snorlax-open-upper,.intro-snorlax-open-lower){display:block;position:absolute;left:0;width:100%;height:16.6667%}
+#studioStartupIntro[data-style=snorlax].intro-opening :is(.intro-snorlax-open-upper,.intro-snorlax-open-lower){display:block;position:absolute;left:0;width:100%;height:17.5439%}
 #studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-open-upper{bottom:0}
 #studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-open-lower{top:0}
 #studioStartupIntro[data-style=snorlax].intro-opening .intro-snorlax-lip-seam{display:none}
-@media(min-aspect-ratio:4/3){#studioStartupIntro[data-style=snorlax].intro-opening :is(.intro-snorlax-open-upper,.intro-snorlax-open-lower){width:min(100%,88vh);left:50%;transform:translateX(-50%)}}
+@media(min-aspect-ratio:4/3){#studioStartupIntro[data-style=snorlax].intro-opening :is(.intro-snorlax-open-upper,.intro-snorlax-open-lower){width:min(100%,92vh);left:50%;transform:translateX(-50%)}}

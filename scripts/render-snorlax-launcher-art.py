@@ -2,68 +2,66 @@ from PIL import Image,ImageDraw
 from collections import defaultdict
 from pathlib import Path
 import re, argparse
-# Original 64×144 pixel artwork using the user's supplied native Snorlax
-# palette as the colour reference. No source sprite pixels are copied.
-W,H=64,72
+# Original 52×114 extreme close-up pixel artwork, based on the native
+# Snorlax palette as reference. No source sprite pixels are copied.
+# The two 52×57 panels meet at the edge-to-edge mouth, like the Groudon shell.
+W,H=52,57
 C={'outline':'#103038','deep':'#103941','body':'#315a7b','body_mid':'#528bac','light':'#73a4bd','cream':'#f6e6bd','cream_mid':'#f6d5bd','cream_shadow':'#e6c5ac','cream_deep':'#a47352','teeth':'#f8f8f8','mouth':'#35222e','tongue_shadow':'#805066','tongue':'#c58a91','black':'#101008'}
 def im(bg):return Image.new('RGB',(W,H),C[bg])
 def poly(d,key,pts):d.polygon(pts,fill=C[key])
 def r(d,key,box):d.rectangle(box,fill=C[key])
 def pal(a):return '#%02x%02x%02x'%a[:3]
-upper=im('deep');d=ImageDraw.Draw(upper)
-# Rounded teal head, oversized ears above both cheeks. Side edges bleed into
-# the screen, but the two ear silhouettes remain pronounced at the top.
-poly(d,'outline',[(0,25),(2,20),(5,17),(5,11),(7,7),(10,9),(19,17),(24,13),(39,13),(44,15),(54,9),(57,7),(59,11),(59,19),(63,22),(63,71),(0,71)])
-poly(d,'body',[(0,28),(3,22),(7,18),(7,12),(9,10),(17,18),(24,15),(39,15),(46,17),(55,10),(57,11),(57,20),(61,23),(63,28),(63,71),(0,71)])
-poly(d,'body_mid',[(8,13),(11,15),(16,19),(11,19),(9,21),(8,17)])
-poly(d,'deep',[(55,13),(56,17),(55,21),(50,19)])
-poly(d,'body_mid',[(0,29),(4,23),(9,22),(16,18),(24,17),(36,17),(41,19),(23,19),(15,23),(8,29),(3,36),(0,40)])
-poly(d,'deep',[(59,25),(63,30),(63,71),(56,71),(59,62),(60,50),(60,39),(58,31)])
-# Cream heart-shaped mask with slightly recessed center of forehead.
-face=[(0,57),(2,49),(5,42),(9,36),(14,31),(19,28),(24,28),(28,30),(31,34),(32,34),(36,30),(40,28),(45,28),(50,31),(55,36),(59,43),(62,51),(63,57),(63,71),(0,71)]
-poly(d,'outline',face)
-poly(d,'cream_shadow',[(1,58),(3,49),(7,42),(11,36),(15,32),(19,30),(24,30),(27,32),(31,36),(33,36),(37,32),(40,30),(45,30),(49,32),(54,37),(58,44),(61,51),(62,59),(62,71),(1,71)])
-poly(d,'cream',[(2,59),(4,50),(8,43),(12,37),(16,33),(20,31),(23,31),(27,34),(31,38),(33,38),(37,34),(41,31),(44,31),(49,34),(53,39),(56,45),(58,50),(59,57),(59,68),(55,71),(7,71),(3,65)])
-poly(d,'cream_mid',[(3,61),(5,53),(7,50),(6,59),(7,65),(11,69),(17,71),(7,71),(3,66)])
-poly(d,'cream_mid',[(53,42),(57,46),(59,51),(60,58),(59,66),(57,71),(49,71),(54,67),(56,60),(56,52)])
-# Relaxed closed eyes, dark stepped curves with matching line weight.
-for pts in [[(11,48),(13,47),(16,46),(20,46),(24,48),(24,49),(21,48),(18,48),(16,48),(13,49)],[(40,48),(44,46),(48,46),(51,47),(53,48),(51,49),(48,48),(45,48),(42,49),(40,49)]]:poly(d,'black',pts)
-# Small shadow curves below the sleeping eyes, no cheek blush or added symbols.
-poly(d,'cream_mid',[(11,51),(15,52),(19,52),(22,51),(21,53),(15,54),(12,53)])
-poly(d,'cream_mid',[(42,51),(45,52),(49,52),(53,51),(52,53),(46,54),(43,53)])
-# Natural closed mouth centered on the seam; little ivory canines sit on the lip.
-poly(d,'cream_mid',[(17,70),(22,68),(42,68),(47,70),(48,71),(16,71)])
-poly(d,'black',[(18,71),(22,70),(42,70),(46,71)])
-poly(d,'teeth',[(21,70),(23,70),(22,71)])
-poly(d,'teeth',[(41,70),(43,70),(42,71)])
-# Lower chin and broad belly. Cream field continues seamlessly from the head;
-# the sides keep Snorlax's distinctive teal body, not a separate backdrop.
+upper=im('body');d=ImageDraw.Draw(upper)
+# The forehead and ear roots are cropped by the screen. We are right in
+# Snorlax's face: no distant head silhouette or surrounding background.
+poly(d,'deep',[(0,0),(10,0),(6,2),(3,5),(0,11)])
+poly(d,'body_mid',[(0,5),(4,2),(11,0),(22,0),(17,2),(10,4),(4,9),(0,16)])
+poly(d,'deep',[(42,0),(51,0),(51,17),(48,11),(44,6),(39,3)])
+poly(d,'outline',[(0,14),(3,10),(8,7),(14,6),(19,7),(23,10),(25,13),(26,13),(29,10),(33,7),(38,6),(44,7),(49,11),(51,14),(51,56),(0,56)])
+poly(d,'cream_shadow',[(0,16),(4,12),(8,9),(14,8),(18,9),(22,12),(25,15),(26,15),(29,12),(34,9),(38,8),(43,9),(48,13),(51,16),(51,56),(0,56)])
+poly(d,'cream',[(0,18),(3,14),(9,10),(14,10),(18,11),(22,14),(25,17),(26,17),(29,14),(34,11),(38,10),(43,11),(47,15),(50,21),(51,34),(51,46),(48,51),(43,54),(8,54),(3,51),(0,46)])
+# Warm stepped cheek planes, with the darker teal/cream boundary only
+# visible high in the cropped face. No separate mascot outline.
+poly(d,'cream_mid',[(0,21),(2,27),(3,36),(5,44),(9,49),(14,51),(17,54),(8,54),(3,51),(0,46)])
+poly(d,'cream_shadow',[(51,21),(49,29),(48,37),(46,43),(42,48),(36,51),(34,54),(43,54),(48,51),(51,46)])
+poly(d,'cream_mid',[(1,39),(4,46),(7,49),(13,51),(18,52),(17,54),(8,54),(3,51),(0,46)])
+# Wide sleepy Snorlax eyelids, now up near the top corners of the screen.
+poly(d,'black',[(2,24),(5,21),(9,20),(14,20),(19,22),(21,24),(18,24),(15,23),(9,23),(5,24)])
+poly(d,'black',[(30,24),(32,22),(37,20),(42,20),(47,21),(50,24),(47,24),(43,23),(37,23),(34,24)])
+poly(d,'cream_mid',[(3,26),(8,27),(14,27),(19,26),(17,28),(8,29),(4,28)])
+poly(d,'cream_mid',[(32,26),(37,27),(43,27),(48,26),(46,28),(37,29),(33,28)])
+# The mouth seam spans the viewport. Corners are cropped, not a small oval.
+# The lower face and huge mouth will pull apart at this exact screen seam.
+poly(d,'cream_shadow',[(0,49),(6,49),(14,51),(21,52),(30,52),(38,51),(45,49),(51,49),(51,56),(0,56)])
+poly(d,'black',[(0,52),(6,52),(14,54),(21,55),(30,55),(38,54),(45,52),(51,52),(51,56),(0,56)])
+poly(d,'teeth',[(4,53),(8,53),(7,56),(5,56)])
+poly(d,'teeth',[(43,53),(47,53),(46,56),(44,56)])
+# The lower jaw fills the whole panel. Its rounded chin shading recedes
+# into the cropped blue collar at the far lower corners: no torso/waist.
 lower=im('body');d=ImageDraw.Draw(lower)
-poly(d,'outline',[(0,0),(63,0),(63,71),(0,71)])
-poly(d,'body',[(0,1),(63,1),(63,71),(0,71)])
-poly(d,'deep',[(59,0),(63,0),(63,71),(57,71),(60,57),(61,39),(59,22)])
-poly(d,'body_mid',[(0,1),(7,4),(5,14),(3,30),(3,52),(0,61)])
-# Broad creamy abdomen runs offscreen at the bottom; chin is shaded softly.
-poly(d,'outline',[(0,0),(63,0),(63,12),(61,20),(61,27),(62,38),(63,48),(63,71),(0,71),(0,48),(2,38),(2,27),(1,19),(0,12)])
-poly(d,'cream_shadow',[(1,0),(62,0),(62,11),(59,21),(60,27),(61,38),(62,49),(62,71),(1,71),(1,49),(4,37),(4,27),(2,20),(1,11)])
-poly(d,'cream',[(7,0),(55,0),(58,5),(58,11),(55,19),(57,25),(59,34),(59,46),(59,60),(58,71),(6,71),(4,60),(4,46),(7,34),(7,25),(7,19),(6,11),(5,5)])
-poly(d,'cream_mid',[(5,4),(9,14),(14,18),(22,21),(42,21),(50,18),(55,14),(59,4),(58,12),(54,21),(48,24),(42,25),(22,25),(16,24),(10,21),(6,12)])
-poly(d,'cream_mid',[(6,38),(9,34),(7,45),(7,60),(9,71),(6,71),(4,60),(4,46)])
-poly(d,'cream_mid',[(56,34),(59,39),(60,49),(60,63),(58,71),(55,71),(57,60),(57,45)])
-poly(d,'black',[(18,0),(46,0),(43,1),(21,1)])
-poly(d,'cream_mid',[(18,3),(23,4),(41,4),(46,3),(44,5),(20,5)])
-# Separate inner lip layers stay attached to the moving panels. They appear
-# as the jaw separates, not as a fixed picture floating over the workshop.
-upperlip=Image.new('RGBA',(64,12),(0,0,0,0));d=ImageDraw.Draw(upperlip)
-poly(d,'black',[(17,11),(19,8),(22,5),(42,5),(45,8),(47,11)])
-poly(d,'mouth',[(20,11),(22,8),(25,7),(39,7),(42,8),(44,11)])
-poly(d,'teeth',[(21,8),(25,8),(23,11),(22,11)])
-poly(d,'teeth',[(39,8),(43,8),(42,11),(41,11)])
-lowerlip=Image.new('RGBA',(64,12),(0,0,0,0));d=ImageDraw.Draw(lowerlip)
-poly(d,'black',[(17,0),(47,0),(45,4),(41,7),(23,7),(19,4)])
-poly(d,'mouth',[(20,0),(44,0),(42,3),(39,5),(25,5),(22,3)])
-poly(d,'tongue_shadow',[(24,0),(40,0),(38,3),(26,3)])
-poly(d,'tongue',[(27,0),(37,0),(36,2),(28,2)])
+poly(d,'cream_shadow',[(0,0),(51,0),(51,45),(49,51),(44,56),(7,56),(2,51),(0,45)])
+poly(d,'cream',[(0,0),(51,0),(51,40),(48,46),(43,51),(36,54),(15,54),(8,51),(3,46),(0,40)])
+poly(d,'cream_mid',[(0,0),(51,0),(51,8),(47,12),(40,16),(33,18),(18,18),(11,16),(4,12),(0,8)])
+poly(d,'cream_shadow',[(0,0),(51,0),(51,5),(45,9),(37,11),(14,11),(6,9),(0,5)])
+poly(d,'black',[(0,0),(51,0),(51,2),(45,3),(38,4),(14,4),(6,3),(0,2)])
+# Side and underside planes follow the broad round lower jaw, filling screen.
+poly(d,'cream_mid',[(0,19),(4,26),(5,37),(8,45),(15,50),(22,53),(15,54),(8,51),(3,46),(0,40)])
+poly(d,'cream_mid',[(51,19),(47,28),(46,37),(43,45),(36,50),(29,53),(36,54),(43,51),(48,46),(51,40)])
+poly(d,'body_mid',[(0,48),(3,52),(7,56),(0,56)])
+poly(d,'deep',[(51,48),(48,52),(44,56),(51,56)])
+# Real inner lip art stays on the respective moving panels, edge to edge.
+# It is not a fixed image behind the opening. The editor is visible through
+# the seam from the first moving frame, like Groudon.
+upperlip=Image.new('RGBA',(52,10),(0,0,0,0));d=ImageDraw.Draw(upperlip)
+poly(d,'black',[(0,5),(5,4),(12,2),(20,1),(31,1),(39,2),(46,4),(51,5),(51,9),(0,9)])
+poly(d,'mouth',[(0,7),(7,6),(14,4),(21,3),(30,3),(37,4),(44,6),(51,7),(51,9),(0,9)])
+poly(d,'teeth',[(4,5),(9,5),(8,7),(7,9),(5,9)])
+poly(d,'teeth',[(42,5),(47,5),(46,9),(44,9),(43,7)])
+lowerlip=Image.new('RGBA',(52,10),(0,0,0,0));d=ImageDraw.Draw(lowerlip)
+poly(d,'black',[(0,0),(51,0),(51,5),(46,6),(38,8),(31,9),(20,9),(13,8),(5,6),(0,5)])
+poly(d,'mouth',[(0,0),(51,0),(51,3),(45,4),(37,6),(30,7),(21,7),(14,6),(6,4),(0,3)])
+poly(d,'tongue_shadow',[(9,0),(15,0),(21,1),(26,2),(31,1),(37,0),(43,0),(41,4),(36,6),(16,6),(11,4)])
+poly(d,'tongue',[(12,0),(20,1),(26,3),(32,1),(40,0),(38,3),(34,4),(18,4),(14,3)])
 def svg(img,klass):
  colors=defaultdict(list);w,h=img.size
  for y in range(h):
@@ -80,10 +78,10 @@ def main():
  args=parser.parse_args()
  if args.preview_dir:
   target=Path(args.preview_dir);target.mkdir(parents=True,exist_ok=True)
-  closed=Image.new('RGB',(64,144));closed.paste(upper,(0,0));closed.paste(lower,(0,72));closed.save(target/'snorlax-native-closed.png')
-  top=upper.convert('RGBA');top.alpha_composite(upperlip,(0,60));bottom=lower.convert('RGBA');bottom.alpha_composite(lowerlip,(0,0));opened=Image.new('RGB',(64,144),'#24262d');opened.paste(top,(0,-12));opened.paste(bottom,(0,91));opened.save(target/'snorlax-native-yawn.png')
+  closed=Image.new('RGB',(W,H*2));closed.paste(upper,(0,0));closed.paste(lower,(0,H));closed.save(target/'snorlax-native-closed.png')
+  top=upper.convert('RGBA');top.alpha_composite(upperlip,(0,H-upperlip.height));bottom=lower.convert('RGBA');bottom.alpha_composite(lowerlip,(0,0));opened=Image.new('RGB',(W,H*2),'#24262d');opened.paste(top,(0,-8));opened.paste(bottom,(0,H+13));opened.save(target/'snorlax-native-yawn.png')
  p=Path(args.index);text=p.read_text()
- assets=[(upper,'intro-snorlax-face'),(upper.crop((0,71,64,72)),'intro-snorlax-lip-seam'),(lower,'intro-snorlax-jaw'),(upperlip,'intro-snorlax-open-upper'),(lowerlip,'intro-snorlax-open-lower')]
+ assets=[(upper,'intro-snorlax-face'),(upper.crop((0,H-1,W,H)),'intro-snorlax-lip-seam'),(lower,'intro-snorlax-jaw'),(upperlip,'intro-snorlax-open-upper'),(lowerlip,'intro-snorlax-open-lower')]
  for img,klass in assets:
   replacement=svg(img,klass);pattern=r'<svg class="'+re.escape(klass)+r'"[^>]*>.*?</svg>'
   if len(re.findall(pattern,text,re.S))!=1:raise ValueError('Expected exactly one existing '+klass+' layer')

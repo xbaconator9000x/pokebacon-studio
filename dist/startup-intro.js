@@ -156,7 +156,7 @@ function showIntro(style, preview = false) {
   dialog.innerHTML = introMarkup;
   dialog.querySelector('.studio-intro-skip').textContent=preview?'Close preview':'Skip intro';
   const open = dialog.querySelector('.studio-intro-open');
-  if(style==='snorlax'){open.setAttribute('aria-label','Wake Snorlax and open PokéBacon Studio');dialog.querySelector('.intro-prompt strong').textContent='TAP TO YAWN';dialog.querySelector('.intro-prompt span').textContent='Snorlax is ready to open the workshop.';}
+  if(style==='snorlax'){open.setAttribute('aria-label','Wake Snorlax and open PokéBacon Studio');dialog.querySelector('.intro-prompt strong').textContent='TAP TO YAWN';dialog.querySelector('.intro-prompt span').textContent='Snorlax is ready to open the workshop.';if(!muted)try{window.NativeBridge?.prepareStartupSnorlaxSound?.();}catch{}}
   let pending = false, timer;
   const active = () => dialog.isConnected && dialog.open;
   const begin = () => {
